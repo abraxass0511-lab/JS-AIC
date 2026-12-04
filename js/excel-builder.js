@@ -97,8 +97,8 @@
     '플랜트공사', '토목공사', '조경공사', '기타'
   ];
 
-  // 점검자 의견 / PM 판정 분류 (4대 표준 유형)
-  const INSPECTOR_OPINION_TYPES = ['페널티', '시스템 개선', '교육/코칭', '제재/징계'];
+  // 점검자 의견 / PM 판정 분류 (표준분류/개선방안.jpg Just Culture 3대 구분)
+  const INSPECTOR_OPINION_TYPES = ['페널티', '시스템 개선', '교육'];
 
   // 유형 표준 22대 분류 매핑 함수 (과거 단문형 및 서술형 데이터 호환 + 문맥 교차 검증)
   function mapAccidentType(raw, content = '') {
@@ -339,10 +339,9 @@
     if (rawType) {
       const parts = [];
       if (rawType.includes('시스템')) parts.push('시스템 개선');
-      if (rawType.includes('교육') || rawType.includes('코칭')) parts.push('교육/코칭');
-      if (rawType.includes('페널티') || rawType.includes('패널티') || rawType.includes('벌점') || rawType.includes('시정명령')) parts.push('페널티');
-      if (rawType.includes('제재') || rawType.includes('징계')) parts.push('제재/징계');
-      if (parts.length > 0) return parts.join(', ');
+      if (rawType.includes('교육') || rawType.includes('코칭')) parts.push('교육');
+      if (rawType.includes('페널티') || rawType.includes('패널티') || rawType.includes('벌점') || rawType.includes('시정명령') || rawType.includes('제재') || rawType.includes('징계')) parts.push('페널티');
+      if (parts.length > 0) return [...new Set(parts)].join(', ');
       return rawType;
     }
     if (!auditText) return '';
@@ -351,17 +350,14 @@
     if (/시스템|개선|기준|절차|규정|수립|검토|설치|체결|여장|간격|적재|보강|방안/.test(auditText)) {
       parts.push('시스템 개선');
     }
-    if (/교육\s*[\/·]\s*코칭|(?:근로자|협력사|작업팀|안전)\s*교육|코칭|TBM/.test(auditText)) {
-      parts.push('교육/코칭');
+    if (/교육\s*[\/·]\s*코칭|(?:근로자|협력사|작업팀|안전|관리감독자)\s*교육|코칭|TBM/.test(auditText)) {
+      parts.push('교육');
     }
-    if (/벌점|페널티|패널티|과태료|고발|퇴출|자격\s*박탈/.test(auditText)) {
+    if (/벌점|페널티|패널티|과태료|고발|퇴출|자격\s*박탈|제재|징계|작업\s*대기|Q-?FIX|1-?OUT|2-?Strike/i.test(auditText)) {
       parts.push('페널티');
     }
-    if (/제재|징계/.test(auditText)) {
-      parts.push('제재/징계');
-    }
 
-    return parts.length > 0 ? parts.join(', ') : '';
+    return parts.length > 0 ? [...new Set(parts)].join(', ') : '';
   }
 
   // 공종명 노이즈('_ |', 'HA 공사', 'HEY: 비계' 등) 정제 및 표준 분류표(작업분류표.jpg) 매핑 함수

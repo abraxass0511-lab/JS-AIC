@@ -175,8 +175,8 @@ function measureHeaderSignature(canvas) {
   // 일반 글씨 페이지/간지('[비계 및 가시설 분야]' 등)는 heightCoverage가 작거나 상단 청색/좌측 황색 표 헤더가 없음
   const isSheet = heightCoverage >= 0.38 &&
     ((topLeftBlue >= 25 && leftYellow >= 15) ||
-     (leftYellow >= 20 && rightYellowOrPeach >= 30) ||
-     (topLeftBlue >= 35 && photoDensity >= 0.25));
+      (leftYellow >= 20 && rightYellowOrPeach >= 30) ||
+      (topLeftBlue >= 35 && photoDensity >= 0.25));
 
   return {
     isSheet,
@@ -340,7 +340,7 @@ function trimRedBannerFromBox(imgData, W, box) {
     for (let cx = x; cx < x + w; cx += 2) {
       tot++;
       const idx = (cy * W + cx) * 4;
-      if (isRedBannerPixel(imgData[idx], imgData[idx+1], imgData[idx+2])) redCount++;
+      if (isRedBannerPixel(imgData[idx], imgData[idx + 1], imgData[idx + 2])) redCount++;
     }
     const ratio = redCount / (tot || 1);
     if (ratio > 0.22) {
@@ -355,7 +355,7 @@ function trimRedBannerFromBox(imgData, W, box) {
         for (let cx = x; cx < x + w; cx += 2) {
           pTot++;
           const idx = ((cy - lookback) * W + cx) * 4;
-          if (isRedBannerPixel(imgData[idx], imgData[idx+1], imgData[idx+2])) prevRed++;
+          if (isRedBannerPixel(imgData[idx], imgData[idx + 1], imgData[idx + 2])) prevRed++;
         }
         if (prevRed / (pTot || 1) > 0.22) { isInside = true; break; }
       }
@@ -376,7 +376,7 @@ function trimRedBannerFromBox(imgData, W, box) {
       for (let cx = x; cx < x + w; cx += 2) {
         tot++;
         const idx = (y1 * W + cx) * 4;
-        if (isReddishFringe(imgData[idx], imgData[idx+1], imgData[idx+2])) fringeCnt++;
+        if (isReddishFringe(imgData[idx], imgData[idx + 1], imgData[idx + 2])) fringeCnt++;
       }
       if (fringeCnt / (tot || 1) > 0.08) y1--;
       else break;
@@ -392,7 +392,7 @@ function trimRedBannerFromBox(imgData, W, box) {
     for (let cx = x; cx < x + w; cx += 2) {
       tot++;
       const idx = (cy * W + cx) * 4;
-      if (isRedBannerPixel(imgData[idx], imgData[idx+1], imgData[idx+2])) redCount++;
+      if (isRedBannerPixel(imgData[idx], imgData[idx + 1], imgData[idx + 2])) redCount++;
     }
     const ratio = redCount / (tot || 1);
     if (ratio > 0.22) {
@@ -407,7 +407,7 @@ function trimRedBannerFromBox(imgData, W, box) {
         for (let cx = x; cx < x + w; cx += 2) {
           nTot++;
           const idx = ((cy + lookahead) * W + cx) * 4;
-          if (isRedBannerPixel(imgData[idx], imgData[idx+1], imgData[idx+2])) nextRed++;
+          if (isRedBannerPixel(imgData[idx], imgData[idx + 1], imgData[idx + 2])) nextRed++;
         }
         if (nextRed / (nTot || 1) > 0.22) { isInside = true; break; }
       }
@@ -428,7 +428,7 @@ function trimRedBannerFromBox(imgData, W, box) {
       for (let cx = x; cx < x + w; cx += 2) {
         tot++;
         const idx = (y0 * W + cx) * 4;
-        if (isReddishFringe(imgData[idx], imgData[idx+1], imgData[idx+2])) fringeCnt++;
+        if (isReddishFringe(imgData[idx], imgData[idx + 1], imgData[idx + 2])) fringeCnt++;
       }
       if (fringeCnt / (tot || 1) > 0.08) y0++;
       else break;
@@ -465,8 +465,8 @@ export function healSafetyKoreanLexicon(str) {
     .replace(/GangForm/gi, 'Gang Form')
     .replace(/AL\s*Form/gi, 'AL Form')
     .replace(/선해[세체]\s*방지\s*커[바버]|선해세방지커[바버]|방지커바/g, '선해체방지커버')
-      .replace(/방지\s*커[바버]/g, '방지커버')
-      .replace(/커바\b/g, '커버')
+    .replace(/방지\s*커[바버]/g, '방지커버')
+    .replace(/커바\b/g, '커버')
     .replace(/선해[세체]\s*방지/g, '선해체 방지')
     .replace(/선해[세체]방지/g, '선해체방지')
     // 1. ㅠ AF AYA 등 OCR 영문 노이즈 -> 인양 시 간섭사항 미고려
@@ -546,62 +546,62 @@ export function healSafetyKoreanLexicon(str) {
 }
 
 export function cleanLocation(rawLoc, fallbackLocText = '', contentText = '') {
-    let s = String(rawLoc || '').trim();
-    if (!s && fallbackLocText) s = String(fallbackLocText).trim();
+  let s = String(rawLoc || '').trim();
+  if (!s && fallbackLocText) s = String(fallbackLocText).trim();
 
-    // 1. contentText 문맥 우선 탐색
-    if (!s && contentText) {
-      const mDong = String(contentText).match(/(\d{1,4}\s*동[^\n,.()]{0,30}|지하\s*\d+\s*층[^\n,.()]{0,20}|상가동[^\n,.()]{0,20})/);
-      if (mDong) s = mDong[1];
-    }
-    if (!s && contentText) {
-      if (/계단구간|슬래브가\s*없는\s*계단|E\/V\s*최상부|6\/\s*최상부/i.test(contentText)) s = '계단구간 E/V 최상부';
-      else if (/갱폼|gang\s*form|선해체/i.test(contentText)) s = '101동 외부 (갱폼)';
-      else if (/비계|워킹타워/i.test(contentText)) s = '외부비계';
-      else if (/지하\s*\d+\s*층/i.test(contentText)) s = '지하층';
-    }
-    if (!s) return fallbackLocText ? String(fallbackLocText).trim() : '';
+  // 1. contentText 문맥 우선 탐색
+  if (!s && contentText) {
+    const mDong = String(contentText).match(/(\d{1,4}\s*동[^\n,.()]{0,30}|지하\s*\d+\s*층[^\n,.()]{0,20}|상가동[^\n,.()]{0,20})/);
+    if (mDong) s = mDong[1];
+  }
+  if (!s && contentText) {
+    if (/계단구간|슬래브가\s*없는\s*계단|E\/V\s*최상부|6\/\s*최상부/i.test(contentText)) s = '계단구간 E/V 최상부';
+    else if (/갱폼|gang\s*form|선해체/i.test(contentText)) s = '101동 외부 (갱폼)';
+    else if (/비계|워킹타워/i.test(contentText)) s = '외부비계';
+    else if (/지하\s*\d+\s*층/i.test(contentText)) s = '지하층';
+  }
+  if (!s) return fallbackLocText ? String(fallbackLocText).trim() : '';
 
-    // 2. 장비/코어 약어(E/V, L/C, T/C, G/F) 선보호 + OCR 오타(외무->외부, 수면->후면, /C->L/C) 정밀 복원
-    s = s
-      .replace(/E\/V|6\/『|6\//gi, '@@EV@@')
-      .replace(/L\/C/gi, '@@LC@@')
-      .replace(/T\/C/gi, '@@TC@@')
-      .replace(/G\/F/gi, '@@GF@@')
-      .replace(/(^|\s)\/C(?=\s*\d|호기|$)/gi, '$1@@LC@@')
-      .replace(/^(?:작업\s*장소|작[업엄]장소|장\s*소)\s*[:;：.]?\s*/i, '')
-      .replace(/\[\s*ERE\b[^\]\n]*\]?/gi, '')
-      .replace(/\b(?:EERE|ERE|EEE|ee|ere|MAK|261k|SEAT|CERNE|EEL|드로|리로)\b(?:\s*[:;=]?\s*[a-zA-Z0-9]+)*/gi, ' ')
-      .replace(/(?:[점섬정겸]검\s*[자차]?|[점섬정겸]검차수|[집점]십[사차]수|\b차수\b|\b\d+\s*차\b)[\s\S]*$/i, '')
-      .replace(/\s+\d{2,}(?:\s+\d+)*\s*$/g, '')
-      .replace(/(?<![/A-Za-z0-9])\b[a-z]\b(?![/A-Za-z0-9])/g, ' ')
-      .replace(/[\[\]{}()_ㅣ¦!~—:;]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .replace(/@@EV@@/g, 'E/V')
-      .replace(/@@LC@@/g, 'L/C')
-      .replace(/@@TC@@/g, 'T/C')
-      .replace(/@@GF@@/g, 'G/F')
-      .replace(/(\d+\s*동)\s*외무(?=\s|$)/g, '$1 외부')
-      .replace(/(\d+\s*동)\s*수면(?=\s|$)/g, '$1 후면')
-      .replace(/(^|\s)외무(?=\s|$)/g, '$1외부')
-      .replace(/(\d{2})cm\s*호(?=\s|$|[^가-힣])/gi, '$101호')
-      .replace(/(L\/C|T\/C)\s*(\d)/g, '$1 $2');
+  // 2. 장비/코어 약어(E/V, L/C, T/C, G/F) 선보호 + OCR 오타(외무->외부, 수면->후면, /C->L/C) 정밀 복원
+  s = s
+    .replace(/E\/V|6\/『|6\//gi, '@@EV@@')
+    .replace(/L\/C/gi, '@@LC@@')
+    .replace(/T\/C/gi, '@@TC@@')
+    .replace(/G\/F/gi, '@@GF@@')
+    .replace(/(^|\s)\/C(?=\s*\d|호기|$)/gi, '$1@@LC@@')
+    .replace(/^(?:작업\s*장소|작[업엄]장소|장\s*소)\s*[:;：.]?\s*/i, '')
+    .replace(/\[\s*ERE\b[^\]\n]*\]?/gi, '')
+    .replace(/\b(?:EERE|ERE|EEE|ee|ere|MAK|261k|SEAT|CERNE|EEL|드로|리로)\b(?:\s*[:;=]?\s*[a-zA-Z0-9]+)*/gi, ' ')
+    .replace(/(?:[점섬정겸]검\s*[자차]?|[점섬정겸]검차수|[집점]십[사차]수|\b차수\b|\b\d+\s*차\b)[\s\S]*$/i, '')
+    .replace(/\s+\d{2,}(?:\s+\d+)*\s*$/g, '')
+    .replace(/(?<![/A-Za-z0-9])\b[a-z]\b(?![/A-Za-z0-9])/g, ' ')
+    .replace(/[\[\]{}()_ㅣ¦!~—:;]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/@@EV@@/g, 'E/V')
+    .replace(/@@LC@@/g, 'L/C')
+    .replace(/@@TC@@/g, 'T/C')
+    .replace(/@@GF@@/g, 'G/F')
+    .replace(/(\d+\s*동)\s*외무(?=\s|$)/g, '$1 외부')
+    .replace(/(\d+\s*동)\s*수면(?=\s|$)/g, '$1 후면')
+    .replace(/(^|\s)외무(?=\s|$)/g, '$1외부')
+    .replace(/(\d{2})cm\s*호(?=\s|$|[^가-힣])/gi, '$101호')
+    .replace(/(L\/C|T\/C)\s*(\d)/g, '$1 $2');
 
-    // 3. 1075 35 1코어 등 숫자 오인식 치유 + 동/층/호/코어/기초 띄어쓰기 전수 적용 (임의 단어 삭제 mSecond 절단 폐지!)
-    s = s.replace(/(\d{1,4}\s*동)\s*(\d+,\d+)3(코어)/g, '$1 $2,3$3');
-    s = s.replace(/\b1?(10[1-9]|1[1-9]\d)[358등]\s+([1-9]|1\d|2\d|3\d)[358측증]\s*(?=\d+\s*코어|코어)/g, '$1동 $2층 ');
-    s = s.replace(/(\d{1,4}\s*동)\s*(\d{1,2})\s+(?=\d+\s*코어)/g, '$1 $2층 ');
-    s = s.replace(/(?<![,\d])\b(\d{1,2})[358측증]\b(?=\s*(?:\d+\s*코어|코어|PIT|피트))/g, '$1층');
-    s = normalizeKoreanSpacing(s);
+  // 3. 1075 35 1코어 등 숫자 오인식 치유 + 동/층/호/코어/기초 띄어쓰기 전수 적용 (임의 단어 삭제 mSecond 절단 폐지!)
+  s = s.replace(/(\d{1,4}\s*동)\s*(\d+,\d+)3(코어)/g, '$1 $2,3$3');
+  s = s.replace(/\b1?(10[1-9]|1[1-9]\d)[358등]\s+([1-9]|1\d|2\d|3\d)[358측증]\s*(?=\d+\s*코어|코어)/g, '$1동 $2층 ');
+  s = s.replace(/(\d{1,4}\s*동)\s*(\d{1,2})\s+(?=\d+\s*코어)/g, '$1 $2층 ');
+  s = s.replace(/(?<![,\d])\b(\d{1,2})[358측증]\b(?=\s*(?:\d+\s*코어|코어|PIT|피트))/g, '$1층');
+  s = normalizeKoreanSpacing(s);
 
-    if (/^(?:1?(?:10[1-9]|1[1-9]\d)[385]?|\d{3,5})$/.test(s)) {
-      const mMatch = s.match(/1?(10[1-9]|1[1-9]\d)[385]?/);
-      if (mMatch && mMatch[1]) return `${mMatch[1]}동`;
-    }
-    s = s.replace(/\b1?(10[1-9]|1[1-9]\d)[385등]\b(?!\s*동)/g, '$1동');
+  if (/^(?:1?(?:10[1-9]|1[1-9]\d)[385]?|\d{3,5})$/.test(s)) {
+    const mMatch = s.match(/1?(10[1-9]|1[1-9]\d)[385]?/);
+    if (mMatch && mMatch[1]) return `${mMatch[1]}동`;
+  }
+  s = s.replace(/\b1?(10[1-9]|1[1-9]\d)[385등]\b(?!\s*동)/g, '$1동');
 
-    return normalizeKoreanSpacing(s).replace(/\s+/g, ' ').trim();
+  return normalizeKoreanSpacing(s).replace(/\s+/g, ' ').trim();
 }
 
 export function cleanBannerText(rawBanner, content = '', location = '') {
@@ -1548,7 +1548,7 @@ export function isSampleOrReferencePage(rawText, sig = null) {
   const t = String(rawText || '');
   // 1) 명시적 시공 가이드 / 샘플 안내 키워드
   const hasSampleKeywords = /\[\s*(?:[^\]]*\s*)?(?:보강|시공|설치)\s*예\s*\]|\[\s*사각\s*후크\s*설치\s*(?:양호|불량)\s*\]|대형\s*거푸집\s*상부는|전용\s*철물\s*\(사각후크\)|사각\s*후크\s*설치\s*양호|사각\s*후크\s*설치\s*불량|표준\s*작업\s*지침|시공\s*상세도|시공\s*가이드/i.test(t);
-  
+
   // 2) 점검장표 필수 헤더 존재 여부
   const hasInspectionHeaders = /(?:부적합\s*(?:개요|사항|내용)|점검차수|시설물\/법규|위험성평가|개선대책\s*\(현장\s*협의)/.test(t);
 
@@ -1608,7 +1608,7 @@ async function recognizeWithWorkerPool(imageDataUrl) {
           _dispatchNextOcrJob();
         });
       }
-    } catch (e) {}
+    } catch (e) { }
   }
   return await window.Tesseract.recognize(imageDataUrl, 'kor+eng');
 }
@@ -1635,7 +1635,7 @@ function preprocessBannerCanvas(sourceCanvas, rect) {
       }
       ctx.putImageData(imgData, 0, 0);
     }
-  } catch (e) {}
+  } catch (e) { }
   return c;
 }
 
@@ -1948,7 +1948,7 @@ async function ocrCellsSinglePass(canvas, cellSpecs, options = {}) {
         cellCrops[s.key] = c.toDataURL('image/jpeg', 0.82);
       }
       s._cropCanvas = c;
-    } catch (e) {}
+    } catch (e) { }
   }
 
   const shouldRunOcr = true;
@@ -2011,7 +2011,7 @@ async function ocrCellsSinglePass(canvas, cellSpecs, options = {}) {
             : cropCanvas(canvas, rect);
           const ret = await recognizeWithWorkerPool(c.toDataURL('image/jpeg', 0.88));
           result[s.key] = (ret && ret.data && ret.data.text) ? ret.data.text.trim() : '';
-        } catch (e) {}
+        } catch (e) { }
       }));
     }
 
@@ -2038,54 +2038,30 @@ async function ocrCellsSinglePass(canvas, cellSpecs, options = {}) {
   return { texts: result, stripDataUrl, validSpecs, stripMaxW: maxW, stripTotalH: totalH, cellCrops, cellConfidences, lowConfidenceFields, cellDigitalUsed };
 }
 
-export function parseVerdictItemsFromText(txt, monitoringDefault = '(현장모니터링 강화)') {
+export function parseVerdictItemsFromText(txt, monitoringDefault = '(작업 점검/모니터링 강화)') {
   const s = String(txt || '');
   const items = [];
-  if (/시스템\s*개선|시스템개선/i.test(s)) {
-    let sub = monitoringDefault;
-    const mMon = s.match(/\(?\s*(?:현장\s*)?모니터링[^)\n]{0,16}\)?/);
-    const mIh = s.match(/\(?\s*이행\s*강화[^)\n]{0,16}\)?/);
-    if (mIh) {
-      const rawIh = mIh[0].replace(/\s+/g, '').trim();
-      sub = /방안|수립/.test(rawIh) ? '(이행강화방안수립)' : (rawIh.startsWith('(') ? rawIh : `(${rawIh})`);
-    } else if (mMon) {
-      const rawMon = mMon[0].trim();
-      sub = rawMon.startsWith('(') ? (rawMon.endsWith(')') ? rawMon : `${rawMon})`) : `(${rawMon.replace(/\)$/, '')})`;
+  const norm = typeof window !== 'undefined' ? window.SafeTextNormalizer : null;
+  const resolveSub = (cat, rawSub) => {
+    if (norm && typeof norm.resolveJustCultureSub === 'function') {
+      return norm.resolveJustCultureSub(cat, rawSub, s);
     }
+    return rawSub || monitoringDefault;
+  };
+  if (/시스템\s*개선|시스템개선/i.test(s)) {
+    const mParen = s.match(/시스템\s*개선\s*\n?\s*\(([^()\n]{2,24})\)/);
+    const sub = resolveSub('시스템 개선', mParen ? mParen[1] : '');
     items.push({ type: '시스템 개선', sub });
   }
-  if (/교육\s*[\/·]\s*코칭|(?:근로자|협력사|작업팀|해당\s*작업팀)\s*교육|코칭/i.test(s)) {
-    let sub = '(근로자 교육)';
-    const mDirectEdu = s.match(/\(?\s*(?:근로자|협력사|작업팀|해당\s*작업팀)\s*교육[^)\n]{0,12}\)?/);
-    const mAfterEdu = s.match(/(?:교육\s*[\/·]\s*코칭|코칭)\s*\n?\s*(\(\s*[^()\n]{2,18}\s*\))/i);
-    const mSingleParen = !/시스템\s*개선|제재|징계|페널티|패널티/i.test(s) ? s.match(/\(\s*[^()\n]{2,18}\s*\)/) : null;
-    const pickedEdu = mDirectEdu?.[0] || mAfterEdu?.[1] || mSingleParen?.[0] || '';
-    if (pickedEdu && !/해당\s*작업팀\s*대기|제재|징계|모니터링|이행\s*강화/.test(pickedEdu)) {
-      const rawEdu = pickedEdu.trim();
-      sub = rawEdu.startsWith('(') ? (rawEdu.endsWith(')') ? rawEdu : `${rawEdu})`) : `(${rawEdu.replace(/\)$/, '')})`;
-    }
-    items.push({ type: '교육/코칭', sub });
+  if (/교육\s*[\/·]\s*코칭|(?:근로자|협력사|작업팀|관리감독자|정기)\s*교육|코칭|S-?TBM|교안\s*반영/i.test(s)) {
+    const mParen = s.match(/(?:교육(?:\s*[\/·]\s*코칭)?|코칭)\s*\n?\s*\(([^()\n]{2,24})\)/);
+    const sub = resolveSub('교육', mParen ? mParen[1] : '');
+    items.push({ type: '교육', sub });
   }
-  if (/패널티|페널티|벌점/i.test(s)) {
-    let sub = '(관리감독자 경고)';
-    const mSub = s.match(/\(?\s*관리감독자[^)\n]{0,12}\)?/);
-    if (mSub) {
-      const rawPen = mSub[0].trim();
-      sub = rawPen.startsWith('(') ? (rawPen.endsWith(')') ? rawPen : `${rawPen})`) : `(${rawPen.replace(/\)$/, '')})`;
-    }
+  if (/패널티|페널티|벌점|제재\s*[\/·]?\s*징계|해당\s*작업팀\s*대기|해당팀\s*작업대기|작업\s*중지|작업\s*대기|1-?OUT|2-?Strike|Q-?FIX|협력\s*회사\s*경고|관리감독자\s*경고|평가\s*반영/i.test(s)) {
+    const mParen = s.match(/(?:페널티|패널티|제재\s*[\/·]?\s*징계)\s*\n?\s*\(([^()\n]{2,24})\)/);
+    const sub = resolveSub('페널티', mParen ? mParen[1] : '');
     items.push({ type: '페널티', sub });
-  }
-  if (/제재\s*[\/·]?\s*징계|해당\s*작업팀\s*대기|작업\s*중지|작업\s*대기/i.test(s)) {
-    let sub = '(해당작업팀대기)';
-    const mDirectSanc = s.match(/\(?\s*(?:해당\s*작업팀\s*대기|작업팀\s*대기|작업\s*중지|대상자\s*경고)[^)\n]{0,10}\)?/);
-    const mAfterSanc = s.match(/제재\s*[\/·]?\s*징계\s*\n?\s*(\(\s*[^()\n]{2,18}\s*\))/i);
-    const mSingleSanc = !/시스템\s*개선|교육\s*[\/·]\s*코칭|페널티|패널티/i.test(s) ? s.match(/\(\s*[^()\n]{2,18}\s*\)/) : null;
-    const pickedSanc = mDirectSanc?.[0] || mAfterSanc?.[1] || mSingleSanc?.[0] || '';
-    if (pickedSanc) {
-      const rawSanc = pickedSanc.trim();
-      sub = rawSanc.startsWith('(') ? (rawSanc.endsWith(')') ? rawSanc : `${rawSanc})`) : `(${rawSanc.replace(/\)$/, '')})`;
-    }
-    items.push({ type: '제재/징계', sub });
   }
   return items;
 }
@@ -2120,7 +2096,7 @@ function detectSeverityFromTypeBox(canvas, typeBox, tType = '') {
       if (gold / total > 0.015 && gold >= cool) return '중부적합';
       if (cool / total > 0.015) return '경부적합';
     }
-  } catch (e) {}
+  } catch (e) { }
   return '';
 }
 
@@ -2550,7 +2526,7 @@ export async function parseSheetCanvas(canvas, options = {}) {
     if (!options.deferBatchAi && window.SafeLocalAI && typeof window.SafeLocalAI.classifyBatchRecords === 'function') {
       try {
         await window.SafeLocalAI.classifyBatchRecords([record]);
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (!record._aiCleaned || !record.photoBanner || !record.workGroup || !record.agentMajor) {
@@ -2604,7 +2580,7 @@ export async function parseSheetCanvas(canvas, options = {}) {
               pageNumber
             };
           }
-        } catch (e) {}
+        } catch (e) { }
       }
       return record;
     }
@@ -2719,13 +2695,13 @@ export function projectPdfTextItems(textContent, viewport, origW, origH, rotatio
     pdfUtil && typeof pdfUtil.transform === 'function'
       ? pdfUtil.transform(m1, m2)
       : [
-          m1[0] * m2[0] + m1[2] * m2[1],
-          m1[1] * m2[0] + m1[3] * m2[1],
-          m1[0] * m2[2] + m1[2] * m2[3],
-          m1[1] * m2[2] + m1[3] * m2[3],
-          m1[0] * m2[4] + m1[2] * m2[5] + m1[4],
-          m1[1] * m2[4] + m1[3] * m2[5] + m1[5]
-        ]
+        m1[0] * m2[0] + m1[2] * m2[1],
+        m1[1] * m2[0] + m1[3] * m2[1],
+        m1[0] * m2[2] + m1[2] * m2[3],
+        m1[1] * m2[2] + m1[3] * m2[3],
+        m1[0] * m2[4] + m1[2] * m2[5] + m1[4],
+        m1[1] * m2[4] + m1[3] * m2[5] + m1[5]
+      ]
   );
 
   const items = [];
@@ -2842,7 +2818,7 @@ function extractJpegPagesFromPdfBinary(arrayBuffer) {
  * @param {Function} [onProgress] - 진행 상태 콜백 ({ currentPage, totalPages, extractedCount, skippedCount })
  * @returns {Promise<{ records: Array<object>, totalPages: number, skippedCount: number }>}
  */
-export async function parsePDF(file, onProgress = () => {}) {
+export async function parsePDF(file, onProgress = () => { }) {
   const arrayBuffer = await file.arrayBuffer();
   const records = [];
   let totalPages = 0;
@@ -3005,7 +2981,7 @@ export async function parsePDF(file, onProgress = () => {}) {
   }
 
   if (typeof initPaddleOcr === 'function') {
-    initPaddleOcr().catch(() => {});
+    initPaddleOcr().catch(() => { });
   }
   const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
   totalPages = pdfDoc.numPages;

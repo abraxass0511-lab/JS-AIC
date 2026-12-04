@@ -2677,15 +2677,19 @@
       .map((body, idx) => `${idx + 1}. ${body}`);
   }
 
-  function defaultVerdictSub(type) {
+  function defaultVerdictSub(type, contextText = '') {
+    const norm = typeof window !== 'undefined' ? window.SafeTextNormalizer : null;
+    if (norm && typeof norm.resolveJustCultureSub === 'function') {
+      return norm.resolveJustCultureSub(type, '', contextText);
+    }
     const t = String(type || '').trim();
-    if (/교육|코칭/.test(t)) return '(근로자 교육)';
-    if (/제재|징계/.test(t)) return '(해당작업팀대기)';
-    if (/페널티|패널티/.test(t)) return '(관리감독자 경고)';
+    if (/교육|코칭/.test(t)) return '(해당 근로자 교육)';
+    if (/페널티|패널티|제재|징계/.test(t)) return '(관리감독자 경고)';
     return '(계획 재수립)';
   }
 
-  function resolveVerdictItems(items, singleType, singleSub, fallbackDefault = []) {
+  function resolveVerdictItems(items, singleType, singleSub, fallbackDefault = [], contextText = '') {
+    const norm = typeof window !== 'undefined' ? window.SafeTextNormalizer : null;
     const rawList = Array.isArray(items) && items.length
       ? items
       : (singleType ? [{ type: singleType, sub: singleSub }] : (Array.isArray(fallbackDefault) ? fallbackDefault : []));
@@ -2694,15 +2698,22 @@
       let type = String((it && it.type) || '').trim();
       let sub = String((it && it.sub) || '').trim();
       if (!type) return null;
+      if (norm && typeof norm.normalizeJustCultureVerdict === 'function') {
+        const res = norm.normalizeJustCultureVerdict(type, sub, contextText);
+        if (res) return res;
+      }
       if (!sub) {
         const m = type.match(/(\([^)]+\))/);
         if (m) {
           sub = m[1];
           type = type.replace(m[1], '').trim();
         } else {
-          sub = defaultVerdictSub(type);
+          sub = defaultVerdictSub(type, contextText);
         }
       }
+      if (/제재|징계|패널티|페널티/.test(type)) type = '페널티';
+      else if (/교육|코칭/.test(type)) type = '교육';
+      else if (/시스템/.test(type)) type = '시스템 개선';
       if (sub && !sub.startsWith('(')) sub = `(${sub})`;
       return { type, sub };
     }).filter(Boolean);
@@ -3098,7 +3109,7 @@
 
     // 6. 점검단 제안 분류 (id=55) 및 내용 (id=53)
     //    - 원본 R1 정확 수치: 분류 14pt Bold(파랑)/11pt(검정), 본문 12pt Regular, 기본 단락 뒤 3pt(300), 줄 간격 1줄(100000), 임의 '-' 추가 금지
-    const propItems = resolveVerdictItems(data.proposalItems, data.proposalType, data.proposalSub, []);
+    const propItems = resolveVerdictItems(data.proposalItems, data.proposalType, data.proposalSub, [], data.proposalContent || '');
     const propTypeParas = [];
     propItems.forEach((it) => {
       propTypeParas.push({
@@ -3164,7 +3175,7 @@
       algn: 'l', lIns: 36000, rIns: 45000, tIns: 45000, bIns: 35000, anchor: 't', noAutofit: true, clearLstStyle: true,
     });
 
-    const pmItems = resolveVerdictItems(data.pmVerdictItems, data.pmVerdictType, data.pmVerdictSub, []);
+    const pmItems = resolveVerdictItems(data.pmVerdictItems, data.pmVerdictType, data.pmVerdictSub, [], data.countermeasureContent || '');
     const pmParas = [];
     pmItems.forEach((it) => {
       pmParas.push({

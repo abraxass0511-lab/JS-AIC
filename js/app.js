@@ -2235,11 +2235,22 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       interviewAuthor: $('#txtInterviewOpinion')?.value.trim() ? '시공관리자 및 근로자' : '',
       interviewAuthorTitle: $('#txtInterviewOpinion')?.value.trim() ? '[의견 : 시공관리자 및 근로자]' : '',
       inspectorOpinionType: $('#selInspectorOpinionType')?.value || '',
+      proposalType: $('#selInspectorOpinionType')?.value || '',
+      proposalSub: $('#selInspectorOpinionSub')?.value ? `(${$('#selInspectorOpinionSub').value})` : '',
+      proposalItems: $('#selInspectorOpinionType')?.value ? [{
+        type: $('#selInspectorOpinionType').value,
+        sub: $('#selInspectorOpinionSub')?.value ? `(${$('#selInspectorOpinionSub').value})` : ''
+      }] : [],
       _hasExplicitPropType: Boolean($('#selInspectorOpinionType')?.value),
       auditProposal: $('#txtAuditProposal')?.value.trim() || '',
-      pmVerdict: $('#txtPmVerdict')?.value.trim() || '',
-      pmVerdictType: $('#txtPmVerdict')?.value.trim() || '',
-      _hasExplicitPmVerdict: Boolean($('#txtPmVerdict')?.value.trim()),
+      pmVerdict: $('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim() || '',
+      pmVerdictType: $('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim() || '',
+      pmVerdictSub: $('#selPmVerdictSub')?.value ? `(${$('#selPmVerdictSub').value})` : '',
+      pmVerdictItems: ($('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim()) ? [{
+        type: $('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim(),
+        sub: $('#selPmVerdictSub')?.value ? `(${$('#selPmVerdictSub').value})` : ''
+      }] : [],
+      _hasExplicitPmVerdict: Boolean($('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim()),
       _manualEntry: true,
       workPlan: '해당없음',
       rawLaw: $('#txtLaw').value.trim(),
@@ -6003,9 +6014,25 @@ function loadImportedRecordToManualForm(rec) {
   if ($('#txtCondition')) $('#txtCondition').value = determinedCondition;
   if ($('#txtAction')) $('#txtAction').value = determinedAction;
   if ($('#txtInterviewOpinion')) $('#txtInterviewOpinion').value = rec.interviewOpinion || '';
-  if ($('#selInspectorOpinionType')) $('#selInspectorOpinionType').value = rec.inspectorOpinionType || '';
+  const normJC = window.SafeTextNormalizer;
+  const propNorm = normJC?.normalizeJustCultureVerdict?.(rec.proposalType || rec.inspectorOpinionType || '', rec.proposalSub || '', rec.auditProposal || '');
+  if ($('#selInspectorOpinionType')) {
+    $('#selInspectorOpinionType').value = propNorm?.type || '';
+    $('#selInspectorOpinionType').dispatchEvent(new Event('change'));
+  }
+  if ($('#selInspectorOpinionSub') && propNorm?.sub) {
+    $('#selInspectorOpinionSub').value = propNorm.sub.replace(/^\(|\)$/g, '');
+  }
   if ($('#txtAuditProposal')) $('#txtAuditProposal').value = rec.auditProposal || '';
-  if ($('#txtPmVerdict')) $('#txtPmVerdict').value = rec.pmVerdict || '';
+  const pmNorm = normJC?.normalizeJustCultureVerdict?.(rec.pmVerdictType || rec.pmVerdict || '', rec.pmVerdictSub || '', rec.actionPlan || '');
+  if ($('#selPmVerdictType')) {
+    $('#selPmVerdictType').value = pmNorm?.type || '';
+    $('#selPmVerdictType').dispatchEvent(new Event('change'));
+  }
+  if ($('#selPmVerdictSub') && pmNorm?.sub) {
+    $('#selPmVerdictSub').value = pmNorm.sub.replace(/^\(|\)$/g, '');
+  }
+  if ($('#txtPmVerdict')) $('#txtPmVerdict').value = pmNorm?.type || rec.pmVerdict || '';
   if ($('#chkHoldPoint')) $('#chkHoldPoint').checked = !!rec.holdPoint;
 
   // 관리적 4대 발생원인 칩 동기화
@@ -6424,3 +6451,37 @@ async function handleSaveImportedRecords() {
     btn.textContent = '📥 전체 대장에 일괄 저장하기';
   }
 }
+
+// [v72] 표준분류/개선방안.jpg — 점검단 제안 · PM 판정결과 (구분 -> 개선방안 ()) 연동 드롭다운
+(function initJustCultureVerdictSelects() {
+  const bindPair = (typeSelId, subSelId) => {
+    const typeEl = document.getElementById(typeSelId);
+    const subEl = document.getElementById(subSelId);
+    if (!typeEl || !subEl) return;
+    const populate = () => {
+      const cat = typeEl.value;
+      const table = window.SafeTextNormalizer?.JUST_CULTURE_IMPROVEMENT_TABLE || {
+        '페널티': ['1-OUT Penalty 부여', '당사/협력사 평가 반영', '협력회사 경고', '해당팀 작업대기', '2-Strike Out', 'Q-FIX 처리', '관리감독자 경고'],
+        '시스템 개선': ['계획 재수립', 'PTW·자체운영안 규정 개정', '현장 시설 개선', '이행 강화방안 수립', '작업 점검/모니터링 강화'],
+        '교육': ['해당 협력사 전체 교육', '중부적합 사례 정기교육 반영', '해당 작업팀 교육', '해당 근로자 교육', '해당 관리감독자 교육']
+      };
+      const list = table[cat] || [];
+      if (!list.length) {
+        subEl.innerHTML = '<option value="">구분 선택 시 자동 표시</option>';
+        return;
+      }
+      subEl.innerHTML = list.map((item, idx) => `<option value="${item}"${idx === 0 ? ' selected' : ''}>(${item})</option>`).join('');
+    };
+    typeEl.addEventListener('change', populate);
+    populate();
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      bindPair('selInspectorOpinionType', 'selInspectorOpinionSub');
+      bindPair('selPmVerdictType', 'selPmVerdictSub');
+    });
+  } else {
+    bindPair('selInspectorOpinionType', 'selInspectorOpinionSub');
+    bindPair('selPmVerdictType', 'selPmVerdictSub');
+  }
+})();

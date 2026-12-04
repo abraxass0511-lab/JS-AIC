@@ -2348,11 +2348,110 @@ export function normalizeNumberedDefectLines(raw = '') {
     .map((body, idx) => `${idx + 1}. ${body}`);
 }
 
+/**
+ * [v72] 표준분류/개선방안.jpg — [Just Culture] 불안전 행동·상태 개선방안 마스터 테이블
+ * - 파란 큰 글씨(14pt Bold #0000FF): 구분 ('페널티' | '시스템 개선' | '교육')
+ * - 작은 괄호 글씨(11pt #000000): 개선방안 ('(계획 재수립)', '(해당팀 작업대기)' 등)
+ */
+export const JUST_CULTURE_CATEGORIES = ['페널티', '시스템 개선', '교육'];
+
+export const JUST_CULTURE_IMPROVEMENT_TABLE = {
+  '페널티': [
+    '1-OUT Penalty 부여',
+    '당사/협력사 평가 반영',
+    '협력회사 경고',
+    '해당팀 작업대기',
+    '2-Strike Out',
+    'Q-FIX 처리',
+    '관리감독자 경고'
+  ],
+  '시스템 개선': [
+    '계획 재수립',
+    'PTW·자체운영안 규정 개정',
+    '현장 시설 개선',
+    '이행 강화방안 수립',
+    '작업 점검/모니터링 강화'
+  ],
+  '교육': [
+    '해당 협력사 전체 교육',
+    '중부적합 사례 정기교육 반영',
+    '해당 작업팀 교육',
+    '해당 근로자 교육',
+    '해당 관리감독자 교육'
+  ]
+};
+
+export function normalizeJustCultureCategory(raw = '') {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/페널티|패널티|제재|징계|경고|작업\s*대기|작업\s*중지|1-?OUT|2-?Strike|Q-?FIX|평가\s*반영/i.test(s)) return '페널티';
+  if (/시스템|계획\s*재수립|PTW|규정\s*개정|시설\s*개선|이행\s*강화|모니터링/i.test(s)) return '시스템 개선';
+  if (/교육|코칭|교안|S-?TBM/i.test(s)) return '교육';
+  return '';
+}
+
+export function resolveJustCultureSub(category = '', rawSub = '', contextText = '') {
+  const cat = normalizeJustCultureCategory(category);
+  const src = `${String(rawSub || '').replace(/^[(\s]+|[)\s]+$/g, '')} ${String(contextText || '')}`.trim();
+  const explicit = String(rawSub || '').replace(/^[(\s]+|[)\s]+$/g, '').trim();
+
+  if (cat === '페널티') {
+    if (/1-?OUT|원아웃/i.test(src)) return '(1-OUT Penalty 부여)';
+    if (/평가\s*반영/.test(src)) return '(당사/협력사 평가 반영)';
+    if (/협력\s*회사\s*경고|협력사\s*대표/.test(src)) return '(협력회사 경고)';
+    if (/작업\s*대기|작업팀\s*대기|작업\s*중지/.test(src)) return '(해당팀 작업대기)';
+    if (/2-?Strike|투스트라이크|출입\s*제한/i.test(src)) return '(2-Strike Out)';
+    if (/Q-?FIX/i.test(src)) return '(Q-FIX 처리)';
+    if (/관리감독자\s*경고|감독자\s*경고/.test(src)) return '(관리감독자 경고)';
+    return explicit ? `(${explicit})` : '(관리감독자 경고)';
+  }
+  if (cat === '시스템 개선') {
+    if (/계획\s*재수립|위험성\s*평가\s*반영/.test(src)) return '(계획 재수립)';
+    if (/PTW|자체\s*운영안|규정\s*개정/i.test(src)) return '(PTW·자체운영안 규정 개정)';
+    if (/현장\s*시설\s*개선|시설\s*개선|안전시설/.test(src)) return '(현장 시설 개선)';
+    if (/이행\s*강화/.test(src)) return '(이행 강화방안 수립)';
+    if (/모니터링|점검\s*강화|작업\s*점검/.test(src)) return '(작업 점검/모니터링 강화)';
+    return explicit ? `(${explicit})` : '(계획 재수립)';
+  }
+  if (cat === '교육') {
+    if (/협력사\s*전체\s*교육|전체\s*교육/.test(src)) return '(해당 협력사 전체 교육)';
+    if (/정기\s*교육|교안\s*반영|S-?TBM|전체\s*공지/i.test(src)) return '(중부적합 사례 정기교육 반영)';
+    if (/작업팀\s*교육/.test(src)) return '(해당 작업팀 교육)';
+    if (/관리감독자\s*교육|감독자\s*교육/.test(src)) return '(해당 관리감독자 교육)';
+    if (/근로자\s*교육/.test(src)) return '(해당 근로자 교육)';
+    return explicit ? `(${explicit})` : '(해당 근로자 교육)';
+  }
+  return explicit ? `(${explicit})` : '';
+}
+
+export function normalizeJustCultureVerdict(rawType = '', rawSub = '', contextText = '') {
+  let t = String(rawType || '').trim();
+  let s = String(rawSub || '').trim();
+  if (!s && t) {
+    const m = t.match(/\(([^)]+)\)/);
+    if (m) {
+      s = m[1].trim();
+      t = t.replace(m[0], '').trim();
+    }
+  }
+  const cat = normalizeJustCultureCategory(t || s);
+  if (!cat) return null;
+  return {
+    type: cat,
+    sub: resolveJustCultureSub(cat, s, contextText)
+  };
+}
+
 // 전역 브라우저/Node 객체에도 노출 (비모듈 스크립트 호환)
 const _globalRoot = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
 if (_globalRoot) {
   _globalRoot.SafeGuidelineMemory = SafeGuidelineMemory;
   _globalRoot.SafeTextNormalizer = {
+    JUST_CULTURE_CATEGORIES,
+    JUST_CULTURE_IMPROVEMENT_TABLE,
+    normalizeJustCultureCategory,
+    resolveJustCultureSub,
+    normalizeJustCultureVerdict,
     decomposeHangul,
     levenshteinDistance,
     snapToStandardTaxonomy,
