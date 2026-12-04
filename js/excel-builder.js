@@ -1134,7 +1134,7 @@
 
     // [현장/컨설팅]
     ['현장/컨설팅', '현장명', 16, 'sites', r => r.site || ''],
-    ['현장/컨설팅', '상품유형', 12, 'productTypes', r => r.productType || '공동주택'],
+    ['현장/컨설팅', '상품유형', 12, 'productTypes', r => r.productType || '아파트'],
     ['현장/컨설팅', '공정률(%)', 8, null, r => r.progressRate !== undefined && r.progressRate !== null ? (r.progressRate + '%') : (r.siteInfo && r.siteInfo.progress ? r.siteInfo.progress + '%' : '')],
     ['현장/컨설팅', '표준공정단계', 16, 'stages', r => r.stage || '지상 골조 단계'],
 
@@ -1331,7 +1331,7 @@
     return {
       lists: {
         severities: ['중부적합', '경부적합'],
-        productTypes: ['공동주택', '오피스/지식산업센터', '물류센터/공장', '플랜트/산업설비', '토목/인프라', '기타'],
+        productTypes: ['아파트', '반도체', '데이터센터', '일반빌딩', '발전'],
         stages: ['착공 및 토공사 단계', '지하 골조 공사 단계', '지상 골조 및 외부 가설 단계', '마감 및 기계전기 설비 단계', '준공 및 부대토목 단계'],
         locations: ACCIDENT_LOCATIONS,
         locationCategories: ACCIDENT_LOCATIONS,

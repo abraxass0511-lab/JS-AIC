@@ -548,8 +548,19 @@ function renderQuickChipsForField(customKey, sortedList) {
 
 // ── Datalists & Taxonomy Rendering ──
 
-// ── 현장별 공정률/상품유형 캐시 (재진입 시 자동 적용) ──
+// ── 현장별 상품유형/공정률/점검차수 캐시 (재진입 시 최근 값 자동 적용) ──
 const SITE_META_CACHE_KEY = 'sp_site_meta_cache';
+const STANDARD_PRODUCT_TYPES = ['아파트', '반도체', '데이터센터', '일반빌딩', '발전'];
+
+function normalizeProductType5(raw = '') {
+  const s = String(raw || '').trim();
+  if (STANDARD_PRODUCT_TYPES.includes(s)) return s;
+  if (/반도체|FAB|팹/i.test(s)) return '반도체';
+  if (/데이터\s*센터|IDC/i.test(s)) return '데이터센터';
+  if (/발전|플랜트|산업설비|에너지/i.test(s)) return '발전';
+  if (/빌딩|오피스|지식산업|물류|공장|근린|상업|업무/i.test(s)) return '일반빌딩';
+  return '아파트';
+}
 
 function getSiteMetaCache() {
   try {
@@ -560,13 +571,15 @@ function getSiteMetaCache() {
   }
 }
 
-function saveSiteMetaCache(siteName, progressRate, productType) {
+function saveSiteMetaCache(siteName, progressRate, productType, inspectRound) {
   if (!siteName || !siteName.trim()) return;
   try {
     const cache = getSiteMetaCache();
+    const prev = cache[siteName.trim()] || {};
     cache[siteName.trim()] = {
-      progressRate: progressRate !== undefined && progressRate !== null && progressRate !== '' ? Number(progressRate) : 35,
-      productType: productType || '공동주택',
+      progressRate: progressRate !== undefined && progressRate !== null && progressRate !== '' ? Number(progressRate) : (prev.progressRate ?? 35),
+      productType: normalizeProductType5(productType || prev.productType || '아파트'),
+      inspectRound: (inspectRound !== undefined && String(inspectRound).trim()) ? String(inspectRound).trim() : (prev.inspectRound || ''),
       updatedAt: new Date().toISOString()
     };
     localStorage.setItem(SITE_META_CACHE_KEY, JSON.stringify(cache));
@@ -575,9 +588,41 @@ function saveSiteMetaCache(siteName, progressRate, productType) {
   }
 }
 
+function resolveLatestSiteMeta(siteName) {
+  const name = (siteName || '').trim();
+  if (!name) return { progressRate: 35, productType: '아파트', inspectRound: '' };
+  const cache = getSiteMetaCache();
+  const cached = cache[name] || {};
+  let latestRec = null;
+  if (typeof store !== 'undefined' && store && Array.isArray(store.records) && store.records.length) {
+    const siteRecs = store.records.filter(r => r && r.site === name);
+    if (siteRecs.length) {
+      siteRecs.sort((a, b) => String(b.inspectedDate || b.updatedAt || b.createdAt || '').localeCompare(String(a.inspectedDate || a.updatedAt || a.createdAt || '')));
+      latestRec = siteRecs[0];
+    }
+  }
+  const siteObj = (typeof store !== 'undefined' && store && Array.isArray(store.sites))
+    ? store.sites.find(s => s.name === name)
+    : null;
+
+  const progressRate = cached.progressRate !== undefined
+    ? Number(cached.progressRate)
+    : (latestRec && latestRec.progressRate !== undefined
+      ? Number(latestRec.progressRate)
+      : (siteObj && siteObj.progress ? (parseFloat(siteObj.progress) || 35) : 35));
+  const productType = normalizeProductType5(
+    cached.productType || latestRec?.productType || siteObj?.productType || '아파트'
+  );
+  const inspectRound = (cached.inspectRound || latestRec?.inspectRound || siteObj?.inspectRound || '').trim();
+  return { progressRate, productType, inspectRound };
+}
+
 function openSiteSelectModal() {
   const modal = document.getElementById('modalSiteSelect');
   if (!modal) return;
+
+  const btnManage = document.getElementById('btnOpenSiteManageFromPopup');
+  if (btnManage) btnManage.style.display = (typeof store !== 'undefined' && store && store.isAdmin) ? 'inline-flex' : 'none';
 
   renderSiteQuickList();
 
@@ -605,35 +650,13 @@ function updateModalSiteMeta(siteName) {
   const name = (siteName || '').trim();
   const txtProg = document.getElementById('modalTxtProgressRate');
   const selProd = document.getElementById('modalSelProductType');
+  const txtRound = document.getElementById('modalTxtInspectRound');
   if (!name) return;
 
-  const cache = getSiteMetaCache();
-  let meta = cache[name];
-
-  if (!meta && typeof store !== 'undefined' && store && store.sites) {
-    const found = store.sites.find(s => s.name === name);
-    if (found && found.progress) {
-      meta = {
-        progressRate: parseFloat(found.progress) || 35,
-        productType: found.productType || '공동주택'
-      };
-    }
-  }
-
-  if (!meta && typeof store !== 'undefined' && store && store.records && store.records.length) {
-    const rec = [...store.records].reverse().find(r => r.site === name && (r.progressRate !== undefined || r.productType));
-    if (rec) {
-      meta = {
-        progressRate: rec.progressRate !== undefined ? Number(rec.progressRate) : 35,
-        productType: rec.productType || '공동주택'
-      };
-    }
-  }
-
-  if (meta) {
-    if (txtProg && meta.progressRate !== undefined) txtProg.value = meta.progressRate;
-    if (selProd && meta.productType) selProd.value = meta.productType;
-  }
+  const meta = resolveLatestSiteMeta(name);
+  if (txtProg && meta.progressRate !== undefined) txtProg.value = meta.progressRate;
+  if (selProd && meta.productType) selProd.value = meta.productType;
+  if (txtRound) txtRound.value = meta.inspectRound || '';
 }
 
 function renderSiteQuickList() {
@@ -641,41 +664,37 @@ function renderSiteQuickList() {
   if (!container) return;
 
   const sites = (typeof store !== 'undefined' && store && store.sites && store.sites.length) ? store.sites : [
-    { name: 'OO아파트 신축공사', progress: '45%', productType: '공동주택' },
-    { name: 'OO물류센터 신축공사', progress: '62%', productType: '물류센터/공장' },
-    { name: 'OO근린생활시설 신축공사', progress: '20%', productType: '오피스/지식산업센터' }
+    { name: 'S1', progress: '45%', productType: '아파트' },
+    { name: 'S2', progress: '60%', productType: '반도체' },
+    { name: 'S3', progress: '30%', productType: '데이터센터' }
   ];
 
-  const cache = getSiteMetaCache();
   const currentSite = ($('#txtSite')?.value || '').trim();
 
   container.innerHTML = sites.map(s => {
-    const meta = cache[s.name] || {};
-    const prog = meta.progressRate !== undefined ? meta.progressRate : (parseFloat(s.progress) || 35);
-    const prod = meta.productType || s.productType || '공동주택';
+    const meta = resolveLatestSiteMeta(s.name);
+    const prog = meta.progressRate;
+    const prod = meta.productType;
+    const round = meta.inspectRound;
     const isSelected = s.name === currentSite;
 
     return `
-      <div class="site-quick-card" data-site="${s.name}" data-progress="${prog}" data-product="${prod}" style="
-        display: flex; justify-content: space-between; align-items: center;
+      <button type="button" class="site-quick-card" data-site="${s.name}" data-progress="${prog}" data-product="${prod}" data-round="${round}" style="
+        display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
         background: ${isSelected ? '#eff6ff' : '#ffffff'};
-        border: 1.5px solid ${isSelected ? '#3b82f6' : '#e2e8f0'};
-        border-radius: 8px; padding: 9px 12px; cursor: pointer;
-        transition: all 0.2s ease;
+        border: 2px solid ${isSelected ? '#2563eb' : '#cbd5e1'};
+        border-radius: 10px; padding: 10px 6px; cursor: pointer; min-height: 68px;
+        box-shadow: ${isSelected ? '0 2px 8px rgba(37,99,235,0.2)' : '0 1px 2px rgba(0,0,0,0.04)'};
+        transition: all 0.15s ease;
       ">
-        <div>
-          <div style="font-weight: 700; font-size: 0.88rem; color: #1e293b; display: flex; align-items: center; gap: 6px;">
-            <span>🏢</span> <span>${s.name}</span>
-            ${isSelected ? '<span style="font-size:0.68rem; background:#3b82f6; color:white; padding:1px 5px; border-radius:3px; font-weight:700;">현재 선택</span>' : ''}
-          </div>
-          <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">
-            공정률: <strong style="color: #2563eb;">${prog}%</strong> · 유형: <span style="color:#0f766e;">${prod}</span>
-          </div>
+        <div style="font-weight: 800; font-size: 0.96rem; color: ${isSelected ? '#1d4ed8' : '#0f172a'}; word-break: keep-all; line-height: 1.2;">
+          ${s.name}
         </div>
-        <button type="button" class="btn btn-outline" style="padding: 4px 10px; font-size: 0.76rem; font-weight: 700; border-color: #3b82f6; color: #2563eb; pointer-events: none;">
-          선택
-        </button>
-      </div>
+        <div style="font-size: 0.67rem; color: #64748b; margin-top: 4px; line-height: 1.2;">
+          ${prod} · ${prog}%
+        </div>
+        ${round ? `<div style="font-size: 0.64rem; color: #0369a1; font-weight: 700; margin-top: 2px;">${round}</div>` : ''}
+      </button>
     `;
   }).join('');
 
@@ -684,28 +703,33 @@ function renderSiteQuickList() {
       const site = card.dataset.site;
       const prog = card.dataset.progress;
       const prod = card.dataset.product;
+      const round = card.dataset.round || '';
       const inputSite = document.getElementById('modalInputSite');
       if (inputSite) inputSite.value = site;
       const txtProg = document.getElementById('modalTxtProgressRate');
       const selProd = document.getElementById('modalSelProductType');
+      const txtRound = document.getElementById('modalTxtInspectRound');
       if (txtProg) txtProg.value = prog;
       if (selProd) selProd.value = prod;
+      if (txtRound) txtRound.value = round;
 
       container.querySelectorAll('.site-quick-card').forEach(c => {
         c.style.background = '#ffffff';
-        c.style.borderColor = '#e2e8f0';
+        c.style.borderColor = '#cbd5e1';
+        c.style.boxShadow = '0 1px 2px rgba(0,0,0,0.04)';
       });
       card.style.background = '#eff6ff';
-      card.style.borderColor = '#3b82f6';
+      card.style.borderColor = '#2563eb';
+      card.style.boxShadow = '0 2px 8px rgba(37,99,235,0.2)';
     });
 
     card.addEventListener('dblclick', () => {
-      selectSiteAndStart(card.dataset.site, card.dataset.progress, card.dataset.product);
+      selectSiteAndStart(card.dataset.site, card.dataset.progress, card.dataset.product, card.dataset.round);
     });
   });
 }
 
-function selectSiteAndStart(siteName, progressRate, productType) {
+function selectSiteAndStart(siteName, progressRate, productType, inspectRound) {
   const name = (siteName || '').trim();
   if (!name) {
     if (typeof toast === 'function') toast('현장명을 선택하거나 입력해주세요.', 'warning');
@@ -713,14 +737,18 @@ function selectSiteAndStart(siteName, progressRate, productType) {
   }
 
   const prog = (progressRate !== undefined && progressRate !== null && progressRate !== '') ? Number(progressRate) : 35;
-  const prod = productType || '공동주택';
+  const prod = normalizeProductType5(productType || '아파트');
+  const round = String(inspectRound || '').trim();
 
-  saveSiteMetaCache(name, prog, prod);
+  saveSiteMetaCache(name, prog, prod, round);
 
   if ($('#txtSite')) $('#txtSite').value = name;
   if ($('#txtProgressRate')) $('#txtProgressRate').value = prog;
   if ($('#selProductType')) $('#selProductType').value = prod;
+  if (round && $('#txtInspectRound')) $('#txtInspectRound').value = round;
   if ($('#txtImportSite')) $('#txtImportSite').value = name;
+  if ($('#selImportProductType')) $('#selImportProductType').value = prod;
+  if ($('#txtImportProgressRate')) $('#txtImportProgressRate').value = prog;
 
   const nameDisp = document.getElementById('activeSiteNameDisplay');
   const progDisp = document.getElementById('activeSiteProgressDisplay');
@@ -734,41 +762,21 @@ function selectSiteAndStart(siteName, progressRate, productType) {
 
   closeSiteSelectModal();
   if (typeof saveDraft === 'function') saveDraft();
-  if (typeof toast === 'function') toast(`🏢 [${name}] 현장이 선택되었습니다.`, 'success');
+  if (typeof toast === 'function') toast(`🏢 [${name}] 현장이 선택되었습니다. (${prod} · ${prog}%${round ? ' · ' + round : ''})`, 'success');
 }
 
 function handleSiteSelectionChange(siteName) {
   const name = (siteName || '').trim();
   if (!name) return;
-  const cache = getSiteMetaCache();
-  let meta = cache[name];
-
-  if (!meta && typeof store !== 'undefined' && store && store.sites) {
-    const found = store.sites.find(s => s.name === name);
-    if (found && found.progress) {
-      meta = {
-        progressRate: parseFloat(found.progress) || 35,
-        productType: found.productType || '공동주택'
-      };
-    }
-  }
-
-  if (!meta && typeof store !== 'undefined' && store && store.records && store.records.length) {
-    const rec = [...store.records].reverse().find(r => r.site === name && (r.progressRate !== undefined || r.productType));
-    if (rec) {
-      meta = {
-        progressRate: rec.progressRate !== undefined ? Number(rec.progressRate) : 35,
-        productType: rec.productType || '공동주택'
-      };
-    }
-  }
-
-  const prog = meta?.progressRate !== undefined ? meta.progressRate : ($('#txtProgressRate')?.value || 35);
-  const prod = meta?.productType || ($('#selProductType')?.value || '공동주택');
+  const meta = resolveLatestSiteMeta(name);
+  const prog = meta.progressRate;
+  const prod = meta.productType;
+  const round = meta.inspectRound;
 
   if ($('#txtSite')) $('#txtSite').value = name;
   if ($('#txtProgressRate')) $('#txtProgressRate').value = prog;
   if ($('#selProductType')) $('#selProductType').value = prod;
+  if (round && $('#txtInspectRound')) $('#txtInspectRound').value = round;
 
   const nameDisp = document.getElementById('activeSiteNameDisplay');
   const progDisp = document.getElementById('activeSiteProgressDisplay');
@@ -1798,7 +1806,12 @@ function bindEvents() {
     const site = $('#modalInputSite')?.value;
     const prog = $('#modalTxtProgressRate')?.value;
     const prod = $('#modalSelProductType')?.value;
-    selectSiteAndStart(site, prog, prod);
+    const round = $('#modalTxtInspectRound')?.value;
+    selectSiteAndStart(site, prog, prod, round);
+  });
+  $('#btnOpenSiteManageFromPopup')?.addEventListener('click', () => {
+    closeSiteSelectModal();
+    openSiteManageModal();
   });
   $('#modalInputSite')?.addEventListener('input', (e) => {
     updateModalSiteMeta(e.target.value);
@@ -2331,7 +2344,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       if (record._photoUploadWarning) {
         toast(`⚠️ ${record._photoUploadWarning}`, 'warning', 5500);
       }
-      saveSiteMetaCache(site, progressVal, productTypeVal);
+      saveSiteMetaCache(site, progressVal, productTypeVal, record.inspectRound);
       
       // 사용자 직접입력 단어들을 customValues에 누적 학습
       await store.addCustomValues({
@@ -3421,6 +3434,10 @@ function initUserProfile() {
     $('#userProfileModal').style.display = 'none';
   });
 
+  $('#btnOpenSiteManageFromProfile')?.addEventListener('click', () => {
+    $('#userProfileModal').style.display = 'none';
+    openSiteManageModal();
+  });
   $('#btnOpenPinManageFromProfile')?.addEventListener('click', () => {
     $('#userProfileModal').style.display = 'none';
     openPinManageModal();
@@ -3461,6 +3478,8 @@ function openUserProfileModal() {
   if (!store.user) return;
   $('#txtMyName').value = store.user.name || '';
   $('#lblMyRole').textContent = store.user.role === 'admin' ? '관리자 (현장 및 핀번호 관리 가능)' : '점검자 (현장 부적합 등록 및 조회)';
+  const btnAdminSites = $('#btnOpenSiteManageFromProfile');
+  if (btnAdminSites) btnAdminSites.style.display = store.isAdmin ? 'block' : 'none';
   const btnAdminPins = $('#btnOpenPinManageFromProfile');
   if (btnAdminPins) btnAdminPins.style.display = store.isAdmin ? 'block' : 'none';
   $('#userProfileModal').style.display = 'flex';
@@ -3963,7 +3982,34 @@ function initLmStudio() {
     const remaining = Math.max(0, Number(q.remainingNeurons ?? (limit - Number(q.usedNeurons || 0))));
     const remPct = Math.max(0, Math.min(100, Math.round((remaining / Math.max(1, limit)) * 100)));
     const isExhausted = Boolean(q.quotaExceeded || remaining <= 0);
-    const isLow = !isExhausted && remPct <= 30;
+    const isLow = !isExhausted && remPct < 30;
+    const tRed = $('#aiTrafficRed');
+    const tOrange = $('#aiTrafficOrange');
+    const tGreen = $('#aiTrafficGreen');
+    const tLabel = $('#aiQuotaTrafficLabel');
+    if (tRed && tOrange && tGreen) {
+      tRed.style.background = isExhausted ? '#ef4444' : '#475569';
+      tRed.style.boxShadow = isExhausted ? '0 0 7px #ef4444' : 'none';
+      tOrange.style.background = isLow ? '#f59e0b' : '#475569';
+      tOrange.style.boxShadow = isLow ? '0 0 7px #f59e0b' : 'none';
+      tGreen.style.background = (!isExhausted && !isLow) ? '#22c55e' : '#475569';
+      tGreen.style.boxShadow = (!isExhausted && !isLow) ? '0 0 7px #22c55e' : 'none';
+    }
+    if (tLabel) {
+      if (isExhausted) {
+        tLabel.textContent = '🔴 불가';
+        tLabel.style.background = '#fee2e2';
+        tLabel.style.color = '#b91c1c';
+      } else if (isLow) {
+        tLabel.textContent = `🟠 위험 (${remPct}%)`;
+        tLabel.style.background = '#fef3c7';
+        tLabel.style.color = '#b45309';
+      } else {
+        tLabel.textContent = `🟢 괜찮음 (${remPct}%)`;
+        tLabel.style.background = '#dcfce7';
+        tLabel.style.color = '#15803d';
+      }
+    }
     const estPdf = Math.max(0, Number(q.estRemainingPdfRecords ?? 0));
     const estManual = Math.max(0, Number(q.estRemainingManualRecords ?? 0));
     const maxPdf = Number(q.dailyMaxPdfRecords || 256);
@@ -4295,6 +4341,12 @@ function initLmStudio() {
             <strong>법적 판단:</strong> <span>${res.analysis || ''}</span>
           </div>
         `;
+        const resSummaryEl = $('#lmStudioResultSummaryText');
+        if (resSummaryEl) {
+          resSummaryEl.innerHTML = `<span>🤖</span> <span>AI 법적 분석 완료 · ${res.severity || '중부적합'}${res.law ? ' · ' + res.law.slice(0, 26) : ''} ▾</span>`;
+        }
+        const resDetailsEl = $('#lmStudioResultDetails');
+        if (resDetailsEl) resDetailsEl.open = false;
         resultCard.style.display = 'block';
       }
 
