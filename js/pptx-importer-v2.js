@@ -2501,8 +2501,51 @@ export async function parseSheetCanvas(canvas, options = {}) {
       _sourceFile: sourceName
     };
 
-    // [v58] PDF/PPTX 일괄 등록 시 Qwen Vision 호출 전면 제거 (수백~수천 건 무료 처리 보장: 무료 브라우저 디지털텍스트/PaddleOCR + 초저비용 텍스트 LLM 배치만 사용)
-    delete record._stripImageBase64;
+    // [v70] 글자 신뢰도(0~100%) 자동 평가 + 임계치(75%) 미만 저신뢰 건만 선별적 Vision AI 자동 보정
+    const confEval = evaluateRecordTextConfidence(cellTexts, cellConfidences, parsedFields, cellDigitalUsed);
+    record._ocrConfidence = confEval.score;
+    record._ocrConfidenceThreshold = confEval.threshold;
+    record._ocrConfidenceReasons = confEval.reasons;
+    record._needsVisionRescue = confEval.needsVision;
+    record._visionRescued = false;
+
+    if (confEval.needsVision && validSpecs.length > 0 && window.SafeLocalAI && typeof window.SafeLocalAI.analyzeWithAI === 'function') {
+      try {
+        const rescueStrip = initialStripDataUrl || buildStripDataUrlFromSpecs(canvas, validSpecs, stripMaxW, stripTotalH);
+        if (rescueStrip) {
+          record._stripImageBase64 = rescueStrip;
+          const vRes = await window.SafeLocalAI.analyzeWithAI(record.content || record._fullSheetContext || '', record, { forceVision: true });
+          const cf = vRes && vRes.cleanedFields ? vRes.cleanedFields : null;
+          if (vRes && vRes.ok !== false && (cf || vRes.content || vRes.law)) {
+            if (cf?.content && cf.content.trim().length >= 4) record.content = cf.content.trim();
+            if (cf?.location && cf.location.trim()) record.location = cf.location.trim();
+            if (cf?.subcontractor && cf.subcontractor.trim()) record.subcontractor = cf.subcontractor.trim();
+            if (cf?.inspectRound && cf.inspectRound.trim()) record.inspectRound = normalizeRoundText(cf.inspectRound);
+            if (cf?.rawLaw && cf.rawLaw.trim()) record.rawLaw = cf.rawLaw.trim();
+            if (cf?.lawBody && cf.lawBody.trim()) record.lawBody = cf.lawBody.trim();
+            if (cf?.interviewOpinion && cf.interviewOpinion.trim()) record.interviewOpinion = cf.interviewOpinion.trim();
+            if (cf?.auditProposal && cf.auditProposal.trim()) record.auditProposal = cf.auditProposal.trim();
+            if (cf?.actionPlan && cf.actionPlan.trim()) {
+              record.actionPlan = cf.actionPlan.trim();
+              record.countermeasure = record.actionPlan;
+            }
+            if (vRes.photoBanner && String(vRes.photoBanner).trim()) record.photoBanner = String(vRes.photoBanner).trim();
+            if (vRes.law && String(vRes.law).trim()) record.law = String(vRes.law).trim();
+            if (vRes.workGroup && String(vRes.workGroup).trim()) record.workGroup = String(vRes.workGroup).trim();
+            record._visionRescued = true;
+            record._visionModel = vRes.model || 'Vision AI';
+            const postEval = evaluateRecordTextConfidence(cellTexts, cellConfidences, record, { ...cellDigitalUsed, content: true, law: true });
+            record._ocrConfidenceAfterVision = Math.max(confEval.score, postEval.score);
+          }
+        }
+      } catch (visionErr) {
+        console.warn(`[SafePatrol] Page ${pageNumber} selective Vision AI rescue warning:`, visionErr);
+      } finally {
+        delete record._stripImageBase64;
+      }
+    } else {
+      delete record._stripImageBase64;
+    }
 
     if (!options.deferBatchAi && window.SafeLocalAI && typeof window.SafeLocalAI.classifyBatchRecords === 'function') {
       try {
@@ -3189,6 +3232,96 @@ export async function parsePDF(file, onProgress = () => {}) {
   records.skippedCount = skippedCount;
   records._skippedPages = skippedCount;
   return records;
+}
+
+export const OCR_VISION_RESCUE_THRESHOLD = 75;
+
+/**
+ * [v70] OCR 글자 정확도·신뢰도(0~100%) 정량 평가 프로세스
+ * - 각 핵심 셀의 OCR 신뢰도(디지털=100%, 래스터=PaddleOCR/Tesseract 신뢰도) + 한글 깨짐/오타/띄어쓰기/누락 감점
+ * - 최종 점수가 OCR_VISION_RESCUE_THRESHOLD(75%) 미만이면 해당 건만 선별적으로 Vision AI 자동 보정 발동
+ */
+export function evaluateRecordTextConfidence(cellTexts = {}, cellConfidences = {}, parsedFields = {}, digitalFlagOrMap = false) {
+  const digitalMap = (digitalFlagOrMap && typeof digitalFlagOrMap === 'object') ? digitalFlagOrMap : {};
+  const allDigital = digitalFlagOrMap === true || (digitalMap.content && digitalMap.law && digitalMap.interview);
+
+  const weights = [
+    { key: 'content', w: 0.35 },
+    { key: 'law', w: 0.20 },
+    { key: 'banner', w: 0.15 },
+    { key: 'interview', w: 0.15 },
+    { key: 'cm', w: 0.10 },
+    { key: 'loc', w: 0.05 }
+  ];
+
+  let weightedSum = 0;
+  let totalW = 0;
+  let retryCells = 0;
+  const reasons = [];
+
+  for (const { key, w } of weights) {
+    const isDig = digitalFlagOrMap === true || Boolean(digitalMap[key]);
+    const cellConf = cellConfidences && cellConfidences[key];
+    let cScore = isDig ? 100 : (cellConf && typeof cellConf.confidence === 'number' ? Math.round(cellConf.confidence * 100) : 86);
+    if (!isDig && cellConf && cellConf.needsVisionRetry) {
+      retryCells++;
+      cScore = Math.min(cScore, 68);
+    }
+    weightedSum += cScore * w;
+    totalW += w;
+  }
+
+  let score = totalW > 0 ? Math.round(weightedSum / totalW) : 85;
+
+  const content = String(parsedFields.content || cellTexts.content || '').trim();
+  const rawLaw = String(parsedFields.rawLaw || parsedFields.law || cellTexts.law || '').trim();
+  const lawBody = String(parsedFields.lawBody || '').trim();
+  const banner = String(parsedFields.photoBanner || cellTexts.banner || '').trim();
+  const interview = String(parsedFields.interviewOpinion || cellTexts.interview || '').trim();
+
+  if (!content || content.replace(/\s+/g, '').length < 6) {
+    score -= 35;
+    reasons.push('부적합 내용 누락/과소 추출');
+  }
+  const combined = [content, rawLaw, lawBody, banner, interview].join(' ');
+  const brokenJamoMatches = combined.match(/[\uFFFD]|[ㄱ-ㅎㅏ-ㅣ]/g);
+  if (brokenJamoMatches && brokenJamoMatches.length > 0) {
+    const pen = Math.min(36, brokenJamoMatches.length * 14);
+    score -= pen;
+    reasons.push(`자모 깨짐/특수문자 오류(${brokenJamoMatches.length}건)`);
+  }
+  if (hasGarbledKoreanNoise(content) || hasGarbledKoreanNoise(rawLaw) || hasGarbledKoreanNoise(banner)) {
+    score -= 22;
+    reasons.push('OCR 비단어/깨짐 패턴 감지');
+  }
+  const mixedCorrupt = content.replace(/E\/V|AL|PL|PC|T\/C|H빔|I빔|A형|U-?head|cm|mm|kg/gi, '');
+  if (/[가-힣][a-z]{2,}|[a-z]{2,}[가-힣]|\d[가-힣](?!\s*(?:차|층|동|호|개|단|선|본|인|일|월|년|종|조|항|급|매|구간))/i.test(mixedCorrupt)) {
+    score -= 12;
+    reasons.push('한글·영문/숫자 오인식 혼입');
+  }
+  const unspacedCheck = combined.replace(/낙하물방지망|낙하물방지시설|선해체방지커버|산업안전보건기준|산업안전보건법|거푸집동바리공사|건설용리프트|안전난간대|위험성평가표|안전작업지침|안전보건규칙|과상승방지장치|협착방지장치|접근방지안전시설|출입통제구간|출입통제시설|시스템동바리|시스템서포트|파이프서포트|안전보건관리책임자/g, '');
+  if (/[가-힣]{11,}/.test(unspacedCheck)) {
+    score -= 8;
+    reasons.push('장문 띄어쓰기 누락');
+  }
+  if (banner && /(?:않는|하는|되는|있는|없는|상태로)$/.test(banner)) {
+    score -= 6;
+    reasons.push('사진요약 비종결형 절단');
+  }
+  if (retryCells >= 2) {
+    score -= Math.min(20, retryCells * 8);
+    reasons.push(`저신뢰 OCR 셀 ${retryCells}개`);
+  }
+
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  const needsVision = !allDigital && (score < OCR_VISION_RESCUE_THRESHOLD || shouldTriggerVisionRescue(cellTexts, cellConfidences, parsedFields, digitalFlagOrMap));
+  return {
+    score,
+    threshold: OCR_VISION_RESCUE_THRESHOLD,
+    needsVision,
+    allDigital,
+    reasons
+  };
 }
 
 /**

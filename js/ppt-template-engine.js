@@ -2578,27 +2578,103 @@
     return out;
   }
 
+  function polishInlineSpacing(raw) {
+    let s = String(raw || '');
+    if (!s) return '';
+    s = s
+      .replace(/(\d+(?:\.\d+)?\s*(?:cm|mm|m|kg|t|톤|%))(?=(?:이하|이상|미만|초과|이내|간격|높이|폭|이격))/gi, '$1 ')
+      .replace(/\)(?=(?:과다|과부하|과적|미설치|미착용|미체결|미확보|미이행|미실시|미흡|불량|누락|발생|상태|구간|작업|설치|기준|지침|조치|확인|점검|안전|위험))/g, ') ')
+      .replace(/([가-힣]{2,})\)(?=[가-힣]{2,}(?!은|는|이|가|을|를|의|에|로|도|만))/g, '$1) ')
+      .replace(/자치\s*(?=점검|안전|기준|오타)/g, '자체 ');
+    return s;
+  }
+
+  function ensureBannerClosingFormLocal(raw) {
+    const norm = typeof window !== 'undefined' ? window.SafeTextNormalizer : null;
+    if (norm && typeof norm.ensureBannerClosingForm === 'function') {
+      return norm.ensureBannerClosingForm(polishInlineSpacing(raw));
+    }
+    let s = polishInlineSpacing(raw).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').replace(/[,;·:\-\s]+$/g, '').trim();
+    if (!s) return '';
+    const reps = [
+      [/설치되지\s*않(?:은|는)$/, '미설치'],
+      [/고정되지\s*않(?:은|는)$/, '고정 불량'],
+      [/착용하지\s*않(?:은|는)$/, '미착용'],
+      [/체결하지\s*않(?:은|는)$/, '미체결'],
+      [/확보되지\s*않(?:은|는)$/, '미확보'],
+      [/이행하지\s*않(?:은|는)$/, '미이행'],
+      [/실시하지\s*않(?:은|는)$/, '미실시'],
+      [/준수하지\s*않(?:은|는)$/, '미준수'],
+      [/지키지\s*않(?:은|는)$/, '미준수'],
+      [/맞지\s*않(?:은|는)$/, '맞지 않음'],
+      [/되지\s*않(?:은|는)$/, '되지 않음'],
+      [/하지\s*않(?:은|는)$/, '하지 않음'],
+      [/않(?:은|는)$/, '않음'],
+      [/없는$/, '없음'],
+      [/있는$/, '발생'],
+      [/상태로$/, '상태'],
+      [/하는$/, '실시'],
+      [/되는$/, '발생'],
+      [/된$/, '발생'],
+      [/하여$/, '불량'],
+      [/되어$/, '발생'],
+      [/\s+(?:및|또는|등의|의|을|를|이|가|에|에서|로|으로|와|과)$/, ''],
+    ];
+    for (const [re, rep] of reps) {
+      if (re.test(s)) s = s.replace(re, rep).trim();
+    }
+    return s;
+  }
+
+  function normalizeInterviewHeaderLocal(raw) {
+    const norm = typeof window !== 'undefined' ? window.SafeTextNormalizer : null;
+    if (norm && typeof norm.normalizeInterviewHeader === 'function') {
+      return norm.normalizeInterviewHeader(raw);
+    }
+    const s = String(raw || '').trim();
+    const m = s.match(/^\[([^\]]*?)의견\s*(?:[:：]\s*([^\]]*))?\]$/);
+    if (!m) return s;
+    const rolePrefix = String(m[1] || '').trim();
+    const author = String(m[2] || '').trim();
+    if (author) return `[의견 : ${author}]`;
+    if (rolePrefix) return `[의견 : ${rolePrefix}]`;
+    return '[의견 : 현장 관계자]';
+  }
+
+  function widenMajorRoundGridCol(slideXml, deltaEmu = 274320) {
+    // 표 47 (id=48)의 col 8(작업장소: 2854300 EMU)에서 deltaEmu(0.30in)를 덜어 col 11(점검차수: 1887960 EMU -> 2162280 EMU)에 부여
+    return slideXml.replace(/(<p:graphicFrame>[\s\S]*?<p:cNvPr\b[^>]*id="48"[\s\S]*?<a:tblGrid>)([\s\S]*?)(<\/a:tblGrid>)/, (m, pre, gridBody, post) => {
+      let colIdx = 0;
+      const updated = gridBody.replace(/<a:gridCol\b[^>]*w="(\d+)"[^>]*\/>/g, (cm, wStr) => {
+        const curIdx = colIdx++;
+        let w = Number(wStr);
+        if (curIdx === 8 && w > deltaEmu + 1500000) w -= deltaEmu;
+        else if (curIdx === 11) w += deltaEmu;
+        return cm.replace(`w="${wStr}"`, `w="${w}"`);
+      });
+      return pre + updated + post;
+    });
+  }
+
   function splitNumberedContentLines(rawText) {
-    const src = String(rawText || '').replace(/\r\n/g, '\n').trim();
+    const src = polishInlineSpacing(rawText).replace(/\r\n/g, '\n').trim();
     if (!src) return [];
     const out = [];
     src.split('\n').forEach((line) => {
       const cleaned = line.trim();
       if (!cleaned) return;
-      // '1. ... 2. ...' / '1) ... 2) ...' / '① ... ② ...' / ' - ...' 인라인 항목 분리
+      // '1. ... 2. ...' / '1) ... 2) ...' / '(1) ... (2) ...' / '① ... ② ...' / ' - ...' 인라인 항목 분리
       const parts = cleaned
-        .split(/\s+(?=(?:[2-9]\d?[\.)]\s+|[②③④⑤⑥⑦⑧⑨⑩]\s*|-\s+))/)
+        .split(/\s+(?=(?:\(\d{1,2}\)\s*|[2-9]\d?[\.)]\s+|[②③④⑤⑥⑦⑧⑨⑩]\s*|-\s+))/)
         .map((s) => s.trim())
         .filter(Boolean);
       parts.forEach((p) => out.push(p));
     });
-    if (out.length >= 1) {
-      const hasNum = out.some((l) => /^(?:\d+[\.)]|[①-⑩])/.test(l));
-      if (!hasNum) {
-        return out.map((l, idx) => `${idx + 1}. ${l.replace(/^[-•▪]\s*/, '')}`);
-      }
-    }
-    return out;
+    // [v70] ①/②, 1)/2), (1)/(2), - 등 모든 다중/단일 항목 번호를 원본 R1 표준('1. ', '2. ')으로 100% 통일
+    return out
+      .map((l) => l.replace(/^(?:\(\d{1,2}\)|\d{1,2}[\.)]|[①②③④⑤⑥⑦⑧⑨⑩]|[-•▪])\s*/, '').trim())
+      .filter(Boolean)
+      .map((body, idx) => `${idx + 1}. ${body}`);
   }
 
   function defaultVerdictSub(type) {
@@ -2707,11 +2783,12 @@
 
     const lawTitleText = fitSingleLineByAbbr(String(data.lawTitle || ''), 5.50, 16);
 
-    const subText = fitSingleLineByAbbr(String(data.subcontractor || ''), 2.30, 14, '협력사 : ');
-    const workText = fitSingleLineByAbbr(String(data.workGroup || ''), 2.94, 14, '공종명 : ');
-    const locText = fitSingleLineByAbbr(String(data.location || ''), 3.10, 14, '작업장소 : ');
-    const inspText = fitSingleLineByAbbr(String(data.inspector || ''), 1.78, 14, '점검자 : ');
-    const roundText = fitSingleLineByAbbr(String(data.inspectRound || ''), 2.04, 14, '점검차수 : ');
+    const subText = fitSingleLineByAbbr(polishInlineSpacing(data.subcontractor || ''), 2.30, 14, '협력사 : ');
+    const workText = fitSingleLineByAbbr(polishInlineSpacing(data.workGroup || ''), 2.94, 14, '공종명 : ');
+    const locText = fitSingleLineByAbbr(polishInlineSpacing(data.location || ''), 2.80, 14, '작업장소 : ');
+    const inspText = fitSingleLineByAbbr(polishInlineSpacing(data.inspector || ''), 1.78, 14, '점검자 : ');
+    const roundText = fitSingleLineByAbbr(polishInlineSpacing(data.inspectRound || ''), 2.34, 14, '점검차수 : ');
+    sXml = widenMajorRoundGridCol(sXml, 274320);
 
     const rawContentLines = splitNumberedContentLines(data.mainContent || data.content || '');
     const contentLines = fitMultilineByAbbr(rawContentLines, 10.65, 0.62, 14, 1.10, 0);
@@ -2797,6 +2874,8 @@
         },
         10: { clearMerged: true },
         11: {
+          marL: 35000,
+          marR: 25000,
           paragraphs: [{
             algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 100000,
             runs: [
@@ -2875,28 +2954,29 @@
       sXml = insertIntoSpTree(sXml, buildCheckmarkPicXml(spId, cm.name, 'rId3', cm));
     });
 
-    // 4. 좌측 사진 상단 적색 배너 (TextBox 29, id=30) — 원본 16pt Bold 고정 (초과 시 축약) + 정중앙 배치
-    const bannerTxt = fitSingleLineByAbbr(String(data.photoBanner || ''), 5.35, 16);
+    // 4. 좌측 사진 상단 적색 배너 (TextBox 29, id=30) — 원본 16pt Bold 고정 + 종결형 강제 보정 + 정중앙 배치
+    const rawClosedBanner = ensureBannerClosingFormLocal(data.photoBanner || '');
+    const bannerTxt = ensureBannerClosingFormLocal(fitSingleLineByAbbr(rawClosedBanner, 5.35, 16));
     sXml = setShapeParagraphs(sXml, 30, [
       { text: bannerTxt, sz: 1600, bold: true, color: 'F2F2F2', glow: true, algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true },
     ], { algn: 'ctr', lIns: 35000, rIns: 35000, tIns: 0, bIns: 0, anchor: 'ctr', noAutofit: true });
 
     // 5. 발생원인 인터뷰 결과 (TextBox 45, id=46)
-    //    - 원본 R1 정확 수치: 제목 14pt Bold / 본문 12pt Regular, 단락 앞 0pt, 기본 단락 뒤 9pt(900), 줄 간격 1줄(100000)
-    //    - [v62] 의견이 공란이면 '[의견 : 시공관리자 및 안전관리자]' 하드코딩 금지 — 완전 공란 유지!
-    //    - [v62] 복수 의견/장문 시 글자크기(14pt/12pt) 고정, 단락간격(9pt->4pt->2pt->0pt)을 먼저 조절해 원문 100% 무절단 보존!
+    //    - 원본 R1 정확 수치: 제목 14pt Bold('[의견 : ...]') / 본문 12pt Regular, 단락 앞 0pt, 기본 단락 뒤 9pt(900), 줄 간격 1줄(100000)
+    //    - [v70] '[관리자 의견 : ...]' -> '[의견 : ...]' 통일 + 장문이어도 헤더 아래 단락 간격(최소 4pt) 절대 0으로 붕괴 금지!
     let sections = [];
     if (Array.isArray(data.interviewSections) && data.interviewSections.length) {
       sections = data.interviewSections
         .map((sec) => ({
-          title: sec.title || '',
-          lines: (Array.isArray(sec.items) && sec.items.length)
+          title: normalizeInterviewHeaderLocal(sec.title || ''),
+          lines: ((Array.isArray(sec.items) && sec.items.length)
             ? sec.items
-            : ((Array.isArray(sec.lines) && sec.lines.length) ? sec.lines : splitBulletLines(sec.text || sec.body || '')),
+            : ((Array.isArray(sec.lines) && sec.lines.length) ? sec.lines : splitBulletLines(sec.text || sec.body || '')))
+            .map((l) => polishInlineSpacing(l)),
         }))
         .filter((sec) => sec.lines.length > 0);
     } else {
-      const rawIv = String(data.interviewOpinion || '').replace(/\r\n/g, '\n').trim();
+      const rawIv = polishInlineSpacing(String(data.interviewOpinion || '').replace(/\r\n/g, '\n').trim());
       if (rawIv) {
         const headerRe = /\[[^\]]*의견[^\]]*\]/g;
         const matches = [...rawIv.matchAll(headerRe)];
@@ -2904,16 +2984,16 @@
           matches.forEach((m, idx) => {
             const start = m.index + m[0].length;
             const end = idx + 1 < matches.length ? matches[idx + 1].index : rawIv.length;
-            const bodyLs = splitBulletLines(rawIv.slice(start, end));
+            const bodyLs = splitBulletLines(rawIv.slice(start, end)).map((l) => polishInlineSpacing(l));
             if (bodyLs.length) {
-              sections.push({ title: m[0].trim(), lines: bodyLs });
+              sections.push({ title: normalizeInterviewHeaderLocal(m[0].trim()), lines: bodyLs });
             }
           });
         } else {
-          const bodyLs = splitBulletLines(rawIv);
+          const bodyLs = splitBulletLines(rawIv).map((l) => polishInlineSpacing(l));
           if (bodyLs.length) {
             sections = [{
-              title: data.interviewAuthorTitle || '[의견 : 시공관리자 및 근로자]',
+              title: normalizeInterviewHeaderLocal(data.interviewAuthorTitle || '[의견 : 시공관리자 및 근로자]'),
               lines: bodyLs,
             }];
           }
@@ -2928,46 +3008,47 @@
     const ivLineWidthPt = ivBoxW * 72 - 6;
     const ivAvailHPt = ivBoxH * 72 - 3;
     const countIvWrap = (str, pt) => Math.max(1, Math.ceil((estimateVisualWidthUnits(str) * pt) / ivLineWidthPt));
-    const calcIvTotalH = (lnR, spcA) => {
+    const calcIvTotalH = (lnR, headerSpcA, bodySpcA) => {
       let h = 0;
       const totalParas = ivHeaderCount + allIvBodyLines.length;
       let pIdx = 0;
       sections.forEach((sec) => {
         if (sec.title) {
           h += countIvWrap(sec.title, 14) * (14 * lnR * 1.22);
-          if (++pIdx < totalParas) h += spcA;
+          if (++pIdx < totalParas) h += headerSpcA;
         }
         (sec.lines || []).forEach((ln) => {
           h += countIvWrap(ln, 12) * (12 * lnR * 1.22);
-          if (++pIdx < totalParas) h += spcA;
+          if (++pIdx < totalParas) h += bodySpcA;
         });
       });
       return h;
     };
     const ivTiers = [
-      { lnR: 1.0, spcA: 9 },
-      { lnR: 1.0, spcA: 4 },
-      { lnR: 0.96, spcA: 2 },
-      { lnR: 0.92, spcA: 0 },
+      { lnR: 1.0, headerSpcA: 9, bodySpcA: 9 },
+      { lnR: 1.0, headerSpcA: 6, bodySpcA: 4 },
+      { lnR: 0.96, headerSpcA: 5, bodySpcA: 2 },
+      { lnR: 0.92, headerSpcA: 4, bodySpcA: 1 },
     ];
     let chosenIvTier = ivTiers[ivTiers.length - 1];
     let ivFitsAll = false;
     for (const t of ivTiers) {
-      if (calcIvTotalH(t.lnR, t.spcA) <= ivAvailHPt) {
+      if (calcIvTotalH(t.lnR, t.headerSpcA, t.bodySpcA) <= ivAvailHPt) {
         chosenIvTier = t;
         ivFitsAll = true;
         break;
       }
     }
-    const ivSpcAftXml = Math.round(chosenIvTier.spcA * 100);
+    const ivHeaderSpcAftXml = Math.round(chosenIvTier.headerSpcA * 100);
+    const ivBodySpcAftXml = Math.round(chosenIvTier.bodySpcA * 100);
     const ivLnSpcXml = Math.round(chosenIvTier.lnR * 100000);
     const ivParas = [];
     // 전체 본문이 최소 간격으로도 진짜 박스를 초과할 때만 전체 가용 본문 높이 기준 비례 피팅
     let fittedBodyQueue = null;
     if (!ivFitsAll && allIvBodyLines.length) {
-      const headersHIn = (ivHeaderCount * (14 * chosenIvTier.lnR * 1.22 + chosenIvTier.spcA)) / 72;
+      const headersHIn = (ivHeaderCount * (14 * chosenIvTier.lnR * 1.22 + chosenIvTier.headerSpcA)) / 72;
       const remainBodyHIn = Math.max(0.45, ivBoxH - headersHIn);
-      fittedBodyQueue = fitMultilineSmart(allIvBodyLines, ivBoxW, remainBodyHIn, 12, chosenIvTier.lnR, chosenIvTier.spcA).lines;
+      fittedBodyQueue = fitMultilineSmart(allIvBodyLines, ivBoxW, remainBodyHIn, 12, chosenIvTier.lnR, chosenIvTier.bodySpcA).lines;
     }
     let bodyCursor = 0;
     sections.forEach((sec) => {
@@ -2984,7 +3065,7 @@
           color: BLACK,
           algn: 'l',
           spcBef: 0,
-          spcAft: ivSpcAftXml,
+          spcAft: ivHeaderSpcAftXml,
           lnSpc: ivLnSpcXml,
           marL: 0,
           indent: 0,
@@ -3000,7 +3081,7 @@
           color: BLACK,
           algn: 'l',
           spcBef: 0,
-          spcAft: ivSpcAftXml,
+          spcAft: ivBodySpcAftXml,
           lnSpc: ivLnSpcXml,
           marL: hasDash ? ivHangEmu : 0,
           indent: hasDash ? -ivHangEmu : 0,

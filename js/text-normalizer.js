@@ -116,25 +116,32 @@ export function normalizeRoundText(raw = '') {
     half = '上';
   }
 
-  // 차수 숫자 추출 (27 -> 2차, 37 -> 2차, 11자 -> 1차, 1치 -> 1차, 7치 -> 1차)
-  let roundNum = '2';
-  const numMatch = afterYear.match(/([1-9])\s*(?:차|자|치|시|7|1|>|×|x|X|%|$)/);
-  if (numMatch) {
-    if (numMatch[1] === '7') roundNum = '1';
-    else if (numMatch[1] === '3' && afterYear.includes('37')) roundNum = '2';
-    else roundNum = numMatch[1];
+  // [v70] 차수 숫자 추출 — 2자리 차수('10차') 및 슬래시 복합 차수('1/2차', '1차/2차') 100% 보존
+  let roundSuffix = '';
+  const slashRoundMatch = afterYear.match(/(\d{1,2})\s*(?:차)?\s*\/\s*(\d{1,2})\s*(?:차|자|치)?/);
+  if (slashRoundMatch) {
+    roundSuffix = `${slashRoundMatch[1]}/${slashRoundMatch[2]}차`;
   } else {
-    const anyDigit = afterYear.match(/([1-6])/);
-    if (anyDigit) roundNum = anyDigit[1];
+    let roundNum = '2';
+    const numMatch = afterYear.match(/(\d{1,2})\s*(?:차|자|치|시|7|1|>|×|x|X|%|$)/);
+    if (numMatch) {
+      if (numMatch[1] === '7') roundNum = '1';
+      else if (numMatch[1] === '3' && afterYear.includes('37')) roundNum = '2';
+      else roundNum = numMatch[1];
+    } else {
+      const anyDigit = afterYear.match(/(\d{1,2})/);
+      if (anyDigit) roundNum = anyDigit[1];
+    }
+    roundSuffix = `${roundNum}차`;
   }
 
   // 따옴표(') 없이 1차인 경우는 하반기(26년下 1차) 표기 양식
-  if (!hasQuote && roundNum === '1' && !/[上상]/.test(afterYear)) {
+  if (!hasQuote && /^1(?:\/|차)/.test(roundSuffix) && !/[上상]/.test(afterYear)) {
     half = '下';
   }
 
   const prefix = (hasQuote || half === '上') ? `'${yr}년${half}` : `${yr}년${half}`;
-  return `${prefix} ${roundNum}차`;
+  return `${prefix} ${roundSuffix}`;
 }
 
 /**
@@ -183,6 +190,15 @@ const DOMAIN_TYPO_MAP = [
   [/무게중심확인/g, '무게중심 확인'],
   [/길이\s*모양\s*이\s*다른\s*(?=[가-힣])|길이모양이다른\s*(?=[가-힣])|길이모양이다른/g, '길이·모양이 다른 '],
   [/이형자재(?=[가-힣])/g, '이형자재 '],
+  // [v70] 단위 뒤 붙여쓰기('60cm이하로' -> '60cm 이하로', '30cm이상' -> '30cm 이상') 및 닫는 괄호 뒤 붙여쓰기('기준)과다' -> '기준) 과다') 교정
+  [/(\d+(?:\.\d+)?\s*(?:cm|mm|m|kg|t|톤|%))(?=(?:이하|이상|미만|초과|이내|간격|높이|폭|이격))/gi, '$1 '],
+  [/\)(?=(?:과다|과부하|과적|미설치|미착용|미체결|미확보|미이행|미실시|미흡|불량|누락|발생|상태|구간|작업|설치|기준|지침|조치|확인|점검|안전|위험))/g, ') '],
+  [/([가-힣]{2,})\)(?=[가-힣]{2,}(?!은|는|이|가|을|를|의|에|로|도|만))/g, (m, p1) => `${p1}) `],
+  [/수평이\s*맞지\s*않는$/g, '수평이 맞지 않음'],
+  [/자체\s*점검|자치\s*점검/g, '자체 점검'],
+  [/자치\s*오타/g, '자체 오타'],
+  [/자치\s*안전/g, '자체 안전'],
+  [/자치\s*기준/g, '자체 기준'],
   [/양중글지|양중금지/g, '양중 금지'],
   [/글지(?=\s|[.,!?]|$)/g, '금지'],
   [/쓴아짐/g, '쏟아짐'],
@@ -2244,6 +2260,94 @@ export function isLawBodyOverflowing(lawBody = '') {
   return totalWrapped > 3;
 }
 
+/**
+ * [v70] 사진요약 배너 종결형(명사구/서술 종결) 강제 보정
+ * - '형틀자재 양중 시 양중 자재의 수평이 맞지 않는' 같은 관형형/조사 절단 문구를 완결 종결형('~맞지 않음', '~미설치', '~불량' 등)으로 보정
+ */
+export function ensureBannerClosingForm(raw = '') {
+  let s = String(raw || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  s = s.replace(/[,;·:\-\s]+$/g, '').trim();
+  const closingReplacements = [
+    [/설치되지\s*않(?:은|는)$/, '미설치'],
+    [/고정되지\s*않(?:은|는)$/, '고정 불량'],
+    [/착용하지\s*않(?:은|는)$/, '미착용'],
+    [/체결하지\s*않(?:은|는)$/, '미체결'],
+    [/확보되지\s*않(?:은|는)$/, '미확보'],
+    [/이행하지\s*않(?:은|는)$/, '미이행'],
+    [/실시하지\s*않(?:은|는)$/, '미실시'],
+    [/준수하지\s*않(?:은|는)$/, '미준수'],
+    [/지키지\s*않(?:은|는)$/, '미준수'],
+    [/맞지\s*않(?:은|는)$/, '맞지 않음'],
+    [/되지\s*않(?:은|는)$/, '되지 않음'],
+    [/하지\s*않(?:은|는)$/, '하지 않음'],
+    [/않(?:은|는)$/, '않음'],
+    [/없는$/, '없음'],
+    [/있는$/, '발생'],
+    [/상태로$/, '상태'],
+    [/하는$/, '실시'],
+    [/되는$/, '발생'],
+    [/된$/, '발생'],
+    [/하여$/, '불량'],
+    [/되어$/, '발생'],
+    [/\s+(?:및|또는|등의|의|을|를|이|가|에|에서|로|으로|와|과)$/, ''],
+  ];
+  for (const [re, rep] of closingReplacements) {
+    if (re.test(s)) {
+      s = s.replace(re, rep).trim();
+    }
+  }
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * [v70] 발생원인 인터뷰 헤더를 원본 R1 규격('[의견 : ...]')으로 통일
+ * - '[관리자 의견 : 협력사 비계 설치팀장]' -> '[의견 : 협력사 비계 설치팀장]'
+ * - '[관계자 의견 : 시공관리자]' -> '[의견 : 시공관리자]'
+ */
+export function normalizeInterviewHeader(raw = '') {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const m = s.match(/^\[([^\]]*?)의견\s*(?:[:：]\s*([^\]]*))?\]$/);
+  if (!m) return s;
+  const rolePrefix = String(m[1] || '').trim();
+  const author = String(m[2] || '').trim();
+  if (author) {
+    // '관리자', '관계자', '현장', '근로자', '협력사' 같은 일반 접두어는 제거하고 작성자/직책만 '[의견 : ...]'에 깔끔히 배치
+    if (!rolePrefix || /^(?:관리자|관계자|현장|근로자|협력사|점검자|소장|안전관리자|시공관리자)$/.test(rolePrefix)) {
+      return `[의견 : ${author}]`;
+    }
+    return `[의견 : ${author}]`;
+  }
+  if (rolePrefix) {
+    return `[의견 : ${rolePrefix}]`;
+  }
+  return '[의견 : 현장 관계자]';
+}
+
+/**
+ * [v70] 부적합 내용 다중 항목 번호를 원본 R1 규격('1. ', '2. ', '3. ')으로 100% 통일
+ * - '① ... ② ...', '1) ... 2) ...', '(1) ... (2) ...', '- ...' 모두 '1. ', '2. '으로 정규화
+ */
+export function normalizeNumberedDefectLines(raw = '') {
+  const src = String(raw || '').replace(/\r\n/g, '\n').trim();
+  if (!src) return [];
+  const rawItems = [];
+  src.split('\n').forEach((line) => {
+    const cleaned = line.trim();
+    if (!cleaned) return;
+    const parts = cleaned
+      .split(/\s+(?=(?:\(\d{1,2}\)\s*|[2-9]\d?[\.)]\s+|[②③④⑤⑥⑦⑧⑨⑩]\s*|-\s+))/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    parts.forEach((p) => rawItems.push(p));
+  });
+  return rawItems
+    .map((item) => item.replace(/^(?:\(\d{1,2}\)|\d{1,2}[\.)]|[①②③④⑤⑥⑦⑧⑨⑩]|[-•▪])\s*/, '').trim())
+    .filter(Boolean)
+    .map((body, idx) => `${idx + 1}. ${body}`);
+}
+
 // 전역 브라우저/Node 객체에도 노출 (비모듈 스크립트 호환)
 const _globalRoot = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
 if (_globalRoot) {
@@ -2253,6 +2357,9 @@ if (_globalRoot) {
     levenshteinDistance,
     snapToStandardTaxonomy,
     normalizeRoundText,
+    ensureBannerClosingForm,
+    normalizeInterviewHeader,
+    normalizeNumberedDefectLines,
     joinWrappedKoreanLines,
     normalizeKoreanSpacing,
     stripCircledNumbers,
