@@ -2349,25 +2349,31 @@
     const onImg2ErrorRecoverFull = `this.onerror=null;var p2=this.parentElement;if(p2)p2.style.display='none';var root=this.closest('#jangpyoSlidePreview');var p1=root&&root.querySelector('[data-sheet-photo=\\'1\\']');if(p1){p1.style.left='${pctX(fullPhotoBox.x)}';p1.style.top='${pctY(fullPhotoBox.y)}';p1.style.width='${pctW(fullPhotoBox.w)}';p1.style.height='${pctH(fullPhotoBox.h)}';}`;
     const onImg1ErrorRecoverFull = `this.onerror=null;var p1=this.parentElement;if(p1)p1.style.display='none';var root=this.closest('#jangpyoSlidePreview');var p2=root&&root.querySelector('[data-sheet-photo=\\'2\\']');if(p2){p2.style.left='${pctX(fullPhotoBox.x)}';p2.style.top='${pctY(fullPhotoBox.y)}';p2.style.width='${pctW(fullPhotoBox.w)}';p2.style.height='${pctH(fullPhotoBox.h)}';}`;
 
-    const ensureVerdictList = (items, singleType, singleSub) => {
+    const ensureVerdictList = (items, singleType, singleSub, contextText = '') => {
       const list = Array.isArray(items) && items.length
         ? items
         : (singleType ? [{ type: singleType, sub: singleSub }] : []);
       return list.map(it => {
-        const t = String((it && it.type) || '').trim();
+        let t = String((it && it.type) || '').trim();
         if (!t) return null;
         let s = String((it && it.sub) || '').trim();
+        if (normPreview && typeof normPreview.normalizeJustCultureVerdict === 'function') {
+          const res = normPreview.normalizeJustCultureVerdict(t, s, contextText);
+          if (res) return res;
+        }
+        if (/제재|징계|패널티|페널티/.test(t)) t = '페널티';
+        else if (/교육|코칭/.test(t)) t = '교육';
+        else if (/시스템/.test(t)) t = '시스템 개선';
         if (!s) {
-          if (/교육|코칭/.test(t)) s = '(근로자 교육)';
-          else if (/제재|징계/.test(t)) s = '(해당작업팀대기)';
-          else if (/페널티|패널티/.test(t)) s = '(관리감독자 경고)';
+          if (t === '교육') s = '(해당 근로자 교육)';
+          else if (t === '페널티') s = '(관리감독자 경고)';
           else s = '(계획 재수립)';
         }
         return { type: t, sub: s.startsWith('(') ? s : `(${s})` };
       }).filter(Boolean);
     };
-    const propDisplayItems = ensureVerdictList(data.proposalItems, data.proposalType, data.proposalSub);
-    const pmDisplayItems = ensureVerdictList(data.pmVerdictItems, data.pmVerdictType, data.pmVerdictSub);
+    const propDisplayItems = ensureVerdictList(data.proposalItems, data.proposalType, data.proposalSub, data.proposalContent || '');
+    const pmDisplayItems = ensureVerdictList(data.pmVerdictItems, data.pmVerdictType, data.pmVerdictSub, data.countermeasureContent || '');
 
     const factorItems = [
       { boxX: 10.7738, labelX: 11.0573, y: 0.2453, checked: data.isUnplanned, label: '계획 미수립' },

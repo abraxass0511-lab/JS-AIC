@@ -20,12 +20,12 @@
   <script src="js/config.js?v=20261004_2"></script>
   <!-- App logic & Modules -->
   <script src="js/classifier.js?v=20261115_v48"></script>
-  <script src="js/excel-builder.js?v=20261205_v71"></script>
+  <script src="js/excel-builder.js?v=20261205_v72"></script>
   <script src="js/onepage-generator.js?v=20261004_9"></script>
-  <script src="js/ppt-template-engine.js?v=20261205_v70"></script>
+  <script src="js/ppt-template-engine.js?v=20261205_v72"></script>
   <script src="js/html-report-builder.js?v=20261122_v68"></script>
-  <script src="js/ppt-generator.js?v=20261205_v70"></script>
-  <script src="js/lmstudio-client.js?v=20261205_v70"></script>
+  <script src="js/ppt-generator.js?v=20261205_v72"></script>
+  <script src="js/lmstudio-client.js?v=20261205_v72"></script>
 </head>
 
 <body>
@@ -726,21 +726,43 @@
                   <label class="form-label" style="font-size: 0.78rem;">관계자 의견 (시공관리자/근로자)</label>
                   <input type="text" id="txtInterviewOpinion" class="form-control" placeholder="예: 작업 편의를 위해 임의 해체하였음">
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 8px;">
+                <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px;">
                   <div>
-                    <label class="form-label" style="font-size: 0.78rem;">점검자 의견 구분</label>
+                    <label class="form-label" style="font-size: 0.78rem;">점검단 제안 구분 (파란 큰 글씨)</label>
                     <select id="selInspectorOpinionType" class="form-control" style="font-size: 0.82rem;">
                       <option value="" selected>선택 안함 (공란)</option>
-                      <option value="시스템 개선">시스템 개선</option>
-                      <option value="교육/코칭">교육/코칭</option>
                       <option value="페널티">페널티</option>
-                      <option value="제재/징계">제재/징계</option>
+                      <option value="시스템 개선">시스템 개선</option>
+                      <option value="교육">교육</option>
                     </select>
                   </div>
                   <div>
-                    <label class="form-label" style="font-size: 0.78rem;">점검자 의견</label>
-                    <input type="text" id="txtAuditProposal" class="form-control"
-                      placeholder="예: 안전난간 즉시 복구 및 임의 해체 방지 교육">
+                    <label class="form-label" style="font-size: 0.78rem;">점검단 제안 개선방안 (괄호 작은 글씨)</label>
+                    <select id="selInspectorOpinionSub" class="form-control" style="font-size: 0.82rem;">
+                      <option value="">구분 선택 시 자동 표시</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label class="form-label" style="font-size: 0.78rem;">점검단 제안 상세 내용</label>
+                  <input type="text" id="txtAuditProposal" class="form-control"
+                    placeholder="예: 안전난간 즉시 복구 및 임의 해체 방지 교육">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px;">
+                  <div>
+                    <label class="form-label" style="font-size: 0.78rem;">PM 판정결과 구분 (파란 큰 글씨)</label>
+                    <select id="selPmVerdictType" class="form-control" style="font-size: 0.82rem;">
+                      <option value="" selected>선택 안함 (공란)</option>
+                      <option value="페널티">페널티</option>
+                      <option value="시스템 개선">시스템 개선</option>
+                      <option value="교육">교육</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label" style="font-size: 0.78rem;">PM 판정 개선방안 (괄호 작은 글씨)</label>
+                    <select id="selPmVerdictSub" class="form-control" style="font-size: 0.82rem;">
+                      <option value="">구분 선택 시 자동 표시</option>
+                    </select>
                   </div>
                 </div>
               </div>
@@ -1614,7 +1636,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261205_v70"></script>
+  <script type="module" src="js/app.js?v=20261205_v72"></script>
 </body>
 
 </html>
