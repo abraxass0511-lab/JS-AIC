@@ -391,7 +391,8 @@ ${extraContext.location ? `작업장소: ${extraContext.location}` : ''}
 ${extraContext.productType ? `건물용도: ${extraContext.productType}` : ''}
 ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
 
-위 지적사항과 첨부 사진을 종합 분석하여 표준분류(장소분류·공종중/소·작업방법·기인물대/중/소), 학습지침 적합 여부 및 정확한 관련근거(law, lawBody)를 JSON으로 도출하라.`;
+위 지적사항과 첨부 사진을 종합 분석하여 표준분류(장소분류·공종중/소·작업방법·기인물대/중/소), 학습지침 적합 여부 및 정확한 관련근거(law, lawBody)를 JSON으로 도출하라.
+/no_think`;
 
     let messages = [
       { role: 'system', content: systemPrompt }

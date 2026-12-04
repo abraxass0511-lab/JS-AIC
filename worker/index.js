@@ -455,14 +455,20 @@ function runPromiseWithTimeout(promise, timeoutMs, label = 'timeout') {
   });
 }
 
-async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 0.05, requireJson = true, ctx = null, mode = 'analyze', totalTimeoutMs = 45000 } = {}) {
+async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 0.05, requireJson = true, ctx = null, mode = 'analyze', totalTimeoutMs = 45000, preferFast = false } = {}) {
   const errors = [];
   let quotaHit = false;
   const isQuotaErr = (e) => /4006|daily free allocation|quota|neurons|rate.?limit/i.test(String(e?.message || e || ''));
   const estPromptTokens = estimateMessagesTokens(messages);
   const startedAt = Date.now();
+  const chain = preferFast
+    ? [
+        ...CLOUD_TEXT_LLM_CHAIN.filter(m => m.id === '@cf/meta/llama-3.3-70b-instruct-fp8-fast'),
+        ...CLOUD_TEXT_LLM_CHAIN.filter(m => m.id !== '@cf/meta/llama-3.3-70b-instruct-fp8-fast')
+      ]
+    : CLOUD_TEXT_LLM_CHAIN;
 
-  for (const m of CLOUD_TEXT_LLM_CHAIN) {
+  for (const m of chain) {
     if (quotaHit) break;
     const elapsedMs = Date.now() - startedAt;
     const remainingBudgetMs = totalTimeoutMs - elapsedMs;
@@ -2194,7 +2200,7 @@ JSON 형식:
               const llmOut = await runCloudTextLLM(env, [
                 { role: 'system', content: systemPrompt },
                 { role: 'user', content: userPrompt }
-              ], { maxTokens: isOcrClean ? 1400 : 850, temperature: 0.05, requireJson: true, ctx, mode: isOcrClean ? 'ocr_clean' : 'manual_analyze' });
+              ], { maxTokens: isOcrClean ? 1400 : 750, temperature: 0.05, requireJson: true, ctx, mode: isOcrClean ? 'ocr_clean' : 'manual_analyze', preferFast: !isOcrClean });
               if (llmOut.errors?.length) aiErrors.push(...llmOut.errors);
               if (llmOut.quotaHit) quotaHit = true;
               if (llmOut.ok && hasValidParsed(llmOut.parsed)) {
