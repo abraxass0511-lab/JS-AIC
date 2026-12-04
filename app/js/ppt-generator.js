@@ -415,18 +415,37 @@
     }));
     const estW = (tplEngine && tplEngine.estimateVisualWidthUnits) || ((s) => String(s || '').length);
 
+    const normHelper = typeof window !== 'undefined' ? window.SafeTextNormalizer : null;
+    const normIvHeader = (h) => {
+      if (normHelper && typeof normHelper.normalizeInterviewHeader === 'function') return normHelper.normalizeInterviewHeader(h);
+      const s = String(h || '').trim();
+      const m = s.match(/^\[([^\]]*?)의견\s*(?:[:：]\s*([^\]]*))?\]$/);
+      if (!m) return s;
+      const rolePrefix = String(m[1] || '').trim();
+      const author = String(m[2] || '').trim();
+      if (author) return `[의견 : ${author}]`;
+      if (rolePrefix) return `[의견 : ${rolePrefix}]`;
+      return '[의견 : 현장 관계자]';
+    };
+    const polishSp = (raw) => String(raw || '')
+      .replace(/(\d+(?:\.\d+)?\s*(?:cm|mm|m|kg|t|톤|%))(?=(?:이하|이상|미만|초과|이내|간격|높이|폭|이격))/gi, '$1 ')
+      .replace(/\)(?=(?:과다|과부하|과적|미설치|미착용|미체결|미확보|미이행|미실시|미흡|불량|누락|발생|상태|구간|작업|설치|기준|지침|조치|확인|점검|안전|위험))/g, ') ')
+      .replace(/([가-힣]{2,})\)(?=[가-힣]{2,}(?!은|는|이|가|을|를|의|에|로|도|만))/g, '$1) ')
+      .replace(/자치\s*(?=점검|안전|기준|오타)/g, '자체 ');
+
     let sections = [];
     if (Array.isArray(data && data.interviewSections) && data.interviewSections.length) {
       sections = data.interviewSections
         .map((sec) => ({
-          title: sec.title || '',
-          lines: (Array.isArray(sec.items) && sec.items.length)
+          title: normIvHeader(sec.title || ''),
+          lines: ((Array.isArray(sec.items) && sec.items.length)
             ? sec.items
-            : ((Array.isArray(sec.lines) && sec.lines.length) ? sec.lines : _splitBulletLinesShared(sec.text || sec.body || ''))
+            : ((Array.isArray(sec.lines) && sec.lines.length) ? sec.lines : _splitBulletLinesShared(sec.text || sec.body || '')))
+            .map(polishSp)
         }))
         .filter((sec) => sec.lines.length > 0);
     } else {
-      const rawIv = String((data && data.interviewOpinion) || '').replace(/\r\n/g, '\n').trim();
+      const rawIv = polishSp(String((data && data.interviewOpinion) || '').replace(/\r\n/g, '\n').trim());
       if (rawIv) {
         const headerRe = /\[[^\]]*의견[^\]]*\]/g;
         const matches = [...rawIv.matchAll(headerRe)];
@@ -434,16 +453,16 @@
           matches.forEach((m, idx) => {
             const start = m.index + m[0].length;
             const end = idx + 1 < matches.length ? matches[idx + 1].index : rawIv.length;
-            const bodyLs = _splitBulletLinesShared(rawIv.slice(start, end));
+            const bodyLs = _splitBulletLinesShared(rawIv.slice(start, end)).map(polishSp);
             if (bodyLs.length) {
-              sections.push({ title: m[0].trim(), lines: bodyLs });
+              sections.push({ title: normIvHeader(m[0].trim()), lines: bodyLs });
             }
           });
         } else {
-          const bodyLs = _splitBulletLinesShared(rawIv);
+          const bodyLs = _splitBulletLinesShared(rawIv).map(polishSp);
           if (bodyLs.length) {
             sections = [{
-              title: (data && data.interviewAuthorTitle) || '[의견 : 시공관리자 및 근로자]',
+              title: normIvHeader((data && data.interviewAuthorTitle) || '[의견 : 시공관리자 및 근로자]'),
               lines: bodyLs
             }];
           }
@@ -460,32 +479,32 @@
     const ivHeaderCount = sections.filter((s) => s.title).length;
     const allBodyLines = sections.flatMap((s) => s.lines || []);
     const countWrap = (str, pt) => Math.max(1, Math.ceil((estW(str) * pt) / ivLineWidthPt));
-    const calcTotalH = (lnR, spcA) => {
+    const calcTotalH = (lnR, headerSpcA, bodySpcA) => {
       let h = 0;
       const totalParas = ivHeaderCount + allBodyLines.length;
       let pIdx = 0;
       sections.forEach((sec) => {
         if (sec.title) {
           h += countWrap(sec.title, 14) * (14 * lnR * 1.22);
-          if (++pIdx < totalParas) h += spcA;
+          if (++pIdx < totalParas) h += headerSpcA;
         }
         (sec.lines || []).forEach((ln) => {
           h += countWrap(ln, 12) * (12 * lnR * 1.22);
-          if (++pIdx < totalParas) h += spcA;
+          if (++pIdx < totalParas) h += bodySpcA;
         });
       });
       return h;
     };
     const ivTiers = [
-      { lnR: 1.0, spcA: 9 },
-      { lnR: 1.0, spcA: 4 },
-      { lnR: 0.96, spcA: 2 },
-      { lnR: 0.92, spcA: 0 }
+      { lnR: 1.0, headerSpcA: 9, bodySpcA: 9 },
+      { lnR: 1.0, headerSpcA: 6, bodySpcA: 4 },
+      { lnR: 0.96, headerSpcA: 5, bodySpcA: 2 },
+      { lnR: 0.92, headerSpcA: 4, bodySpcA: 1 }
     ];
     let chosenTier = ivTiers[ivTiers.length - 1];
     let fitsAll = false;
     for (const t of ivTiers) {
-      if (calcTotalH(t.lnR, t.spcA) <= ivAvailHPt) {
+      if (calcTotalH(t.lnR, t.headerSpcA, t.bodySpcA) <= ivAvailHPt) {
         chosenTier = t;
         fitsAll = true;
         break;
@@ -493,11 +512,12 @@
     }
     let fittedQueue = null;
     if (!fitsAll && allBodyLines.length) {
-      const headersHIn = (ivHeaderCount * (14 * chosenTier.lnR * 1.22 + chosenTier.spcA)) / 72;
+      const headersHIn = (ivHeaderCount * (14 * chosenTier.lnR * 1.22 + chosenTier.headerSpcA)) / 72;
       const remainHIn = Math.max(0.45, ivBoxH - headersHIn);
-      fittedQueue = fitSmart(allBodyLines, ivBoxW, remainHIn, 12, chosenTier.lnR, chosenTier.spcA).lines;
+      fittedQueue = fitSmart(allBodyLines, ivBoxW, remainHIn, 12, chosenTier.lnR, chosenTier.bodySpcA).lines;
     }
-    const gapCss = chosenTier.spcA > 0 ? ptFn(chosenTier.spcA) : '0';
+    const headerGapCss = ptFn(chosenTier.headerSpcA);
+    const gapCss = chosenTier.bodySpcA > 0 ? ptFn(chosenTier.bodySpcA) : '0';
     const lineHeightCss = (1.08 * chosenTier.lnR).toFixed(2);
 
     let cursor = 0;
@@ -508,7 +528,7 @@
       const bodyLines = fittedQueue ? fittedQueue.slice(cursor, cursor + origLs.length) : origLs;
       cursor += origLs.length;
       const titleHtml = titleStr
-        ? `          <div style="font-size: ${ptFn(14)}; font-weight: 800; color: #000000; line-height: ${lineHeightCss}; margin: 0 0 ${gapCss} 0;">${_escHtmlText(titleStr)}</div>\n`
+        ? `          <div style="font-size: ${ptFn(14)}; font-weight: 800; color: #000000; line-height: ${lineHeightCss}; margin: 0 0 ${headerGapCss} 0;">${_escHtmlText(titleStr)}</div>\n`
         : '';
       const bodyHtml = bodyLines.length
         ? `          <div style="font-size: ${ptFn(12)}; font-weight: 400; line-height: ${lineHeightCss}; color: #000000; word-break: keep-all; margin: 0 0 ${isLastSec ? '0' : gapCss} 0;">${renderHangingLinesHTML(bodyLines.join('\n'), gapCss)}</div>`
@@ -2279,22 +2299,24 @@
       : { lines: fitMulti(_splitBulletLinesShared(data.lawBody || ''), 5.42, 0.64, 11, 1.0, 0), lnSpcRatio: 1.0, spcAftPt: 0 };
     const lawBodyLines = lawFitRes.lines;
 
+    const normPreview = typeof window !== 'undefined' ? window.SafeTextNormalizer : null;
+    const ensureClosingPreview = (s) => (normPreview && normPreview.ensureBannerClosingForm) ? normPreview.ensureBannerClosingForm(s) : String(s || '').trim();
     const metaCols = [
       { label: '협력사 : ', prefix: '협력사 : ', val: fitSingle(String(data.subcontractor || ''), 2.30, 14, '협력사 : '), x: 0.9375, w: 2.3333 },
       { label: '공종명 : ', prefix: '공종명 : ', val: fitSingle(String(data.workGroup || ''), 2.94, 14, '공종명 : '), x: 3.2708, w: 2.9688 },
-      { label: '작업장소 : ', prefix: '작업장소 : ', val: fitSingle(String(data.location || ''), 3.10, 14, '작업장소 : '), x: 6.2396, w: 3.1215 },
-      { label: '점검자 : ', prefix: '점검자 : ', val: fitSingle(String(data.inspector || ''), 1.78, 14, '점검자 : '), x: 9.3611, w: 1.8055 },
-      { label: '점검차수 : ', prefix: '점검차수 : ', val: fitSingle(String(data.inspectRound || ''), 2.04, 14, '점검차수 : '), x: 11.1666, w: 2.0647 }
+      { label: '작업장소 : ', prefix: '작업장소 : ', val: fitSingle(String(data.location || ''), 2.80, 14, '작업장소 : '), x: 6.2396, w: 2.8215 },
+      { label: '점검자 : ', prefix: '점검자 : ', val: fitSingle(String(data.inspector || ''), 1.78, 14, '점검자 : '), x: 9.0611, w: 1.8055 },
+      { label: '점검차수 : ', prefix: '점검차수 : ', val: fitSingle(String(data.inspectRound || ''), 2.34, 14, '점검차수 : '), x: 10.8666, w: 2.3647 }
     ];
 
-    // 부적합 내용: 원본 14pt Bold 100% 고정, 1건이어도 '1. ' 번호 부여 및 상단 정렬 (초과 시 내용 축약)
+    // 부적합 내용: 원본 14pt Bold 100% 고정, ①/②·1)/2)·(1)/(2) 모두 '1. ', '2. '으로 통일
     const rawMainLines = String(data.mainContent || '').replace(/\r\n/g, '\n').split('\n')
-      .flatMap(l => l.trim().split(/\s+(?=(?:[2-9]\d?[\.)]\s+|[②③④⑤⑥⑦⑧⑨⑩]\s*|-\s+))/))
+      .flatMap(l => l.trim().split(/\s+(?=(?:\(\d{1,2}\)\s*|[2-9]\d?[\.)]\s+|[②③④⑤⑥⑦⑧⑨⑩]\s*|-\s+))/))
       .map(l => l.trim()).filter(Boolean);
-    const hasNumPrefix = rawMainLines.some(l => /^(?:\d+[\.)]|[①-⑩])/.test(l));
-    const numberedMainLines = (rawMainLines.length >= 1 && !hasNumPrefix)
-      ? rawMainLines.map((l, i) => `${i + 1}. ${l.replace(/^[-•▪]\s*/, '')}`)
-      : rawMainLines;
+    const numberedMainLines = rawMainLines
+      .map(l => l.replace(/^(?:\(\d{1,2}\)|\d{1,2}[\.)]|[①②③④⑤⑥⑦⑧⑨⑩]|[-•▪])\s*/, '').trim())
+      .filter(Boolean)
+      .map((l, i) => `${i + 1}. ${l}`);
     const mainLines = fitMulti(numberedMainLines, 10.65, 0.62, 14, 1.10, 0);
     const packedMainContent = mainLines.join('\n');
 
@@ -2315,7 +2337,7 @@
     const hasPhoto1 = Boolean(photo1Url);
     const hasPhoto2 = Boolean(photo2Url);
     const bannerWidth = 5.4580;
-    const bannerText = fitSingle(String(data.photoBanner || ''), 5.35, 16);
+    const bannerText = ensureClosingPreview(fitSingle(ensureClosingPreview(String(data.photoBanner || '')), 5.35, 16));
 
     // 좌측 사진 영역 (PPTX fullPhotoBox와 동일 좌표: x=0.3064in ~ 8.1796in, w=7.8732in, h=4.4589in)
     const fullPhotoBox = { x: 0.3064, y: 2.8434, w: 7.8732, h: 4.4589 };

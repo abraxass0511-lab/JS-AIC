@@ -5719,6 +5719,12 @@ function renderImportedCards() {
     const verifiedBadgeHtml = rec._aiVerified
       ? `<span style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">✅ AI 자동 검증됨${rec._aiVerifyIssues?.length ? ` (${rec._aiVerifyIssues.length}건 교정)` : ''}</span>`
       : `<span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">🤖 저장 시 자동 검증</span>`;
+    const ocrScore = typeof rec._ocrConfidence === 'number' ? rec._ocrConfidence : contentConfPct;
+    const confBadgeHtml = rec._visionRescued
+      ? `<span style="background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;" title="초기 신뢰도 ${ocrScore}% -> Vision AI 자동 보정">👁️ 신뢰도 ${ocrScore}% → Vision AI 보정</span>`
+      : (ocrScore < 75
+        ? `<span style="background:#fff7ed;color:#c2410c;border:1px solid #fdba74;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;" title="${escapeAttr((rec._ocrConfidenceReasons || []).join(', '))}">⚠️ 글자 신뢰도 ${ocrScore}%</span>`
+        : `<span style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">🎯 글자 신뢰도 ${ocrScore}%</span>`);
 
     card.innerHTML = `
       <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -5731,6 +5737,7 @@ function renderImportedCards() {
             ${displayMajor} &gt; ${displayMid}${displayMinor ? ` &gt; ${displayMinor}` : ''}
           </span>
           ${verifiedBadgeHtml}
+          ${confBadgeHtml}
           ${hasNoPhoto ? `<span style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:800;">🚫 사진 미첨부 — 저장 불가</span>` : ''}
           <span style="font-size: 0.72rem; color: var(--gray-500);">(${rec._sourceFile || '슬라이드 ' + (rec.slideNumber || idx + 1)})</span>
           ${hasLowConf ? `<span style="background:#fff7ed;color:#c2410c;border:1px solid #fdba74;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">🔍 원본 대조 권장 (${rec.lowConfidenceFields.join(', ')})</span>` : ''}
