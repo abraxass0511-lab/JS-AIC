@@ -1149,6 +1149,12 @@
 
     // [관리정보(자동)]
     ['관리정보(자동)', '점검일자', 11, null, r => r.inspectedDate || ''],
+    ['관리정보(자동)', '점검차수', 13, null, r => {
+      const raw = String(r.inspectRound || r.round || '').replace(/^점검\s*차수\s*[:：.]?\s*/g, '').trim();
+      if (!raw) return '';
+      const norm = typeof window !== 'undefined' ? window.SafeTextNormalizer : null;
+      return (norm && typeof norm.normalizeRoundText === 'function') ? norm.normalizeRoundText(raw) : raw;
+    }],
     ['관리정보(자동)', '점검자', 8, null, r => {
       const clean = (v) => {
         const s = String(v || '')
