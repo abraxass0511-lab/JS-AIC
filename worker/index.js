@@ -62,13 +62,13 @@ function stripWorkerBannerTail(raw = '') {
   return hasWorkerGarbledText(cleaned) ? '' : cleaned;
 }
 
-// ── [v68] 2026-11 초저뉴런·최상급 한국어 MoE 1순위(Gemma-4-26B) + 5단계 무료 클라우드 자동 폴백 체인 (하루 PDF 250건+ 무료 처리) ──
+// ── [v69] 2026-12 초저뉴런 MoE 1순위(Gemma-4-26B 비사고 고속모드) + 2순위 초고속 비사고(Llama-3.3-70B) + 모델별 타임아웃 가드 ──
 const CLOUD_TEXT_LLM_CHAIN = [
-  { id: '@cf/google/gemma-4-26b-a4b-it', shortName: 'Gemma-4-26B', label: 'Gemma-4-26B (Google · Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false },
-  { id: '@cf/zai-org/glm-4.7-flash', shortName: 'GLM-4.7-Flash', label: 'GLM-4.7-Flash (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false },
-  { id: '@cf/openai/gpt-oss-20b', shortName: 'GPT-OSS-20B', label: 'GPT-OSS-20B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false },
-  { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', shortName: 'Llama-3.3-70B', label: 'Llama-3.3-70B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: true },
-  { id: '@cf/qwen/qwen3.8-27b', shortName: 'Qwen-3.8-27B', label: 'Qwen-3.8-27B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: true, supportsJsonFormat: false }
+  { id: '@cf/google/gemma-4-26b-a4b-it', shortName: 'Gemma-4-26B', label: 'Gemma-4-26B (Google · Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 18000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
+  { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', shortName: 'Llama-3.3-70B', label: 'Llama-3.3-70B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: true, timeoutMs: 15000 },
+  { id: '@cf/zai-org/glm-4.7-flash', shortName: 'GLM-4.7-Flash', label: 'GLM-4.7-Flash (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 14000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
+  { id: '@cf/openai/gpt-oss-20b', shortName: 'GPT-OSS-20B', label: 'GPT-OSS-20B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 14000, extraOpts: { reasoning_effort: 'low' } },
+  { id: '@cf/qwen/qwen3.8-27b', shortName: 'Qwen-3.8-27B', label: 'Qwen-3.8-27B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: true, supportsJsonFormat: false, timeoutMs: 14000 }
 ];
 
 // ── [v66] Cloudflare Workers AI 일일 무료 한도(10,000 Neurons/일 · UTC 00:00 = 한국시간 09:00 초기화) 실시간 계량기 ──
@@ -445,14 +445,34 @@ function buildAiFailureReasonKo(quotaHit = false, errors = [], errMsg = '') {
   return `5단계 클라우드 AI 폴백 모델(Llama-3.3 / Gemma-4 / GLM-4.7 / Qwen-3.8 / GPT-OSS) 모두 응답에 실패했습니다.${joined ? ` (${joined.slice(0, 160)})` : ''}`;
 }
 
-async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 0.05, requireJson = true, ctx = null, mode = 'analyze' } = {}) {
+function runPromiseWithTimeout(promise, timeoutMs, label = 'timeout') {
+  let timerId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => reject(new Error(`${label}_${timeoutMs}ms`)), timeoutMs);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timerId !== null) clearTimeout(timerId);
+  });
+}
+
+async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 0.05, requireJson = true, ctx = null, mode = 'analyze', totalTimeoutMs = 45000 } = {}) {
   const errors = [];
   let quotaHit = false;
   const isQuotaErr = (e) => /4006|daily free allocation|quota|neurons|rate.?limit/i.test(String(e?.message || e || ''));
   const estPromptTokens = estimateMessagesTokens(messages);
+  const startedAt = Date.now();
 
   for (const m of CLOUD_TEXT_LLM_CHAIN) {
     if (quotaHit) break;
+    const elapsedMs = Date.now() - startedAt;
+    const remainingBudgetMs = totalTimeoutMs - elapsedMs;
+    if (remainingBudgetMs < 3500) {
+      errors.push(`budget_exhausted(${elapsedMs}ms)`);
+      break;
+    }
+    const baseModelTimeoutMs = m.timeoutMs || 18000;
+    const scaledModelTimeoutMs = maxTokens > 2000 ? Math.round(baseModelTimeoutMs * 1.6) : baseModelTimeoutMs;
+    const perModelTimeoutMs = Math.min(scaledModelTimeoutMs, remainingBudgetMs);
     try {
       const payloadMsgs = m.noThinkSuffix
         ? messages.map((msg, idx) => (idx === messages.length - 1 && msg.role === 'user' ? { ...msg, content: `${msg.content}\n/no_think` } : msg))
@@ -460,12 +480,13 @@ async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 
       const runOpts = {
         messages: payloadMsgs,
         max_tokens: maxTokens,
-        temperature
+        temperature,
+        ...(m.extraOpts || {})
       };
       if (requireJson && m.supportsJsonFormat) {
         runOpts.response_format = { type: 'json_object' };
       }
-      const res = await env.AI.run(m.id, runOpts);
+      const res = await runPromiseWithTimeout(env.AI.run(m.id, runOpts), perModelTimeoutMs, 'model_timeout');
       const raw = extractRawTextFromCfAi(res);
       const usagePrompt = Number(res?.usage?.prompt_tokens || 0) || estPromptTokens;
       const usageCompletion = Number(res?.usage?.completion_tokens || 0) || estimateTextTokensKo(raw);
@@ -1374,10 +1395,11 @@ ${TAXONOMY_STANDARD_PROMPT}
 }
 (주의: edits에는 실제로 띄어쓰기/오타가 교정된 필드만 담고 rawLaw/lawBody는 최상위 law/lawBody와 중복 기입하지 말 것!)`;
           try {
+            const dynamicBatchMaxTokens = Math.min(4600, Math.max(1400, items.length * 950));
             const llmRes = await runCloudTextLLM(env, [
               { role: 'system', content: batchSystemPrompt },
               { role: 'user', content: JSON.stringify(items) }
-            ], { maxTokens: 4600, temperature: 0.05, requireJson: true, ctx, mode: 'batch_classify' });
+            ], { maxTokens: dynamicBatchMaxTokens, temperature: 0.05, requireJson: true, ctx, mode: 'batch_classify' });
             const parsedBatch = llmRes.ok ? llmRes.parsed : null;
             if (parsedBatch && Array.isArray(parsedBatch?.results)) {
               const normalizeWorkerLawBody = (b, keepOriginalPrefix = false) => {
@@ -1664,10 +1686,11 @@ ${KOREAN_OSH_LAW_GUIDE}
                 lawBody: preSplit.body || it.lawBody || ''
               };
             });
+            const dynamicVerifyMaxTokens = Math.min(4400, Math.max(1200, promptItems.length * 900));
             const llmVerify = await runCloudTextLLM(env, [
               { role: 'system', content: verifySystemPrompt },
               { role: 'user', content: JSON.stringify(promptItems) }
-            ], { maxTokens: 4600, temperature: 0.05, requireJson: true, ctx, mode: 'verify_review' });
+            ], { maxTokens: dynamicVerifyMaxTokens, temperature: 0.05, requireJson: true, ctx, mode: 'verify_review' });
             const parsedVerify = llmVerify.ok ? llmVerify.parsed : null;
             if (parsedVerify && Array.isArray(parsedVerify?.results)) {
                 const verifiedResults = parsedVerify.results.map((item, idx) => {

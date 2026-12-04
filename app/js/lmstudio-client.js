@@ -1053,7 +1053,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         const hasSufficientOcr = (rawLen >= 40 || contentLen >= 10);
         const wantVision = Boolean(options.forceVision || !hasSufficientOcr) && !!fallbackRecord._stripImageBase64;
         const ctrl = new AbortController();
-        const timeout = setTimeout(() => ctrl.abort(), wantVision ? 45000 : 14000);
+        const timeout = setTimeout(() => ctrl.abort(), wantVision ? 45000 : 35000);
         const cfRes = await fetch(`${workerUrl.replace(/\/$/, '')}/api/ai-analyze`, {
           method: 'POST',
           headers: {
