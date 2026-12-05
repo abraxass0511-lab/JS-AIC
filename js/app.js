@@ -1972,34 +1972,89 @@ function populateDatalists() {
     const list = [...new Set((mid && WORK_GROUP_TREE[mid]) ? WORK_GROUP_TREE[mid] : allStdWorkGroups)];
     addOpts('listWorkGroups', list, 'workGroup');
 
-    // [v74] 공종(중) 선택 시 기인물처럼 원클릭 공종(소) 칩 연동 렌더링 + 부적합 내용 기반 자동 매칭
+    // [v86] 공종도 기인물과 동일하게 2단계 연쇄 한정 선택 (① 공종(중) 칩 -> ② 해당 공종(소)만 표시)
+    const midChipsBox = document.getElementById('workGroupMidChips');
+    const lblMidName = document.getElementById('lblWorkGroupMidName');
     const chipsBox = document.getElementById('workGroupMinorChips');
     const txtWg = document.getElementById('txtWorkGroup');
+    const selMid = document.getElementById('selWorkGroupMid');
+
+    if (midChipsBox) {
+      const midKeys = Object.keys(WORK_GROUP_TREE);
+      midChipsBox.innerHTML = midKeys.map(mk => {
+        const isAct = mk === mid;
+        return `<button type="button" class="pkg-chip ${isAct ? 'active mid-active' : ''}" data-wgmid="${mk}" style="font-size:0.76rem;padding:4px 10px;">${mk}</button>`;
+      }).join('');
+      midChipsBox.onclick = (e) => {
+        const btn = e.target.closest('button[data-wgmid]');
+        if (!btn) return;
+        const pickedMid = btn.dataset.wgmid;
+        if (selMid) selMid.value = pickedMid;
+        refreshWorkGroupMinorList(pickedMid, true);
+        saveDraft();
+      };
+    }
+
     if (autoMatchContent && txtWg && list.length) {
       const ctx = ($('#txtContent')?.value || '') + ' ' + ($('#txtLocation')?.value || '');
       const matched = list.find(item => ctx && item && ctx.replace(/\s+/g, '').includes(item.replace(/공사$|작업$/g, '').replace(/\s+/g, '')));
       if (matched) txtWg.value = matched;
-      else if (!list.includes(txtWg.value.trim())) txtWg.value = list[0];
+      else if (mid && !list.includes(txtWg.value.trim())) txtWg.value = list[0];
     }
+
+    if (lblMidName) {
+      lblMidName.textContent = (mid && WORK_GROUP_TREE[mid])
+        ? `${mid} 항목으로 한정 (${list.length}개)`
+        : '공종(중) 먼저 선택 (또는 내용 맞춤 추천)';
+    }
+
     if (chipsBox) {
-      const displayList = (mid && WORK_GROUP_TREE[mid]) ? list : list.slice(0, 12);
-      const curVal = (txtWg?.value || '').trim();
-      chipsBox.innerHTML = displayList.map(wg => {
-        const isAct = wg === curVal;
-        return `<button type="button" class="pkg-chip minor-chip ${isAct ? 'active minor-active' : ''}" data-wg="${wg}" style="font-size:0.74rem;padding:4px 9px;">${wg}</button>`;
-      }).join('');
-      chipsBox.onclick = (e) => {
-        const btn = e.target.closest('button[data-wg]');
-        if (!btn || !txtWg) return;
-        txtWg.value = btn.dataset.wg;
-        chipsBox.querySelectorAll('button[data-wg]').forEach(b => {
-          const on = b === btn;
-          b.classList.toggle('active', on);
-          b.classList.toggle('minor-active', on);
-        });
-        txtWg.dispatchEvent(new Event('change', { bubbles: true }));
-        saveDraft();
-      };
+      let displayList = [];
+      if (mid && WORK_GROUP_TREE[mid]) {
+        displayList = list;
+      } else {
+        // 공종(중) 미선택 시 무관한 12개를 쏟아내지 않고 부적합 내용과 관련된 공종(소)만 최대 5개 추천
+        const ctx = (($('#txtContent')?.value || '') + ' ' + ($('#txtLocation')?.value || '') + ' ' + ($('#txtAgentMid')?.value || '') + ' ' + ($('#txtAgentMinor')?.value || '')).replace(/\s+/g, '');
+        if (ctx) {
+          displayList = allStdWorkGroups.filter(wg => {
+            const stem = wg.replace(/공사$|작업$|\(.*?\)/g, '').trim();
+            return stem.length >= 2 && ctx.includes(stem);
+          }).slice(0, 5);
+        }
+        const curVal0 = (txtWg?.value || '').trim();
+        if (curVal0 && !displayList.includes(curVal0)) displayList.unshift(curVal0);
+      }
+
+      if (!displayList.length) {
+        chipsBox.innerHTML = '<span style="font-size:0.74rem;color:#64748b;padding:4px 2px;">👆 위 ① 공종(중)을 선택하면 해당 공종(소)만 깔끔하게 표시됩니다.</span>';
+      } else {
+        const curVal = (txtWg?.value || '').trim();
+        chipsBox.innerHTML = displayList.map(wg => {
+          const isAct = wg === curVal;
+          return `<button type="button" class="pkg-chip minor-chip ${isAct ? 'active minor-active' : ''}" data-wg="${wg}" style="font-size:0.75rem;padding:4px 9px;">${wg}</button>`;
+        }).join('');
+        chipsBox.onclick = (e) => {
+          const btn = e.target.closest('button[data-wg]');
+          if (!btn || !txtWg) return;
+          txtWg.value = btn.dataset.wg;
+          // 공종(소) 선택 시 소속 공종(중)도 자동 동기화
+          if (!mid && selMid) {
+            const ownerMid = Object.keys(WORK_GROUP_TREE).find(k => (WORK_GROUP_TREE[k] || []).includes(btn.dataset.wg));
+            if (ownerMid) {
+              selMid.value = ownerMid;
+              refreshWorkGroupMinorList(ownerMid, false);
+              return;
+            }
+          }
+          chipsBox.querySelectorAll('button[data-wg]').forEach(b => {
+            const on = b === btn;
+            b.classList.toggle('active', on);
+            b.classList.toggle('minor-active', on);
+          });
+          txtWg.dispatchEvent(new Event('change', { bubbles: true }));
+          saveDraft();
+        };
+      }
     }
   };
   refreshWorkGroupMinorList($('#selWorkGroupMid')?.value || '');
@@ -4605,15 +4660,21 @@ function initLmStudio() {
       $('#btnApplySmart')?.click();
     }
 
-    // [1단계] Cloud AI 실시간 심층 분석 (텍스트가 모호·초단문일 때만 자동 Vision 호출, 평소엔 0 Vision 비용 고속 텍스트 AI)
-    const autoUseVision = window.SafeLocalAI?.shouldAutoUseVision
-      ? window.SafeLocalAI.shouldAutoUseVision(content, currentPhotos)
-      : false;
+    // [1단계] Cloud AI 실시간 심층 분석 (핵심 키워드가 있으면 Vision 생략 초고속 텍스트 AI, 수동 [사진 판독] 버튼 클릭 시 강제 Vision)
+    const forceVision = Boolean(btnAnalyze._forceVisionOnce);
+    btnAnalyze._forceVisionOnce = false;
+    const autoUseVision = forceVision
+      ? (currentPhotos.length > 0)
+      : (window.SafeLocalAI?.shouldAutoUseVision
+          ? window.SafeLocalAI.shouldAutoUseVision(content, currentPhotos)
+          : false);
     btnAnalyze.disabled = true;
+    const btnVision = $('#btnLmStudioVisionAnalyze');
+    if (btnVision) btnVision.disabled = true;
     if (btnIcon) btnIcon.textContent = '⏳';
     if (btnText) btnText.textContent = autoUseVision
-      ? '텍스트 보강용 Vision + Cloud AI 자동 분석 중...'
-      : 'Cloud AI 표준분류·산안법 분석 중...';
+      ? '👁️ Vision + Cloud AI 사진 판독 중...'
+      : '⚡ 초고속 Cloud AI 표준분류·산안법 분석 중...';
 
     try {
       const extraContext = {
@@ -4759,6 +4820,7 @@ function initLmStudio() {
       });
       toast(`AI 응답 실패: ${err.message}`, 'danger', 4500);
     } finally {
+      if (btnVision) btnVision.disabled = false;
       btnAnalyze.disabled = false;
       if (btnText) btnText.textContent = '로컬 Qwen AI 자동 분석 (법령·등급·원인)';
       if (btnIcon) btnIcon.textContent = '✨';
@@ -5444,6 +5506,7 @@ function clearDraft() {
   localStorage.removeItem('sp_draft');
   if ($('#txtContent')) $('#txtContent').value = '';
   $('#saveStatus').textContent = '';
+  if (typeof window._goRegWizardStep === 'function') window._goRegWizardStep(1, true);
 }
 
 // ── 가로 스크롤 동기화 도우미 ──
@@ -7232,4 +7295,330 @@ async function handleSaveImportedRecords() {
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireV76);
   else wireV76();
+})();
+
+// ══════════════════════════════════════════════════════════════════════
+// [v86] 1) 산안법 조문 / 안전작업지침 원클릭 선택 팝업
+//       2) 수동 [👁️ 사진 판독] Vision AI 트리거
+//       3) 5장 카드뉴스식 단계별 등록 위저드 (+ 전체 펼치기 전환 · 모바일 스와이프)
+// ══════════════════════════════════════════════════════════════════════
+(function initV86Features() {
+  const STANDARD_SAFETY_LAWS = [
+    { title: '산업안전보건기준에 관한 규칙 제32조(보호구의 지급 등)', body: '작업 조건에 맞는 안전모·안전대·안전화·보안경·방진마스크 등 보호구를 지급하고 착용하도록 하여야 한다.', kw: '안전모 안전대 안전화 보호구 장갑 보안경 마스크 미착용' },
+    { title: '산업안전보건기준에 관한 규칙 제42조(추락의 방지)', body: '추락 위험이 있는 장소에는 안전난간·울타리·수직형 추락방망·덮개 등 방호조치를 하거나 안전대를 착용하도록 하여야 한다.', kw: '추락 단부 안전난간 방호조치 고소작업 슬래브' },
+    { title: '산업안전보건기준에 관한 규칙 제43조(개구부 등의 방호 조치)', body: '개구부에는 충분한 강도를 가진 덮개를 뒤집히거나 떨어지지 않도록 고정 설치하고 위험 표지를 부착하여야 한다.', kw: '개구부 덮개 고정 추락방지 표지' },
+    { title: '산업안전보건기준에 관한 규칙 제44조(안전대의 부착설비 등)', body: '높이 2m 이상 추락 위험 장소에서 작업 시 안전대를 착용하고 안전대 부착설비(생명줄 등)에 안전고리를 체결하여야 한다.', kw: '안전대 부착설비 생명줄 안전고리 미체결 고소' },
+    { title: '산업안전보건기준에 관한 규칙 제13조(안전난간의 구조 및 설치요건)', body: '상부난간대는 90~120cm, 중간난간대·발끝막이판(10cm 이상)을 설치하고 임의 해체를 금지하여야 한다.', kw: '안전난간 상부난간 중간난간 발끝막이판 해체' },
+    { title: '산업안전보건기준에 관한 규칙 제14조(낙하물에 의한 위험의 방지)', body: '물체가 떨어지거나 날아올 위험이 있는 경우 낙하물방지망·방호선반을 설치하거나 출입금지구역을 설정하여야 한다.', kw: '낙하물 방호선반 낙하물방지망 출입금지 비래' },
+    { title: '산업안전보건기준에 관한 규칙 제20조(출입의 금지 등)', body: '추락·낙하·붕괴·장비 충돌 등 위험구역에는 관계 근로자 외 출입을 금지하고 통제 조치를 하여야 한다.', kw: '출입금지 통제구역 위험구역 신호수 접근금지' },
+    { title: '산업안전보건기준에 관한 규칙 제24조(사다리식 통로 등의 구조)', body: '사다리식 통로는 견고하게 고정하고, 전도 방지조치 및 발판 간격·상단 60cm 이상 연장 기준을 준수하여야 한다.', kw: '사다리 A형사다리 말비계 통로 전도' },
+    { title: '산업안전보건기준에 관한 규칙 제38조(사전조사 및 작업계획서의 작성 등)', body: '중량물 취급·굴착·차량계 건설기계·하역운반·해체 작업 전 사전조사 및 작업계획서를 작성하고 근로자에게 주지하여야 한다.', kw: '작업계획서 사전조사 중량물 굴착 해체 건설기계' },
+    { title: '산업안전보건기준에 관한 규칙 제39조(작업지휘자의 지정)', body: '작업계획서 작성 대상 작업 시 작업지휘자를 지정하여 작업계획서에 따라 작업을 지휘하도록 하여야 한다.', kw: '작업지휘자 신호수 유도원 지휘' },
+    { title: '산업안전보건기준에 관한 규칙 제56조(작업발판의 구조)', body: '작업발판 폭은 40cm 이상, 발판재료 간 틈은 3cm 이하로 하고 뒤집히거나 떨어지지 않도록 2개 이상 지지물에 고정하여야 한다.', kw: '작업발판 비계 발판 틈새 고정 폭' },
+    { title: '산업안전보건기준에 관한 규칙 제57조(비계 등의 조립·해체 및 변경)', body: '비계 조립·해체 시 관리감독자 지휘 하에 작업구역 출입금지, 재료 안전 전달, 안전대 착용 등 조치를 하여야 한다.', kw: '비계 조립 해체 시스템비계 강관비계' },
+    { title: '산업안전보건기준에 관한 규칙 제59조(강관비계 조립 시의 준수사항)', body: '강관비계는 깔판·밑둥잡이·가새·벽이음을 기준 간격으로 설치하고 적재하중을 준수하여야 한다.', kw: '강관비계 깔판 밑둥잡이 가새 벽이음 적재하중' },
+    { title: '산업안전보건기준에 관한 규칙 제68조(이동식비계)', body: '이동식비계는 바퀴 브레이크 고정, 아웃트리거 설치, 상부 안전난간 및 승강사다리를 설치하고 탑승 이동을 금지하여야 한다.', kw: '이동식비계 틀비계 브레이크 아웃트리거 바퀴' },
+    { title: '산업안전보건기준에 관한 규칙 제69조(시스템 비계의 구조)', body: '시스템비계는 수직재·수평재·가새재·벽이음·받침철물을 조립도 기준에 맞게 설치하고 연결핀 이탈을 방지하여야 한다.', kw: '시스템비계 수직재 수평재 가새 벽이음 클램프 잭베이스' },
+    { title: '산업안전보건기준에 관한 규칙 제132조(양중기) / 제146조(크레인 작업 시 조치)', body: '크레인·양중 작업 시 정격하중 준수, 해지장치·권과방지장치 확인, 신호수 배치, 양중물 하부 출입통제 및 수평양중을 실시하여야 한다.', kw: '크레인 타워크레인 양중 줄걸이 유도로프 해지장치 신호수' },
+    { title: '산업안전보건기준에 관한 규칙 제171조~제179조(지게차·차량계 하역운반기계)', body: '지게차 등 하역운반기계 운행 시 유도원 배치, 전조등·후진경보장치·안전벨트·헤드가드 작동 확인 및 화물 적재 편하중을 방지하여야 한다.', kw: '지게차 화물자동차 하역 운반 유도원 안전벨트 후진경보' },
+    { title: '산업안전보건기준에 관한 규칙 제186조(고소작업대)', body: '고소작업대는 과상승방지장치 작동, 안전대 체결, 아웃트리거 설치, 정격하중 준수 및 평탄한 지반에서만 작업하여야 한다.', kw: '고소작업대 렌탈 시저리프트 과상승방지장치 안전대' },
+    { title: '산업안전보건기준에 관한 규칙 제196조~제200조(차량계 건설기계·굴착기)', body: '굴착기 등 차량계 건설기계 작업 시 작업반경 내 출입금지, 유도원 배치, 버킷 퀵커플러 안전핀 체결 및 주용도 외 사용을 금지하여야 한다.', kw: '굴착기 건설장비 작업반경 유도원 안전핀 버킷' },
+    { title: '산업안전보건기준에 관한 규칙 제239조~제241조(화기·용접 작업 화재예방)', body: '용접·용단 등 화기작업 시 가연물 제거, 불티비산방지포 설치, 소화기 비치 및 화재감시자를 배치하여야 한다.', kw: '용접 용단 화기 불티 소화기 화재감시자 가연물' },
+    { title: '산업안전보건기준에 관한 규칙 제301조(전기 기계·기구 등의 충전부 방호)', body: '감전 위험이 있는 분전반·배선 등 충전부에는 절연덮개·외함·시건장치 등 방호조치를 하여야 한다.', kw: '전기 분전반 분전함 충전부 절연 덮개 감전' },
+    { title: '산업안전보건기준에 관한 규칙 제302조(전기 기계·기구 등의 접지)', body: '전동기계·기구·가설분전반·용접기 등의 금속제 외함에는 감전 방지를 위해 제3종 접지 등 접지 조치를 하여야 한다.', kw: '접지 전기 분전반 용접기 외함 감전' },
+    { title: '산업안전보건기준에 관한 규칙 제304조(누전차단기에 의한 감전방지)', body: '습윤 장소·이동형 전동기계기구 및 가설전선에는 정격감도전류 30mA 이하 누전차단기를 접속하여 사용하여야 한다.', kw: '누전차단기 전기 습윤 전동기계 가설전기' },
+    { title: '산업안전보건기준에 관한 규칙 제311조(배선 및 이동전선)', body: '이동전선은 피복 손상이 없도록 하고 통로 바닥 방치를 금지하며 가공 배선 또는 보호관으로 보호하여야 한다.', kw: '전선 배선 이동전선 피복 가공배선 분전반' },
+    { title: '산업안전보건기준에 관한 규칙 제328조~제332조(거푸집동바리 등의 구조 및 조립)', body: '거푸집동바리는 조립도에 따라 수평연결재·가새·전용핀을 설치하고 파이프서포트 2본 이상 이어 사용을 금지하여야 한다.', kw: '동바리 거푸집 시스템동바리 파이프서포트 잭서포트 갱폼 알폼 유로폼' },
+    { title: '산업안전보건기준에 관한 규칙 제338조~제345조(굴착면·흙막이 지보공)', body: '굴착작업 시 적정 기울기(안식각) 준수, 흙막이 지보공 점검, 상부 중량물 적재 금지 및 굴착면 붕괴 방지조치를 하여야 한다.', kw: '굴착 흙막이 사면 안식각 터파기 붕괴 지보공' },
+    { title: '산업안전보건기준에 관한 규칙 제618조~제625조(밀폐공간 작업 시 조치)', body: '밀폐공간 출입 전 산소·유해가스 농도 측정, 환기 실시, 감시인 배치 및 호흡용 보호구를 비치하여야 한다.', kw: '밀폐공간 환기 산소 유해가스 감시인 질식' },
+    { title: '산업안전보건법 제36조(위험성평가의 실시)', body: '작업 전 유해·위험요인을 파악하여 위험성평가를 실시하고 근로자 참여 및 안전대책 이행 여부를 확인하여야 한다.', kw: '위험성평가 TBM 사전점검 유해위험요인' }
+  ];
+
+  let currentLawTab = 'all';
+
+  const openLawPickerModal = () => {
+    const modal = document.getElementById('lawPickerModal');
+    const listEl = document.getElementById('lawPickerList');
+    const searchEl = document.getElementById('txtLawPickerSearch');
+    const targetInput = document.getElementById('txtLaw');
+    if (!modal || !listEl || !targetInput) return;
+
+    const contentCtx = `${document.getElementById('txtContent')?.value || ''} ${document.getElementById('txtWorkGroup')?.value || ''} ${document.getElementById('txtType')?.value || ''} ${document.getElementById('txtAgentMid')?.value || ''} ${document.getElementById('txtAgentMinor')?.value || ''}`.trim();
+    const tokens = contentCtx.split(/[\s,./()·:;\-]+/).filter(t => t.length >= 2);
+
+    const scoreItem = (title, body, kw = '') => {
+      const hay = `${title} ${body} ${kw}`.toLowerCase();
+      let s = 0;
+      for (const tk of tokens) {
+        if (hay.includes(tk.toLowerCase())) s += 10;
+      }
+      return s;
+    };
+
+    const mem = window.SafeGuidelineMemory;
+    const learnedRaw = (mem && typeof mem.getAll === 'function') ? (mem.getAll() || []) : [];
+    const learnedItems = learnedRaw.map(g => ({
+      kind: 'guideline',
+      badge: '📚 학습지침',
+      title: String(g.title || g.rawLaw || g.code || '').trim(),
+      body: String(g.body || g.lawBody || '').trim(),
+      score: scoreItem(g.title || '', g.body || '', g.domain || '') + 2
+    })).filter(x => x.title);
+
+    const lawItems = STANDARD_SAFETY_LAWS.map(l => ({
+      kind: 'law',
+      badge: '⚖️ 산안법',
+      title: l.title,
+      body: l.body,
+      score: scoreItem(l.title, l.body, l.kw)
+    }));
+
+    const allItems = [...learnedItems, ...lawItems].sort((a, b) => b.score - a.score);
+    const curVal = targetInput.value.trim();
+
+    if (searchEl) searchEl.value = '';
+    const renderLawList = (query = '') => {
+      const rawQ = String(query || '').trim();
+      const q = rawQ.toLowerCase();
+      let filtered = allItems.filter(it => currentLawTab === 'all' || it.kind === currentLawTab);
+      if (q) {
+        filtered = filtered.filter(it => `${it.title} ${it.body}`.toLowerCase().includes(q));
+      }
+      const customHtml = (rawQ && !allItems.some(x => x.title === rawQ))
+        ? `<button type="button" data-custom-law="${rawQ.replace(/"/g, '&quot;')}" style="text-align:left;padding:9px 11px;border-radius:8px;cursor:pointer;font-size:0.84rem;font-weight:800;background:#ecfdf5;color:#047857;border:1.5px solid #10b981;">✏️ "${rawQ.replace(/</g, '&lt;')}" 직접 입력 적용</button>`
+        : '';
+
+      if (!filtered.length && !customHtml) {
+        listEl.innerHTML = '<div style="text-align:center;padding:18px;color:#64748b;font-size:0.84rem;">일치하는 조문·지침이 없습니다. 검색창에 직접 입력해 적용할 수 있습니다.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.slice(0, 60).map((it, idx) => {
+        const isAct = it.title === curVal;
+        const isRec = it.score >= 10;
+        return `<button type="button" data-law-idx="${idx}" style="
+          text-align:left; padding:9px 11px; border-radius:8px; cursor:pointer;
+          background:${isAct ? '#eff6ff' : (isRec ? '#f5f3ff' : '#f8fafc')};
+          border:1.5px solid ${isAct ? '#2563eb' : (isRec ? '#a5b4fc' : '#e2e8f0')};
+        ">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px;">
+            <span style="font-size:0.68rem;font-weight:800;padding:1px 6px;border-radius:4px;background:${it.kind === 'guideline' ? '#4f46e5' : '#0369a1'};color:#fff;">${it.badge}</span>
+            ${isRec ? '<span style="font-size:0.66rem;font-weight:800;padding:1px 6px;border-radius:4px;background:#fef3c7;color:#b45309;">⭐ 추천</span>' : ''}
+            ${isAct ? '<span style="font-size:0.68rem;font-weight:800;color:#1d4ed8;">✅ 선택됨</span>' : ''}
+          </div>
+          <div style="font-size:0.83rem;font-weight:800;color:#0f172a;line-height:1.35;">${it.title}</div>
+          ${it.body ? `<div style="font-size:0.73rem;color:#475569;margin-top:3px;line-height:1.4;">${it.body}</div>` : ''}
+        </button>`;
+      }).join('') + customHtml;
+
+      listEl.onclick = (e) => {
+        const cBtn = e.target.closest('button[data-custom-law]');
+        if (cBtn) {
+          targetInput.value = cBtn.dataset.customLaw;
+          targetInput.dispatchEvent(new Event('change', { bubbles: true }));
+          modal.style.display = 'none';
+          if (typeof saveDraft === 'function') saveDraft();
+          toast('입력하신 관련기준이 적용되었습니다.', 'success');
+          return;
+        }
+        const btn = e.target.closest('button[data-law-idx]');
+        if (!btn) return;
+        const picked = filtered[Number(btn.dataset.lawIdx)];
+        if (!picked) return;
+        targetInput.value = picked.title;
+        if (picked.body) aiAnalyzedLawBody = picked.body;
+        targetInput.dispatchEvent(new Event('change', { bubbles: true }));
+        modal.style.display = 'none';
+        if (typeof saveDraft === 'function') saveDraft();
+        toast(`⚖️ [${picked.title}] 적용 완료`, 'success');
+      };
+    };
+
+    modal.querySelectorAll('.law-tab-btn').forEach(tb => {
+      tb.classList.toggle('selected', tb.dataset.lawTab === currentLawTab);
+      tb.onclick = () => {
+        currentLawTab = tb.dataset.lawTab || 'all';
+        modal.querySelectorAll('.law-tab-btn').forEach(x => x.classList.toggle('selected', x === tb));
+        renderLawList(searchEl ? searchEl.value : '');
+      };
+    });
+
+    renderLawList('');
+    if (searchEl) searchEl.oninput = () => renderLawList(searchEl.value);
+    const btnClear = document.getElementById('btnClearLawPickerVal');
+    if (btnClear) {
+      btnClear.onclick = () => {
+        targetInput.value = '';
+        aiAnalyzedLawBody = '';
+        modal.style.display = 'none';
+        if (typeof saveDraft === 'function') saveDraft();
+      };
+    }
+    modal.style.display = 'flex';
+  };
+
+  // ── 5장 카드뉴스 단계별 위저드 제어 ──
+  const STEP_TITLES = {
+    1: '1 / 5 · 📸 사진 · 부적합 내용',
+    2: '2 / 5 · 🚨 기본정보 · 산안법/지침',
+    3: '3 / 5 · 🎯 9×9 패키지 · 공종',
+    4: '4 / 5 · ⚠️ 위험상황 (상태·행동)',
+    5: '5 / 5 · 🎯 근본원인 · 의견 · 등록'
+  };
+  let currentStep = 1;
+
+  const goRegWizardStep = (step, shouldScroll = true) => {
+    const clamped = Math.max(1, Math.min(5, Number(step) || 1));
+    currentStep = clamped;
+    const container = document.getElementById('sectionManualMode');
+    if (!container) return;
+
+    container.querySelectorAll('.reg-card-step').forEach(card => {
+      card.classList.toggle('active-step', Number(card.dataset.step) === clamped);
+    });
+    document.querySelectorAll('#cardWizardStepPills .wizard-step-pill').forEach(pill => {
+      const s = Number(pill.dataset.gotoStep);
+      pill.classList.toggle('active', s === clamped);
+      pill.classList.toggle('done', s < clamped);
+    });
+    const lbl = document.getElementById('cardWizardCurrentLabel');
+    if (lbl) lbl.textContent = STEP_TITLES[clamped] || `${clamped} / 5`;
+
+    const btnPrev = document.getElementById('btnWizardPrev');
+    const btnNext = document.getElementById('btnWizardNext');
+    const btnQuick = document.getElementById('btnWizardQuickSave');
+    if (btnPrev) {
+      btnPrev.disabled = (clamped === 1);
+      btnPrev.style.opacity = (clamped === 1) ? '0.45' : '1';
+    }
+    if (btnQuick) {
+      btnQuick.style.display = (clamped < 5) ? 'inline-flex' : 'none';
+    }
+    if (btnNext) {
+      if (clamped === 5) {
+        btnNext.textContent = '✅ 등록 저장하기';
+        btnNext.style.background = 'linear-gradient(135deg, #16a34a, #15803d)';
+      } else {
+        btnNext.textContent = '다음 단계 ▶';
+        btnNext.style.background = '';
+      }
+    }
+    if (shouldScroll) {
+      document.getElementById('cardWizardHeader')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  };
+  window._goRegWizardStep = goRegWizardStep;
+
+  const wireV86 = () => {
+    // 1) 수동 [👁️ 사진 판독] Vision AI 버튼
+    const btnVision = document.getElementById('btnLmStudioVisionAnalyze');
+    if (btnVision && !btnVision._boundV86) {
+      btnVision._boundV86 = true;
+      btnVision.addEventListener('click', () => {
+        if (!currentPhotos || !currentPhotos.length) {
+          toast('먼저 사진을 1장 이상 첨부해 주세요.', 'warning');
+          return;
+        }
+        const btnAnalyze = document.getElementById('btnLmStudioAnalyze');
+        if (!btnAnalyze) return;
+        if (!document.getElementById('txtContent')?.value.trim()) {
+          document.getElementById('txtContent').value = '사진 참조';
+        }
+        btnAnalyze._forceVisionOnce = true;
+        btnAnalyze.click();
+      });
+    }
+
+    // 2) 산안법 조문 / 안전작업지침 클릭 선택 팝업
+    const btnLaw = document.getElementById('btnOpenLawPicker');
+    const txtLaw = document.getElementById('txtLaw');
+    if (btnLaw && !btnLaw._boundV86) {
+      btnLaw._boundV86 = true;
+      btnLaw.addEventListener('click', (e) => { e.preventDefault(); openLawPickerModal(); });
+    }
+    if (txtLaw && !txtLaw._boundV86) {
+      txtLaw._boundV86 = true;
+      txtLaw.readOnly = true;
+      txtLaw.addEventListener('click', (e) => { e.preventDefault(); txtLaw.blur(); openLawPickerModal(); });
+    }
+    const lawModal = document.getElementById('lawPickerModal');
+    document.getElementById('btnCloseLawPicker')?.addEventListener('click', () => {
+      if (lawModal) lawModal.style.display = 'none';
+    });
+    lawModal?.addEventListener('click', (e) => {
+      if (e.target === lawModal) lawModal.style.display = 'none';
+    });
+
+    // 3) 5장 카드뉴스 위저드 버튼 & 스텝바 & 모드 전환
+    const container = document.getElementById('sectionManualMode');
+    const btnToggle = document.getElementById('btnToggleWizardMode');
+    const applyWizardMode = (isWizard) => {
+      if (!container) return;
+      container.classList.toggle('wizard-mode', isWizard);
+      if (btnToggle) btnToggle.textContent = isWizard ? '📑 전체 펼치기' : '🃏 카드 모드';
+      try { localStorage.setItem('safepatrol_wizard_mode', isWizard ? '1' : '0'); } catch (_) {}
+    };
+    const savedMode = (() => { try { return localStorage.getItem('safepatrol_wizard_mode'); } catch (_) { return null; } })();
+    applyWizardMode(savedMode !== '0'); // 기본값: 모바일·PC 모두 카드뉴스 모드 ON!
+
+    if (btnToggle && !btnToggle._boundV86) {
+      btnToggle._boundV86 = true;
+      btnToggle.addEventListener('click', () => {
+        applyWizardMode(!container.classList.contains('wizard-mode'));
+      });
+    }
+
+    document.querySelectorAll('#cardWizardStepPills .wizard-step-pill').forEach(pill => {
+      if (pill._boundV86) return;
+      pill._boundV86 = true;
+      pill.addEventListener('click', () => {
+        if (container && !container.classList.contains('wizard-mode')) applyWizardMode(true);
+        goRegWizardStep(Number(pill.dataset.gotoStep), true);
+      });
+    });
+
+    document.getElementById('btnWizardPrev')?.addEventListener('click', () => {
+      if (currentStep > 1) goRegWizardStep(currentStep - 1, true);
+    });
+    document.getElementById('btnWizardNext')?.addEventListener('click', () => {
+      if (currentStep < 5) {
+        goRegWizardStep(currentStep + 1, true);
+      } else {
+        document.getElementById('btnSubmitRecord')?.click();
+      }
+    });
+    document.getElementById('btnWizardQuickSave')?.addEventListener('click', () => {
+      document.getElementById('btnSubmitRecord')?.click();
+    });
+
+    // 모바일 좌우 스와이프로 카드 이동 (입력창 드래그 제외)
+    if (container && !container._boundSwipeV86) {
+      container._boundSwipeV86 = true;
+      let startX = 0, startY = 0;
+      container.addEventListener('touchstart', (e) => {
+        if (!container.classList.contains('wizard-mode')) return;
+        const tag = (e.target && e.target.tagName) || '';
+        if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag)) return;
+        const t = e.touches[0];
+        startX = t.clientX;
+        startY = t.clientY;
+      }, { passive: true });
+      container.addEventListener('touchend', (e) => {
+        if (!startX || !container.classList.contains('wizard-mode')) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - startX;
+        const dy = t.clientY - startY;
+        startX = 0; startY = 0;
+        if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+          if (dx < 0 && currentStep < 5) goRegWizardStep(currentStep + 1, true);
+          else if (dx > 0 && currentStep > 1) goRegWizardStep(currentStep - 1, true);
+        }
+      }, { passive: true });
+    }
+
+    goRegWizardStep(1, false);
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireV86);
+  else wireV86();
 })();
