@@ -2635,7 +2635,7 @@
       return norm.normalizeInterviewHeader(raw);
     }
     const s = String(raw || '').trim();
-    const m = s.match(/^\[([^\]]*?)의견\s*(?:[:：]\s*([^\]]*))?\]$/);
+    const m = s.match(/^[\[(]([^\])]*?)의견\s*(?:[:：]\s*([^\])]*))?[\])]$/);
     if (!m) return s;
     const rolePrefix = String(m[1] || '').trim();
     const author = String(m[2] || '').trim();

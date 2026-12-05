@@ -12,7 +12,7 @@ import {
   WORK_METHODS_9X9_IMPROVED,
   normalizeWorkMethod9x9,
   SafeGuidelineMemory
-} from './text-normalizer.js?v=20261206_v90';
+} from './text-normalizer.js?v=20261206_v91';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 
@@ -765,11 +765,13 @@ function selectSiteAndStart(siteName, progressRate, productType, inspectRound) {
   const nameDisp = document.getElementById('activeSiteNameDisplay');
   const progDisp = document.getElementById('activeSiteProgressDisplay');
   const prodDisp = document.getElementById('activeSiteProductDisplay');
+  const roundDisp = document.getElementById('activeSiteRoundDisplay');
   const badgeDisp = document.getElementById('activeSiteBadgeStatus');
 
   if (nameDisp) nameDisp.textContent = name;
   if (progDisp) progDisp.textContent = prog + '%';
   if (prodDisp) prodDisp.textContent = normProd;
+  if (roundDisp) roundDisp.textContent = round || '--';
   if (badgeDisp) badgeDisp.style.display = 'inline-block';
 
   closeSiteSelectModal();
@@ -793,11 +795,13 @@ function handleSiteSelectionChange(siteName) {
   const nameDisp = document.getElementById('activeSiteNameDisplay');
   const progDisp = document.getElementById('activeSiteProgressDisplay');
   const prodDisp = document.getElementById('activeSiteProductDisplay');
+  const roundDisp = document.getElementById('activeSiteRoundDisplay');
   const badgeDisp = document.getElementById('activeSiteBadgeStatus');
 
   if (nameDisp) nameDisp.textContent = name;
   if (progDisp) progDisp.textContent = prog + '%';
   if (prodDisp) prodDisp.textContent = prod;
+  if (roundDisp) roundDisp.textContent = round || $('#txtInspectRound')?.value || '--';
   if (badgeDisp) badgeDisp.style.display = 'inline-block';
 }
 
@@ -2681,14 +2685,20 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       interviewOpinion: $('#txtInterviewOpinion')?.value.trim() || '',
       interviewAuthor: (() => {
         if (!$('#txtInterviewOpinion')?.value.trim()) return '';
+        if (typeof window._getSelectedInterviewAuthor === 'function') {
+          return window._getSelectedInterviewAuthor();
+        }
         const sel = $('#selInterviewAuthor')?.value || '시공관리자';
         if (sel === '__custom__') return $('#txtInterviewAuthorCustom')?.value.trim() || '현장 관계자';
         return sel;
       })(),
       interviewAuthorTitle: (() => {
         if (!$('#txtInterviewOpinion')?.value.trim()) return '';
-        const sel = $('#selInterviewAuthor')?.value || '시공관리자';
-        const author = sel === '__custom__' ? ($('#txtInterviewAuthorCustom')?.value.trim() || '현장 관계자') : sel;
+        const author = (typeof window._getSelectedInterviewAuthor === 'function')
+          ? window._getSelectedInterviewAuthor()
+          : ($('#selInterviewAuthor')?.value === '__custom__'
+              ? ($('#txtInterviewAuthorCustom')?.value.trim() || '현장 관계자')
+              : ($('#selInterviewAuthor')?.value || '시공관리자'));
         return `[의견 : ${author}]`;
       })(),
       inspectorOpinionType: [$('#selInspectorOpinionType')?.value, $('#selInspectorOpinionType2')?.value].filter(Boolean).join(', '),
@@ -2712,14 +2722,12 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       })(),
       _hasExplicitPropType: Boolean($('#selInspectorOpinionType')?.value || $('#selInspectorOpinionType2')?.value),
       auditProposal: $('#txtAuditProposal')?.value.trim() || '',
-      pmVerdict: $('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim() || '',
-      pmVerdictType: $('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim() || '',
-      pmVerdictSub: $('#selPmVerdictSub')?.value ? `(${$('#selPmVerdictSub').value})` : '',
-      pmVerdictItems: ($('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim()) ? [{
-        type: $('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim(),
-        sub: $('#selPmVerdictSub')?.value ? `(${$('#selPmVerdictSub').value})` : ''
-      }] : [],
-      _hasExplicitPmVerdict: Boolean($('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim()),
+      // [v91] PM 판정 개선방안은 등록 시 제외 → 조치 등록(#fixModal) 시에만 입력
+      pmVerdict: '',
+      pmVerdictType: '',
+      pmVerdictSub: '',
+      pmVerdictItems: [],
+      _hasExplicitPmVerdict: false,
       _manualEntry: true,
       workPlan: '해당없음',
       rawLaw: $('#txtLaw').value.trim(),
@@ -2857,6 +2865,8 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       store.syncLocalToServer().catch(e => console.warn('Post-submit sync error:', e));
       clearForm();
       clearDraft();
+      window._markRegStatusSaved?.();
+      window._goRegWizardStep?.(1, true);
     } catch (err) {
       console.error('Record save error:', err);
       // 이미 로그인되어 있는 상태라면 절대 PIN 모달을 다시 띄우지 않음
@@ -2868,6 +2878,8 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
         toast(`저장 완료 알림: 로컬 기기에 안전하게 저장되었습니다. (서버 동기화: ${err.message})`, 'info', 4000);
         clearForm();
         clearDraft();
+        window._markRegStatusSaved?.();
+        window._goRegWizardStep?.(1, true);
       }
     } finally {
       btn.disabled = false;
@@ -3221,6 +3233,16 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       date: todayStr()
     };
 
+    // [v91] 조치 등록 시 PM 판정결과 및 개선방안 저장
+    const fixPmType = ($('#selFixPmVerdictType')?.value || '').trim();
+    const fixPmSubRaw = ($('#selFixPmVerdictSub')?.value || '').trim();
+    const fixPmSub = fixPmSubRaw ? `(${fixPmSubRaw.replace(/^\(|\)$/g, '')})` : '';
+    targetFixRecord.pmVerdict = fixPmType;
+    targetFixRecord.pmVerdictType = fixPmType;
+    targetFixRecord.pmVerdictSub = fixPmSub;
+    targetFixRecord.pmVerdictItems = fixPmType ? [{ type: fixPmType, sub: fixPmSub }] : [];
+    targetFixRecord._hasExplicitPmVerdict = Boolean(fixPmType);
+
     const media = {
       photos: (targetFixRecord.photos || []).map(p => ({ path: p })),
       fixPhoto: fixPhotoData ? { blob: fixPhotoData.blob } : null
@@ -3228,7 +3250,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
 
     try {
       await store.saveRecord(targetFixRecord, media);
-      toast('조치 완료 처리가 저장되었습니다.', 'success');
+      toast('조치 완료 및 PM 판정이 저장되었습니다.', 'success');
       $('#fixModal').style.display = 'none';
       renderRecordList();
     } catch (e) {
@@ -4662,17 +4684,30 @@ function initLmStudio() {
       $('#btnApplySmart')?.click();
     }
 
-    // [1단계] Cloud AI 실시간 심층 분석 (핵심 키워드가 있으면 Vision 생략 초고속 텍스트 AI, 수동 [사진 판독] 버튼 클릭 시 강제 Vision)
+    // [1단계] Cloud AI 실시간 심층 분석 (체크박스 사진 판독 여부 또는 수동 버튼에 따라 Vision on/off)
     const forceVision = Boolean(btnAnalyze._forceVisionOnce);
+    const skipVision = Boolean(btnAnalyze._skipVisionOnce);
     btnAnalyze._forceVisionOnce = false;
+    btnAnalyze._skipVisionOnce = false;
     const autoUseVision = forceVision
       ? (currentPhotos.length > 0)
-      : (window.SafeLocalAI?.shouldAutoUseVision
-          ? window.SafeLocalAI.shouldAutoUseVision(content, currentPhotos)
-          : false);
+      : (skipVision
+          ? false
+          : (window.SafeLocalAI?.shouldAutoUseVision
+              ? window.SafeLocalAI.shouldAutoUseVision(content, currentPhotos)
+              : false));
     btnAnalyze.disabled = true;
     const btnVision = $('#btnLmStudioVisionAnalyze');
     if (btnVision) btnVision.disabled = true;
+    const btnRunNow = $('#btnRunCheckedAiNow');
+    if (btnRunNow) { btnRunNow.disabled = true; btnRunNow.textContent = '⏳ 분석 중...'; }
+    const statusBanner = $('#aiAutoRunStatusBanner');
+    if (statusBanner) {
+      statusBanner.style.display = 'block';
+      statusBanner.textContent = autoUseVision
+        ? '⏳ Vision + AI 사진·법령 정밀 분석 중... (2~6단계 자동 입력)'
+        : '⏳ AI 표준분류·산안법·사진요약 백그라운드 분석 중... (2~6단계 자동 입력)';
+    }
     if (btnIcon) btnIcon.textContent = '⏳';
     if (btnText) btnText.textContent = autoUseVision
       ? '👁️ Vision + Cloud AI 사진 판독 중...'
@@ -4755,6 +4790,9 @@ function initLmStudio() {
         if ($('#chkMgmtPlanNotFollowed')) $('#chkMgmtPlanNotFollowed').checked = res.mgmtCauses.includes('계획 미이행');
         if ($('#chkMgmtUnsafeAction')) $('#chkMgmtUnsafeAction').checked = res.mgmtCauses.includes('불안전 행동');
         if ($('#chkMgmtUnsafeCondition')) $('#chkMgmtUnsafeCondition').checked = res.mgmtCauses.includes('불안전 상태');
+        selectedCauses.clear();
+        res.mgmtCauses.forEach(c => selectedCauses.add(c));
+        updateCauseChips();
       }
       if ($('#chkHoldPoint')) $('#chkHoldPoint').checked = !!res.holdPoint;
       if (res.photoBanner && $('#txtPhotoBanner')) $('#txtPhotoBanner').value = res.photoBanner;
@@ -4809,7 +4847,15 @@ function initLmStudio() {
         lawBody: aiAnalyzedLawBody || '',
         photoBanner: $('#txtPhotoBanner')?.value || ''
       });
-      toast(`🎉 Qwen AI 분석 완료: [${res.severity}] · 표준분류(장소/공종/작업방법/기인물) · 관련근거가 반영되었습니다!`, 'success');
+      toast(`🎉 AI 분석 완료: [${res.severity}] · 표준분류(장소/공종/작업방법/기인물) · 관련근거가 자동 반영되었습니다!`, 'success');
+      if (statusBanner) {
+        statusBanner.style.display = 'block';
+        statusBanner.style.background = '#f0fdf4';
+        statusBanner.style.borderColor = '#86efac';
+        statusBanner.style.color = '#15803d';
+        statusBanner.textContent = `✅ AI 자동 분석 완료 (${res.severity || '중부적합'} · ${res.workGroup || '공종'} · ${res.law ? res.law.slice(0, 26) : '법령'})`;
+      }
+      window._updateWizardStepCompletionBadges?.();
     } catch (err) {
       console.warn('Qwen AI 분석 오류:', err);
       const failSummary = window.SafeLocalAI?.getAiFailureSummary?.();
@@ -4821,8 +4867,16 @@ function initLmStudio() {
         quotaExceeded: Boolean(failSummary?.quotaExceeded || /4006|한도/.test(String(err?.message || '')))
       });
       toast(`AI 응답 실패: ${err.message}`, 'danger', 4500);
+      if (statusBanner) {
+        statusBanner.style.display = 'block';
+        statusBanner.style.background = '#fef2f2';
+        statusBanner.style.borderColor = '#fca5a5';
+        statusBanner.style.color = '#b91c1c';
+        statusBanner.textContent = `⚠️ AI 응답 실패: ${err.message}`;
+      }
     } finally {
       if (btnVision) btnVision.disabled = false;
+      if (btnRunNow) { btnRunNow.disabled = false; btnRunNow.textContent = '⚡ 지금 실행'; }
       btnAnalyze.disabled = false;
       if (btnText) btnText.textContent = '로컬 Qwen AI 자동 분석 (법령·등급·원인)';
       if (btnIcon) btnIcon.textContent = '✨';
@@ -5321,6 +5375,8 @@ function renderPhotoPreviews() {
     const item = h('div.preview-item', { style: 'position: relative;' }, ...children);
     container.append(item);
   });
+  window._updateWizardStepCompletionBadges?.();
+  if (currentPhotos.length > 0) window._markRegStatusPending?.();
 
   // [v63 A4] 사진 등록 시점에 언제든 사진 1:2 비율을 미리 선택·확인할 수 있도록 상시 노출 + 2장 첨부 시 실시간 분할 비율 프리뷰 제공
   const ratioBox = $('#boxPhotoRatioSelector');
@@ -5454,9 +5510,19 @@ function clearForm() {
   if ($('#txtRootCauseMgmt')) $('#txtRootCauseMgmt').value = '';
   if ($('#txtRootCauseSystem')) $('#txtRootCauseSystem').value = '';
   if ($('#txtStakeholder')) $('#txtStakeholder').value = '';
+  if ($('#txtInterviewOpinion')) $('#txtInterviewOpinion').value = '';
+  if ($('#txtInterviewAuthorCustom')) {
+    $('#txtInterviewAuthorCustom').value = '';
+    $('#txtInterviewAuthorCustom').style.display = 'none';
+  }
+  if ($('#txtAuditProposal')) $('#txtAuditProposal').value = '';
+  if ($('#aiAutoRunStatusBanner')) $('#aiAutoRunStatusBanner').style.display = 'none';
   if ($('#lblSelectedPhotoRatio')) $('#lblSelectedPhotoRatio').textContent = '자동 (사진 면적·비율 비례)';
   $('#smartClassifyBox').classList.remove('active');
   document.querySelectorAll('.quick-chip-btn').forEach(b => b.classList.remove('active'));
+  window._resetV91Card7Inputs?.();
+  window._resetWizardAutoAiSig?.();
+  window._updateWizardStepCompletionBadges?.();
 }
 
 // ── Local Draft (창이 켜있는 동안만 유지되는 세션 임시저장) ──
@@ -5816,8 +5882,9 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
           onclick: () => {
             targetFixRecord = r;
             fixPhotoData = null;
-            $('#txtFixContent').value = '';
+            $('#txtFixContent').value = (r.fix && r.fix.content) ? r.fix.content : '';
             $('#fixPhotoPreview').innerHTML = '';
+            window._setFixPmVerdictChips?.(r.pmVerdictType || r.pmVerdict || '', (r.pmVerdictSub || '').replace(/^\(|\)$/g, ''));
             $('#fixModal').style.display = 'flex';
           }
         }, '🔧 조치등록'));
@@ -6022,8 +6089,9 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
         fixBtn.addEventListener('click', () => {
           targetFixRecord = r;
           fixPhotoData = null;
-          $('#txtFixContent').value = '';
+          $('#txtFixContent').value = (r.fix && r.fix.content) ? r.fix.content : '';
           $('#fixPhotoPreview').innerHTML = '';
+          window._setFixPmVerdictChips?.(r.pmVerdictType || r.pmVerdict || '', (r.pmVerdictSub || '').replace(/^\(|\)$/g, ''));
           $('#fixModal').style.display = 'flex';
         });
       }
@@ -6575,6 +6643,7 @@ function loadImportedRecordToManualForm(rec) {
   if ($('#selInspectorOpinionSub') && propNorm?.sub) {
     $('#selInspectorOpinionSub').value = propNorm.sub.replace(/^\(|\)$/g, '');
   }
+  window._setOpinionChipPair?.(1, propNorm?.type || '', (propNorm?.sub || '').replace(/^\(|\)$/g, ''));
   if ($('#txtAuditProposal')) $('#txtAuditProposal').value = rec.auditProposal || '';
   const pmNorm = normJC?.normalizeJustCultureVerdict?.(rec.pmVerdictType || rec.pmVerdict || '', rec.pmVerdictSub || '', rec.actionPlan || '');
   if ($('#selPmVerdictType')) {
@@ -7031,68 +7100,28 @@ async function handleSaveImportedRecords() {
     document.addEventListener('DOMContentLoaded', () => {
       bindPair('selInspectorOpinionType', 'selInspectorOpinionSub');
       bindPair('selInspectorOpinionType2', 'selInspectorOpinionSub2');
-      bindPair('selPmVerdictType', 'selPmVerdictSub');
+      bindPair('selFixPmVerdictType', 'selFixPmVerdictSub');
     });
   } else {
     bindPair('selInspectorOpinionType', 'selInspectorOpinionSub');
     bindPair('selInspectorOpinionType2', 'selInspectorOpinionSub2');
-    bindPair('selPmVerdictType', 'selPmVerdictSub');
+    bindPair('selFixPmVerdictType', 'selFixPmVerdictSub');
   }
 
-  // [v75] 의견 대상자 선택(기타 직접입력 토글) + 점검자 의견 2번째 구분 토글 + 사진 1장 첨부 시 자동 백그라운드 AI 정밀 분석
+  // [v91] 점검자 의견 2번째 구분 토글 (조기 blur 자동 AI는 제거하고 1단계 체크박스 기반 [다음 단계] 실행으로 통합)
   const wireV75Helpers = () => {
-    const selAuthor = document.getElementById('selInterviewAuthor');
-    const txtAuthorCustom = document.getElementById('txtInterviewAuthorCustom');
-    if (selAuthor && txtAuthorCustom && !selAuthor._boundV75) {
-      selAuthor._boundV75 = true;
-      selAuthor.addEventListener('change', () => {
-        const isCustom = selAuthor.value === '__custom__';
-        txtAuthorCustom.style.display = isCustom ? 'block' : 'none';
-        if (isCustom) txtAuthorCustom.focus();
-      });
-    }
-
     const btnToggleProp2 = document.getElementById('btnToggleProp2');
     const boxProp2 = document.getElementById('boxInspectorOpinion2');
     if (btnToggleProp2 && boxProp2 && !btnToggleProp2._boundV75) {
       btnToggleProp2._boundV75 = true;
       btnToggleProp2.addEventListener('click', () => {
-        const showing = boxProp2.style.display === 'grid';
-        boxProp2.style.display = showing ? 'none' : 'grid';
-        btnToggleProp2.textContent = showing ? '+ 2번째 구분 추가' : '− 2번째 구분 닫기';
+        const showing = boxProp2.style.display === 'block';
+        boxProp2.style.display = showing ? 'none' : 'block';
+        btnToggleProp2.textContent = showing ? '+ 2번째 추가' : '− 2번째 닫기';
         if (showing) {
-          const s2 = document.getElementById('selInspectorOpinionType2');
-          if (s2) { s2.value = ''; s2.dispatchEvent(new Event('change')); }
+          window._setOpinionChipPair?.(2, '', '');
         }
       });
-    }
-
-    // 사진 1장 이상 첨부되어 있고 부적합 내용이 입력되면 자동으로 백그라운드 AI 정밀 분석 실행 (등록 대기시간 단축)
-    let autoAiTimer = null;
-    let lastAutoAiContent = '';
-    const scheduleAutoAiOnPhoto = () => {
-      clearTimeout(autoAiTimer);
-      autoAiTimer = setTimeout(() => {
-        const btnAi = document.getElementById('btnLmStudioAnalyze');
-        const txtContent = document.getElementById('txtContent');
-        const cVal = (txtContent?.value || '').trim();
-        if (!btnAi || btnAi.disabled || cVal.length < 6) return;
-        if (!Array.isArray(currentPhotos) || currentPhotos.length < 1) return;
-        if (lastAutoAiContent === cVal) return;
-        lastAutoAiContent = cVal;
-        btnAi.click();
-      }, 1100);
-    };
-    const photoInput = document.getElementById('filePhoto');
-    if (photoInput && !photoInput._boundAutoAiV75) {
-      photoInput._boundAutoAiV75 = true;
-      photoInput.addEventListener('change', scheduleAutoAiOnPhoto);
-    }
-    const contentInput = document.getElementById('txtContent');
-    if (contentInput && !contentInput._boundAutoAiV75) {
-      contentInput._boundAutoAiV75 = true;
-      contentInput.addEventListener('change', scheduleAutoAiOnPhoto);
-      contentInput.addEventListener('blur', scheduleAutoAiOnPhoto);
     }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireV75Helpers);
@@ -7508,18 +7537,128 @@ async function handleSaveImportedRecords() {
     modal.style.display = 'flex';
   };
 
-  // ── 5장 카드뉴스 단계별 위저드 제어 ──
+  // ── [v91] 7장 카드뉴스 단계별 위저드 제어 · 상태 표시 · 1단계 자동 AI · 연쇄 칩 ──
+  const TOTAL_STEPS = 7;
   const STEP_TITLES = {
-    1: '1 / 5 · 📸 사진 · 부적합 내용',
-    2: '2 / 5 · 🚨 기본정보 · 산안법/지침',
-    3: '3 / 5 · 🎯 9×9 패키지 · 공종',
-    4: '4 / 5 · ⚠️ 위험상황 (상태·행동)',
-    5: '5 / 5 · 🎯 근본원인 · 의견 · 등록'
+    1: '1 / 7 · 📸 사진 · 부적합 내용',
+    2: '2 / 7 · 🚨 기본정보 · 산안법/지침',
+    3: '3 / 7 · 🎯 기인물 (9×9 패키지)',
+    4: '4 / 7 · 🏗️ 공종 · 작업방법',
+    5: '5 / 7 · ⚠️ 위험상황 (상태·행동)',
+    6: '6 / 7 · 🎯 근본원인 (4M·관리·시스템)',
+    7: '7 / 7 · 💬 인터뷰 · 의견 · 등록'
   };
   let currentStep = 1;
+  let lastWizardAutoAiSig = '';
 
-  const goRegWizardStep = (step, shouldScroll = true) => {
-    const clamped = Math.max(1, Math.min(5, Number(step) || 1));
+  const JUST_CULTURE_FALLBACK = {
+    '페널티': ['1-OUT Penalty 부여', '당사/협력사 평가 반영', '협력회사 경고', '해당팀 작업대기', '2-Strike Out', 'Q-FIX 처리', '관리감독자 경고'],
+    '시스템 개선': ['계획 재수립', 'PTW·자체운영안 규정 개정', '현장 시설 개선', '이행 강화방안 수립', '작업 점검/모니터링 강화'],
+    '교육': ['해당 협력사 전체 교육', '중부적합 사례 정기교육 반영', '해당 작업팀 교육', '해당 근로자 교육', '해당 관리감독자 교육']
+  };
+
+  // [v91] 등록 상태 뱃지 (⏳ 미등록 / ✅ 등록 완료)
+  const markRegStatusSaved = () => {
+    const b = document.getElementById('regStatusBadge');
+    if (!b) return;
+    b.className = 'reg-status-pill saved';
+    b.textContent = '✅ 등록 완료';
+  };
+  const markRegStatusPending = () => {
+    const b = document.getElementById('regStatusBadge');
+    if (!b) return;
+    b.className = 'reg-status-pill pending';
+    b.textContent = '⏳ 미등록';
+  };
+  window._markRegStatusSaved = markRegStatusSaved;
+  window._markRegStatusPending = markRegStatusPending;
+  window._resetWizardAutoAiSig = () => { lastWizardAutoAiSig = ''; };
+
+  // [v91] 카드별 실제 입력 완료 여부 갱신 (선택 시 자동 초록색 대신 실제 입력된 카드만 '완료' 표시)
+  const updateWizardStepCompletionBadges = () => {
+    const v = (id) => String(document.getElementById(id)?.value || '').trim();
+    const filledMap = {
+      1: Boolean((Array.isArray(currentPhotos) && currentPhotos.length > 0) || v('txtContent')),
+      2: Boolean(v('txtType') && v('txtLocation')),
+      3: Boolean(v('txtAgentMajor') && v('txtAgentMid')),
+      4: Boolean(v('txtWorkGroup') && v('txtWorkName')),
+      5: Boolean(v('txtCondition') || v('txtAction')),
+      6: Boolean((typeof selectedCauses !== 'undefined' && selectedCauses.size > 0) || v('txtRootCauseMgmt') || v('txtRootCauseSystem')),
+      7: Boolean(v('txtInterviewOpinion') || v('txtAuditProposal') || v('selInspectorOpinionType'))
+    };
+    document.querySelectorAll('#cardWizardStepPills .wizard-step-pill').forEach(pill => {
+      const s = Number(pill.dataset.gotoStep);
+      const st = pill.querySelector('.step-state');
+      if (!st) return;
+      const isFilled = Boolean(filledMap[s]);
+      st.textContent = isFilled ? '완료' : '미입력';
+      st.classList.toggle('filled', isFilled);
+    });
+  };
+  window._updateWizardStepCompletionBadges = updateWizardStepCompletionBadges;
+
+  // [v91] 1단계 체크된 AI 백그라운드 즉시 실행 (스마트 AI + 로컬 Qwen/클라우드 AI + 선택 사진 판독)
+  const runCheckedAiFromStep1 = (force = false) => {
+    const chkSmart = document.getElementById('chkAutoSmartAi');
+    const chkCloud = document.getElementById('chkAutoCloudAi');
+    const chkVision = document.getElementById('chkAutoVisionAi');
+    const useSmart = chkSmart ? chkSmart.checked : true;
+    const useCloud = chkCloud ? chkCloud.checked : true;
+    const useVision = chkVision ? chkVision.checked : false;
+
+    const txtContentEl = document.getElementById('txtContent');
+    let content = (txtContentEl?.value || '').trim();
+    const photoCount = Array.isArray(currentPhotos) ? currentPhotos.length : 0;
+
+    if (!useSmart && !useCloud && !useVision) {
+      if (force) toast('실행할 AI 옵션을 1개 이상 체크해 주세요.', 'warning');
+      return;
+    }
+    if (!content && !(useVision && photoCount > 0)) {
+      if (force) toast('먼저 [부적합 내용]을 입력하거나 사진을 첨부해 주세요.', 'warning');
+      return;
+    }
+
+    const sig = `${content}__p${photoCount}__${useSmart ? 1 : 0}${useCloud ? 1 : 0}${useVision ? 1 : 0}`;
+    if (!force && sig === lastWizardAutoAiSig) return;
+    lastWizardAutoAiSig = sig;
+
+    // 1) 스마트 AI (0초 즉시 로컬 매핑 + 자동 적용)
+    if (useSmart && content) {
+      try {
+        if (typeof runSmartClassification === 'function') {
+          runSmartClassification(true);
+          if (typeof smartResult !== 'undefined' && smartResult && !smartRecommendationApplied) {
+            document.getElementById('btnApplySmart')?.click();
+          }
+        }
+      } catch (e) { console.warn('Smart AI auto-run error:', e); }
+    }
+
+    // 2) 로컬 Qwen / Gemma-4 클라우드 AI (+ 사진 판독 옵션) 백그라운드 실행
+    if (useCloud || useVision) {
+      const btnAnalyze = document.getElementById('btnLmStudioAnalyze');
+      if (btnAnalyze && !btnAnalyze.disabled) {
+        if (useVision && photoCount > 0 && !content && txtContentEl) {
+          txtContentEl.value = '사진 참조';
+          content = '사진 참조';
+        }
+        if (useVision && photoCount === 0 && !useCloud) {
+          toast('👁️ 사진 판독을 실행하려면 사진을 1장 이상 첨부해 주세요.', 'warning');
+        } else {
+          btnAnalyze._forceVisionOnce = Boolean(useVision && photoCount > 0);
+          btnAnalyze._skipVisionOnce = !useVision;
+          setTimeout(() => btnAnalyze.click(), 0);
+        }
+      }
+    }
+    updateWizardStepCompletionBadges();
+  };
+
+  // [v91] 7단계 카드 전환 (선택한 카드 1개만 파란색 강조! 이전 카드 자동 초록색 제거!)
+  const goRegWizardStep = (step, shouldScroll = true, triggerStep1Ai = false) => {
+    const prevStep = currentStep;
+    const clamped = Math.max(1, Math.min(TOTAL_STEPS, Number(step) || 1));
     currentStep = clamped;
     const container = document.getElementById('sectionManualMode');
     if (!container) return;
@@ -7527,13 +7666,20 @@ async function handleSaveImportedRecords() {
     container.querySelectorAll('.reg-card-step').forEach(card => {
       card.classList.toggle('active-step', Number(card.dataset.step) === clamped);
     });
+    let activePill = null;
     document.querySelectorAll('#cardWizardStepPills .wizard-step-pill').forEach(pill => {
       const s = Number(pill.dataset.gotoStep);
-      pill.classList.toggle('active', s === clamped);
-      pill.classList.toggle('done', s < clamped);
+      const isAct = (s === clamped);
+      pill.classList.toggle('active', isAct);
+      pill.classList.remove('done');
+      if (isAct) activePill = pill;
     });
+    if (activePill && typeof activePill.scrollIntoView === 'function') {
+      try { activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (_) {}
+    }
+
     const lbl = document.getElementById('cardWizardCurrentLabel');
-    if (lbl) lbl.textContent = STEP_TITLES[clamped] || `${clamped} / 5`;
+    if (lbl) lbl.textContent = STEP_TITLES[clamped] || `${clamped} / ${TOTAL_STEPS}`;
 
     const btnPrev = document.getElementById('btnWizardPrev');
     const btnNext = document.getElementById('btnWizardNext');
@@ -7543,10 +7689,10 @@ async function handleSaveImportedRecords() {
       btnPrev.style.opacity = (clamped === 1) ? '0.45' : '1';
     }
     if (btnQuick) {
-      btnQuick.style.display = (clamped < 5) ? 'inline-flex' : 'none';
+      btnQuick.style.display = (clamped < TOTAL_STEPS) ? 'inline-flex' : 'none';
     }
     if (btnNext) {
-      if (clamped === 5) {
+      if (clamped === TOTAL_STEPS) {
         btnNext.textContent = '✅ 등록 저장하기';
         btnNext.style.background = 'linear-gradient(135deg, #16a34a, #15803d)';
       } else {
@@ -7554,14 +7700,113 @@ async function handleSaveImportedRecords() {
         btnNext.style.background = '';
       }
     }
+    updateWizardStepCompletionBadges();
     if (shouldScroll) {
       document.getElementById('cardWizardHeader')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    // 1단계에서 다음 단계(2~7)로 이동할 때 0초 즉시 화면 전환 + 체크된 AI 백그라운드 실행!
+    if (triggerStep1Ai && prevStep === 1 && clamped > 1) {
+      runCheckedAiFromStep1(false);
     }
   };
   window._goRegWizardStep = goRegWizardStep;
 
+  // [v91] 의견 대상자 복수 선택 칩 ('~ 및 ~' 조합)
+  const getSelectedInterviewAuthor = () => {
+    const wrap = document.getElementById('interviewAuthorChips');
+    const customInput = document.getElementById('txtInterviewAuthorCustom');
+    if (!wrap) return document.getElementById('selInterviewAuthor')?.value || '시공관리자';
+    const picked = [];
+    wrap.querySelectorAll('button[data-author].selected').forEach(btn => {
+      const a = btn.dataset.author;
+      if (a && a !== '__custom__' && !picked.includes(a)) picked.push(a);
+    });
+    const customBtn = wrap.querySelector('button[data-author="__custom__"]');
+    const customVal = (customInput?.value || '').trim();
+    if (customVal && (!customBtn || customBtn.classList.contains('selected'))) {
+      if (!picked.includes(customVal)) picked.push(customVal);
+    }
+    return picked.length ? picked.join(' 및 ') : '시공관리자';
+  };
+  const syncInterviewAuthorUI = () => {
+    const combined = getSelectedInterviewAuthor();
+    const preview = document.getElementById('lblInterviewAuthorPreview');
+    const hiddenSel = document.getElementById('selInterviewAuthor');
+    if (preview) preview.textContent = combined;
+    if (hiddenSel) hiddenSel.value = combined;
+  };
+  window._getSelectedInterviewAuthor = getSelectedInterviewAuthor;
+
+  // [v91] 2단계 연쇄 칩 바인더 (점검자 의견 구분 1·2 및 조치 모달 PM 판정결과 공용)
+  const wireJustCultureChipPair = ({ typeWrapId, subBoxId, subWrapId, typeLabelId, hiddenTypeId, hiddenSubId, attrName }) => {
+    const typeWrap = document.getElementById(typeWrapId);
+    const subBox = document.getElementById(subBoxId);
+    const subWrap = document.getElementById(subWrapId);
+    const typeLabel = document.getElementById(typeLabelId);
+    const hiddenType = document.getElementById(hiddenTypeId);
+    const hiddenSub = document.getElementById(hiddenSubId);
+    if (!typeWrap || !subWrap || !hiddenType || !hiddenSub) return () => {};
+
+    const renderSubs = (cat, preselectSub = '') => {
+      const table = window.SafeTextNormalizer?.JUST_CULTURE_IMPROVEMENT_TABLE || JUST_CULTURE_FALLBACK;
+      const list = table[cat] || [];
+      hiddenType.value = cat || '';
+      if (!cat || !list.length) {
+        if (subBox) subBox.style.display = 'none';
+        subWrap.innerHTML = '';
+        hiddenSub.innerHTML = '<option value=""></option>';
+        hiddenSub.value = '';
+        return;
+      }
+      if (subBox) subBox.style.display = 'block';
+      if (typeLabel) typeLabel.textContent = cat;
+      hiddenSub.innerHTML = list.map(item => `<option value="${item}">${item}</option>`).join('');
+      const chosen = (preselectSub && list.includes(preselectSub)) ? preselectSub : list[0];
+      hiddenSub.value = chosen;
+      subWrap.innerHTML = list.map(item => {
+        const isSel = item === chosen;
+        return `<button type="button" class="chip${isSel ? ' selected' : ''}" data-sub-val="${item.replace(/"/g, '&quot;')}" style="padding: 4px 9px; font-size: 0.74rem;">${item}</button>`;
+      }).join('');
+      subWrap.onclick = (e) => {
+        const btn = e.target.closest('button[data-sub-val]');
+        if (!btn) return;
+        const val = btn.dataset.subVal || '';
+        subWrap.querySelectorAll('button[data-sub-val]').forEach(b => b.classList.toggle('selected', b === btn));
+        hiddenSub.value = val;
+        updateWizardStepCompletionBadges();
+        if (typeof saveDraft === 'function') saveDraft();
+      };
+    };
+
+    const setPair = (cat = '', sub = '') => {
+      const cleanCat = String(cat || '').trim();
+      typeWrap.querySelectorAll(`button[${attrName}]`).forEach(b => {
+        b.classList.toggle('selected', (b.getAttribute(attrName) || '') === cleanCat);
+      });
+      renderSubs(cleanCat, String(sub || '').trim());
+    };
+
+    if (!typeWrap._boundV91Chips) {
+      typeWrap._boundV91Chips = true;
+      typeWrap.addEventListener('click', (e) => {
+        const btn = e.target.closest(`button[${attrName}]`);
+        if (!btn) return;
+        const cat = btn.getAttribute(attrName) || '';
+        setPair(cat, '');
+        updateWizardStepCompletionBadges();
+        if (typeof saveDraft === 'function') saveDraft();
+      });
+    }
+    return setPair;
+  };
+
   const wireV86 = () => {
-    // 1) 수동 [👁️ 사진 판독] Vision AI 버튼
+    // 1) 수동 [⚡ 지금 실행] & 숨김 [👁️ 사진 판독] 버튼
+    const btnRunNow = document.getElementById('btnRunCheckedAiNow');
+    if (btnRunNow && !btnRunNow._boundV91) {
+      btnRunNow._boundV91 = true;
+      btnRunNow.addEventListener('click', () => runCheckedAiFromStep1(true));
+    }
     const btnVision = document.getElementById('btnLmStudioVisionAnalyze');
     if (btnVision && !btnVision._boundV86) {
       btnVision._boundV86 = true;
@@ -7576,6 +7821,7 @@ async function handleSaveImportedRecords() {
           document.getElementById('txtContent').value = '사진 참조';
         }
         btnAnalyze._forceVisionOnce = true;
+        btnAnalyze._skipVisionOnce = false;
         btnAnalyze.click();
       });
     }
@@ -7600,22 +7846,95 @@ async function handleSaveImportedRecords() {
       if (e.target === lawModal) lawModal.style.display = 'none';
     });
 
-    // 3) 5장 카드뉴스 위저드 버튼 & 스텝바 & 모드 전환
+    // 3) [v91] 의견 대상자 복수 선택 칩 바인딩
+    const authorWrap = document.getElementById('interviewAuthorChips');
+    const authorCustom = document.getElementById('txtInterviewAuthorCustom');
+    if (authorWrap && !authorWrap._boundV91) {
+      authorWrap._boundV91 = true;
+      authorWrap.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-author]');
+        if (!btn) return;
+        btn.classList.toggle('selected');
+        if (btn.dataset.author === '__custom__' && authorCustom) {
+          const isOpen = btn.classList.contains('selected');
+          authorCustom.style.display = isOpen ? 'block' : 'none';
+          if (isOpen) authorCustom.focus();
+          else authorCustom.value = '';
+        }
+        syncInterviewAuthorUI();
+      });
+      if (authorCustom) {
+        authorCustom.addEventListener('input', syncInterviewAuthorUI);
+      }
+      syncInterviewAuthorUI();
+    }
+
+    // 4) [v91] 점검자 의견 구분 1·2 및 조치 모달 PM 판정 2단계 연쇄 칩 바인딩
+    const setOpinion1 = wireJustCultureChipPair({
+      typeWrapId: 'opinionType1Chips',
+      subBoxId: 'boxOpinionSub1Chips',
+      subWrapId: 'opinionSub1Chips',
+      typeLabelId: 'lblOpinionType1Name',
+      hiddenTypeId: 'selInspectorOpinionType',
+      hiddenSubId: 'selInspectorOpinionSub',
+      attrName: 'data-op-type'
+    });
+    const setOpinion2 = wireJustCultureChipPair({
+      typeWrapId: 'opinionType2Chips',
+      subBoxId: 'boxOpinionSub2Chips',
+      subWrapId: 'opinionSub2Chips',
+      typeLabelId: 'lblOpinionType2Name',
+      hiddenTypeId: 'selInspectorOpinionType2',
+      hiddenSubId: 'selInspectorOpinionSub2',
+      attrName: 'data-op-type'
+    });
+    const setFixPm = wireJustCultureChipPair({
+      typeWrapId: 'fixPmTypeChips',
+      subBoxId: 'boxFixPmSubChips',
+      subWrapId: 'fixPmSubChips',
+      typeLabelId: 'lblFixPmTypeName',
+      hiddenTypeId: 'selFixPmVerdictType',
+      hiddenSubId: 'selFixPmVerdictSub',
+      attrName: 'data-pm-type'
+    });
+    window._setOpinionChipPair = (idx, cat, sub) => (idx === 2 ? setOpinion2(cat, sub) : setOpinion1(cat, sub));
+    window._setFixPmVerdictChips = (cat, sub) => setFixPm(cat, sub);
+    window._resetV91Card7Inputs = () => {
+      if (authorWrap) {
+        authorWrap.querySelectorAll('button[data-author]').forEach(b => {
+          b.classList.toggle('selected', b.dataset.author === '시공관리자');
+        });
+      }
+      if (authorCustom) { authorCustom.value = ''; authorCustom.style.display = 'none'; }
+      syncInterviewAuthorUI();
+      setOpinion1('', '');
+      setOpinion2('', '');
+      const box2 = document.getElementById('boxInspectorOpinion2');
+      const btn2 = document.getElementById('btnToggleProp2');
+      if (box2) box2.style.display = 'none';
+      if (btn2) btn2.textContent = '+ 2번째 추가';
+    };
+
+    // 5) [v91] 7장 카드뉴스 위저드 모드 전환 (휴대폰은 항상 카드 모드 초기값 강제!)
     const container = document.getElementById('sectionManualMode');
     const btnToggle = document.getElementById('btnToggleWizardMode');
-    const applyWizardMode = (isWizard) => {
+    const isMobileViewport = () => (window.innerWidth <= 768);
+    const applyWizardMode = (isWizard, persist = true) => {
       if (!container) return;
       container.classList.toggle('wizard-mode', isWizard);
       if (btnToggle) btnToggle.textContent = isWizard ? '📑 전체 펼치기' : '🃏 카드 모드';
-      try { localStorage.setItem('safepatrol_wizard_mode', isWizard ? '1' : '0'); } catch (_) {}
+      if (persist) {
+        try { localStorage.setItem('safepatrol_wizard_mode_v91', isWizard ? '1' : '0'); } catch (_) {}
+      }
     };
-    const savedMode = (() => { try { return localStorage.getItem('safepatrol_wizard_mode'); } catch (_) { return null; } })();
-    applyWizardMode(savedMode !== '0'); // 기본값: 모바일·PC 모두 카드뉴스 모드 ON!
+    const savedModeV91 = (() => { try { return localStorage.getItem('safepatrol_wizard_mode_v91'); } catch (_) { return null; } })();
+    // 휴대폰(<=768px)은 이전 저장값과 무관하게 항상 카드 모드로 시작! PC도 기본 카드 모드
+    applyWizardMode(isMobileViewport() ? true : (savedModeV91 !== '0'), false);
 
     if (btnToggle && !btnToggle._boundV86) {
       btnToggle._boundV86 = true;
       btnToggle.addEventListener('click', () => {
-        applyWizardMode(!container.classList.contains('wizard-mode'));
+        applyWizardMode(!container.classList.contains('wizard-mode'), true);
       });
     }
 
@@ -7623,17 +7942,18 @@ async function handleSaveImportedRecords() {
       if (pill._boundV86) return;
       pill._boundV86 = true;
       pill.addEventListener('click', () => {
-        if (container && !container.classList.contains('wizard-mode')) applyWizardMode(true);
-        goRegWizardStep(Number(pill.dataset.gotoStep), true);
+        if (container && !container.classList.contains('wizard-mode')) applyWizardMode(true, false);
+        const targetStep = Number(pill.dataset.gotoStep);
+        goRegWizardStep(targetStep, true, currentStep === 1 && targetStep > 1);
       });
     });
 
     document.getElementById('btnWizardPrev')?.addEventListener('click', () => {
-      if (currentStep > 1) goRegWizardStep(currentStep - 1, true);
+      if (currentStep > 1) goRegWizardStep(currentStep - 1, true, false);
     });
     document.getElementById('btnWizardNext')?.addEventListener('click', () => {
-      if (currentStep < 5) {
-        goRegWizardStep(currentStep + 1, true);
+      if (currentStep < TOTAL_STEPS) {
+        goRegWizardStep(currentStep + 1, true, currentStep === 1);
       } else {
         document.getElementById('btnSubmitRecord')?.click();
       }
@@ -7642,6 +7962,39 @@ async function handleSaveImportedRecords() {
       document.getElementById('btnSubmitRecord')?.click();
     });
 
+    // 입력 변경 시 단계별 완료/미입력 상태 및 미등록 상태 실시간 갱신
+    if (container && !container._boundStateWatchV91) {
+      container._boundStateWatchV91 = true;
+      const onFieldMutate = (e) => {
+        if (e && e.target && e.target.closest && e.target.closest('#cardWizardHeader, #cardWizardNav')) return;
+        updateWizardStepCompletionBadges();
+        const hasAnyInput = Boolean(
+          (Array.isArray(currentPhotos) && currentPhotos.length > 0) ||
+          (document.getElementById('txtContent')?.value || '').trim()
+        );
+        if (hasAnyInput) markRegStatusPending();
+      };
+      container.addEventListener('input', onFieldMutate);
+      container.addEventListener('change', onFieldMutate);
+      container.addEventListener('click', (e) => {
+        if (e.target && e.target.closest && e.target.closest('.chip, .severity-btn, #btnResetPackage')) {
+          setTimeout(updateWizardStepCompletionBadges, 30);
+        }
+      });
+    }
+
+    // 장소/내용 변경 시 숨김 장소분류 자동 동기화
+    const syncAutoLocationCat = () => {
+      const loc = (document.getElementById('txtLocation')?.value || '').trim();
+      const cnt = (document.getElementById('txtContent')?.value || '').trim();
+      const hiddenCat = document.getElementById('txtLocationCategory');
+      if (hiddenCat && (loc || cnt)) {
+        hiddenCat.value = inferLocationCategory('', loc, cnt);
+      }
+    };
+    document.getElementById('txtLocation')?.addEventListener('change', syncAutoLocationCat);
+    document.getElementById('txtContent')?.addEventListener('change', syncAutoLocationCat);
+
     // 모바일 좌우 스와이프로 카드 이동 (입력창 드래그 제외)
     if (container && !container._boundSwipeV86) {
       container._boundSwipeV86 = true;
@@ -7649,7 +8002,8 @@ async function handleSaveImportedRecords() {
       container.addEventListener('touchstart', (e) => {
         if (!container.classList.contains('wizard-mode')) return;
         const tag = (e.target && e.target.tagName) || '';
-        if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag)) return;
+        if (/^(INPUT|TEXTAREA|SELECT|BUTTON|LABEL)$/.test(tag)) return;
+        if (e.target && e.target.closest && e.target.closest('#cardWizardStepPills')) return;
         const t = e.touches[0];
         startX = t.clientX;
         startY = t.clientY;
@@ -7661,13 +8015,14 @@ async function handleSaveImportedRecords() {
         const dy = t.clientY - startY;
         startX = 0; startY = 0;
         if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
-          if (dx < 0 && currentStep < 5) goRegWizardStep(currentStep + 1, true);
-          else if (dx > 0 && currentStep > 1) goRegWizardStep(currentStep - 1, true);
+          if (dx < 0 && currentStep < TOTAL_STEPS) goRegWizardStep(currentStep + 1, true, currentStep === 1);
+          else if (dx > 0 && currentStep > 1) goRegWizardStep(currentStep - 1, true, false);
         }
       }, { passive: true });
     }
 
-    goRegWizardStep(1, false);
+    goRegWizardStep(1, false, false);
+    updateWizardStepCompletionBadges();
 
     // [v87] 점검장표 탭 1클릭 [✨ AI 사진요약 재생성] 버튼 (Gemma-4-26B로 10~20자 완결 요약 후 저장·미리보기 즉시 갱신)
     const btnRegenBanner = document.getElementById('btnRegenAiBannerEdu');

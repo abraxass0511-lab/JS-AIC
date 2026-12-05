@@ -2419,15 +2419,11 @@ export function compressBannerKeepDefectTail(rawBanner = '', contentText = '', m
 export function normalizeInterviewHeader(raw = '') {
   const s = String(raw || '').trim();
   if (!s) return '';
-  const m = s.match(/^\[([^\]]*?)의견\s*(?:[:：]\s*([^\]]*))?\]$/);
+  const m = s.match(/^[\[(]([^\])]*?)의견\s*(?:[:：]\s*([^\])]*))?[\])]$/);
   if (!m) return s;
   const rolePrefix = String(m[1] || '').trim();
   const author = String(m[2] || '').trim();
   if (author) {
-    // '관리자', '관계자', '현장', '근로자', '협력사' 같은 일반 접두어는 제거하고 작성자/직책만 '[의견 : ...]'에 깔끔히 배치
-    if (!rolePrefix || /^(?:관리자|관계자|현장|근로자|협력사|점검자|소장|안전관리자|시공관리자)$/.test(rolePrefix)) {
-      return `[의견 : ${author}]`;
-    }
     return `[의견 : ${author}]`;
   }
   if (rolePrefix) {
