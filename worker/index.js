@@ -1696,7 +1696,7 @@ ${KOREAN_OSH_LAW_GUIDE}
             const llmVerify = await runCloudTextLLM(env, [
               { role: 'system', content: verifySystemPrompt },
               { role: 'user', content: JSON.stringify(promptItems) }
-            ], { maxTokens: dynamicVerifyMaxTokens, temperature: 0.05, requireJson: true, ctx, mode: 'verify_review', preferFast: promptItems.length === 1 });
+            ], { maxTokens: dynamicVerifyMaxTokens, temperature: 0.05, requireJson: true, ctx, mode: 'verify_review', preferFast: false });
             const parsedVerify = llmVerify.ok ? llmVerify.parsed : null;
             if (parsedVerify && Array.isArray(parsedVerify?.results)) {
                 const verifiedResults = parsedVerify.results.map((item, idx) => {
@@ -2195,12 +2195,12 @@ JSON 형식:
 
             const hasValidParsed = (p) => p && (p.workGroup || p.agentMajor || p.law) && (!isOcrClean || (p.cleanedFields && p.cleanedFields.content));
 
-            // 2026-11 최신 활성 Cloudflare LLM 다중 폴백 체인 (Llama-3.3-70B → Gemma-4-26B → GLM-4.7-Flash → Qwen-3.8-27B → GPT-OSS-20B)
+            // 2026-11 최신 활성 Cloudflare LLM 다중 폴백 체인 (Gemma-4-26B 1순위 · ~98뉴런/건 · 약 102건/일 → Llama-3.3-70B → GLM-4.7-Flash → Qwen-3.8-27B → GPT-OSS-20B)
             if (!quotaHit && (isOcrClean || content.trim())) {
               const llmOut = await runCloudTextLLM(env, [
                 { role: 'system', content: systemPrompt },
                 { role: 'user', content: userPrompt }
-              ], { maxTokens: isOcrClean ? 1400 : 750, temperature: 0.05, requireJson: true, ctx, mode: isOcrClean ? 'ocr_clean' : 'manual_analyze', preferFast: !isOcrClean });
+              ], { maxTokens: isOcrClean ? 1400 : 750, temperature: 0.05, requireJson: true, ctx, mode: isOcrClean ? 'ocr_clean' : 'manual_analyze', preferFast: false });
               if (llmOut.errors?.length) aiErrors.push(...llmOut.errors);
               if (llmOut.quotaHit) quotaHit = true;
               if (llmOut.ok && hasValidParsed(llmOut.parsed)) {
