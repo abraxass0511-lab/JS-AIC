@@ -2482,18 +2482,18 @@
           ${data.isHoldPoint ? (data.holdPointCode ? `Hold Point 위반 (${_escHtmlText(data.holdPointCode)})` : 'Hold Point 위반') : 'Hold Point 위반 (N/A)'}
         </div>
 
-        <!-- 7-3. [좌측 전체] 현장 사진 영역 (PPTX와 100% 동일 좌표 · 2장 시 추출 면적 비례 배치 · 2번 로드 실패 시 1번 전체 확장) -->
+        <!-- 7-3. [좌측 전체] 현장 사진 영역 (PPTX와 100% 동일 좌표 · 원본 비율 100% 유지 · 공란은 상단, 하단 일치) -->
         ${(hasPhoto1 && hasPhoto2 && twoPhotoBoxes) ? `
           <div data-sheet-photo="1" style="position: absolute; left: ${pctX(twoPhotoBoxes.leftBox.x)}; top: ${pctY(twoPhotoBoxes.leftBox.y)}; width: ${pctW(twoPhotoBoxes.leftBox.w)}; height: ${pctH(twoPhotoBoxes.leftBox.h)}; box-sizing: border-box; overflow: hidden; background: #ffffff;">
-            <img src="${photo1Url}" onerror="${onImg1ErrorRecoverFull}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+            <img src="${photo1Url}" onerror="${onImg1ErrorRecoverFull}" style="width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block;">
           </div>
           <div data-sheet-photo="2" style="position: absolute; left: ${pctX(twoPhotoBoxes.rightBox.x)}; top: ${pctY(twoPhotoBoxes.rightBox.y)}; width: ${pctW(twoPhotoBoxes.rightBox.w)}; height: ${pctH(twoPhotoBoxes.rightBox.h)}; box-sizing: border-box; overflow: hidden; background: #ffffff;">
-            <img src="${photo2Url}" onerror="${onImg2ErrorRecoverFull}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+            <img src="${photo2Url}" onerror="${onImg2ErrorRecoverFull}" style="width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block;">
           </div>
         ` : `
           <div data-sheet-photo="1" style="position: absolute; ${fullPhotoCssRect} box-sizing: border-box; overflow: hidden; background: #ffffff;">
             ${(photo1Url || photo2Url)
-              ? `<img src="${photo1Url || photo2Url}" onerror="this.onerror=null; this.style.display='none';" style="width: 100%; height: 100%; object-fit: cover; display: block;">`
+              ? `<img src="${photo1Url || photo2Url}" onerror="this.onerror=null; this.style.display='none';" style="width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block;">`
               : `<div style="width: 100%; height: 100%; background: #f8fafc; border: 1px dashed #cbd5e1; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: ${pt(14)};">📸 현장 사진</div>`}
           </div>
         `}
@@ -2655,15 +2655,15 @@ ${renderInterviewOpinionBoxHTML(data, pt, tplEngine)}
         <!-- 6-2. 좌측 부적합 사례 사진 (2장이면 면적 비례 배치, 1장이면 전체 배치, 2번 실패 시 1번 전체 확장) -->
         ${(hasPhoto1 && hasPhoto2 && !isPhoto2RiskDoc && minorTwoBoxes) ? `
           <div data-sheet-photo="1" style="position: absolute; left: ${pctX(minorTwoBoxes.leftBox.x)}; top: ${pctY(minorTwoBoxes.leftBox.y)}; width: ${pctW(minorTwoBoxes.leftBox.w)}; height: ${pctH(minorTwoBoxes.leftBox.h)}; box-sizing: border-box; overflow: hidden; background: #ffffff;">
-            <img src="${photo1Url}" onerror="${onMinorImg1Err}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+            <img src="${photo1Url}" onerror="${onMinorImg1Err}" style="width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block;">
           </div>
           <div data-sheet-photo="2" style="position: absolute; left: ${pctX(minorTwoBoxes.rightBox.x)}; top: ${pctY(minorTwoBoxes.rightBox.y)}; width: ${pctW(minorTwoBoxes.rightBox.w)}; height: ${pctH(minorTwoBoxes.rightBox.h)}; box-sizing: border-box; overflow: hidden; background: #ffffff;">
-            <img src="${photo2Url}" onerror="${onMinorImg2Err}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+            <img src="${photo2Url}" onerror="${onMinorImg2Err}" style="width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block;">
           </div>
         ` : `
           <div data-sheet-photo="1" style="position: absolute; left: ${pctX(minorFullBox.x)}; top: ${pctY(minorFullBox.y)}; width: ${pctW(minorFullBox.w)}; height: ${pctH(minorFullBox.h)}; box-sizing: border-box; overflow: hidden; background: #ffffff;">
             ${(photo1Url || (!isPhoto2RiskDoc && photo2Url))
-              ? `<img src="${photo1Url || photo2Url}" onerror="this.onerror=null; this.style.display='none';" style="width: 100%; height: 100%; object-fit: cover; display: block;">`
+              ? `<img src="${photo1Url || photo2Url}" onerror="this.onerror=null; this.style.display='none';" style="width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block;">`
               : `<div style="width: 100%; height: 100%; background: #f8fafc; border: 1px dashed #cbd5e1; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: ${pt(14)};">📸 현장 사진</div>`}
           </div>
         `}

@@ -2172,7 +2172,7 @@
     return null;
   }
 
-  function fitBoxContain(box, dims) {
+  function fitBoxContain(box, dims, vAlign = 'bottom') {
     if (!dims || !dims.w || !dims.h) return box;
     const imgRatio = dims.w / dims.h;
     const boxRatio = box.w / box.h;
@@ -2184,7 +2184,10 @@
       w = Math.round(box.h * imgRatio);
     }
     const x = Math.round(box.x + (box.w - w) / 2);
-    const y = Math.round(box.y + (box.h - h) / 2);
+    // [v76] 원본 비율 100% 유지 + 공란이 생기면 상단에 두고 하단을 일치(bottom-aligned)
+    const y = vAlign === 'bottom'
+      ? Math.round(box.y + (box.h - h))
+      : Math.round(box.y + (box.h - h) / 2);
     return { x, y, w, h };
   }
 
@@ -3203,15 +3206,15 @@
       const dims1 = getImageDimensionsFromBase64(photo1Parsed.ext, photo1Parsed.base64);
       const dims2 = getImageDimensionsFromBase64(photo2Parsed.ext, photo2Parsed.base64);
       const { leftBox, rightBox } = computeProportionalTwoPhotoBoxes(fullPhotoBox, dims1, dims2, 89226, data.photoLayoutRatio || 'auto');
-      const r1 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p1`, photo1Parsed, leftBox, '현장사진_1', 'cover');
+      const r1 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p1`, photo1Parsed, leftBox, '현장사진_1', 'contain');
       sXml = r1.slideXml; rXml = r1.relsXml; cXml = r1.ctXml;
-      const r2 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p2`, photo2Parsed, rightBox, '현장사진_2', 'cover');
+      const r2 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p2`, photo2Parsed, rightBox, '현장사진_2', 'contain');
       sXml = r2.slideXml; rXml = r2.relsXml; cXml = r2.ctXml;
     } else if (photo1Parsed) {
-      const r1 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p1`, photo1Parsed, fullPhotoBox, '현장사진_1', 'cover');
+      const r1 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p1`, photo1Parsed, fullPhotoBox, '현장사진_1', 'contain');
       sXml = r1.slideXml; rXml = r1.relsXml; cXml = r1.ctXml;
     } else if (photo2Parsed) {
-      const r2 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p2`, photo2Parsed, fullPhotoBox, '현장사진_2', 'cover');
+      const r2 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p2`, photo2Parsed, fullPhotoBox, '현장사진_2', 'contain');
       sXml = r2.slideXml; rXml = r2.relsXml; cXml = r2.ctXml;
     }
 
@@ -3275,14 +3278,14 @@
       const dims2 = getImageDimensionsFromBase64(photo2Parsed.ext, photo2Parsed.base64);
       const { leftBox: halfLeft, rightBox: halfRight } = computeProportionalTwoPhotoBoxes(leftFullBox, dims1, dims2, 80796, data.photoLayoutRatio || 'auto');
       if (photo1Parsed) {
-        const r1 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p1`, photo1Parsed, halfLeft, '부적합사례_1', 'cover');
+        const r1 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p1`, photo1Parsed, halfLeft, '부적합사례_1', 'contain');
         sXml = r1.slideXml; rXml = r1.relsXml; cXml = r1.ctXml;
       }
-      const r2 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p2`, photo2Parsed, halfRight, '부적합사례_2', 'cover');
+      const r2 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p2`, photo2Parsed, halfRight, '부적합사례_2', 'contain');
       sXml = r2.slideXml; rXml = r2.relsXml; cXml = r2.ctXml;
     } else {
       if (photo1Parsed) {
-        const r1 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p1`, photo1Parsed, leftFullBox, '부적합사례_1', 'cover');
+        const r1 = appendSheetPic(sXml, rXml, zip, cXml, `sheet_${slideIdx}_p1`, photo1Parsed, leftFullBox, '부적합사례_1', 'contain');
         sXml = r1.slideXml; rXml = r1.relsXml; cXml = r1.ctXml;
       }
       if (photo2Parsed && isPhoto2RiskDoc) {
