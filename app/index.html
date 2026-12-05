@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SafePatrol - 현장 패트롤 부적합 관리</title>
-  <link rel="stylesheet" href="css/style.css?v=20261206_v91">
+  <link rel="stylesheet" href="css/style.css?v=20261206_v93">
   <!-- Vendor Libraries (Offline / Local) -->
   <script src="vendor/jszip.min.js"></script>
   <script src="vendor/exifr.lite.umd.js"></script>
@@ -19,7 +19,7 @@
   <!-- Config -->
   <script src="js/config.js?v=20261004_2"></script>
   <!-- App logic & Modules -->
-  <script src="js/classifier.js?v=20261115_v48"></script>
+  <script src="js/classifier.js?v=20261206_v93"></script>
   <script src="js/excel-builder.js?v=20261206_v91"></script>
   <script src="js/onepage-generator.js?v=20261004_9"></script>
   <script src="js/ppt-template-engine.js?v=20261206_v92"></script>
@@ -261,39 +261,38 @@
 
         <!-- ════════════ 모드 2: ✍️ 직접 수기 입력 모드 (7장 카드뉴스 단계별 기본) ════════════ -->
         <div id="sectionManualMode" class="wizard-mode">
-          <!-- ── 0-A. 현재 선택된 점검 현장 헤더 바 (팝업 선택 연동 · 차수 포함) ── -->
-          <div id="activeSiteBar"
-            style="background: linear-gradient(135deg, #1e293b, #0f172a); color: white; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-shadow: 0 3px 10px rgba(0,0,0,0.12); border: 1px solid #334155;">
-            <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
-              <span style="font-size: 1.3rem; flex-shrink: 0;">🏢</span>
-              <div style="min-width: 0;">
-                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                  <span style="font-size: 0.94rem; font-weight: 800; color: #ffffff;" id="activeSiteNameDisplay">현장을
-                    선택해주세요</span>
-                  <span id="activeSiteBadgeStatus"
-                    style="font-size: 0.66rem; font-weight: 700; background: #22c55e; color: #ffffff; padding: 1px 6px; border-radius: 4px; display: none;">선택됨</span>
-                </div>
-                <div style="font-size: 0.74rem; color: #94a3b8; margin-top: 2px;">
-                  공정률: <strong id="activeSiteProgressDisplay" style="color: #38bdf8;">--</strong> · 상품: <strong
-                    id="activeSiteProductDisplay" style="color: #a7f3d0;">--</strong> · 차수: <strong
-                    id="activeSiteRoundDisplay" style="color: #fde047;">--</strong>
-                </div>
+          <!-- ── 0-A. [v93] 현재 선택된 점검 현장 헤더 바 (모바일 줄바꿈 방지 2단 레이아웃) ── -->
+          <div id="activeSiteBar" class="active-site-bar">
+            <div class="active-site-top-row">
+              <div style="display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1;">
+                <span style="font-size: 1.15rem; flex-shrink: 0;">🏢</span>
+                <span id="activeSiteNameDisplay"
+                  style="font-size: 0.96rem; font-weight: 800; color: #ffffff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">현장을
+                  선택해주세요</span>
+                <span id="activeSiteBadgeStatus"
+                  style="font-size: 0.64rem; font-weight: 700; background: #22c55e; color: #ffffff; padding: 1px 6px; border-radius: 4px; display: none; flex-shrink: 0;">선택됨</span>
               </div>
+              <button type="button" id="btnChangeActiveSite" class="btn"
+                style="background: rgba(255,255,255,0.16); color: #ffffff; border: 1px solid rgba(255,255,255,0.28); font-size: 0.74rem; padding: 4px 9px; border-radius: 6px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0;"
+                title="점검 현장 및 차수 변경">
+                <span>🔄</span> <span>현장 변경</span>
+              </button>
             </div>
-            <button type="button" id="btnChangeActiveSite" class="btn"
-              style="background: rgba(255,255,255,0.15); color: #ffffff; border: 1px solid rgba(255,255,255,0.3); font-size: 0.76rem; padding: 6px 10px; border-radius: 6px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0;"
-              title="점검 현장 및 차수 변경">
-              <span>🔄</span> <span>현장 변경</span>
-            </button>
+            <div class="active-site-meta-row">
+              <span>공정률 <strong id="activeSiteProgressDisplay" style="color: #38bdf8;">--</strong></span>
+              <span class="meta-dot">·</span>
+              <span>상품 <strong id="activeSiteProductDisplay" style="color: #a7f3d0;">--</strong></span>
+              <span class="meta-dot">·</span>
+              <span>차수 <strong id="activeSiteRoundDisplay" style="color: #fde047;">--</strong></span>
+            </div>
           </div>
 
-          <!-- ── 🃏 [v91] 7장 카드뉴스 단계별 네비게이션 스텝바 (선택 카드만 강조 · 입력/등록 상태 표시) ── -->
+          <!-- ── 🃏 [v93] 7장 카드뉴스 단계별 네비게이션 스텝바 ── -->
           <div id="cardWizardHeader" class="card-wizard-header">
             <div class="card-wizard-top-row">
-              <div class="card-wizard-title" style="flex-wrap: wrap;">
+              <div class="card-wizard-title">
                 <span>🃏</span>
                 <span id="cardWizardCurrentLabel">1 / 7 · 사진 · 부적합 내용</span>
-                <span id="regStatusBadge" class="reg-status-pill pending">⏳ 미등록</span>
               </div>
               <button type="button" id="btnToggleWizardMode" class="btn btn-outline"
                 style="padding: 3px 9px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; border-color: #94a3b8; color: #334155;">
@@ -350,9 +349,9 @@
               <input type="file" id="filePhotos" accept="image/*" multiple style="display: none;">
             </label>
             <div id="photoPreviews" class="photo-preview-grid"></div>
-            <!-- 사진 1·2 배치 비율 선택기 (사진 등록 단계에서 상시 선택 가능 · PDF 일괄 등록 시에는 자동 면적비례 적용) -->
+            <!-- 사진 1·2 배치 비율 선택기 (사진 2장 이상 첨부 시 자동 표시) -->
             <div id="boxPhotoRatioSelector"
-              style="display: block; margin-top: 8px; padding: 8px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
+              style="display: none; margin-top: 8px; padding: 8px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
               <div
                 style="font-size: 0.78rem; font-weight: 700; color: #1e293b; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;">
                 <span>📐 사진 1 · 사진 2 배치 비율 선택 (사진 등록 시 사전 지정)</span>
@@ -438,10 +437,6 @@
                   <input type="checkbox" id="chkAutoVisionAi">
                   <span>👁️ 사진 판독</span>
                 </label>
-                <button type="button" id="btnRunCheckedAiNow" class="btn btn-outline"
-                  style="padding: 6px 10px; font-size: 0.76rem; font-weight: 800; border-color: #2563eb; color: #1d4ed8; background: #eff6ff;">
-                  ⚡ 지금 실행
-                </button>
               </div>
               <!-- 기존 이벤트 호환용 숨김 트리거 버튼 -->
               <div style="display: none;">
@@ -542,12 +537,16 @@
               <datalist id="listTypes"></datalist>
             </div>
 
-            <!-- 장소/위치 (장소 분류는 자동분류 처리) -->
+            <!-- 장소/위치 (팝업 선택 + 직접 입력 지원 · 장소 분류는 자동분류 처리) -->
             <div class="form-group" style="margin-bottom: 10px;">
-              <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">장소/위치<span
-                  class="required">*</span> <span style="font-size: 0.7rem; color: #2563eb; font-weight: 600;">(장소분류 자동적용)</span></label>
+              <div class="reg-field-head">
+                <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">장소/위치<span
+                    class="required">*</span> <span style="font-size: 0.7rem; color: #2563eb; font-weight: 600;">(장소분류 자동적용)</span></label>
+                <button type="button" class="btn-open-picker" data-target="txtLocation" data-list="listLocations" data-title="장소/위치 선택"
+                  style="background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋 선택</button>
+              </div>
               <input type="text" id="txtLocation" class="form-control" list="listLocations"
-                placeholder="예: 104동 14층 슬래브 단부">
+                placeholder="터치하여 선택 또는 직접 입력 (예: 104동 14층 슬래브 단부)">
               <datalist id="listLocations"></datalist>
             </div>
 
@@ -597,8 +596,7 @@
             <div id="boxPackageSummary"
               style="background: #ffffff; border: 1.5px solid #22c55e; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
               <div style="font-size: 0.83rem; font-weight: 700; color: #15803d;">
-                선택 패키지: <span id="lblSelectedPackage" style="color: #047857; text-decoration: underline;">[가시설] › [비계]
-                  › [시스템비계]</span>
+                선택 패키지: <span id="lblSelectedPackage" style="color: #047857; text-decoration: underline;">미선택 (대분류 선택 또는 AI 자동분류)</span>
               </div>
               <button type="button" id="btnResetPackage"
                 style="background: none; border: none; font-size: 0.75rem; color: #64748b; cursor: pointer; text-decoration: underline;">
@@ -617,7 +615,7 @@
             <!-- 2단계: 중분류 한정 선택 칩 -->
             <div style="margin-bottom: 10px;">
               <div style="font-size: 0.8rem; font-weight: 700; color: #166534; margin-bottom: 5px;">
-                ② 기인물 중분류 (<span id="lblPkgMajorName">가시설</span> 한정)
+                ② 기인물 중분류 (<span id="lblPkgMajorName">대분류 먼저 선택</span>)
               </div>
               <div id="pkgMidChips" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
             </div>
@@ -625,7 +623,7 @@
             <!-- 3단계: 소분류/세부사양 한정 선택 칩 -->
             <div style="margin-bottom: 10px;">
               <div style="font-size: 0.8rem; font-weight: 700; color: #166534; margin-bottom: 5px;">
-                ③ 기인물 소분류 (<span id="lblPkgMidName">비계</span> 한정)
+                ③ 기인물 소분류 (<span id="lblPkgMidName">중분류 먼저 선택</span>)
               </div>
               <div id="pkgMinorChips" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
             </div>
@@ -1908,7 +1906,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261206_v92"></script>
+  <script type="module" src="js/app.js?v=20261206_v93"></script>
 </body>
 
 </html>
