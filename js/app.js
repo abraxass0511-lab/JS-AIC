@@ -490,14 +490,10 @@ const FieldFrequencyManager = {
 };
 
 function renderQuickChipsForField(customKey, sortedList) {
+  // [v74] 기인물(대/중/소) 및 공종/작업방법의 중복 '⚡자주사용' 바 제거 (전용 칩/팝업 선택기로 통합)
   const inputMap = {
-    workMethod: 'txtWorkName',
-    workGroup: 'txtWorkGroup',
     type: 'txtType',
-    location: 'txtLocation',
-    agentMajor: 'txtAgentMajor',
-    agentMid: 'txtAgentMid',
-    agentMinor: 'txtAgentMinor'
+    location: 'txtLocation'
   };
   const inputId = inputMap[customKey];
   if (!inputId) return;
@@ -872,33 +868,109 @@ function initPackage9x9Selector(agentTree) {
     if (document.getElementById('txtMatrixSpec')) document.getElementById('txtMatrixSpec').value = currentPkgMinor;
   }
 
-  // 대분류 클릭 시 연쇄 한정 필터링
+  // [v74] 현재 부적합 내용·장소·배너 문맥 기반 최적 중/소분류 자동 매칭 (대분류 클릭 시 초기화 방지 + 화물자동차 등 정밀 선택)
+  const getLiveDefectContext = () => [
+    document.getElementById('txtContent')?.value || '',
+    document.getElementById('txtLocation')?.value || '',
+    document.getElementById('txtPhotoBanner')?.value || '',
+    document.getElementById('txtWorkGroup')?.value || '',
+    document.getElementById('txtWorkName')?.value || ''
+  ].join(' ');
+
+  const AGENT_SYNONYMS = {
+    '화물자동차': /화물\s*자동차|화물차|카고|탑차|용달|운반\s*트럭|자재\s*운반\s*차량|트럭/i,
+    '덤프트럭': /덤프\s*트럭|덤프/i,
+    '지게차': /지게차|포크\s*리프트/i,
+    '트레일러': /트레일러|추레라/i,
+    '타이어식크레인': /이동식\s*크레인|타이어식\s*크레인|하이드로\s*크레인|크레인/i,
+    '카고크레인': /카고\s*크레인/i,
+    '타워크레인': /타워\s*크레인|T\/C/i,
+    '고소작업대': /고소\s*작업대|시저\s*리프트|스카이/i,
+    '고소작업차': /고소\s*작업차|바가지차/i,
+    '건설용 리프트': /건설용\s*리프트|호이스트/i,
+    '굴착기': /굴착기|굴삭기|포크레인|백호/i,
+    '펌프카': /펌프카/i,
+    '레미콘믹스트럭': /레미콘|믹서\s*트럭/i,
+    '시스템비계': /시스템\s*비계|외부\s*비계/i,
+    '강관비계': /강관\s*비계|단관\s*비계/i,
+    '틀비계': /틀\s*비계|이동식\s*비계|BT\s*비계/i,
+    '시스템동바리': /시스템\s*동바리|시스템\s*서포트/i,
+    '파이프서포트': /파이프\s*서포트|동바리/i,
+    '갱폼': /갱폼|gang\s*form/i,
+    '추락방지시설': /안전\s*난간|개구부|추락\s*방지|안전망/i,
+    '낙하방지시설': /낙하물\s*방지|방호선반|낙하/i,
+    '안전대': /안전대|안전고리|생명줄/i,
+    '안전모': /안전모/i
+  };
+
+  function scoreAgentLabel(label, ctx) {
+    if (!label || !ctx) return 0;
+    const normLabel = String(label).replace(/\s+/g, '');
+    const normCtx = String(ctx).replace(/\s+/g, '');
+    let score = 0;
+    if (normCtx.includes(normLabel)) score += 10;
+    const syn = AGENT_SYNONYMS[label];
+    if (syn && syn.test(ctx)) score += 12;
+    return score;
+  }
+
+  function pickBestMidMinorForMajor(maj, ctx) {
+    const midMap = tree[maj] || {};
+    const mids = Object.keys(midMap);
+    if (!mids.length) return { mid: '', minor: '' };
+    let bestMid = mids[0];
+    let bestMinor = (midMap[bestMid] || [])[0] || '';
+    let bestScore = -1;
+    for (const mid of mids) {
+      const midScore = scoreAgentLabel(mid, ctx);
+      const minors = midMap[mid] || [];
+      if (!minors.length) {
+        if (midScore > bestScore) { bestScore = midScore; bestMid = mid; bestMinor = ''; }
+      } else {
+        for (const min of minors) {
+          const total = midScore + scoreAgentLabel(min, ctx);
+          if (total > bestScore) { bestScore = total; bestMid = mid; bestMinor = min; }
+        }
+      }
+    }
+    return { mid: bestMid, minor: bestMinor };
+  }
+
+  function pickBestMinorForMid(maj, mid, ctx) {
+    const minors = (tree[maj] && tree[maj][mid]) ? tree[maj][mid] : [];
+    if (!minors.length) return '';
+    let bestMin = minors[0];
+    let bestScore = -1;
+    for (const min of minors) {
+      const sc = scoreAgentLabel(min, ctx);
+      if (sc > bestScore) { bestScore = sc; bestMin = min; }
+    }
+    return bestMin;
+  }
+
+  // 대분류 클릭 시: 무조건 0번 초기화하지 않고 현재 부적합 내용에 가장 맞는 중·소분류(예: 화물자동차) 자동 선택!
   majorContainer.onclick = (e) => {
     const btn = e.target.closest('.major-chip');
     if (!btn) return;
     const maj = btn.dataset.major;
     if (maj) {
       currentPkgMajor = maj;
-      const midMap = tree[maj] || {};
-      const mids = Object.keys(midMap);
-      currentPkgMid = mids[0] || '';
-      const minors = (currentPkgMid && midMap[currentPkgMid]) ? midMap[currentPkgMid] : [];
-      currentPkgMinor = minors[0] || '';
+      const picked = pickBestMidMinorForMajor(maj, getLiveDefectContext());
+      currentPkgMid = picked.mid;
+      currentPkgMinor = picked.minor;
       renderChips();
       if (typeof saveDraft === 'function') saveDraft();
     }
   };
 
-  // 중분류 클릭 시 소분류 한정 필터링
+  // 중분류 클릭 시: 현재 부적합 내용에 가장 맞는 소분류(예: 화물자동차) 자동 선택!
   midContainer.onclick = (e) => {
     const btn = e.target.closest('.mid-chip');
     if (!btn) return;
     const mid = btn.dataset.mid;
     if (mid) {
       currentPkgMid = mid;
-      const midMap = tree[currentPkgMajor] || {};
-      const minors = midMap[mid] || [];
-      currentPkgMinor = minors[0] || '';
+      currentPkgMinor = pickBestMinorForMid(currentPkgMajor, mid, getLiveDefectContext());
       renderChips();
       if (typeof saveDraft === 'function') saveDraft();
     }
@@ -945,7 +1017,16 @@ function setPackageSelection(maj, mid, min) {
   if (min && minors.includes(min)) {
     currentPkgMinor = min;
   } else if (minors.length > 0) {
-    currentPkgMinor = minors[0];
+    const liveCtx = [
+      document.getElementById('txtContent')?.value || '',
+      document.getElementById('txtLocation')?.value || '',
+      document.getElementById('txtPhotoBanner')?.value || '',
+      min || ''
+    ].join(' ');
+    const matchedMinor = minors.find(m => liveCtx && liveCtx.replace(/\s+/g, '').includes(m.replace(/\s+/g, '')))
+      || (minors.includes('화물자동차') && /화물\s*자동차|화물차|카고|탑차|트럭/i.test(liveCtx) ? '화물자동차' : '')
+      || minors[0];
+    currentPkgMinor = matchedMinor;
   } else {
     currentPkgMinor = min || '';
   }
@@ -1620,16 +1701,46 @@ function populateDatalists() {
   const allStdWorkGroups = (window.SafeTextNormalizer && Array.isArray(window.SafeTextNormalizer.OFFICIAL_WORK_GROUPS) && window.SafeTextNormalizer.OFFICIAL_WORK_GROUPS.length > 0)
     ? window.SafeTextNormalizer.OFFICIAL_WORK_GROUPS
     : Object.values(WORK_GROUP_TREE).flat();
-  const refreshWorkGroupMinorList = (midVal) => {
+  const refreshWorkGroupMinorList = (midVal, autoMatchContent = false) => {
     const mid = String(midVal || '').trim();
-    const list = (mid && WORK_GROUP_TREE[mid]) ? WORK_GROUP_TREE[mid] : allStdWorkGroups;
-    addOpts('listWorkGroups', [...new Set(list)], 'workGroup');
+    const list = [...new Set((mid && WORK_GROUP_TREE[mid]) ? WORK_GROUP_TREE[mid] : allStdWorkGroups)];
+    addOpts('listWorkGroups', list, 'workGroup');
+
+    // [v74] 공종(중) 선택 시 기인물처럼 원클릭 공종(소) 칩 연동 렌더링 + 부적합 내용 기반 자동 매칭
+    const chipsBox = document.getElementById('workGroupMinorChips');
+    const txtWg = document.getElementById('txtWorkGroup');
+    if (autoMatchContent && txtWg && list.length) {
+      const ctx = ($('#txtContent')?.value || '') + ' ' + ($('#txtLocation')?.value || '');
+      const matched = list.find(item => ctx && item && ctx.replace(/\s+/g, '').includes(item.replace(/공사$|작업$/g, '').replace(/\s+/g, '')));
+      if (matched) txtWg.value = matched;
+      else if (!list.includes(txtWg.value.trim())) txtWg.value = list[0];
+    }
+    if (chipsBox) {
+      const displayList = (mid && WORK_GROUP_TREE[mid]) ? list : list.slice(0, 12);
+      const curVal = (txtWg?.value || '').trim();
+      chipsBox.innerHTML = displayList.map(wg => {
+        const isAct = wg === curVal;
+        return `<button type="button" class="pkg-chip minor-chip ${isAct ? 'active minor-active' : ''}" data-wg="${wg}" style="font-size:0.74rem;padding:4px 9px;">${wg}</button>`;
+      }).join('');
+      chipsBox.onclick = (e) => {
+        const btn = e.target.closest('button[data-wg]');
+        if (!btn || !txtWg) return;
+        txtWg.value = btn.dataset.wg;
+        chipsBox.querySelectorAll('button[data-wg]').forEach(b => {
+          const on = b === btn;
+          b.classList.toggle('active', on);
+          b.classList.toggle('minor-active', on);
+        });
+        txtWg.dispatchEvent(new Event('change', { bubbles: true }));
+        saveDraft();
+      };
+    }
   };
   refreshWorkGroupMinorList($('#selWorkGroupMid')?.value || '');
   if ($('#selWorkGroupMid') && !$('#selWorkGroupMid')._boundWorkGroupMid) {
     $('#selWorkGroupMid')._boundWorkGroupMid = true;
     $('#selWorkGroupMid').addEventListener('change', () => {
-      refreshWorkGroupMinorList($('#selWorkGroupMid').value);
+      refreshWorkGroupMinorList($('#selWorkGroupMid').value, true);
       saveDraft();
     });
   }
@@ -1641,7 +1752,9 @@ function populateDatalists() {
       const inferredMid = resolveWorkGroupMid(minorVal, '', '');
       if (inferredMid && $('#selWorkGroupMid') && $('#selWorkGroupMid').value !== inferredMid) {
         $('#selWorkGroupMid').value = inferredMid;
-        refreshWorkGroupMinorList(inferredMid);
+        refreshWorkGroupMinorList(inferredMid, false);
+      } else {
+        refreshWorkGroupMinorList($('#selWorkGroupMid')?.value || '', false);
       }
     };
     $('#txtWorkGroup').addEventListener('change', syncMidFromMinor);
@@ -4299,6 +4412,17 @@ function initLmStudio() {
       if (res.agentMajor && (res.agentMid || res.item) && typeof setPackageSelection === 'function') {
         try { setPackageSelection(res.agentMajor, res.agentMid || res.item, res.agentMinor || ''); } catch (e) {}
       }
+      // [v74] Cloud/Qwen AI 분석 결과도 3단계(불안전 상태·행동) 및 4단계(근본원인 관리감독·안전시스템)에 즉시 자동 반영
+      if (res.condition && $('#txtCondition')) $('#txtCondition').value = res.condition;
+      if (res.action && $('#txtAction')) $('#txtAction').value = res.action;
+      if (res.rootCauseMgmt && $('#txtRootCauseMgmt')) $('#txtRootCauseMgmt').value = res.rootCauseMgmt;
+      if (res.rootCauseSystem && $('#txtRootCauseSystem')) $('#txtRootCauseSystem').value = res.rootCauseSystem;
+      if (typeof smartResult !== 'undefined' && smartResult) {
+        if ($('#txtCondition') && !$('#txtCondition').value.trim() && smartResult.상태) $('#txtCondition').value = smartResult.상태;
+        if ($('#txtAction') && !$('#txtAction').value.trim() && smartResult.행동) $('#txtAction').value = smartResult.행동;
+        if ($('#txtRootCauseMgmt') && !$('#txtRootCauseMgmt').value.trim() && smartResult.근본원인_관리감독) $('#txtRootCauseMgmt').value = smartResult.근본원인_관리감독;
+        if ($('#txtRootCauseSystem') && !$('#txtRootCauseSystem').value.trim() && smartResult.근본원인_안전시스템) $('#txtRootCauseSystem').value = smartResult.근본원인_안전시스템;
+      }
       if (Array.isArray(res.mgmtCauses) && res.mgmtCauses.length) {
         if ($('#chkMgmtPlanNotMade')) $('#chkMgmtPlanNotMade').checked = res.mgmtCauses.includes('계획 미수립');
         if ($('#chkMgmtPlanNotFollowed')) $('#chkMgmtPlanNotFollowed').checked = res.mgmtCauses.includes('계획 미이행');
@@ -6536,4 +6660,124 @@ async function handleSaveImportedRecords() {
     bindPair('selInspectorOpinionType', 'selInspectorOpinionSub');
     bindPair('selPmVerdictType', 'selPmVerdictSub');
   }
+})();
+
+// [v74] 원클릭 항목 선택 팝업 모달 (3·4단계 불안전상태·행동·근본원인 + 공종(소)·작업방법: 지우지 않고 즉시 선택)
+//       + 점검차수 클릭 시 현장 선택 팝업 연동 + 작업방법 변경 시 부적합 내용 기반 기인물 자동 연동
+(function initV74PickerAndSync() {
+  const openOptionPicker = (targetId, listId, title) => {
+    const modal = document.getElementById('optionPickerModal');
+    const titleEl = document.getElementById('optionPickerTitle');
+    const searchEl = document.getElementById('txtOptionPickerSearch');
+    const listEl = document.getElementById('optionPickerList');
+    const targetInput = document.getElementById(targetId);
+    const datalistEl = document.getElementById(listId);
+    if (!modal || !listEl || !targetInput) return;
+
+    const allOpts = datalistEl
+      ? [...datalistEl.querySelectorAll('option')].map(o => String(o.value || '').trim()).filter(Boolean)
+      : [];
+    const curVal = targetInput.value.trim();
+    if (titleEl) titleEl.textContent = title || '항목 선택';
+    if (searchEl) searchEl.value = '';
+
+    const renderList = (query = '') => {
+      const q = String(query || '').trim().toLowerCase();
+      const filtered = q ? allOpts.filter(o => o.toLowerCase().includes(q)) : allOpts;
+      if (!filtered.length) {
+        listEl.innerHTML = '<div style="text-align:center; padding:16px; color:#64748b; font-size:0.84rem;">일치하는 항목이 없습니다.</div>';
+        return;
+      }
+      listEl.innerHTML = filtered.map(opt => {
+        const isAct = opt === curVal;
+        return `<button type="button" data-opt="${opt.replace(/"/g, '&quot;')}" style="
+          text-align: left; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+          font-weight: ${isAct ? '800' : '600'};
+          background: ${isAct ? '#eff6ff' : '#f8fafc'};
+          color: ${isAct ? '#1d4ed8' : '#0f172a'};
+          border: 1.5px solid ${isAct ? '#2563eb' : '#e2e8f0'};
+        ">${isAct ? '✅ ' : ''}${opt}</button>`;
+      }).join('');
+      listEl.onclick = (e) => {
+        const btn = e.target.closest('button[data-opt]');
+        if (!btn) return;
+        targetInput.value = btn.dataset.opt;
+        targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+        targetInput.dispatchEvent(new Event('change', { bubbles: true }));
+        modal.style.display = 'none';
+        if (typeof saveDraft === 'function') saveDraft();
+      };
+    };
+
+    renderList('');
+    if (searchEl) searchEl.oninput = () => renderList(searchEl.value);
+    const btnClear = document.getElementById('btnClearOptionPickerVal');
+    if (btnClear) {
+      btnClear.onclick = () => {
+        targetInput.value = '';
+        targetInput.dispatchEvent(new Event('change', { bubbles: true }));
+        modal.style.display = 'none';
+        if (typeof saveDraft === 'function') saveDraft();
+      };
+    }
+    modal.style.display = 'flex';
+  };
+
+  const wire = () => {
+    document.querySelectorAll('.btn-open-picker').forEach(btn => {
+      if (btn._boundV74) return;
+      btn._boundV74 = true;
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        openOptionPicker(btn.dataset.target, btn.dataset.list, btn.dataset.title);
+      });
+    });
+
+    // 3·4단계 입력창 클릭 시 값이 이미 들어있어도 지우지 않고 바로 팝업으로 선택 가능
+    [
+      ['txtCondition', 'listConditions', '불안전 상태 선택'],
+      ['txtAction', 'listActions', '불안전 행동 선택'],
+      ['txtRootCauseMgmt', 'listRootCausesMgmt', '근본원인 (법적 관리감독 결여) 선택'],
+      ['txtRootCauseSystem', 'listRootCausesSystem', '근본원인 (안전관리시스템 결여) 선택']
+    ].forEach(([id, listId, title]) => {
+      const el = document.getElementById(id);
+      if (el && !el._boundClickPicker) {
+        el._boundClickPicker = true;
+        el.addEventListener('click', () => {
+          if (el.value.trim()) openOptionPicker(id, listId, title);
+        });
+      }
+    });
+
+    const modal = document.getElementById('optionPickerModal');
+    document.getElementById('btnCloseOptionPicker')?.addEventListener('click', () => {
+      if (modal) modal.style.display = 'none';
+    });
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) modal.style.display = 'none';
+    });
+
+    // 점검차수 변경 버튼 / 입력창 클릭 -> 현장 선택 팝업 열기
+    const openSiteForRound = () => { if (typeof openSiteSelectModal === 'function') openSiteSelectModal(); };
+    document.getElementById('btnChangeRoundViaSite')?.addEventListener('click', openSiteForRound);
+    document.getElementById('txtInspectRound')?.addEventListener('click', openSiteForRound);
+
+    // 작업방법 변경 시 부적합 내용 기반 기인물 자동 연동 (초기화 대신 문맥 매칭)
+    const workNameEl = document.getElementById('txtWorkName');
+    if (workNameEl && !workNameEl._boundV74Sync) {
+      workNameEl._boundV74Sync = true;
+      workNameEl.addEventListener('change', () => {
+        const wm = workNameEl.value.trim();
+        const ctx = `${document.getElementById('txtContent')?.value || ''} ${wm}`;
+        if (/운반|양중|굴착/.test(wm) && /화물|트럭|지게차|덤프|크레인|굴착기/.test(ctx)) {
+          const mid = /양중|크레인/.test(ctx) ? '양중장비' : (/굴착/.test(ctx) ? '굴착장비' : '하역운반장비');
+          const min = /화물\s*자동차|화물차|카고|탑차|트럭/i.test(ctx) ? '화물자동차' : (/지게차/.test(ctx) ? '지게차' : (/덤프/.test(ctx) ? '덤프트럭' : ''));
+          if (typeof setPackageSelection === 'function') setPackageSelection('건설장비', mid, min);
+        }
+      });
+    }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+  else wire();
 })();
