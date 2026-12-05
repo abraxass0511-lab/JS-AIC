@@ -12,7 +12,7 @@ import {
   WORK_METHODS_9X9_IMPROVED,
   normalizeWorkMethod9x9,
   SafeGuidelineMemory
-} from './text-normalizer.js?v=20261122_v68';
+} from './text-normalizer.js?v=20261206_v87';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 
@@ -7617,6 +7617,40 @@ async function handleSaveImportedRecords() {
     }
 
     goRegWizardStep(1, false);
+
+    // [v87] 점검장표 탭 1클릭 [✨ AI 사진요약 재생성] 버튼 (Gemma-4-26B로 10~20자 완결 요약 후 저장·미리보기 즉시 갱신)
+    const btnRegenBanner = document.getElementById('btnRegenAiBannerEdu');
+    if (btnRegenBanner && !btnRegenBanner._boundV87) {
+      btnRegenBanner._boundV87 = true;
+      btnRegenBanner.addEventListener('click', async () => {
+        const selId = document.getElementById('selEduRecord')?.value;
+        const rec = (typeof currentEduRecords !== 'undefined' ? currentEduRecords : []).find(r => r.id === selId)
+          || (typeof currentLoadedRecords !== 'undefined' ? currentLoadedRecords : []).find(r => r.id === selId);
+        if (!rec) {
+          toast('먼저 점검장표 대상 항목을 선택해주세요.', 'warning');
+          return;
+        }
+        btnRegenBanner.disabled = true;
+        const origTxt = btnRegenBanner.textContent;
+        btnRegenBanner.textContent = '✨ AI 요약 중...';
+        try {
+          const aiSummary = await window.SafeLocalAI?.summarizePhotoBanner?.(rec.content || '', rec.workGroup || '');
+          if (!aiSummary) throw new Error('AI 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          rec.photoBanner = aiSummary;
+          rec._hasOriginalBanner = false;
+          rec._originalBannerText = '';
+          if (typeof store?.saveRecord === 'function') await store.saveRecord(rec);
+          else if (typeof store?.updateRecord === 'function') await store.updateRecord(rec);
+          if (typeof updateEduPreview === 'function') await updateEduPreview();
+          toast(`✨ AI 사진요약 적용: "${aiSummary}"`, 'success', 4500);
+        } catch (err) {
+          toast(`AI 사진요약 생성 실패: ${err.message}`, 'danger');
+        } finally {
+          btnRegenBanner.disabled = false;
+          btnRegenBanner.textContent = origTxt;
+        }
+      });
+    }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireV86);

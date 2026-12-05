@@ -1341,10 +1341,15 @@ export default {
 1. 건설안전 9x9 및 작업분류표(작업분류표.jpg) 표준 분류코드 매핑:
    - "양중 및 운반작업", "양중작업"은 workGroup으로 절대 금지! 입력 cells.workTypeRaw에 PC공사/거푸집동바리공사 등 유효한 공종이 있으면 부적합 내용에 "양중"이 있어도 반드시 원문 공종(workGroup)을 그대로 유지하고 workMethod만 "양중작업"으로 선택하라.
    - 가설전기 분전반/접지/전등 불량은 절대 "굴착작업"으로 분류하지 말고 건설안전 9×9 개선(1) 기준 "설치해체작업"으로 선택하라.
-2. 사진 배너(photoBanner) — **[원본 적색 배너 100% 그대로 보존 원칙 + 말미 위반서술어 필수]**:
-   - **원본 배너가 있는 경우(hasOriginalBanner === true 또는 cells.banner에 정상 한국어 배너 문구가 있는 경우)**: 절대 새로 요약·축약하거나 괄호((60도↓), (볼트 노출), (L/C 설치구간) 등)를 지우지 말고 **원본 cells.banner 문구 그대로** photoBanner에 출력하라(단순 띄어쓰기/OCR 오타만 교정)!
-   - **원본 장표에 적색 배너 박스가 아예 없거나(cells.banner 공란) 자모가 깨진 경우에만**: cells.content의 첫 번째 핵심 위반 항목을 **반드시 끝에 위반 상태/행동 서술어('통제 미흡', '출입통제 미실시', '미설치', '미복구', '불량', '누락', '위반' 등)가 포함된 완결 한국어 명사구(10~32자)**로 작성하라!
-   - **절대 금지**: 위반 서술어가 빠진 채 명사만 남은 불완전 문구(예: '이동식크레인 설치시 아우트리거 주변', '믹서트럭 이동 지게차 자재운반'), 선두 마침표 '. ', '1. ', '2) ...', 미완성 어미('~상태로', '~않는')!
+2. 사진 배너(photoBanner) — **[10~20자(최대 22자) 부적합 핵심 요약 완결 명사구 필수!]**:
+   - **원본 적색 배너가 확실히 존재하고 22자 이내의 정상 완결 위반 문구인 경우(hasOriginalBanner === true && cells.banner 유효)**: 원본 배너를 유지하되 띄어쓰기/오타만 교정하라.
+   - **그 외 모든 경우(hasOriginalBanner === false, cells.banner 공란, 22자 초과, 원문 복사, 조사/관형형 절단, 위반 서술어 누락)**: 반드시 **cells.content의 핵심 부적합(무엇이 미설치·미착용·미준수·미비치·불량·우려인지)을 10~20자(절대 22자 이하!)의 완결형 한국어 명사구로 AI가 직접 요약**하라!
+   - **좋은 요약 예시**:
+     * "기초 바닥 터파기 및 정지 작업 시 굴착면 기울기 미준수 상태" → **"기초 터파기 굴착면 기울기 미준수"** (18자)
+     * "화재수신반 전용회로 미사용 및 화재 발생지역을 인지할 수 있는 경계구역 일람표 미비치" → **"화재수신반 전용회로·일람표 미비치"** (18자)
+     * "기초 사면 쇄굴로 인한 토질의 연약화로 붕괴 위험(사면 보양 미조치)" → **"기초 사면 보양 미조치·붕괴 우려"** (18자)
+     * "Slab 판재 작업 시 안전고리 미착용 상태로 작업" → **"슬래브 판재 작업 안전고리 미체결"** (18자)
+   - **절대 금지**: 위반 서술어가 빠진 채 작업명만 남김('기초 바닥 터파기'), 조사·관형형으로 끊김('화재 발생지역을', '맞지 않는', '상태로'), 원문 그대로 복사, 22자 초과, 선두 번호('1. ').
 3. **[관련 기준] 3단계 우선순위 + 제목(law)·본문(lawBody) 둘 다 100% 필수 기입(공란·칸초과·과도축약·오조문 혼합 절대 금지!)**:
    - **[1순위 — 원본 유효 기준 보존 + 칸 초과 시 최소한만 축약]**: 입력 lawPriorityTier === 'original_valid'이고 올바른 지침/법규명(rawLaw)·본문(lawBody)이 도메인 모순·깨짐 없이 존재하면 원본 지침을 최대한 그대로 보존하라. 단, 원본 lawBody가 11pt 3줄 박스(약 102자)를 초과(needsCondenseLawBody === true)할 때만, **원본 PDF의 핵심 단어·수치·설치/방호 조건을 그대로 유지한 채** 불필요한 괄호 법률 정의('(이하 이 조에서 "난간등"이라 한다)' 등)나 중복 수식어만 최소한으로 덜어내어 **공백 포함 75~102자(2.5~3줄 꽉 차게)**의 완결 문장으로 정리하라! **절대 20~50자짜리 1줄 짧은 문장으로 과도 요약 금지!**
    - **[2순위 — 학습된 안전작업지침 AI 적합성 검증 후 적용]**: 입력에 learnedGuidelines 후보 배열이 제공된 경우, 반드시 **부적합 내용(cells.content)·작업상황과 100% 적합한지, 또한 학습 지침 본문에 OCR 오타/이상 문구가 없는지 직접 검토**하라. 완벽히 적합하고 정상 문장일 때만 채택("guidelineApplied": true)하며 본문 앞의 '-', '1)', '9)' 등 불필요한 기호/번호는 제거해 순수 문장(70~100자)으로 정리하라. 조금이라도 맞지 않거나 이상하면 기각("guidelineApplied": false)하고 3순위로 직접 판단하라.
@@ -1443,9 +1448,15 @@ ${TAXONOMY_STANDARD_PROMPT}
                 if (out.workGroup === '양중 및 운반작업' || out.workGroup === '양중작업' || out.workGroup === '안전시설공사' || out.workGroup === '콘크리트공사') {
                   out.workGroup = '';
                 }
-                if (srcItem.hasOriginalBanner && srcCells.banner && !hasWorkerGarbledText(srcCells.banner)) {
+                const bannerHasDefectPred = /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|없음|않음|근접\s*작업)$/;
+                const bannerHasBrokenTail = /(?:[을를의와과및]|상태로|않는|없는|하는|되는|있는)$/;
+                if (
+                  srcItem.hasOriginalBanner &&
+                  srcCells.banner &&
+                  !hasWorkerGarbledText(srcCells.banner)
+                ) {
                   const origClean = stripWorkerBannerTail(srcCells.banner);
-                  if (origClean && origClean.length >= 4) {
+                  if (origClean && origClean.length >= 6 && origClean.length <= 22 && bannerHasDefectPred.test(origClean) && !bannerHasBrokenTail.test(origClean)) {
                     out.photoBanner = origClean;
                   }
                 } else if (typeof out.photoBanner === 'string') {
@@ -1548,6 +1559,38 @@ ${TAXONOMY_STANDARD_PROMPT}
           }
         }
 
+        // [v87] 사진 요약 배너 전용 초고속 AI 생성 (Gemma-4-26B · ~2초 · 10~20자 완결 명사구)
+        if (body.mode === 'summarize_banner') {
+          const bContent = String(body.content || '').trim();
+          const bWork = String(body.workGroup || '').trim();
+          if (!bContent) return json({ ok: false, error: 'content is required' }, 400);
+          if (!env.AI) return json({ ok: false, error: 'no_ai_binding' }, 503);
+          const sumSys = `너는 건설현장 부적합 점검장표의 사진 상단 붉은색 배너(요약 제목) 작성 전문가다.
+부적합 내용을 보고 반드시 공백 포함 10~20자(최대 22자 절대 초과 금지)의 완결형 한국어 명사구 1줄로 핵심 위반사항을 요약하라.
+규칙:
+1. 무엇이 미설치·미착용·미체결·미준수·미비치·미조치·불량·우려인지 위반 서술어가 반드시 끝에 와야 한다.
+2. 원문을 그대로 복사하거나 중간에서 자르지 말고 핵심만 압축 요약하라.
+3. 조사(을/를/이/가/의/및), 관형형(않는/없는/하는), '상태로'로 절대 끝내지 마라.
+4. 예시:
+   - "기초 바닥 터파기 및 정지 작업 시 굴착면 기울기 미준수 상태" -> "기초 터파기 굴착면 기울기 미준수"
+   - "화재수신반 전용회로 미사용 및 화재 발생지역을 인지할 수 있는 경계구역 일람표 미비치" -> "화재수신반 전용회로·일람표 미비치"
+   - "기초 사면 쇄굴로 인한 토질의 연약화로 붕괴 위험(사면 보양 미조치)" -> "기초 사면 보양 미조치·붕괴 우려"
+   - "Slab 판재 작업 시 안전고리 미착용 상태로 작업" -> "슬래브 판재 작업 안전고리 미체결"
+반드시 JSON {"photoBanner": "요약문구"} 형식으로만 응답하라.`;
+          const llmSum = await runCloudTextLLM(env, [
+            { role: 'system', content: sumSys },
+            { role: 'user', content: JSON.stringify({ workGroup: bWork, content: bContent }) }
+          ], { maxTokens: 160, temperature: 0.05, requireJson: true, ctx, mode: 'summarize_banner', preferFast: false });
+          const rawBanner = llmSum.ok && llmSum.parsed && typeof llmSum.parsed.photoBanner === 'string'
+            ? llmSum.parsed.photoBanner.trim()
+            : '';
+          return json({
+            ok: Boolean(rawBanner),
+            photoBanner: rawBanner,
+            model: llmSum.modelLabel || 'Gemma-4-26B'
+          });
+        }
+
         // [v3.0 신규] 등록 전 AI 최종 검증 게이트(Pre-Save Verify & QA):
         // 오탈자·띄어쓰기·사진요약 완결성·대한민국 산업안전보건법 관련기준·표준분류를 등록 직전 AI가 전수 검증/교정
         if (body.mode === 'verify_review' && Array.isArray(body.items) && body.items.length > 0) {
@@ -1636,9 +1679,9 @@ ${TAXONOMY_STANDARD_PROMPT}
 
           const verifySystemPrompt = `너는 대한민국 산업안전보건법(산업안전보건기준에 관한 규칙) 및 건설안전 표준분류·한국어 OCR 띄어쓰기/오탈자 최종 검증(Pre-Save QA) AI이다.
 입력된 점검 데이터(items)를 DB에 최종 등록하기 직전에 전수 검증하여 아래 6가지 기준에 따라 오탈자·띄어쓰기·법규·분류·서식 오류를 100% 교정하라:
-1. [사진 요약(photoBanner) 검증 — 원본 배너 보존 + 위반 서술어 필수]:
-   - 입력 hasOriginalBanner === true 이면 원본 photoBanner 문구를 절대 축약·요약하지 말고 그대로 유지하라(오직 단순 띄어쓰기/오타만 교정)!
-   - 원본 배너가 없거나(hasOriginalBanner === false) 자모 깨짐/선두 마침표('. ')/공란/위반 서술어 누락(예: '이동식크레인 설치시 아우트리거 주변', '믹서트럭 이동 지게차 자재운반'처럼 끝의 '통제 미흡'/'미설치'가 잘린 문구)이면 반드시 content의 핵심 위반 내용에 위반 서술어('통제 미흡', '출입통제 미실시', '미설치', '불량', '누락' 등)가 포함된 완결 한국어 명사구(10~32자)로 교정하라!
+1. [사진 요약(photoBanner) 검증 — 10~20자(최대 22자) 부적합 핵심 요약 완결 명사구 필수]:
+   - 입력 hasOriginalBanner === true 이고 기존 photoBanner가 22자 이내의 정상 완결 위반 명사구일 때만 유지(띄어쓰기·오타만 교정)하라!
+   - 그 외(hasOriginalBanner === false, 22자 초과, 원문 그대로 복사, 조사 '을/를/의/및'·관형형 '않는/상태로' 절단, '기초 바닥 터파기'처럼 위반 서술어 누락)는 **반드시 content의 핵심 부적합(무엇이 미설치·미착용·미준수·미비치·미조치·불량·우려인지)을 10~20자(최대 22자!)의 완결 한국어 명사구로 AI가 직접 요약**하여 photoBanner와 corrections.photoBanner에 반환하라!
 2. [관련 기준(law, rawLaw, lawBody) — 3단계 우선순위 + 제목·본문 둘 다 100% 필수 + 칸 초과 시 최소한만 정리!]:
    - **[1순위 — 원본 유효 기준 보존 + 칸 초과 시 최소한만 덜어내기]**: lawPriorityTier === 'original_valid'이고 올바른 지침/법규명(rawLaw)·본문(lawBody)이 깨짐·도메인 모순 없이 존재하면 원본 지침을 최대한 그대로 보존하라. 단, 원본 lawBody가 11pt 3줄 칸(약 102자)을 초과(needsCondenseLawBody === true)할 때만, **원본 PDF의 핵심 단어·수치·방호조건을 그대로 유지한 채** 괄호 법률 정의나 불필요 수식어만 최소한으로 덜어내어 **공백 포함 75~102자(2.5~3줄)**의 완결 문장으로 정리하라! **절대 20~50자짜리 1줄 짧은 문장으로 과도 축약 금지!**
    - **[2순위 — 학습된 안전작업지침 적합성 검증]**: 입력에 learnedGuideline이 제공된 경우 부적합 내용과 100% 적합하고 오타/이상 문구가 없을 때만 채택하며, 본문 앞 '-', '1)', '9)' 등 불필요한 기호/번호는 제거해 순수 평서문(70~100자)으로 정리하라. 조금이라도 맞지 않으면 기각하고 3순위로 직접 판단하라.
