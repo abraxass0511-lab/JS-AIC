@@ -2334,7 +2334,7 @@ export function needsAiBannerSummary(rec = {}) {
   const b = String(rec.photoBanner || '').trim();
   const c = String(rec.content || rec.mainContent || '').replace(/^(?:\d+\.\s*)+/, '').trim();
   if (!c) return false;
-  if (!b || b.length < 5 || b.length > 22) return true;
+  if (!b || b.length < 5 || b.length > 26) return true;
   if (!rec._aiBannerVerified) return true;
   const openCnt = (b.match(/\(/g) || []).length;
   const closeCnt = (b.match(/\)/g) || []).length;
@@ -2351,7 +2351,7 @@ export function needsAiBannerSummary(rec = {}) {
  * [v89] 오프라인 폴백 전용 안전 정리 (words.shift() 앞부분 무작위 절단 전면 폐기!)
  * - AI 요약이 우선 실행되며, 오프라인일 때만 짝 안 맞는 괄호/화살표/불필요 절만 안전하게 정리
  */
-export function compressBannerKeepDefectTail(rawBanner = '', contentText = '', maxLen = 22) {
+export function compressBannerKeepDefectTail(rawBanner = '', contentText = '', maxLen = 26) {
   const DEFECT_PRED_RE = /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|미노출|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|없음|않음|저하|필요|근접)/;
   const BROKEN_TAIL_RE = /(?:[을를의와과및]|상태로|않는|없는|하는|되는|있는)$/;
 

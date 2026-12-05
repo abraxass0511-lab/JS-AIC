@@ -2337,7 +2337,7 @@
     const hasPhoto2 = Boolean(photo2Url);
     const bannerWidth = 5.4580;
     const rawBannerHealed = (normPreview && typeof normPreview.compressBannerKeepDefectTail === 'function')
-      ? normPreview.compressBannerKeepDefectTail(String(data.photoBanner || ''), String(data.mainContent || data.content || ''), 22)
+      ? normPreview.compressBannerKeepDefectTail(String(data.photoBanner || ''), String(data.mainContent || data.content || ''), 26)
       : ensureClosingPreview(String(data.photoBanner || ''));
     const bannerText = ensureClosingPreview(fitSingle(rawBannerHealed, 5.35, 16));
 
