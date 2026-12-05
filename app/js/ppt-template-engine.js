@@ -2644,8 +2644,8 @@
     return '[의견 : 현장 관계자]';
   }
 
-  function widenMajorRoundGridCol(slideXml, deltaEmu = 274320) {
-    // 표 47 (id=48)의 col 8(작업장소: 2854300 EMU)에서 deltaEmu(0.30in)를 덜어 col 11(점검차수: 1887960 EMU -> 2162280 EMU)에 부여
+  function widenMajorRoundGridCol(slideXml, deltaEmu = 438912) {
+    // 표 47 (id=48)의 col 8(작업장소: 2854300 EMU)에서 deltaEmu(0.48in)를 덜어 col 11(점검차수: 1887960 EMU -> 2326872 EMU)에 부여하여 '26년上 3차 1줄 완전 수용
     return slideXml.replace(/(<p:graphicFrame>[\s\S]*?<p:cNvPr\b[^>]*id="48"[\s\S]*?<a:tblGrid>)([\s\S]*?)(<\/a:tblGrid>)/, (m, pre, gridBody, post) => {
       let colIdx = 0;
       const updated = gridBody.replace(/<a:gridCol\b[^>]*w="(\d+)"[^>]*\/>/g, (cm, wStr) => {
@@ -3038,11 +3038,11 @@
       });
       return h;
     };
+    // [v81] R1 마스터 명세 고정: 헤더([의견 : ...]) 단락 뒤 9pt(900) 및 줄 간격 1줄(100%) 절대 유지
     const ivTiers = [
       { lnR: 1.0, headerSpcA: 9, bodySpcA: 9 },
-      { lnR: 1.0, headerSpcA: 6, bodySpcA: 4 },
-      { lnR: 0.96, headerSpcA: 5, bodySpcA: 2 },
-      { lnR: 0.92, headerSpcA: 4, bodySpcA: 1 },
+      { lnR: 1.0, headerSpcA: 9, bodySpcA: 6 },
+      { lnR: 1.0, headerSpcA: 9, bodySpcA: 3 },
     ];
     let chosenIvTier = ivTiers[ivTiers.length - 1];
     let ivFitsAll = false;
