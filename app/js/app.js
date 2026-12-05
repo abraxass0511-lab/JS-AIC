@@ -586,7 +586,7 @@ function saveSiteMetaCache(siteName, progressRate, productType, inspectRound) {
 
 function resolveLatestSiteMeta(siteName) {
   const name = (siteName || '').trim();
-  if (!name) return { progressRate: 35, productType: '아파트', inspectRound: '' };
+  if (!name) return { hasHistory: false, progressRate: '', productType: '', inspectRound: '' };
   const cache = getSiteMetaCache();
   const cached = cache[name] || {};
   let latestRec = null;
@@ -601,16 +601,17 @@ function resolveLatestSiteMeta(siteName) {
     ? store.sites.find(s => s.name === name)
     : null;
 
-  const progressRate = cached.progressRate !== undefined
+  const rawProg = cached.progressRate !== undefined && cached.progressRate !== ''
     ? Number(cached.progressRate)
-    : (latestRec && latestRec.progressRate !== undefined
+    : (latestRec && latestRec.progressRate !== undefined && latestRec.progressRate !== ''
       ? Number(latestRec.progressRate)
-      : (siteObj && siteObj.progress ? (parseFloat(siteObj.progress) || 35) : 35));
-  const productType = normalizeProductType5(
-    cached.productType || latestRec?.productType || siteObj?.productType || '아파트'
-  );
-  const inspectRound = (cached.inspectRound || latestRec?.inspectRound || siteObj?.inspectRound || '').trim();
-  return { progressRate, productType, inspectRound };
+      : (siteObj && siteObj.progress ? parseFloat(siteObj.progress) : ''));
+  const progressRate = (rawProg !== '' && !Number.isNaN(rawProg)) ? rawProg : '';
+  const rawProd = cached.productType || latestRec?.productType || siteObj?.productType || '';
+  const productType = rawProd ? normalizeProductType5(rawProd) : '';
+  const inspectRound = String(cached.inspectRound || latestRec?.inspectRound || siteObj?.inspectRound || '').trim();
+  const hasHistory = Boolean(productType || progressRate !== '' || inspectRound);
+  return { hasHistory, progressRate, productType, inspectRound };
 }
 
 function openSiteSelectModal() {
@@ -686,10 +687,10 @@ function renderSiteQuickList() {
         <div style="font-weight: 800; font-size: 0.96rem; color: ${isSelected ? '#1d4ed8' : '#0f172a'}; word-break: keep-all; line-height: 1.2;">
           ${s.name}
         </div>
-        <div style="font-size: 0.67rem; color: #64748b; margin-top: 4px; line-height: 1.2;">
-          ${prod} · ${prog}%
+        <div style="font-size: 0.67rem; color: ${meta.hasHistory ? '#64748b' : '#d97706'}; margin-top: 4px; line-height: 1.2; font-weight: ${meta.hasHistory ? '500' : '700'};">
+          ${meta.hasHistory ? `${prod || '유형미정'} · ${prog !== '' ? prog + '%' : '공정미정'}` : '미설정 (선택 필요)'}
         </div>
-        ${round ? `<div style="font-size: 0.64rem; color: #0369a1; font-weight: 700; margin-top: 2px;">${round}</div>` : ''}
+        ${round ? `<div style="font-size: 0.64rem; color: #0369a1; font-weight: 700; margin-top: 2px;">${round}</div>` : (meta.hasHistory ? '<div style="font-size: 0.62rem; color: #ea580c; font-weight: 700; margin-top: 2px;">차수 미설정</div>' : '')}
       </button>
     `;
   }).join('');
@@ -731,19 +732,34 @@ function selectSiteAndStart(siteName, progressRate, productType, inspectRound) {
     if (typeof toast === 'function') toast('현장명을 선택하거나 입력해주세요.', 'warning');
     return;
   }
-
-  const prog = (progressRate !== undefined && progressRate !== null && progressRate !== '') ? Number(progressRate) : 35;
-  const prod = normalizeProductType5(productType || '아파트');
+  const prod = String(productType || '').trim();
+  if (!prod) {
+    toast('상품 유형을 선택해 주세요.', 'warning');
+    document.getElementById('modalSelProductType')?.focus();
+    return;
+  }
+  if (progressRate === undefined || progressRate === null || String(progressRate).trim() === '') {
+    toast('공정률(%)을 입력해 주세요.', 'warning');
+    document.getElementById('modalTxtProgressRate')?.focus();
+    return;
+  }
   const round = String(inspectRound || '').trim();
+  if (!round) {
+    toast('점검차수를 선택하거나 입력해 주세요. (예: 26년下 1차)', 'warning');
+    document.getElementById('modalTxtInspectRound')?.focus();
+    return;
+  }
+  const prog = Number(progressRate);
+  const normProd = normalizeProductType5(prod);
 
-  saveSiteMetaCache(name, prog, prod, round);
+  saveSiteMetaCache(name, prog, normProd, round);
 
   if ($('#txtSite')) $('#txtSite').value = name;
   if ($('#txtProgressRate')) $('#txtProgressRate').value = prog;
-  if ($('#selProductType')) $('#selProductType').value = prod;
-  if (round && $('#txtInspectRound')) $('#txtInspectRound').value = round;
+  if ($('#selProductType')) $('#selProductType').value = normProd;
+  if ($('#txtInspectRound')) $('#txtInspectRound').value = round;
   if ($('#txtImportSite')) $('#txtImportSite').value = name;
-  if ($('#selImportProductType')) $('#selImportProductType').value = prod;
+  if ($('#selImportProductType')) $('#selImportProductType').value = normProd;
   if ($('#txtImportProgressRate')) $('#txtImportProgressRate').value = prog;
 
   const nameDisp = document.getElementById('activeSiteNameDisplay');
@@ -753,12 +769,12 @@ function selectSiteAndStart(siteName, progressRate, productType, inspectRound) {
 
   if (nameDisp) nameDisp.textContent = name;
   if (progDisp) progDisp.textContent = prog + '%';
-  if (prodDisp) prodDisp.textContent = prod;
+  if (prodDisp) prodDisp.textContent = normProd;
   if (badgeDisp) badgeDisp.style.display = 'inline-block';
 
   closeSiteSelectModal();
   if (typeof saveDraft === 'function') saveDraft();
-  if (typeof toast === 'function') toast(`🏢 [${name}] 현장이 선택되었습니다. (${prod} · ${prog}%${round ? ' · ' + round : ''})`, 'success');
+  if (typeof toast === 'function') toast(`🏢 [${name}] 현장이 선택되었습니다. (${normProd} · ${prog}% · ${round})`, 'success');
 }
 
 function handleSiteSelectionChange(siteName) {
@@ -3815,34 +3831,68 @@ function renderPinManageList() {
 }
 
 // ── 공통: 메일 발송 / 파일 첨부 전송 ──
-// 모바일 환경: 이미지는 Web Share로 자동 첨부, 엑셀/PPT는 브라우저 보안 정책에 따라 다운로드 후 메일 앱(📎 첨부) 자동 연동
+// ── [v76] 공통: 통합 메일 발송 / 네이버 메일(무조건 표시) / 모바일 바로 공유(자동 첨부) ──
 async function shareOrEmailFile({ blob, filename, subject, body, mimeType }) {
   const type = mimeType || blob.type || 'application/octet-stream';
   const file = new File([blob], filename, { type });
 
-  // 1. Web Share API Level 2 지원되는 경우 (이미지 등 브라우저 허용 파일)
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({
-        files: [file],
-        title: subject,
-        text: body
-      });
-      toast('메일/공유 앱에 파일이 직접 첨부되었습니다.', 'success');
-      return true;
-    } catch (err) {
-      if (err.name === 'AbortError') {
-        // 사용자가 취소한 경우
-        return false;
-      }
-      console.warn('Web Share 실패, 다운로드 및 메일 연동 진행:', err);
-    }
+  const modal = document.getElementById('mailShareModal');
+  const fileNameEl = document.getElementById('mailShareFileName');
+  const btnNative = document.getElementById('btnMailNativeShare');
+  const btnNaver = document.getElementById('btnMailNaverWeb');
+  const btnDefault = document.getElementById('btnMailDefaultApp');
+  const btnClose = document.getElementById('btnCloseMailShareModal');
+
+  if (!modal) {
+    saveAndEmail(blob, filename, subject, body);
+    return true;
   }
 
-  // 2. 브라우저 보안 정책상 파일 직접 첨부가 차단된 경우 (엑셀 .xlsx, PPT .pptx 등)
-  // 기기 다운로드 즉시 실행 + 메일 작성창 열기 + 클립(📎) 첨부 명확한 안내
-  // 파일 생성(비동기) 후에는 브라우저가 자동 저장을 막으므로, 탭 1번으로 [저장 + 메일 앱 열기] 실행하는 시트 표시
-  saveAndEmail(blob, filename, subject, body);
+  const triggerDownload = () => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  };
+
+  if (fileNameEl) fileNameEl.textContent = `📎 첨부 파일: ${filename}`;
+  const canNativeFileShare = Boolean(navigator.canShare && navigator.canShare({ files: [file] }));
+  if (btnNative) {
+    btnNative.style.display = canNativeFileShare ? 'block' : 'none';
+    btnNative.onclick = async () => {
+      try {
+        await navigator.share({ files: [file], title: subject, text: body });
+        modal.style.display = 'none';
+        toast('파일이 첨부된 상태로 공유 앱이 열렸습니다.', 'success');
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          toast('기기 공유 실패 — 아래 네이버 메일 또는 기본 메일 앱을 이용해 주세요.', 'warning');
+        }
+      }
+    };
+  }
+  if (btnNaver) {
+    btnNaver.onclick = () => {
+      triggerDownload();
+      const naverUrl = `https://mail.naver.com/v2/new?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.open(naverUrl, '_blank', 'noopener');
+      modal.style.display = 'none';
+      toast('📥 파일 저장 완료! 열린 네이버 메일 창에서 클립(📎)을 눌러 방금 저장된 파일을 첨부하세요.', 'success', 6000);
+    };
+  }
+  if (btnDefault) {
+    btnDefault.onclick = () => {
+      modal.style.display = 'none';
+      saveAndEmail(blob, filename, subject, body);
+    };
+  }
+  if (btnClose) btnClose.onclick = () => { modal.style.display = 'none'; };
+  modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+  modal.style.display = 'flex';
   return true;
 }
 
@@ -6863,4 +6913,119 @@ async function handleSaveImportedRecords() {
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
   else wire();
+})();
+
+// [v76] 학습된 관련기준 유사도 Top 3 자동 추천 + 점검장표 PPT 메일 발송 연동
+(function initV76GuidelineRecommenderAndEduEmail() {
+  const renderGuidelineRecommendations = () => {
+    const bar = document.getElementById('guidelineRecommendBar');
+    if (!bar || !window.SafeGuidelineMemory) return;
+    const content = (document.getElementById('txtContent')?.value || '').trim();
+    const wg = (document.getElementById('txtWorkGroup')?.value || '').trim();
+    if (content.length < 3 && !wg) {
+      bar.style.display = 'none';
+      return;
+    }
+    let cands = [];
+    try {
+      if (typeof window.SafeGuidelineMemory.findCandidates === 'function') {
+        cands = window.SafeGuidelineMemory.findCandidates(`${wg} ${content}`, 3) || [];
+      } else if (typeof window.SafeGuidelineMemory.getAll === 'function') {
+        const all = window.SafeGuidelineMemory.getAll() || [];
+        const tokens = `${wg} ${content}`.split(/[\s,./()·-]+/).filter(t => t.length >= 2);
+        cands = all.map(g => {
+          const hay = `${g.code || ''} ${g.title || ''} ${g.body || ''} ${g.domain || ''}`;
+          const hits = tokens.filter(t => hay.includes(t)).length;
+          return { ...g, score: tokens.length ? Math.round((hits / tokens.length) * 100) : 0 };
+        }).filter(g => g.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+      }
+    } catch (_) { cands = []; }
+
+    if (!cands.length) {
+      bar.style.display = 'none';
+      return;
+    }
+    bar.style.display = 'block';
+    bar.innerHTML = `
+      <div style="font-size:0.72rem;font-weight:800;color:#3730a3;margin-bottom:5px;">📚 학습된 관련기준 유사 추천 (클릭 시 즉시 적용)</div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        ${cands.map((g, i) => {
+          const title = String(g.title || g.rawLaw || g.code || '').trim();
+          const body = String(g.body || g.lawBody || '').trim();
+          const pct = g.score ? `${Math.min(99, Math.max(40, Math.round(g.score)))}%` : `추천 ${i + 1}`;
+          return `<button type="button" data-gidx="${i}" style="text-align:left;background:#ffffff;border:1px solid #a5b4fc;border-radius:6px;padding:6px 8px;cursor:pointer;font-size:0.76rem;color:#1e293b;">
+            <span style="background:#4f46e5;color:#fff;font-size:0.66rem;font-weight:800;padding:1px 5px;border-radius:4px;margin-right:5px;">${pct}</span>
+            <strong>${title}</strong>
+            ${body ? `<div style="font-size:0.7rem;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${body}</div>` : ''}
+          </button>`;
+        }).join('')}
+      </div>
+    `;
+    bar.querySelectorAll('button[data-gidx]').forEach(btn => {
+      btn.onclick = () => {
+        const g = cands[Number(btn.dataset.gidx)];
+        if (!g) return;
+        const title = String(g.title || g.rawLaw || '').trim();
+        const body = String(g.body || g.lawBody || '').trim();
+        if (document.getElementById('txtLaw') && title) document.getElementById('txtLaw').value = title;
+        if (body) aiAnalyzedLawBody = body;
+        toast(`📚 학습된 관련기준 [${title}]이 적용되었습니다.`, 'success');
+      };
+    });
+  };
+
+  const wireV76 = () => {
+    let recTimer = null;
+    const scheduleRec = () => { clearTimeout(recTimer); recTimer = setTimeout(renderGuidelineRecommendations, 250); };
+    document.getElementById('txtContent')?.addEventListener('input', scheduleRec);
+    document.getElementById('txtWorkGroup')?.addEventListener('change', scheduleRec);
+
+    const btnEmailEdu = document.getElementById('btnEmailJangpyoPpt');
+    if (btnEmailEdu && !btnEmailEdu._boundV76) {
+      btnEmailEdu._boundV76 = true;
+      btnEmailEdu.addEventListener('click', async () => {
+        const selId = document.getElementById('selEduRecord')?.value;
+        const rec = (typeof currentEduRecords !== 'undefined' ? currentEduRecords : []).find(r => r.id === selId);
+        if (!rec) {
+          toast('먼저 메일로 보낼 점검장표 항목을 선택해주세요.', 'warning');
+          return;
+        }
+        btnEmailEdu.disabled = true;
+        btnEmailEdu.textContent = 'PPT 준비 중...';
+        try {
+          const loadPhoto = async (p) => {
+            if (!p) return null;
+            if (typeof p === 'string' && p.startsWith('data:')) return p;
+            try {
+              const b = await store.photoBlob(p);
+              if (!b) return null;
+              return await new Promise((res) => {
+                const fr = new FileReader();
+                fr.onload = () => res(fr.result);
+                fr.onerror = () => res(null);
+                fr.readAsDataURL(b);
+              });
+            } catch (_) { return null; }
+          };
+          const p1 = await loadPhoto((rec.photos && rec.photos[0]) || rec.photo1);
+          const p2 = await loadPhoto((rec.photos && rec.photos[1]) || rec.photo2);
+          const sheetData = window.SafePPT.formatInspectionSheetData(rec, { photo1Url: p1, photo2Url: p2 });
+          const u8 = await window.SafePptTemplateEngine.buildSheetDeckBuffer([sheetData], { photo1List: [p1], photo2List: [p2] });
+          const blob = new Blob([u8], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+          const safeSite = String(rec.site || '현장').replace(/[\\/:*?"<>|]/g, '_');
+          const filename = `점검장표_${safeSite}_${rec.inspectedDate || todayStr()}.pptx`;
+          const subject = `[SafePatrol] ${rec.site || '현장'} 부적합 점검장표 (${rec.severity || '중부적합'} · ${rec.type || '안전'})`;
+          const body = `안녕하세요,\n\nSafePatrol 현장 패트롤 점검장표를 송부드립니다.\n\n- 현장명: ${rec.site || '-'}\n- 점검차수: ${rec.inspectRound || '-'}\n- 등급/유형: ${rec.severity || '중부적합'} / ${rec.type || '-'}\n- 부적합 내용: ${rec.content || '-'}\n\n※ 첨부된 점검장표(.pptx) 파일을 확인해 주시기 바랍니다.`;
+          await shareOrEmailFile({ blob, filename, subject, body, mimeType: blob.type });
+        } catch (err) {
+          toast(`점검장표 메일 발송 준비 실패: ${err.message}`, 'danger');
+        } finally {
+          btnEmailEdu.disabled = false;
+          btnEmailEdu.innerHTML = '<span>📧</span> <span>메일 발송</span>';
+        }
+      });
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireV76);
+  else wireV76();
 })();

@@ -22,9 +22,9 @@
   <script src="js/classifier.js?v=20261115_v48"></script>
   <script src="js/excel-builder.js?v=20261205_v73"></script>
   <script src="js/onepage-generator.js?v=20261004_9"></script>
-  <script src="js/ppt-template-engine.js?v=20261205_v72"></script>
+  <script src="js/ppt-template-engine.js?v=20261205_v76"></script>
   <script src="js/html-report-builder.js?v=20261122_v68"></script>
-  <script src="js/ppt-generator.js?v=20261205_v72"></script>
+  <script src="js/ppt-generator.js?v=20261205_v76"></script>
   <script src="js/lmstudio-client.js?v=20261205_v73"></script>
 </head>
 
@@ -524,6 +524,7 @@
                 </button>
               </div>
               <input type="text" id="txtLaw" class="form-control" placeholder="예: 산업안전보건기준에 관한 규칙 제42조(추락의 방지)">
+              <div id="guidelineRecommendBar" style="display: none; margin-top: 6px; padding: 7px 9px; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 7px;"></div>
             </div>
           </div>
 
@@ -1125,8 +1126,12 @@
             <span>📥</span> <strong>선택 항목 점검장표(.pptx) 다운로드</strong>
           </button>
           <button type="button" id="btnDownloadAllJangpyoPpt" class="btn btn-outline"
-            style="flex: 1.5; min-width: 180px; padding: 12px 14px; font-size: 0.85rem; color: #1e40af; border-color: #3b82f6; background: #eff6ff; display: flex; align-items: center; justify-content: center; gap: 6px;">
-            <span>📑</span> <span>전체 일괄 다운로드(PPT)</span>
+            style="flex: 1.3; min-width: 155px; padding: 12px 12px; font-size: 0.84rem; color: #1e40af; border-color: #3b82f6; background: #eff6ff; display: flex; align-items: center; justify-content: center; gap: 6px;">
+            <span>📑</span> <span>전체 일괄(PPT)</span>
+          </button>
+          <button type="button" id="btnEmailJangpyoPpt" class="btn btn-outline"
+            style="flex: 1; min-width: 120px; padding: 12px 12px; font-size: 0.85rem; color: #047857; border-color: #10b981; background: #ecfdf5; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 5px;">
+            <span>📧</span> <span>메일 발송</span>
           </button>
           <button type="button" id="btnPreviewEdu" class="btn btn-secondary"
             style="padding: 12px 14px; font-size: 0.85rem;">
@@ -1381,8 +1386,9 @@
         <div style="display: grid; grid-template-columns: 1fr 0.75fr 1fr; gap: 8px;">
           <div>
             <label class="form-label"
-              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">상품 유형</label>
+              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">상품 유형<span class="required">*</span></label>
             <select id="modalSelProductType" class="form-control" style="font-size: 0.82rem; padding: 6px 8px;">
+              <option value="">-- 선택 --</option>
               <option value="아파트">아파트</option>
               <option value="반도체">반도체</option>
               <option value="데이터센터">데이터센터</option>
@@ -1392,15 +1398,23 @@
           </div>
           <div>
             <label class="form-label"
-              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">공정률 (%)</label>
-            <input type="number" id="modalTxtProgressRate" class="form-control" placeholder="35" min="0" max="100"
-              value="35" style="font-size: 0.82rem; padding: 6px 8px;">
+              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">공정률 (%)<span class="required">*</span></label>
+            <input type="number" id="modalTxtProgressRate" class="form-control" placeholder="입력" min="0" max="100"
+              value="" style="font-size: 0.82rem; padding: 6px 8px;">
           </div>
           <div>
             <label class="form-label"
-              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">점검차수</label>
-            <input type="text" id="modalTxtInspectRound" class="form-control" placeholder="예: 26년下 1차"
+              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">점검차수<span class="required">*</span></label>
+            <input type="text" id="modalTxtInspectRound" class="form-control" list="listModalRounds" placeholder="차수 선택/입력"
               value="" style="font-size: 0.82rem; padding: 6px 8px;">
+            <datalist id="listModalRounds">
+              <option value="'26년上 1차"></option>
+              <option value="'26년上 2차"></option>
+              <option value="26년下 1차"></option>
+              <option value="26년下 2차"></option>
+              <option value="26년下 3차"></option>
+              <option value="26년下 4차"></option>
+            </datalist>
           </div>
         </div>
       </div>
@@ -1741,10 +1755,35 @@
     </div>
   </div>
 
+  <!-- [v76] 통합 메일 발송 / 네이버 메일 / 모바일 바로 공유 팝업 모달 -->
+  <div id="mailShareModal" class="modal-overlay" style="display: none; z-index: 100002;">
+    <div class="pin-card" style="max-width: 440px; width: 92%; text-align: left; padding: 20px; background: #ffffff; border-radius: 14px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 8px;">
+        <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #0f172a;">📧 메일 발송 및 파일 공유</h3>
+        <button type="button" id="btnCloseMailShareModal" style="background: #f1f5f9; border: none; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-weight: 700; color: #475569;">✕</button>
+      </div>
+      <div id="mailShareFileName" style="font-size: 0.82rem; font-weight: 700; color: #1e40af; background: #eff6ff; padding: 8px 10px; border-radius: 8px; margin-bottom: 12px; word-break: break-all;"></div>
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <button type="button" id="btnMailNativeShare" class="btn btn-primary" style="padding: 11px; font-weight: 800; font-size: 0.88rem; background: linear-gradient(135deg, #2563eb, #1d4ed8);">
+          📱 모바일 바로 공유 (네이버메일 앱·카톡 파일 자동 첨부)
+        </button>
+        <button type="button" id="btnMailNaverWeb" class="btn" style="padding: 11px; font-weight: 800; font-size: 0.88rem; background: #03c75a; color: #ffffff; border: none; border-radius: 8px; cursor: pointer;">
+          🟢 네이버 메일 바로 열기 (파일 저장 + 쓰기창 열기)
+        </button>
+        <button type="button" id="btnMailDefaultApp" class="btn btn-outline" style="padding: 10px; font-weight: 700; font-size: 0.85rem;">
+          ✉️ 기본 메일 앱 열기 (파일 저장 + mailto)
+        </button>
+      </div>
+      <p style="font-size: 0.72rem; color: #64748b; margin-top: 10px; line-height: 1.45;">
+        💡 <strong>파일 바로 첨부 팁</strong>: 모바일에서는 <strong>[📱 모바일 바로 공유]</strong>를 누른 뒤 공유 목록에서 <strong>네이버 메일 앱</strong>을 선택하면 파일이 자동 첨부됩니다. PC·웹 네이버 메일은 보안 정책상 저장된 파일을 클립(📎)으로 첨부해 주세요.
+      </p>
+    </div>
+  </div>
+
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261205_v75"></script>
+  <script type="module" src="js/app.js?v=20261205_v76"></script>
 </body>
 
 </html>
