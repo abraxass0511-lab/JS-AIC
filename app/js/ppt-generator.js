@@ -497,9 +497,8 @@
     };
     const ivTiers = [
       { lnR: 1.0, headerSpcA: 9, bodySpcA: 9 },
-      { lnR: 1.0, headerSpcA: 6, bodySpcA: 4 },
-      { lnR: 0.96, headerSpcA: 5, bodySpcA: 2 },
-      { lnR: 0.92, headerSpcA: 4, bodySpcA: 1 }
+      { lnR: 1.0, headerSpcA: 9, bodySpcA: 6 },
+      { lnR: 1.0, headerSpcA: 9, bodySpcA: 3 }
     ];
     let chosenTier = ivTiers[ivTiers.length - 1];
     let fitsAll = false;
