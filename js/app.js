@@ -4128,7 +4128,8 @@ async function shareOrEmailFile({ blob, filename, subject, body, mimeType }) {
   };
 
   if (fileNameEl) fileNameEl.textContent = `📎 첨부 파일: ${filename}`;
-  // [v83] 네이버 메일 바로 열기 제거 + 모바일 바로 공유: 파일 첨부 가능 시 직접 공유, 안드로이드 크롬(.pptx/.xlsx 차단) 시 파일 저장 직후 카톡·네이버메일 공유창(navigator.share) 즉시 오픈
+  // [v84] 안드로이드 크롬에서 a.click()이 사용자 제스처(user activation)를 소모해 navigator.share()가 차단되는 문제 해결:
+  //       navigator.share()를 클릭 첫 줄에서 먼저 호출해 카톡·네이버메일 공유창을 즉시 띄우고, 동시에 파일 저장 실행!
   if (btnNative) {
     btnNative.style.display = 'block';
     btnNative.onclick = async () => {
@@ -4137,7 +4138,8 @@ async function shareOrEmailFile({ blob, filename, subject, body, mimeType }) {
         toast('현재 브라우저(PC 등)는 모바일 공유창을 지원하지 않습니다. 파일을 저장했으니 기본 메일 앱을 이용해 주세요.', 'warning', 5500);
         return;
       }
-      const canAttachDirectly = Boolean(navigator.canShare && navigator.canShare({ files: [file] }));
+      const isAndroidOffice = /Android/i.test(navigator.userAgent || '') && /\.(pptx|xlsx)$/i.test(filename);
+      const canAttachDirectly = !isAndroidOffice && Boolean(navigator.canShare && navigator.canShare({ files: [file] }));
       if (canAttachDirectly) {
         try {
           await navigator.share({ files: [file], title: subject, text: body });
@@ -4148,19 +4150,20 @@ async function shareOrEmailFile({ blob, filename, subject, body, mimeType }) {
           if (err && err.name === 'AbortError') return;
         }
       }
-      // 안드로이드 크롬 등 .pptx/.xlsx 직접 첨부 불가 환경:
-      // 1) 같은 클릭 제스처 안에서 파일 저장 후 2) 즉시 카톡·네이버메일 앱 공유창 오픈
+      // 안드로이드 크롬 (.pptx/.xlsx): 제스처가 살아있는 첫 줄에서 공유창 먼저 오픈 + 동시에 파일 다운로드
       try {
-        triggerDownload();
-        await navigator.share({
+        const sharePromise = navigator.share({
           title: subject,
           text: `${body}\n\n📎 저장된 파일: ${filename}`
         });
+        setTimeout(() => { try { triggerDownload(); } catch (_) {} }, 80);
+        await sharePromise;
         modal.style.display = 'none';
-        toast('📥 파일 저장 완료! 열린 앱(카톡·네이버메일)에서 방금 저장된 파일을 📎 첨부해 전송하세요.', 'success', 6000);
+        toast('📥 파일 저장 및 공유 완료! 열린 앱에서 저장된 파일을 📎 첨부해 전송하세요.', 'success', 6000);
       } catch (err) {
         if (err && err.name !== 'AbortError') {
-          toast('공유창 열기에 실패했습니다. 저장된 파일을 카톡·메일 앱에서 직접 첨부해 주세요.', 'warning', 5500);
+          triggerDownload();
+          toast(`공유창 열기 실패(${err.name || 'Error'}): 파일을 저장했습니다. 카톡·메일 앱에서 직접 첨부해 주세요.`, 'warning', 6000);
         }
       }
     };
