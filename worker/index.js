@@ -1559,6 +1559,57 @@ ${TAXONOMY_STANDARD_PROMPT}
           }
         }
 
+        // [v89] 사진 요약 배너 일괄 초고속 AI 생성 (Gemma-4-26B · 최대 15건 1회 호출 · 10~20자 완결 부적합 요약)
+        if (body.mode === 'batch_summarize_banners' && Array.isArray(body.items) && body.items.length > 0) {
+          if (!env.AI) return json({ ok: false, error: 'no_ai_binding' }, 503);
+          const batchItems = body.items.slice(0, 15).map((it, idx) => ({
+            id: String(it?.id || idx),
+            workGroup: String(it?.workGroup || '').trim(),
+            content: String(it?.content || '').trim()
+          })).filter(it => it.content);
+          if (!batchItems.length) return json({ ok: true, results: [] });
+
+          const batchSumSys = `너는 대한민국 건설현장 부적합 점검장표의 사진 상단 붉은색 요약 배너 작성 전문가다.
+입력된 각 항목(items)의 부적합 내용(content)을 읽고, 사람이 한눈에 "무엇이 어떤 부적합인지" 바로 이해할 수 있는 핵심 요약 제목(photoBanner)을 작성하라.
+
+[절대 준수 규칙]
+1. 글자 수: 공백 포함 10~20자 (최대 21자 절대 초과 금지).
+2. 형식: 반드시 "핵심 대상 + 위반/결함 명사구"로 완결할 것 (예: 미설치, 미착용, 미체결, 미준수, 미비치, 미조치, 통제 부족, 역할 미흡, 간격 불량, 붕괴 우려).
+3. 절대 금지:
+   - 원문을 그대로 복사하거나 앞/뒤를 임의로 잘라내기 (예: "중 항타기 주변...", "15cm↑)←...", "기초 바닥 터파기")
+   - 짝이 안 맞는 괄호 '(' 또는 ')', 화살표 '←', 번호 '1.', 조사('을/를/이/가/의/및')·관형형('않는/없는/하는')·'상태로' 종결
+   - "중 ", "및 ", "시 " 같은 접속사/의존명사로 문장 시작하기
+4. 모범 예시:
+   - "1. 전, 후면 비계에 설치된 수직승강통로 접근성 저하, 벽과의 사이는 간격(기준: 15cm↑)←설치 위치 수정 필요" -> "비계 수직승강통로 접근성·간격 불량"
+   - "1. 파일 항타 작업 중 항타기 주변통행인 유도원 통제부족" -> "항타기 주변 통행인 유도원 통제 부족"
+   - "1. 지게차 운전원의 시야에서 벗어난 인동선 이동(컨테이너 박스 및 휀스로 인한 유도자 위치 미노출-유도자 역할 미흡)" -> "지게차 사각지대 이동·유도자 역할 미흡"
+   - "1. 기초 바닥 터파기 및 정지 작업 시 굴착면 기울기 미준수 상태" -> "기초 터파기 굴착면 기울기 미준수"
+   - "1. 화재수신반 전용회로 미사용 및 화재 발생지역을 인지할 수 있는 경계구역 일람표 미비치" -> "화재수신반 전용회로·일람표 미비치"
+
+반드시 아래 JSON 형식으로만 응답하라 (설명 금지):
+{"results": [{"id": "입력id", "photoBanner": "10~20자 완결 요약"}]}`;
+
+          const maxTok = Math.min(1800, Math.max(300, batchItems.length * 100));
+          const llmSum = await runCloudTextLLM(env, [
+            { role: 'system', content: batchSumSys },
+            { role: 'user', content: JSON.stringify(batchItems) }
+          ], { maxTokens: maxTok, temperature: 0.05, requireJson: true, ctx, mode: 'batch_summarize_banners', preferFast: false });
+
+          const rawArr = (llmSum.ok && llmSum.parsed && Array.isArray(llmSum.parsed.results))
+            ? llmSum.parsed.results
+            : [];
+          const results = rawArr.map(r => ({
+            id: String(r?.id || ''),
+            photoBanner: String(r?.photoBanner || '').replace(/[\r\n\t]+/g, ' ').replace(/[←→]/g, ' ').replace(/\s+/g, ' ').trim()
+          })).filter(r => r.id && r.photoBanner);
+
+          return json({
+            ok: results.length > 0,
+            results,
+            model: llmSum.modelLabel || 'Gemma-4-26B'
+          });
+        }
+
         // [v87] 사진 요약 배너 전용 초고속 AI 생성 (Gemma-4-26B · ~2초 · 10~20자 완결 명사구)
         if (body.mode === 'summarize_banner') {
           const bContent = String(body.content || '').trim();

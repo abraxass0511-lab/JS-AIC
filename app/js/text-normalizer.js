@@ -2268,10 +2268,19 @@ export function isLawBodyOverflowing(lawBody = '') {
  * - '형틀자재 양중 시 양중 자재의 수평이 맞지 않는' 같은 관형형/조사 절단 문구를 완결 종결형('~맞지 않음', '~미설치', '~불량' 등)으로 보정
  */
 export function ensureBannerClosingForm(raw = '') {
-  let s = String(raw || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  let s = String(raw || '').replace(/[\r\n\t]+/g, ' ').replace(/[←→]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!s) return '';
+  // [v89] 짝이 맞지 않는 여는/닫는 괄호 원천 제거 (예: "15cm↑)", "역할 미흡)")
+  const openCnt = (s.match(/\(/g) || []).length;
+  const closeCnt = (s.match(/\)/g) || []).length;
+  if (openCnt !== closeCnt) {
+    s = s.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  // 선두 번호/접속사/의존명사 잔재 제거 (예: "중 항타기...", "1. ...")
+  s = s.replace(/^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\(?\d{1,2}\)?[.)]|[-•*·ㆍ.,:;])+\s*/g, '');
+  s = s.replace(/^(?:중|시|및|또는|등|로|으로|에|에서|의|을|를|이|가)\s+/g, '');
   s = s.replace(/[,;·:\-\s]+$/g, '').trim();
-  // [v87] '화재수신반 전용회로 미사용·화재 발생지역을'처럼 '·' 뒤 절이 조사(을/를/의/이/가/로)로 끊겼으면 미완성 뒷절 제거
+  // '화재수신반 전용회로 미사용·화재 발생지역을'처럼 '·' 뒤 절이 조사(을/를/의/이/가/로)로 끊겼으면 미완성 뒷절 제거
   const dotIdx = s.lastIndexOf('·');
   if (dotIdx >= 6) {
     const tailAfterDot = s.slice(dotIdx + 1).trim();
@@ -2319,95 +2328,87 @@ export function ensureBannerClosingForm(raw = '') {
 }
 
 /**
- * [v87] 사진 요약 배너(TextBox 29, 16pt 5.35in ≈ 21~22자)를 말미 위반 서술어 100% 보존 상태로 압축·치유
- * - 이미 저장된 구버전 깨진 배너('기초 바닥 터파기', '화재수신반 전용회로 미사용·화재 발생지역을', '기초 사면 쇄굴로 인한 토질의 연약화')도
- *   content 원문에서 핵심 부적합(주어 + 끝 위반 서술어)을 복원하여 21자 내 완결 명사구로 정리
+ * [v89] 레코드의 사진 요약(photoBanner)이 AI 요약을 필요로 하는지 엄격 판별
+ */
+export function needsAiBannerSummary(rec = {}) {
+  const b = String(rec.photoBanner || '').trim();
+  const c = String(rec.content || rec.mainContent || '').replace(/^(?:\d+\.\s*)+/, '').trim();
+  if (!c) return false;
+  if (!b || b.length < 5 || b.length > 22) return true;
+  if (!rec._aiBannerVerified) return true;
+  const openCnt = (b.match(/\(/g) || []).length;
+  const closeCnt = (b.match(/\)/g) || []).length;
+  if (openCnt !== closeCnt || /[←→]/.test(b)) return true;
+  if (/^(?:중|시|및|또는|\d+[.)])\s/.test(b)) return true;
+  if (/(?:[을를의와과및]|상태로|않는|없는|하는|되는|있는)$/.test(b)) return true;
+  if (c.length > 18 && b.replace(/\s+/g, '') === c.replace(/\s+/g, '')) return true;
+  const DEFECT_RE = /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|미노출|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|없음|않음|저하|필요|근접)/;
+  if (!DEFECT_RE.test(b)) return true;
+  return false;
+}
+
+/**
+ * [v89] 오프라인 폴백 전용 안전 정리 (words.shift() 앞부분 무작위 절단 전면 폐기!)
+ * - AI 요약이 우선 실행되며, 오프라인일 때만 짝 안 맞는 괄호/화살표/불필요 절만 안전하게 정리
  */
 export function compressBannerKeepDefectTail(rawBanner = '', contentText = '', maxLen = 22) {
-  const DEFECT_PRED_RE = /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|없음|않음|근접\s*작업)/;
+  const DEFECT_PRED_RE = /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|미노출|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|없음|않음|저하|필요|근접)/;
   const BROKEN_TAIL_RE = /(?:[을를의와과및]|상태로|않는|없는|하는|되는|있는)$/;
 
-  let b = ensureBannerClosingForm(String(rawBanner || '').replace(/^[①②③④⑤⑥⑦⑧⑨⑩\d)\.\-•·\s]+/, '').trim());
+  let b = ensureBannerClosingForm(String(rawBanner || ''));
+  // 이미 AI가 작성한 정상 22자 이내 완결 배너면 그대로 보존
+  if (b && b.length >= 5 && b.length <= maxLen && DEFECT_PRED_RE.test(b) && !BROKEN_TAIL_RE.test(b)) {
+    return b;
+  }
+
   const cClean = stripBannerSecondItemTail(
     normalizeKoreanSpacing(String(contentText || ''))
       .replace(/^부적합\s*(?:내용|사항)\s*[:;：]?\s*/, '')
       .replace(/^[①②③④⑤⑥⑦⑧⑨⑩\d)\.\-•·\s]+/, '')
       .trim()
   );
+  if (!cClean) return b;
 
-  // 기존 배너가 위반 서술어가 빠졌거나(예: '기초 바닥 터파기', '기초 사면 쇄굴로 인한 토질의 연약화'),
-  // 조사로 끊겼거나(예: '화재 발생지역을'), 원문 장문을 그대로 복사했으면 content 기반으로 핵심 위반 요약 재구성!
-  const needsRebuildFromContent = Boolean(
-    cClean && (
-      !b ||
-      !DEFECT_PRED_RE.test(b) ||
-      BROKEN_TAIL_RE.test(b) ||
-      b.length > maxLen ||
-      (b.replace(/\s+/g, '') === cClean.replace(/\s+/g, '') && cClean.length > maxLen)
-    )
-  );
-
-  let src = needsRebuildFromContent ? cClean : b;
-  if (!src) return b;
-
-  // 1) 괄호 안에 실제 핵심 위반이 있고 본문은 원인·위험인 경우 (예: "기초 사면 쇄굴로 인한 토질의 연약화로 붕괴 위험(사면 보양 미조치)")
-  const mParenDefect = src.match(/^(.+?)\s*\(([^)]{3,22})\)\s*$/);
-  if (mParenDefect) {
-    const head = mParenDefect[1].trim();
-    const inner = mParenDefect[2].trim();
+  // 1) 괄호 안에 핵심 위반이 있는 경우 (예: "기초 사면 쇄굴... 붕괴 위험(사면 보양 미조치)")
+  const mParen = cClean.match(/^(.+?)\s*\(([^)]{3,35})\)\s*$/);
+  if (mParen) {
+    const head = mParen[1].trim();
+    const inner = mParen[2].trim();
     if (DEFECT_PRED_RE.test(inner)) {
       const subj = (head.match(/^([가-힣A-Za-z0-9/·]+(?:\s+[가-힣A-Za-z0-9/·]+)?)/) || ['', ''])[1];
-      const hasCollapse = /붕괴|전도|추락|낙하|감전|화재|협착/.test(head) ? head.match(/(붕괴|전도|추락|낙하|감전|화재|협착)/)[1] : '';
-      const subjWords = subj.split(/\s+/).filter(Boolean);
-      const dedupSubj = subjWords.filter(w => !inner.includes(w)).join(' ');
-      const base = dedupSubj ? `${dedupSubj} ${inner}` : inner;
-      const cand = (hasCollapse && base.length + 6 <= maxLen) ? `${base}·${hasCollapse} 우려` : base;
-      if (cand.length <= maxLen) return ensureBannerClosingForm(cand);
+      const innerTail = inner.includes('-') ? inner.split('-').pop().trim() : inner;
+      const dedupSubj = subj.split(/\s+/).filter(w => w && !innerTail.includes(w)).join(' ');
+      const cand = ensureBannerClosingForm(dedupSubj ? `${dedupSubj} ${innerTail}` : innerTail);
+      if (cand.length <= maxLen) return cand;
     }
-    src = head;
   }
 
-  // 2) "A 및 B ... 시 <핵심위반>" 패턴 (예: "기초 바닥 터파기 및 정지 작업 시 굴착면 기울기 미준수 상태")
-  const mWhen = src.match(/^(.+?)\s*시\s+(.{4,})$/);
+  // 2) "... 작업 시/중 <핵심위반>" 패턴 -> 앞 배경어구만 압축, 절대 "중 "으로 시작하지 않음
+  const mWhen = cClean.replace(/\([^)]*\)/g, '').match(/^(.+?)\s*(?:작업\s*(?:시|중)|설치\s*시|운행\s*시)\s+(.{4,})$/);
   if (mWhen && DEFECT_PRED_RE.test(mWhen[2])) {
     const tail = ensureBannerClosingForm(mWhen[2].trim());
     if (tail.length <= maxLen) {
-      // 앞쪽 배경에서 핵심 주어 1~2어절만 압축 보존
-      const headWords = mWhen[1]
-        .replace(/\s+및\s+[\s\S]*$/, '')
-        .replace(/\s*(?:바닥|현장|구간|부위|작업)\s*$/g, '')
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .join(' ');
-      const combined = headWords ? `${headWords} ${tail}` : tail;
-      if (combined.length <= maxLen) return combined;
-      const shortHead = headWords.split(/\s+/)[0] || '';
-      if (shortHead && `${shortHead} ${tail}`.length <= maxLen) return `${shortHead} ${tail}`;
+      const firstToken = mWhen[1].replace(/\s+및\s+[\s\S]*$/, '').trim().split(/\s+/)[0] || '';
+      if (firstToken && !tail.includes(firstToken) && `${firstToken} ${tail}`.length <= maxLen) {
+        return `${firstToken} ${tail}`;
+      }
       return tail;
     }
   }
 
-  // 3) "A 미사용 및 B ... 미비치" (2개 위반 병렬) -> 두 위반의 핵심어 + 서술어만 압축 결합
-  const mDual = src.match(/^(.+?)\s+및\s+(.+)$/);
-  if (mDual && DEFECT_PRED_RE.test(mDual[1]) && DEFECT_PRED_RE.test(mDual[2])) {
-    const p1 = ensureBannerClosingForm(mDual[1].trim());
-    const p2Words = ensureBannerClosingForm(mDual[2].trim()).split(/\s+/);
-    const p2Tail = p2Words.slice(-2).join(' '); // 예: "일람표 미비치"
-    const combined = `${p1}·${p2Tail}`;
-    if (combined.length <= maxLen) return combined;
-    if (p1.length <= maxLen) return p1;
+  // 3) 괄호·화살표 부연설명 제거 후 첫 핵심절 보존 (절대 words.shift()로 앞을 깎지 않음!)
+  const stripped = ensureBannerClosingForm(
+    cClean
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/[←→][\s\S]*$/, '')
+      .replace(/,\s*[\s\S]*$/, '')
+      .replace(/\s+및\s+[\s\S]*$/, '')
+      .trim()
+  );
+  if (stripped && stripped.length <= maxLen && DEFECT_PRED_RE.test(stripped)) {
+    return stripped;
   }
-
-  src = ensureBannerClosingForm(src);
-  if (src.length <= maxLen) return src;
-
-  // 4) 여전히 길면 앞쪽 수식어만 덜어내고 뒤의 위반 서술어는 절대 보존
-  const words = src.split(/\s+/);
-  while (words.length > 2 && words.join(' ').length > maxLen) {
-    words.shift();
-  }
-  return ensureBannerClosingForm(words.join(' '));
+  return ensureBannerClosingForm(b || stripped || cClean);
 }
 
 /**
@@ -2567,6 +2568,7 @@ if (_globalRoot) {
     snapToStandardTaxonomy,
     normalizeRoundText,
     ensureBannerClosingForm,
+    needsAiBannerSummary,
     compressBannerKeepDefectTail,
     normalizeInterviewHeader,
     normalizeNumberedDefectLines,

@@ -377,17 +377,17 @@
     const pXml = buildParagraphsXml(paragraphs, defStyle);
     return (
       `<p:sp>` +
-        `<p:nvSpPr><p:cNvPr id="${id}" name="${escapeXml(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
-        `<p:spPr>` +
-          `<a:xfrm><a:off x="${Math.round(box.x)}" y="${Math.round(box.y)}"/><a:ext cx="${Math.round(box.w)}" cy="${Math.round(box.h)}"/></a:xfrm>` +
-          `<a:prstGeom prst="${prst}"><a:avLst>${avLst}</a:avLst></a:prstGeom>` +
-          `${fillXml}${lnXml}` +
-        `</p:spPr>` +
-        `<p:txBody>` +
-          `<a:bodyPr wrap="square" lIns="${lIns}" tIns="${tIns}" rIns="${rIns}" bIns="${bIns}" rtlCol="0" anchor="${anchor}"><a:normAutofit/></a:bodyPr>` +
-          `<a:lstStyle/>` +
-          `${pXml}` +
-        `</p:txBody>` +
+      `<p:nvSpPr><p:cNvPr id="${id}" name="${escapeXml(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+      `<p:spPr>` +
+      `<a:xfrm><a:off x="${Math.round(box.x)}" y="${Math.round(box.y)}"/><a:ext cx="${Math.round(box.w)}" cy="${Math.round(box.h)}"/></a:xfrm>` +
+      `<a:prstGeom prst="${prst}"><a:avLst>${avLst}</a:avLst></a:prstGeom>` +
+      `${fillXml}${lnXml}` +
+      `</p:spPr>` +
+      `<p:txBody>` +
+      `<a:bodyPr wrap="square" lIns="${lIns}" tIns="${tIns}" rIns="${rIns}" bIns="${bIns}" rtlCol="0" anchor="${anchor}"><a:normAutofit/></a:bodyPr>` +
+      `<a:lstStyle/>` +
+      `${pXml}` +
+      `</p:txBody>` +
       `</p:sp>`
     );
   }
@@ -742,11 +742,11 @@
     const spId = getNextShapeId(slideXml);
     const picXml =
       `<p:pic>` +
-        `<p:nvPicPr><p:cNvPr id="${spId}" name="${escapeXml(picTitle || mediaName)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
-        `<p:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
-        `<p:spPr><a:xfrm><a:off x="${Math.round(box.x)}" y="${Math.round(box.y)}"/><a:ext cx="${Math.round(box.w)}" cy="${Math.round(box.h)}"/></a:xfrm>` +
-        `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 3000"/></a:avLst></a:prstGeom>` +
-        `<a:ln w="9525"><a:solidFill><a:srgbClr val="CBD5E1"/></a:solidFill></a:ln></p:spPr>` +
+      `<p:nvPicPr><p:cNvPr id="${spId}" name="${escapeXml(picTitle || mediaName)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
+      `<p:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+      `<p:spPr><a:xfrm><a:off x="${Math.round(box.x)}" y="${Math.round(box.y)}"/><a:ext cx="${Math.round(box.w)}" cy="${Math.round(box.h)}"/></a:xfrm>` +
+      `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 3000"/></a:avLst></a:prstGeom>` +
+      `<a:ln w="9525"><a:solidFill><a:srgbClr val="CBD5E1"/></a:solidFill></a:ln></p:spPr>` +
       `</p:pic>`;
 
     const nextSlideXml = insertIntoSpTree(slideXml, picXml);
@@ -1518,7 +1518,7 @@
     s1 = updateShapeTextKeepAttrs(s1, 9, [{ text: `작성자 : ${stats.inspector}`, sz: 1350, bold: false, color: COLORS.NAVY }], { algn: 'ctr' });
     s1 = replaceElementBlockById(s1, 9, (blk) =>
       blk.replace(/<a:off x="\d+" y="\d+"\/>/, '<a:off x="9820000" y="168461"/>')
-         .replace(/<a:ext cx="\d+" cy="\d+"\/>/, '<a:ext cx="2200000" cy="337175"/>')
+        .replace(/<a:ext cx="\d+" cy="\d+"\/>/, '<a:ext cx="2200000" cy="337175"/>')
     );
     zip.file('ppt/slides/slide1.xml', s1);
 
@@ -1562,15 +1562,15 @@
       const row = stats.companyRows[r - 2];
       tbl20Updates[r] = row
         ? {
-            0: { text: row.name, sz: 1000 },
-            1: { text: row.progress || '-', sz: 1000 },
-            2: { text: fmtNum(row.계), sz: 1020, bold: true },
-            3: { text: fmtNum(row.중대), sz: 1000 },
-            4: { text: fmtNum(row.중), sz: 1000 },
-            5: { text: fmtNum(row.경), sz: 1000 },
-            6: { text: row.amount || '-', sz: 950 },
-            7: { text: `${pct(row.fixed, row.계)}%`, sz: 950 },
-          }
+          0: { text: row.name, sz: 1000 },
+          1: { text: row.progress || '-', sz: 1000 },
+          2: { text: fmtNum(row.계), sz: 1020, bold: true },
+          3: { text: fmtNum(row.중대), sz: 1000 },
+          4: { text: fmtNum(row.중), sz: 1000 },
+          5: { text: fmtNum(row.경), sz: 1000 },
+          6: { text: row.amount || '-', sz: 950 },
+          7: { text: `${pct(row.fixed, row.계)}%`, sz: 950 },
+        }
         : { 0: '', 1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '' };
     }
     tbl20Updates[10] = {
@@ -1846,8 +1846,8 @@
     s5 = setShapeParagraphs(s5, 24, buildPdcaParas('PLAN', '계획단계'), pdcaCardStyle);
     s5 = replaceElementBlockById(s5, 24, (blk) =>
       blk.replace(/<a:off x="\d+" y="\d+"\/>/, '<a:off x="340000" y="2070000"/>')
-         .replace(/<a:ext cx="\d+" cy="\d+"\/>/, '<a:ext cx="2670000" cy="4420000"/>')
-         .replace('<a:noFill/>', '<a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="DBEAFE"/></a:solidFill></a:ln>')
+        .replace(/<a:ext cx="\d+" cy="\d+"\/>/, '<a:ext cx="2670000" cy="4420000"/>')
+        .replace('<a:noFill/>', '<a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="DBEAFE"/></a:solidFill></a:ln>')
     );
     const s5IdStart = getNextShapeId(s5);
     const pdcaBoxes = [
@@ -2644,13 +2644,11 @@
     return '[의견 : 현장 관계자]';
   }
 
-  function widenMajorRoundGridCol(slideXml, deltaEmu = 330000) {
-    // [v87] col 8(작업장소)을 줄이면 Row 0의 관련기준 칸(col 7~9 병합)까지 줄어들어 TextBox 1(id=2)이 오른쪽으로 튀어나옴!
-    //       대신 관련기준(col 7~9) 바깥에 있는 col 10(점검자 우측 절반, 597323 EMU)에서만 330000 EMU(0.36in)를 덜어
-    //       col 11(점검차수: 1887982 -> 2217982 EMU, 2.43in)에 부여하면:
-    //       - 관련기준 칸(col 7~9)과 TextBox 1(id=2)은 100% 원본 치수 그대로 완벽 일치
-    //       - 점검자(col 9+10)는 1.45in 유지(1줄 완벽 수용)
-    //       - 점검차수(col 11)는 2.43in 확보('26년上 4차 / '26년下 12차 무조건 1줄 수용)
+  function widenMajorRoundGridCol(slideXml, deltaEmu = 240000) {
+    // [v89] col 10(597323 EMU)에서 240000 EMU(0.26in)만 col 11(점검차수)로 이동:
+    //       - 관련기준 칸(col 7~9)과 TextBox 1(id=2): 100% 원본 치수 완벽 일치
+    //       - 점검자(col 9+10): 1.54in 확보 -> '점검자 : 관리자' / '점검자 : 홍길동' 잘림 없이 1줄 완전 수용!
+    //       - 점검차수(col 11): 2.33in 확보 -> '점검차수 : '26년上 4차' 무조건 1줄 완전 수용!
     return slideXml.replace(/(<p:graphicFrame>[\s\S]*?<p:cNvPr\b[^>]*id="48"[\s\S]*?<a:tblGrid>)([\s\S]*?)(<\/a:tblGrid>)/, (m, pre, gridBody, post) => {
       let colIdx = 0;
       const updated = gridBody.replace(/<a:gridCol\b[^>]*w="(\d+)"[^>]*\/?>/g, (cm, wStr) => {
@@ -2800,10 +2798,10 @@
     const spId = getNextShapeId(slideXml);
     const picXml =
       `<p:pic>` +
-        `<p:nvPicPr><p:cNvPr id="${spId}" name="${escapeXml(picTitle || mediaName)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
-        `<p:blipFill><a:blip r:embed="${rId}"/>${srcRectXml}<a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
-        `<p:spPr><a:xfrm><a:off x="${Math.round(drawBox.x)}" y="${Math.round(drawBox.y)}"/><a:ext cx="${Math.round(drawBox.w)}" cy="${Math.round(drawBox.h)}"/></a:xfrm>` +
-        `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln><a:noFill/></a:ln></p:spPr>` +
+      `<p:nvPicPr><p:cNvPr id="${spId}" name="${escapeXml(picTitle || mediaName)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
+      `<p:blipFill><a:blip r:embed="${rId}"/>${srcRectXml}<a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+      `<p:spPr><a:xfrm><a:off x="${Math.round(drawBox.x)}" y="${Math.round(drawBox.y)}"/><a:ext cx="${Math.round(drawBox.w)}" cy="${Math.round(drawBox.h)}"/></a:xfrm>` +
+      `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln><a:noFill/></a:ln></p:spPr>` +
       `</p:pic>`;
 
     const nextSlideXml = insertIntoSpTree(slideXml, picXml);
@@ -2813,10 +2811,10 @@
   function buildCheckmarkPicXml(spId, name, rId, box) {
     return (
       `<p:pic>` +
-        `<p:nvPicPr><p:cNvPr id="${spId}" name="${escapeXml(name)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
-        `<p:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
-        `<p:spPr><a:xfrm><a:off x="${Math.round(box.x)}" y="${Math.round(box.y)}"/><a:ext cx="${Math.round(box.w)}" cy="${Math.round(box.h)}"/></a:xfrm>` +
-        `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
+      `<p:nvPicPr><p:cNvPr id="${spId}" name="${escapeXml(name)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
+      `<p:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+      `<p:spPr><a:xfrm><a:off x="${Math.round(box.x)}" y="${Math.round(box.y)}"/><a:ext cx="${Math.round(box.w)}" cy="${Math.round(box.h)}"/></a:xfrm>` +
+      `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
       `</p:pic>`
     );
   }
@@ -2841,9 +2839,9 @@
     const subText = fitSingleLineByAbbr(polishInlineSpacing(data.subcontractor || ''), 2.30, 14, '협력사 : ');
     const workText = fitSingleLineByAbbr(polishInlineSpacing(data.workGroup || ''), 2.94, 14, '공종명 : ');
     const locText = fitSingleLineByAbbr(polishInlineSpacing(data.location || ''), 2.95, 14, '작업장소 : ');
-    const inspText = fitSingleLineByAbbr(polishInlineSpacing(data.inspector || ''), 1.40, 14, '점검자 : ');
-    const roundText = fitSingleLineByAbbr(polishInlineSpacing(data.inspectRound || ''), 2.36, 14, '점검차수 : ');
-    sXml = widenMajorRoundGridCol(sXml, 330000);
+    const inspText = fitSingleLineByAbbr(polishInlineSpacing(data.inspector || ''), 1.54, 14, '점검자 : ');
+    const roundText = fitSingleLineByAbbr(polishInlineSpacing(data.inspectRound || ''), 2.28, 14, '점검차수 : ');
+    sXml = widenMajorRoundGridCol(sXml, 240000);
 
     const rawContentLines = splitNumberedContentLines(data.mainContent || data.content || '');
     // [v82] 부적합 내용이 3~4개 이상일 때도 잘리지 않고 Row 3 높이와 하단 컴포넌트(사진요약·Hold Point·발생원인·사진)를 함께 조절
@@ -2868,25 +2866,25 @@
     const contentParas = contentLines.length
       ? contentLines.map((line, idx) => (idx === 0
         ? {
-            algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 110000,
-            marL: totalContentHangEmu, indent: -totalContentHangEmu, buNone: true,
-            runs: [
-              { text: '부적합 내용 ', sz: 1400, bold: true, color: BLUE },
-              { text: `: ${line}`, sz: 1400, bold: true, color: BLACK },
-            ],
-          }
-        : {
-            algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 110000,
-            marL: totalContentHangEmu, indent: -numHangEmu, buNone: true,
-            runs: [{ text: line, sz: 1400, bold: true, color: BLACK }],
-          }))
-      : [{
-          algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 110000, marL: 0, indent: 0, buNone: true,
+          algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 110000,
+          marL: totalContentHangEmu, indent: -totalContentHangEmu, buNone: true,
           runs: [
             { text: '부적합 내용 ', sz: 1400, bold: true, color: BLUE },
-            { text: ': 1. ', sz: 1400, bold: true, color: BLACK },
+            { text: `: ${line}`, sz: 1400, bold: true, color: BLACK },
           ],
-        }];
+        }
+        : {
+          algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 110000,
+          marL: totalContentHangEmu, indent: -numHangEmu, buNone: true,
+          runs: [{ text: line, sz: 1400, bold: true, color: BLACK }],
+        }))
+      : [{
+        algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 110000, marL: 0, indent: 0, buNone: true,
+        runs: [
+          { text: '부적합 내용 ', sz: 1400, bold: true, color: BLUE },
+          { text: ': 1. ', sz: 1400, bold: true, color: BLACK },
+        ],
+      }];
 
     sXml = updateTableById(sXml, 48, {
       0: {
@@ -2975,21 +2973,21 @@
     const lawHangEmu = Math.round(106680 * (lawFontPt / 11));
     const lawBodyParas = lawBodyLines.length
       ? lawBodyLines.map((line) => {
-          const isDash = /^[-•▪]\s+/.test(line);
-          return {
-            text: line,
-            sz: lawFontSz,
-            bold: false,
-            color: BLACK,
-            algn: 'l',
-            spcBef: 0,
-            spcAft: 0,
-            lnSpc: lawLnSpcXml,
-            marL: isDash ? lawHangEmu : 0,
-            indent: isDash ? -lawHangEmu : 0,
-            buNone: true,
-          };
-        })
+        const isDash = /^[-•▪]\s+/.test(line);
+        return {
+          text: line,
+          sz: lawFontSz,
+          bold: false,
+          color: BLACK,
+          algn: 'l',
+          spcBef: 0,
+          spcAft: 0,
+          lnSpc: lawLnSpcXml,
+          marL: isDash ? lawHangEmu : 0,
+          indent: isDash ? -lawHangEmu : 0,
+          buNone: true,
+        };
+      })
       : [{ text: '', sz: 1100, bold: false, color: BLACK, algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true }];
     sXml = setShapeParagraphs(sXml, 2, lawBodyParas, {
       algn: 'l', lIns: 45000, rIns: 45000, tIns: 25000, bIns: 20000,
@@ -3199,14 +3197,14 @@
     const propHangEmu = 115570;
     const propParas = propLines.length
       ? propLines.map((ln) => {
-          const hasDash = /^[-•▪]\s+/.test(ln);
-          return {
-            text: ln,
-            sz: 1200, bold: false, color: BLACK, algn: 'l',
-            spcBef: 0, spcAft: propSpcAftXml, lnSpc: propLnSpcXml,
-            marL: hasDash ? propHangEmu : 0, indent: hasDash ? -propHangEmu : 0, buNone: true,
-          };
-        })
+        const hasDash = /^[-•▪]\s+/.test(ln);
+        return {
+          text: ln,
+          sz: 1200, bold: false, color: BLACK, algn: 'l',
+          spcBef: 0, spcAft: propSpcAftXml, lnSpc: propLnSpcXml,
+          marL: hasDash ? propHangEmu : 0, indent: hasDash ? -propHangEmu : 0, buNone: true,
+        };
+      })
       : [{ text: '', sz: 1200, bold: false, color: BLACK, algn: 'l', spcBef: 0, spcAft: 300, lnSpc: 100000, marL: 0, indent: 0, buNone: true }];
     sXml = setShapeParagraphs(sXml, 53, propParas, {
       algn: 'l', lIns: 55000, rIns: 45000, tIns: 45000, bIns: 35000, anchor: 't', noAutofit: true,
@@ -3223,14 +3221,14 @@
     const cmHangEmu = 115570; // 12pt '- ' 실측 폭
     const cmParas = cmLines.length
       ? cmLines.map((ln) => {
-          const hasDash = /^[-•▪]\s+/.test(ln);
-          return {
-            text: ln,
-            sz: 1200, bold: false, color: BLACK, algn: 'l',
-            spcBef: 0, spcAft: cmSpcAftXml, lnSpc: cmLnSpcXml,
-            marL: hasDash ? cmHangEmu : 0, indent: hasDash ? -cmHangEmu : 0, buNone: true,
-          };
-        })
+        const hasDash = /^[-•▪]\s+/.test(ln);
+        return {
+          text: ln,
+          sz: 1200, bold: false, color: BLACK, algn: 'l',
+          spcBef: 0, spcAft: cmSpcAftXml, lnSpc: cmLnSpcXml,
+          marL: hasDash ? cmHangEmu : 0, indent: hasDash ? -cmHangEmu : 0, buNone: true,
+        };
+      })
       : [{ text: '', sz: 1200, bold: false, color: BLACK, algn: 'l', spcBef: 0, spcAft: 600, lnSpc: 100000, marL: 0, indent: 0, buNone: true }];
     sXml = setShapeParagraphs(sXml, 39, cmParas, {
       algn: 'l', lIns: 36000, rIns: 45000, tIns: 45000, bIns: 35000, anchor: 't', noAutofit: true, clearLstStyle: true,
@@ -3310,14 +3308,14 @@
       },
       ...(contentLines.length
         ? contentLines.map((ln) => ({
-            algn: 'l', spcBef: 0, spcAft: 600, lnSpc: 100000,
-            marL: minorBaseIndent + minorDashW, indent: -minorDashW, buNone: true,
-            runs: [{ text: /^[-•▪]\s+/.test(ln) ? ln : `- ${ln.replace(/^[-•▪]\s*/, '')}`, sz: 1400, bold: true, color: BLACK }],
-          }))
+          algn: 'l', spcBef: 0, spcAft: 600, lnSpc: 100000,
+          marL: minorBaseIndent + minorDashW, indent: -minorDashW, buNone: true,
+          runs: [{ text: /^[-•▪]\s+/.test(ln) ? ln : `- ${ln.replace(/^[-•▪]\s*/, '')}`, sz: 1400, bold: true, color: BLACK }],
+        }))
         : [{
-            algn: 'l', spcBef: 0, spcAft: 600, lnSpc: 100000, marL: minorBaseIndent + minorDashW, indent: -minorDashW, buNone: true,
-            runs: [{ text: '- ', sz: 1400, bold: true, color: BLACK }],
-          }]),
+          algn: 'l', spcBef: 0, spcAft: 600, lnSpc: 100000, marL: minorBaseIndent + minorDashW, indent: -minorDashW, buNone: true,
+          runs: [{ text: '- ', sz: 1400, bold: true, color: BLACK }],
+        }]),
     ];
 
     sXml = updateTableById(sXml, 48, {
@@ -3450,7 +3448,7 @@
             try {
               const b64 = await options.loadPhotoBase64(t.path, t.rec, t.photoIndex);
               resolvedPhotos[t.slideIdx][t.slot] = stripBase64Header(b64);
-            } catch (_) {}
+            } catch (_) { }
           }
         };
         await Promise.all(Array.from({ length: Math.min(CONCURRENCY, tasks.length) }, runPhotoWorker));
