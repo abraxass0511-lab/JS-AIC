@@ -1561,13 +1561,13 @@ ${TAXONOMY_STANDARD_PROMPT}
 
         // [v89] 사진 요약 배너 일괄 초고속 AI 생성 (Gemma-4-26B · 최대 15건 1회 호출 · 10~20자 완결 부적합 요약)
         if (body.mode === 'batch_summarize_banners' && Array.isArray(body.items) && body.items.length > 0) {
-          if (!env.AI) return json({ ok: false, error: 'no_ai_binding' }, 503);
+          if (!env.AI) return jsonAi({ ok: false, error: 'no_ai_binding' }, 503);
           const batchItems = body.items.slice(0, 15).map((it, idx) => ({
             id: String(it?.id || idx),
             workGroup: String(it?.workGroup || '').trim(),
             content: String(it?.content || '').trim()
           })).filter(it => it.content);
-          if (!batchItems.length) return json({ ok: true, results: [] });
+          if (!batchItems.length) return jsonAi({ ok: true, results: [] });
 
           const batchSumSys = `너는 대한민국 건설현장 부적합 점검장표의 사진 상단 붉은색 요약 배너 작성 전문가다.
 입력된 각 항목(items)의 부적합 내용(content)을 읽고, 사람이 한눈에 "무엇이 어떤 부적합인지" 바로 이해할 수 있는 핵심 요약 제목(photoBanner)을 작성하라.
@@ -1603,7 +1603,7 @@ ${TAXONOMY_STANDARD_PROMPT}
             photoBanner: String(r?.photoBanner || '').replace(/[\r\n\t]+/g, ' ').replace(/[←→]/g, ' ').replace(/\s+/g, ' ').trim()
           })).filter(r => r.id && r.photoBanner);
 
-          return json({
+          return jsonAi({
             ok: results.length > 0,
             results,
             model: llmSum.modelLabel || 'Gemma-4-26B'
@@ -1614,8 +1614,8 @@ ${TAXONOMY_STANDARD_PROMPT}
         if (body.mode === 'summarize_banner') {
           const bContent = String(body.content || '').trim();
           const bWork = String(body.workGroup || '').trim();
-          if (!bContent) return json({ ok: false, error: 'content is required' }, 400);
-          if (!env.AI) return json({ ok: false, error: 'no_ai_binding' }, 503);
+          if (!bContent) return jsonAi({ ok: false, error: 'content is required' }, 400);
+          if (!env.AI) return jsonAi({ ok: false, error: 'no_ai_binding' }, 503);
           const sumSys = `너는 건설현장 부적합 점검장표의 사진 상단 붉은색 배너(요약 제목) 작성 전문가다.
 부적합 내용을 보고 반드시 공백 포함 10~20자(최대 22자 절대 초과 금지)의 완결형 한국어 명사구 1줄로 핵심 위반사항을 요약하라.
 규칙:
@@ -1635,7 +1635,7 @@ ${TAXONOMY_STANDARD_PROMPT}
           const rawBanner = llmSum.ok && llmSum.parsed && typeof llmSum.parsed.photoBanner === 'string'
             ? llmSum.parsed.photoBanner.trim()
             : '';
-          return json({
+          return jsonAi({
             ok: Boolean(rawBanner),
             photoBanner: rawBanner,
             model: llmSum.modelLabel || 'Gemma-4-26B'
