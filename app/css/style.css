@@ -597,3 +597,214 @@ textarea.form-control {
   border-color: #b45309 !important;
 }
 
+/* ══════════════════════════════════════════════════════════════
+   🃏 [v86] 카드뉴스식 5단계 등록 위저드 & 모바일 레이아웃 깨짐 방지
+   ══════════════════════════════════════════════════════════════ */
+.reg-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.reg-grid-2-wide {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 10px;
+}
+.reg-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+.reg-field-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.reg-field-head label {
+  margin-bottom: 0 !important;
+  min-width: 0;
+  word-break: keep-all;
+}
+.btn-open-picker,
+.btn-law-picker {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+/* 헤더 모바일 깨짐 방지 */
+header {
+  gap: 6px;
+}
+header .brand {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+header .brand a {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+#lmStudioHeaderBadge {
+  white-space: nowrap;
+  max-width: 44vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#userBadge {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 카드뉴스 상단 스텝바 */
+.card-wizard-header {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 10px 8px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.card-wizard-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.card-wizard-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.card-wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.wizard-step-pill {
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  border-radius: 9px;
+  padding: 6px 3px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: all 0.16s ease;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.wizard-step-pill .step-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.68rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wizard-step-pill.active {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #1d4ed8;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.18);
+}
+.wizard-step-pill.active .step-num {
+  background: #2563eb;
+  color: #ffffff;
+}
+.wizard-step-pill.done {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #15803d;
+}
+.wizard-step-pill.done .step-num {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+/* 카드뉴스 모드에서 현재 카드만 표시 */
+#sectionManualMode.wizard-mode .reg-card-step {
+  display: none;
+}
+#sectionManualMode.wizard-mode .reg-card-step.active-step {
+  display: block;
+  animation: cardSlideIn 0.2s ease-out;
+}
+@keyframes cardSlideIn {
+  from { opacity: 0.4; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 하단 카드뉴스 네비게이션 바 */
+.card-wizard-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+}
+#sectionManualMode:not(.wizard-mode) .card-wizard-nav {
+  display: none;
+}
+#sectionManualMode.wizard-mode #fullModeSubmitWrap {
+  display: none;
+}
+
+/* 모바일(<= 640px) 반응형 깨짐 완전 해결 */
+@media (max-width: 640px) {
+  header {
+    padding: 8px 10px !important;
+  }
+  header .brand {
+    font-size: 0.92rem !important;
+    gap: 4px !important;
+  }
+  header .brand a {
+    font-size: 0.66rem !important;
+    padding: 3px 7px !important;
+    margin-left: 2px !important;
+  }
+  #lmStudioHeaderBadge {
+    font-size: 0.66rem !important;
+    padding: 3px 6px !important;
+  }
+  #userBadge {
+    font-size: 0.7rem !important;
+    padding: 4px 7px !important;
+  }
+  .reg-grid-2,
+  .reg-grid-2-wide,
+  .reg-grid-3 {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+  .wizard-step-pill {
+    font-size: 0.66rem;
+    padding: 5px 2px;
+  }
+  .pkg-chip {
+    font-size: 0.76rem;
+    padding: 5px 10px;
+  }
+  #viewRegister > .card {
+    padding: 12px 10px;
+  }
+}
+
+
