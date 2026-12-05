@@ -1821,6 +1821,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             // [2순위 - 핵심] AI가 부적합 내용을 10~20자 완결 명사구로 요약한 결과를 우선 적용!
             rec.photoBanner = aiBanner;
             rec._hasOriginalBanner = false;
+            rec._aiBannerVerified = true;
           } else if (rec._visionCleaned && rec.photoBanner && !isLocBanner(rec.photoBanner) && hasDefectPredicate(rec.photoBanner)) {
             rec.photoBanner = cleanBannerText(rec.photoBanner, rec.content, rec.location);
           } else if (rawBannerFromSheet && !isLocBanner(rawBannerFromSheet) && hasDefectPredicate(rawBannerFromSheet)) {
@@ -2505,11 +2506,54 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     }
   }
 
+  async function batchSummarizePhotoBanners(records = [], onProgress = null) {
+    const list = (Array.isArray(records) ? records : []).filter(r => r && String(r.content || r.mainContent || '').trim());
+    if (!list.length) return {};
+    const outMap = {};
+    const CHUNK = 12;
+    for (let i = 0; i < list.length; i += CHUNK) {
+      const slice = list.slice(i, i + CHUNK);
+      if (typeof onProgress === 'function') {
+        try { onProgress(i + 1, Math.min(list.length, i + slice.length), list.length); } catch (_) {}
+      }
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 35000);
+        const res = await fetch(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: 'batch_summarize_banners',
+            items: slice.map((r, idx) => ({
+              id: String(r.id || `idx_${i + idx}`),
+              workGroup: String(r.workGroup || ''),
+              content: String(r.content || r.mainContent || '')
+            }))
+          }),
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        if (!res.ok) continue;
+        const data = await res.json();
+        notifyQuotaFromResponse(data);
+        if (Array.isArray(data?.results)) {
+          data.results.forEach(item => {
+            const id = String(item?.id || '');
+            const b = String(item?.photoBanner || '').trim();
+            if (id && b) outMap[id] = b;
+          });
+        }
+      } catch (_) {}
+    }
+    return outMap;
+  }
+
   return {
     checkConnection,
     quickRuleAnalysis,
     shouldAutoUseVision,
     summarizePhotoBanner,
+    batchSummarizePhotoBanners,
     streamAnalyzeSafetyText,
     cleanOcrRecord,
     classifyBatchRecords,
