@@ -3021,14 +3021,14 @@
       sXml = insertIntoSpTree(sXml, buildCheckmarkPicXml(spId, cm.name, 'rId3', cm));
     });
 
-    // 4. 좌측 사진 상단 적색 배너 (TextBox 29, id=30) — [v87] 말미 위반 서술어 보존 압축(22자 내) 적용 후 16pt Bold 1줄 배치
-    const normEng = (typeof window !== 'undefined' && window.SafeTextNormalizer) || (typeof globalThis !== 'undefined' && globalThis.SafeTextNormalizer) || null;
-    const rawHealedBanner = (normEng && typeof normEng.compressBannerKeepDefectTail === 'function')
-      ? normEng.compressBannerKeepDefectTail(data.photoBanner || '', data.mainContent || data.content || '', 26)
-      : ensureBannerClosingFormLocal(data.photoBanner || '');
-    const bannerTxt = ensureBannerClosingFormLocal(fitSingleLineByAbbr(rawHealedBanner, 5.35, 16));
+    // 4. 좌측 사진 상단 적색 배너 (TextBox 29, id=30) — [v92] DB 저장 photoBanner 원문 그대로 출력 (임의 절단·AI 재호출 금지, 폭 초과 시 폰트만 자동 축소)
+    const bannerTxt = String(data.photoBanner || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const bannerUnits = estimateVisualWidthUnits(bannerTxt);
+    const bannerPt = (bannerUnits * 16 <= 5.35 * 72 - 6)
+      ? 16
+      : Math.max(11, Math.min(16, Math.floor(((5.35 * 72 - 6) / Math.max(1, bannerUnits)) * 2) / 2));
     sXml = setShapeParagraphs(sXml, 30, [
-      { text: bannerTxt, sz: 1600, bold: true, color: 'F2F2F2', glow: true, algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true },
+      { text: bannerTxt, sz: Math.round(bannerPt * 100), bold: true, color: 'F2F2F2', glow: true, algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true },
     ], { algn: 'ctr', lIns: 35000, rIns: 35000, tIns: 0, bIns: 0, anchor: 'ctr', noAutofit: true });
 
     // 5. 발생원인 인터뷰 결과 (TextBox 45, id=46)
@@ -3324,10 +3324,14 @@
       },
     });
 
-    // 2. 좌측 적색 배너 (TextBox 11, id=12) — 원본 16pt Bold 고정 (초과 시 축약) + 정중앙 배치
-    const bannerTxt = fitSingleLineByAbbr(String(data.photoBanner || ''), 5.35, 16);
+    // 2. 좌측 적색 배너 (TextBox 11, id=12) — [v92] DB 저장 photoBanner 원문 그대로 출력 (임의 절단 금지, 폭 초과 시 폰트만 자동 축소)
+    const bannerTxt = String(data.photoBanner || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const bannerUnits = estimateVisualWidthUnits(bannerTxt);
+    const bannerPt = (bannerUnits * 16 <= 5.35 * 72 - 6)
+      ? 16
+      : Math.max(11, Math.min(16, Math.floor(((5.35 * 72 - 6) / Math.max(1, bannerUnits)) * 2) / 2));
     sXml = setShapeParagraphs(sXml, 12, [
-      { text: bannerTxt, sz: 1600, bold: true, color: 'F2F2F2', glow: true, algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true },
+      { text: bannerTxt, sz: Math.round(bannerPt * 100), bold: true, color: 'F2F2F2', glow: true, algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true },
     ], { algn: 'ctr', lIns: 35000, rIns: 35000, tIns: 0, bIns: 0, anchor: 'ctr', noAutofit: true });
 
     // 3. 좌측 부적합 사례 사진(2장 시 면적 비례 배치, 꽉 차게 cover) & 우측 위험성평가표(문서 잘림 방지 contain)

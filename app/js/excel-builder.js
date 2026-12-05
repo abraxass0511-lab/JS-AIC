@@ -419,93 +419,93 @@
   }
 
   function healSafetyKoreanLexicon(str) {
-  if (!str) return '';
-  return String(str)
-    // 0. Gang Form / 갱폼 및 선해체방지커버
-    .replace(/Gang\s*Form/gi, 'Gang Form')
-    .replace(/GangForm/gi, 'Gang Form')
-    .replace(/AL\s*Form/gi, 'AL Form')
-    .replace(/선해[세체]\s*방지\s*커[바버]|선해세방지커[바버]|방지커바/g, '선해체방지커버')
+    if (!str) return '';
+    return String(str)
+      // 0. Gang Form / 갱폼 및 선해체방지커버
+      .replace(/Gang\s*Form/gi, 'Gang Form')
+      .replace(/GangForm/gi, 'Gang Form')
+      .replace(/AL\s*Form/gi, 'AL Form')
+      .replace(/선해[세체]\s*방지\s*커[바버]|선해세방지커[바버]|방지커바/g, '선해체방지커버')
       .replace(/방지\s*커[바버]/g, '방지커버')
       .replace(/커바\b/g, '커버')
-    .replace(/선해[세체]\s*방지/g, '선해체 방지')
-    .replace(/선해[세체]방지/g, '선해체방지')
-    // 1. ㅠ AF AYA 등 OCR 영문 노이즈 -> 인양 시 간섭사항 미고려
-    .replace(/ㅠ\s*AF\s*AYA\s*(?:간섭\s*사항\s*미고려)?/g, '인양 시 간섭사항 미고려')
-    .replace(/ㅠ\s*AF\s*AYA/g, '인양 시')
-    // 2. 밑둥잡이 복원
-    .replace(/(?:드\s*)?[브부]\s*[느비]\s*밑[둥등]잡이|(?:드\s*)?[브부]\s*[느비]\s*밀등잡이/g, '외부비계 밑둥잡이')
-    .replace(/(?:드\s*)?[브부]\s*[느비]\b/g, '외부비계')
-    .replace(/드\s*브\s*느/g, '외부비계')
-    .replace(/밀등잡이|밑등잡이/g, '밑둥잡이')
-    // 3. ee — 등 말단 영문 노이즈 제거
-    .replace(/[=—\-_\s]+ee[\s—\-_]*$/gi, '')
-    .replace(/\s+ee\s*—\s*$/g, '')
-    // 4. 말줄임표 동바... 복원
-    .replace(/동바\.\.\./g, '동바리')
-    // 5. 반영 i) -> 반영
-    .replace(/반영\s*[iI!ㅣ1]\)?/g, '반영')
-    // 6. 당사 유관부서 / 기술혁신그룹 등
-    .replace(/LEA\s*유관부서/gi, '당사 유관부서')
-    .replace(/\(\s*기술혁신그룹\s*[\$%％5등\s]*\)/g, '(기술혁신그룹 등)')
-    .replace(/기술혁신그룹\s*[\$%％5]+(?:\s*\)|\b)?/g, '기술혁신그룹 등')
-    .replace(/기술혁신그룹\s*등(?:\s*등)+/g, '기술혁신그룹 등')
-    // 7. 타설 힐 동바리 -> 타설 전 동바리
-    .replace(/타설\s*힐\s*동바리/g, '타설 시 동바리')
-    .replace(/타설\s*힐/g, '타설 시')
-    .replace(/미복구\s*힌\s*걸\s*로\s*추정\s*함/g, '미복구한 것으로 추정함')
-    .replace(/힌\s*걸\s*로/g, '한 것으로')
-    // 8. 위험성평가 전 변종 복원 (위험성평ㅇ, 위험성평기, 위혐성평가, 위험성평 등)
-    .replace(/위[험험협형횸][성승송]?\s*평[가기ㅇ아어0-9]?/g, '위험성평가')
-    .replace(/위험성\s*평[가기ㅇ아어0-9]?/g, '위험성평가')
-    .replace(/위[험험협형횸]성평\b/g, '위험성평가')
-    .replace(/위험성\s*(?=재수립|검토|수립|교육)/g, '위험성평가 ')
-    .replace(/위[험협]성\s*평가/g, '위험성평가')
-    // 9. 모니터링 / 내실화 / 형식적인 점검 / SNS내 등록
-    .replace(/현장\s*모\s*니터링/g, '현장 모니터링')
-    .replace(/모니터링\s*활\s*동\s*강화/g, '모니터링 활동 강화')
-    .replace(/내실화\s*[&xX×쪽종등5]\s*점검\s*강\s*화\s*필요/g, '내실화 등 점검 강화 필요')
-    .replace(/내실화\s*&\s*점검/g, '내실화 등 점검')
-    .replace(/점검\s*강\s*화\s*필요/g, '점검 강화 필요')
-    .replace(/혐식적[인으로]?/g, '형식적인')
-    .replace(/(?:5045|5145|SNS)\s*[내U]\s*등록/gi, 'SNS내 등록')
-    .replace(/SNSU|5145내|5045내|SNS\s*U\b/gi, 'SNS내')
-    .replace(/시스템\s*구죽/g, '시스템 구축')
-    // 10. 치수 및 단위 (5560ㅁ7 -> 55cm, 30000 -> 30cm)
-    .replace(/30000\s*이하|3000\)?\s*이하|3060\s*이하|30cm이하/g, '30cm 이하')
-    .replace(/\(30000\)|\(3000\)/g, '(30cm)')
-    .replace(/\(55(?:00|60|em|cm)?[^)]*\)/gi, '(55cm)')
-    .replace(/5560[ㅁ口0-9]*|5500\b|55em\b/gi, '55cm')
-    // 11. 낙하물방지망 / 버팀대 / 동일선상
-    .replace(/낙하물방\s*지망/g, '낙하물방지망')
-    .replace(/2단\s*HED\]?/gi, '2단 버팀대')
-    .replace(/HE\s*위치가/g, '버팀대 위치가')
-    .replace(/충렬선상\s*미실지\s*[중등25]?\s*\)?/g, '동일선상 미설치 등)')
-    .replace(/동일선상\s*미설치\s*[25중등]?\s*\)?/g, '동일선상 미설치 등)')
-    .replace(/미설치\s*[25중등]\s*\)?/g, '미설치 등)')
-    .replace(/HEL\s*설치\s*불량/g, '버팀대 설치 불량')
-    // 12. Tesseract OCR ㅠ 불릿 기호 및 줄바꿈 복원
-    .replace(/(?:^|\r?\n)\s*ㅠ\s*/g, '\n- ')
-    .replace(/(?<=\S)\s+ㅠ\s+(?=[가-힣a-zA-Z0-9])/g, '\n- ')
-    // 13. 치수 및 단위 정밀 정규화 (6007이하 -> 60cm 이하, 600ㅁ로 -> 60cm로; 단 1501호 등 4자리 호수 보호!)
-    .replace(/6007\s*이하|600ㅁ\s*이하/g, '60cm 이하')
-    .replace(/600[ㅁm7]\s*로/g, '60cm로')
-    .replace(/600[ㅁm7]\b/g, '60cm')
-    .replace(/(?<!\d)(\d{2})0[ㅁ口]\s*(?=이하|이상|이내|간격|로|에|\s|$)/g, '$1cm ')
-    .replace(/(?<!\d)([3-9]0)07\s*(?=이하|이상|이내|간격)/g, '$1cm ')
-    .replace(/(\d{2})cm\s*호(?=\s|$|[^가-힣])/gi, '$101호')
-    // 14. 갱폼/안전시설 부속 및 용어 정밀 복원
-    .replace(/고정시아(?:는)?/g, '고정샤클은')
-    .replace(/고정시아/g, '고정샤클')
-    .replace(/고정샤클은\s*cm\s*이하로/g, '고정샤클은 40cm 이하로')
-    .replace(/상하작동\s*(?:bh\s*)?가이드\s*철물\s*폭\s*에\s*ZH\s*상태/g, '상하작동 가이드 철물 간섭 상태')
-    .replace(/6\/『\s*최상부|6\/\s*최상부|6\/『|6\//g, 'E/V')
-    .replace(/AF\s*SEL/g, '선해체방지커버')
-    .replace(/설치상소/g, '설치장소')
-    .replace(/노단색\s*Mos|노란색\s*Mos|노단색/g, '노란색 마킹')
-    .replace(/재교\s*육/g, '재교육')
-    .replace(/선\s*해체\s*방지/g, '선해체 방지');
-}
+      .replace(/선해[세체]\s*방지/g, '선해체 방지')
+      .replace(/선해[세체]방지/g, '선해체방지')
+      // 1. ㅠ AF AYA 등 OCR 영문 노이즈 -> 인양 시 간섭사항 미고려
+      .replace(/ㅠ\s*AF\s*AYA\s*(?:간섭\s*사항\s*미고려)?/g, '인양 시 간섭사항 미고려')
+      .replace(/ㅠ\s*AF\s*AYA/g, '인양 시')
+      // 2. 밑둥잡이 복원
+      .replace(/(?:드\s*)?[브부]\s*[느비]\s*밑[둥등]잡이|(?:드\s*)?[브부]\s*[느비]\s*밀등잡이/g, '외부비계 밑둥잡이')
+      .replace(/(?:드\s*)?[브부]\s*[느비]\b/g, '외부비계')
+      .replace(/드\s*브\s*느/g, '외부비계')
+      .replace(/밀등잡이|밑등잡이/g, '밑둥잡이')
+      // 3. ee — 등 말단 영문 노이즈 제거
+      .replace(/[=—\-_\s]+ee[\s—\-_]*$/gi, '')
+      .replace(/\s+ee\s*—\s*$/g, '')
+      // 4. 말줄임표 동바... 복원
+      .replace(/동바\.\.\./g, '동바리')
+      // 5. 반영 i) -> 반영
+      .replace(/반영\s*[iI!ㅣ1]\)?/g, '반영')
+      // 6. 당사 유관부서 / 기술혁신그룹 등
+      .replace(/LEA\s*유관부서/gi, '당사 유관부서')
+      .replace(/\(\s*기술혁신그룹\s*[\$%％5등\s]*\)/g, '(기술혁신그룹 등)')
+      .replace(/기술혁신그룹\s*[\$%％5]+(?:\s*\)|\b)?/g, '기술혁신그룹 등')
+      .replace(/기술혁신그룹\s*등(?:\s*등)+/g, '기술혁신그룹 등')
+      // 7. 타설 힐 동바리 -> 타설 전 동바리
+      .replace(/타설\s*힐\s*동바리/g, '타설 시 동바리')
+      .replace(/타설\s*힐/g, '타설 시')
+      .replace(/미복구\s*힌\s*걸\s*로\s*추정\s*함/g, '미복구한 것으로 추정함')
+      .replace(/힌\s*걸\s*로/g, '한 것으로')
+      // 8. 위험성평가 전 변종 복원 (위험성평ㅇ, 위험성평기, 위혐성평가, 위험성평 등)
+      .replace(/위[험험협형횸][성승송]?\s*평[가기ㅇ아어0-9]?/g, '위험성평가')
+      .replace(/위험성\s*평[가기ㅇ아어0-9]?/g, '위험성평가')
+      .replace(/위[험험협형횸]성평\b/g, '위험성평가')
+      .replace(/위험성\s*(?=재수립|검토|수립|교육)/g, '위험성평가 ')
+      .replace(/위[험협]성\s*평가/g, '위험성평가')
+      // 9. 모니터링 / 내실화 / 형식적인 점검 / SNS내 등록
+      .replace(/현장\s*모\s*니터링/g, '현장 모니터링')
+      .replace(/모니터링\s*활\s*동\s*강화/g, '모니터링 활동 강화')
+      .replace(/내실화\s*[&xX×쪽종등5]\s*점검\s*강\s*화\s*필요/g, '내실화 등 점검 강화 필요')
+      .replace(/내실화\s*&\s*점검/g, '내실화 등 점검')
+      .replace(/점검\s*강\s*화\s*필요/g, '점검 강화 필요')
+      .replace(/혐식적[인으로]?/g, '형식적인')
+      .replace(/(?:5045|5145|SNS)\s*[내U]\s*등록/gi, 'SNS내 등록')
+      .replace(/SNSU|5145내|5045내|SNS\s*U\b/gi, 'SNS내')
+      .replace(/시스템\s*구죽/g, '시스템 구축')
+      // 10. 치수 및 단위 (5560ㅁ7 -> 55cm, 30000 -> 30cm)
+      .replace(/30000\s*이하|3000\)?\s*이하|3060\s*이하|30cm이하/g, '30cm 이하')
+      .replace(/\(30000\)|\(3000\)/g, '(30cm)')
+      .replace(/\(55(?:00|60|em|cm)?[^)]*\)/gi, '(55cm)')
+      .replace(/5560[ㅁ口0-9]*|5500\b|55em\b/gi, '55cm')
+      // 11. 낙하물방지망 / 버팀대 / 동일선상
+      .replace(/낙하물방\s*지망/g, '낙하물방지망')
+      .replace(/2단\s*HED\]?/gi, '2단 버팀대')
+      .replace(/HE\s*위치가/g, '버팀대 위치가')
+      .replace(/충렬선상\s*미실지\s*[중등25]?\s*\)?/g, '동일선상 미설치 등)')
+      .replace(/동일선상\s*미설치\s*[25중등]?\s*\)?/g, '동일선상 미설치 등)')
+      .replace(/미설치\s*[25중등]\s*\)?/g, '미설치 등)')
+      .replace(/HEL\s*설치\s*불량/g, '버팀대 설치 불량')
+      // 12. Tesseract OCR ㅠ 불릿 기호 및 줄바꿈 복원
+      .replace(/(?:^|\r?\n)\s*ㅠ\s*/g, '\n- ')
+      .replace(/(?<=\S)\s+ㅠ\s+(?=[가-힣a-zA-Z0-9])/g, '\n- ')
+      // 13. 치수 및 단위 정밀 정규화 (6007이하 -> 60cm 이하, 600ㅁ로 -> 60cm로; 단 1501호 등 4자리 호수 보호!)
+      .replace(/6007\s*이하|600ㅁ\s*이하/g, '60cm 이하')
+      .replace(/600[ㅁm7]\s*로/g, '60cm로')
+      .replace(/600[ㅁm7]\b/g, '60cm')
+      .replace(/(?<!\d)(\d{2})0[ㅁ口]\s*(?=이하|이상|이내|간격|로|에|\s|$)/g, '$1cm ')
+      .replace(/(?<!\d)([3-9]0)07\s*(?=이하|이상|이내|간격)/g, '$1cm ')
+      .replace(/(\d{2})cm\s*호(?=\s|$|[^가-힣])/gi, '$101호')
+      // 14. 갱폼/안전시설 부속 및 용어 정밀 복원
+      .replace(/고정시아(?:는)?/g, '고정샤클은')
+      .replace(/고정시아/g, '고정샤클')
+      .replace(/고정샤클은\s*cm\s*이하로/g, '고정샤클은 40cm 이하로')
+      .replace(/상하작동\s*(?:bh\s*)?가이드\s*철물\s*폭\s*에\s*ZH\s*상태/g, '상하작동 가이드 철물 간섭 상태')
+      .replace(/6\/『\s*최상부|6\/\s*최상부|6\/『|6\//g, 'E/V')
+      .replace(/AF\s*SEL/g, '선해체방지커버')
+      .replace(/설치상소/g, '설치장소')
+      .replace(/노단색\s*Mos|노란색\s*Mos|노단색/g, '노란색 마킹')
+      .replace(/재교\s*육/g, '재교육')
+      .replace(/선\s*해체\s*방지/g, '선해체 방지');
+  }
 
   // 장소/위치 노이즈('[ERE 12 MAK: 261k 22', 'EERE', 'ee', '섬검자', '집십사수' 등) 정제 및 공란 복원 함수
   function cleanLocation(raw, content = '') {
@@ -1085,7 +1085,7 @@
   // [그룹, 항목명, 너비, 드롭다운 목록키, 값 추출 함수]
   const COLS = [
     ['No', 'No', 5, null, (r, i) => i + 1],
-    
+
     // [부적합 사항] 사진 1 & 사진 2, 사진 요약(배너), 등급, 내용, 협력사, 장소/위치 + 장소 분류(표준분류/장소.png 20종)
     ['부적합 사항', '사진 1', 18, null, () => ''],
     ['부적합 사항', '사진 2', 18, null, () => ''],
@@ -1442,7 +1442,7 @@
               const id = wb.addImage({ base64: img.base64, extension: img.extension || 'jpeg' });
               imageMap.set(path, id);
             }
-          } catch (e) {}
+          } catch (e) { }
           loadedCnt++;
           if (opts.onPhotoProgress) opts.onPhotoProgress(loadedCnt, uniquePaths.length);
         }
@@ -1466,7 +1466,7 @@
       const rec = records[n];
       if (rec) {
         COLS.forEach((c, i) => { const v = c[4](rec, n); row.getCell(i + 1).value = v == null ? '' : v; });
-        
+
         // [사진 1 & 사진 2 2개 배치]
         const p1 = (rec.photos || [])[0];
         if (p1 && !placeImage(p1, PHOTO1_COL, rowIdx)) row.getCell(PHOTO1_COL).value = '(사진1)';

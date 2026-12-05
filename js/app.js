@@ -12,7 +12,7 @@ import {
   WORK_METHODS_9X9_IMPROVED,
   normalizeWorkMethod9x9,
   SafeGuidelineMemory
-} from './text-normalizer.js?v=20261206_v91';
+} from './text-normalizer.js?v=20261206_v92';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 
@@ -4945,43 +4945,7 @@ async function blobToBase64(blob) {
   return `image/jpeg;base64,${base64}`;
 }
 
-// [v89] 점검장표 미리보기·PPT 생성 전, 아직 AI 요약을 거치지 않았거나 깨진 사진요약(photoBanner)을
-//       Gemma-4-26B 일괄 요약으로 자동 보정하고 DB에 저장하여 두 번 다시 깨진 요약이 나오지 않게 함!
-async function ensureAiPhotoBannersForRecords(records = [], statusCb = null) {
-  const list = Array.isArray(records) ? records : [];
-  const needFn = window.SafeTextNormalizer?.needsAiBannerSummary;
-  const batchFn = window.SafeLocalAI?.batchSummarizePhotoBanners;
-  if (!list.length || !needFn || !batchFn) return 0;
-  const targets = list.filter(r => r && !r._bannerAiTriedInSession && needFn(r));
-  if (!targets.length) return 0;
-  targets.forEach(r => { r._bannerAiTriedInSession = true; });
-  if (typeof statusCb === 'function') statusCb(`✨ AI 사진요약 생성 중 (${targets.length}건)...`);
-  try {
-    const map = await batchFn(targets, (from, to, total) => {
-      if (typeof statusCb === 'function') statusCb(`✨ AI 사진요약 생성 중 (${from}~${to}/${total}건)...`);
-    });
-    let updatedCount = 0;
-    for (const rec of targets) {
-      const aiB = map[String(rec.id || '')];
-      if (aiB && aiB.length >= 5) {
-        rec.photoBanner = aiB;
-        rec._hasOriginalBanner = false;
-        rec._originalBannerText = '';
-        rec._aiBannerVerified = true;
-        updatedCount++;
-        try {
-          if (typeof store?.saveRecord === 'function') await store.saveRecord(rec);
-          else if (typeof store?.updateRecord === 'function') await store.updateRecord(rec);
-        } catch (_) {}
-      }
-    }
-    return updatedCount;
-  } catch (_) {
-    return 0;
-  }
-}
-
-// ── 단일 점검장표 PPT (.pptx) 다운로드 ──
+// ── 단일 점검장표 PPT (.pptx) 다운로드 (DB 저장 데이터 그대로 출력 · AI 호출 없음) ──
 async function downloadSingleJangpyoPPT(btn) {
   const sel = $('#selEduRecord');
   const recordId = sel?.value;
@@ -5002,9 +4966,6 @@ async function downloadSingleJangpyoPPT(btn) {
   }
 
   try {
-    // [v89] 사진요약이 아직 AI 미검증/깨짐 상태면 Gemma-4-26B로 자동 요약 후 PPT 생성
-    await ensureAiPhotoBannersForRecords([rec], (msg) => { if (btn) btn.textContent = msg; });
-    if (btn) btn.textContent = '점검장표 PPT 제작 중...';
     const safeLoc = (rec.location || '위치')
       .replace(/[\/\\:*?"<>|]/g, '_')
       .replace(/[\r\n\t]+/g, ' ')
@@ -5050,9 +5011,6 @@ async function downloadBatchJangpyoPPT(recordsToExport, btn, label = '') {
   }
 
   try {
-    // [v89] 일괄 PPT 내 미검증·깨진 사진요약을 1회 일괄 AI 호출(Gemma-4-26B)로 전부 요약 후 PPT 생성
-    await ensureAiPhotoBannersForRecords(list, (msg) => { if (btn) btn.textContent = msg; });
-    if (btn) btn.textContent = `점검장표 ${list.length}장 제작 중...`;
     const safeLabel = (label || '')
       .replace(/[\/\\:*?"<>|]/g, '_')
       .replace(/[\r\n\t]+/g, ' ')
@@ -5135,13 +5093,6 @@ async function updateEduPreview() {
       </div>
     `;
     return;
-  }
-
-  // [v89] 미리보기 항목이 AI 미요약/깨진 배너이면 백그라운드에서 Gemma-4-26B 요약 후 즉시 미리보기 갱신
-  if (window.SafeTextNormalizer?.needsAiBannerSummary?.(rec) && !rec._bannerAiTriedInSession) {
-    ensureAiPhotoBannersForRecords([rec]).then((cnt) => {
-      if (cnt > 0 && $('#selEduRecord')?.value === rec.id) updateEduPreview();
-    });
   }
 
   // 관련 법령 핵심 수칙 찾기 (taxonomy.categories에서 item 검색)
@@ -7347,8 +7298,6 @@ async function handleSaveImportedRecords() {
         btnEmailEdu.disabled = true;
         btnEmailEdu.textContent = 'PPT 준비 중...';
         try {
-          await ensureAiPhotoBannersForRecords([rec], (msg) => { btnEmailEdu.textContent = msg; });
-          btnEmailEdu.textContent = 'PPT 준비 중...';
           const safeSite = String(rec.site || '현장').replace(/[\\/:*?"<>|]/g, '_').replace(/[\r\n\t]+/g, ' ').trim();
           const safeLoc = String(rec.location || '위치').replace(/[\\/:*?"<>|]/g, '_').replace(/[\r\n\t]+/g, ' ').trim();
           const filename = `점검장표_${safeSite}_${safeLoc}_${rec.inspectedDate || todayStr()}.pptx`;
@@ -8023,41 +7972,6 @@ async function handleSaveImportedRecords() {
 
     goRegWizardStep(1, false, false);
     updateWizardStepCompletionBadges();
-
-    // [v87] 점검장표 탭 1클릭 [✨ AI 사진요약 재생성] 버튼 (Gemma-4-26B로 10~20자 완결 요약 후 저장·미리보기 즉시 갱신)
-    const btnRegenBanner = document.getElementById('btnRegenAiBannerEdu');
-    if (btnRegenBanner && !btnRegenBanner._boundV87) {
-      btnRegenBanner._boundV87 = true;
-      btnRegenBanner.addEventListener('click', async () => {
-        const selId = document.getElementById('selEduRecord')?.value;
-        const rec = (typeof currentEduRecords !== 'undefined' ? currentEduRecords : []).find(r => r.id === selId)
-          || (typeof currentLoadedRecords !== 'undefined' ? currentLoadedRecords : []).find(r => r.id === selId);
-        if (!rec) {
-          toast('먼저 점검장표 대상 항목을 선택해주세요.', 'warning');
-          return;
-        }
-        btnRegenBanner.disabled = true;
-        const origTxt = btnRegenBanner.textContent;
-        btnRegenBanner.textContent = '✨ AI 요약 중...';
-        try {
-          const aiSummary = await window.SafeLocalAI?.summarizePhotoBanner?.(rec.content || '', rec.workGroup || '');
-          if (!aiSummary) throw new Error('AI 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.');
-          rec.photoBanner = aiSummary;
-          rec._hasOriginalBanner = false;
-          rec._originalBannerText = '';
-          rec._aiBannerVerified = true;
-          if (typeof store?.saveRecord === 'function') await store.saveRecord(rec);
-          else if (typeof store?.updateRecord === 'function') await store.updateRecord(rec);
-          if (typeof updateEduPreview === 'function') await updateEduPreview();
-          toast(`✨ AI 사진요약 적용: "${aiSummary}"`, 'success', 4500);
-        } catch (err) {
-          toast(`AI 사진요약 생성 실패: ${err.message}`, 'danger');
-        } finally {
-          btnRegenBanner.disabled = false;
-          btnRegenBanner.textContent = origTxt;
-        }
-      });
-    }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireV86);

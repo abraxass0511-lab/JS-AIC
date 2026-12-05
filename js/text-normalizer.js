@@ -1299,8 +1299,14 @@ export function resolveUnifiedPhotoBanner(record = {}) {
   );
   const isGenericBanner = (cand) => !cand || /^(?:가시설|건설장비|작업방법|작업공도구|작업발판|보호구|전기시설|소방시설|작업장|추락|낙하|비래|붕괴|도괴|전복|전도|협착|충돌|감전|화재|폭발|질식|기타|해당없음|미확인|현장 부적합 작업 전경|안전기준 미준수)$/.test(cand);
 
-  // 1순위: 원본 장표에서 추출된 유효 적색 배너(_originalBannerText 또는 photoBanner)는 요약/절단 없이 원문 그대로 반환!
-  const origCands = [record._originalBannerText, record.photoBanner, record.photo1Title]
+  // [v92] 1순위: DB에 확정 저장된 photoBanner 원문을 변형/절단 없이 그대로 반환!
+  const directBanner = String(record.photoBanner || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (directBanner && !isStaleLightDistributionBanner(directBanner) && !isGenericBanner(directBanner)) {
+    return directBanner;
+  }
+
+  // 2순위: 레거시 _originalBannerText 또는 photo1Title 확인
+  const origCands = [record._originalBannerText, record.photo1Title]
     .map(v => normalizePhotoBannerText(v || '', content, location))
     .filter(v => v && !isStaleLightDistributionBanner(v) && !isGenericBanner(v));
 
@@ -1313,7 +1319,7 @@ export function resolveUnifiedPhotoBanner(record = {}) {
       return refined;
     }
   }
-  // 2순위: 원본에 적색 배너가 전혀 없을 때만 부적합 내용(content)으로부터 도출
+  // 3순위: 저장된 배너가 전혀 없을 때만 부적합 내용(content)으로부터 도출
   if (content) {
     const derived = normalizePhotoBannerText(extractCoreViolationBanner('', content, location), content, location);
     if (derived && !isGenericBanner(derived)) return derived;

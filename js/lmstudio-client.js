@@ -2147,17 +2147,21 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                   rec.type = candType.split('·')[0].trim();
                 }
                 const candBanner = corr.photoBanner || aiRes.photoBanner;
-                const rawSheetB = String(rec._rawCellTexts?.banner || rec._originalBannerText || '').trim();
-                const hasOrigBanner = Boolean(
-                  rec._hasOriginalBanner ||
-                  (rawSheetB && norm?.isValidOriginalSheetBanner?.(rawSheetB, rec.content, rec.location)) ||
-                  (rec.photoBanner && norm?.isValidOriginalSheetBanner?.(rec.photoBanner, rec.content, rec.location))
+                const curB = String(rec.photoBanner || '').trim();
+                const isCurBannerCleanShort = Boolean(
+                  curB && curB.length >= 5 && curB.length <= 22 &&
+                  !/[←→]/.test(curB) &&
+                  (curB.match(/\(/g) || []).length === (curB.match(/\)/g) || []).length &&
+                  norm?.isValidOriginalSheetBanner?.(curB, rec.content, rec.location)
                 );
-                if (!hasOrigBanner && candBanner && typeof candBanner === 'string' && !/\uFFFD/.test(candBanner) && !isFieldKeyLiteral(candBanner)) {
+                if (!isCurBannerCleanShort && candBanner && typeof candBanner === 'string' && !/\uFFFD/.test(candBanner) && !isFieldKeyLiteral(candBanner)) {
                   const normalizedBanner = cleanBannerText(candBanner, rec.content, rec.location) || candBanner;
                   if (normalizedBanner.length >= 4 && (!norm?.isLocationOnlyBanner?.(normalizedBanner, rec.location))) {
                     rec.photoBanner = normalizedBanner;
+                    if (normalizedBanner.length <= 22) rec._aiBannerVerified = true;
                   }
+                } else if (isCurBannerCleanShort) {
+                  rec._aiBannerVerified = true;
                 }
                 const recLawState = chunkLawStates[localIdx] || {};
                 const preserveOrigTitle = recLawState.priorityTier === 'original_valid' && /지침|IZ12B/i.test(rec.rawLaw || '');
@@ -2247,6 +2251,33 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         rec._aiVerifySource = 'local_normalizer';
       }
     });
+
+    // [v92] 등록 단계에서 최종 사진요약(photoBanner) 확정: 22자 초과·공란·깨짐 항목만 등록 직전 1회 AI 요약으로 20자 이내 확정!
+    //       (저장 완료 후 PPT 미리보기·다운로드·메일 발송 시에는 AI 호출 0건!)
+    try {
+      const needBannerTargets = records.filter((r) => {
+        if (!r || !String(r.content || '').trim()) return false;
+        const b = String(r.photoBanner || '').trim();
+        const oc = (b.match(/\(/g) || []).length;
+        const cc = (b.match(/\)/g) || []).length;
+        return !b || b.length < 5 || b.length > 22 || oc !== cc || /[←→]/.test(b);
+      });
+      if (needBannerTargets.length > 0 && typeof batchSummarizePhotoBanners === 'function') {
+        onProgress(`✨ 등록 전 사진요약 확정 중 (${needBannerTargets.length}건)...`);
+        const bannerMap = await batchSummarizePhotoBanners(needBannerTargets);
+        needBannerTargets.forEach((rec) => {
+          const sumB = bannerMap[String(rec.id || '')];
+          if (sumB && sumB.length >= 5) {
+            rec.photoBanner = sumB;
+            rec._originalBannerText = sumB;
+            rec._aiBannerVerified = true;
+            modifiedCount++;
+          }
+        });
+      }
+    } catch (bErr) {
+      console.warn('[SafePatrol] Registration-time banner finalize warning:', bErr);
+    }
 
     const failSummary = getAiFailureSummary();
     return {
