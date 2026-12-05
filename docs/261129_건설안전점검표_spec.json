@@ -1,0 +1,6583 @@
+{
+  "sourceFile": "표준분류/261129 건설안전점검표.xlsx",
+  "generatedAt": "2026-12-05",
+  "sheetCount": 4,
+  "themeColors": {
+    "0": {
+      "name": "dk1",
+      "hex": "#000000"
+    },
+    "1": {
+      "name": "lt1",
+      "hex": "#FFFFFF"
+    },
+    "2": {
+      "name": "dk2",
+      "hex": "#44546A"
+    },
+    "3": {
+      "name": "lt2",
+      "hex": "#E7E6E6"
+    },
+    "4": {
+      "name": "accent1",
+      "hex": "#4472C4"
+    },
+    "5": {
+      "name": "accent2",
+      "hex": "#ED7D31"
+    },
+    "6": {
+      "name": "accent3",
+      "hex": "#A5A5A5"
+    },
+    "7": {
+      "name": "accent4",
+      "hex": "#FFC000"
+    },
+    "8": {
+      "name": "accent5",
+      "hex": "#5B9BD5"
+    },
+    "9": {
+      "name": "accent6",
+      "hex": "#70AD47"
+    },
+    "10": {
+      "name": "hlink",
+      "hex": "#0563C1"
+    },
+    "11": {
+      "name": "folHlink",
+      "hex": "#954F72"
+    }
+  },
+  "sheetsMeta": [
+    {
+      "name": "9X9",
+      "dimension": "A1:J12",
+      "sheetFormatPr": {
+        "defaultColWidth": "11.4375",
+        "defaultRowHeight": "24",
+        "customHeight": "1",
+        "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac}dyDescent": "0.6"
+      },
+      "views": [
+        {
+          "showGridLines": null,
+          "zoomScale": "85",
+          "pane": null
+        }
+      ],
+      "pageSetup": null,
+      "pageMargins": {
+        "left": "0.7",
+        "right": "0.7",
+        "top": "0.75",
+        "bottom": "0.75",
+        "header": "0.3",
+        "footer": "0.3"
+      },
+      "cols": [
+        {
+          "min": 1,
+          "max": 1,
+          "letters": "A",
+          "width": 9.94,
+          "hidden": false
+        },
+        {
+          "min": 2,
+          "max": 10,
+          "letters": "B-J",
+          "width": 13.69,
+          "hidden": false
+        },
+        {
+          "min": 11,
+          "max": 16384,
+          "letters": "K-XFD",
+          "width": 11.44,
+          "hidden": false
+        }
+      ],
+      "merges": [],
+      "rowHeightDistribution": {
+        "24.0": 12
+      },
+      "fontUsage": {
+        "맑은 고딕|11.0pt|B:False|C:theme:1": 109
+      },
+      "fillUsage": {
+        "solid|#FFFFFF00": 9
+      },
+      "drawingCount": 0
+    },
+    {
+      "name": "9X9 (2)",
+      "dimension": "B1:F350",
+      "sheetFormatPr": {
+        "defaultColWidth": "16.125",
+        "defaultRowHeight": "16.899999999999999",
+        "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac}dyDescent": "0.6"
+      },
+      "views": [
+        {
+          "showGridLines": null,
+          "zoomScale": "70",
+          "pane": {
+            "xSplit": "6",
+            "ySplit": "3",
+            "topLeftCell": "G4",
+            "activePane": "bottomRight",
+            "state": "frozen"
+          }
+        }
+      ],
+      "pageSetup": null,
+      "pageMargins": {
+        "left": "0.7",
+        "right": "0.7",
+        "top": "0.75",
+        "bottom": "0.75",
+        "header": "0.3",
+        "footer": "0.3"
+      },
+      "cols": [
+        {
+          "min": 1,
+          "max": 1,
+          "letters": "A",
+          "width": 2.44,
+          "hidden": false
+        },
+        {
+          "min": 2,
+          "max": 2,
+          "letters": "B",
+          "width": 24.38,
+          "hidden": false
+        },
+        {
+          "min": 3,
+          "max": 6,
+          "letters": "C-F",
+          "width": 24.38,
+          "hidden": false
+        },
+        {
+          "min": 7,
+          "max": 16384,
+          "letters": "G-XFD",
+          "width": 16.12,
+          "hidden": false
+        }
+      ],
+      "merges": [],
+      "rowHeightDistribution": {
+        "20.65": 1
+      },
+      "fontUsage": {
+        "맑은 고딕|11.0pt|B:False|C:theme:1": 489,
+        "맑은 고딕|11.0pt|B:True|C:theme:1": 14,
+        "맑은 고딕|14.0pt|B:True|C:theme:1": 1
+      },
+      "fillUsage": {
+        "solid|#FFFFFF00": 9,
+        "solid|theme:7(tint=0.60)": 5
+      },
+      "drawingCount": 0
+    },
+    {
+      "name": "9X9 (3)",
+      "dimension": "B1:S350",
+      "sheetFormatPr": {
+        "defaultColWidth": "16.125",
+        "defaultRowHeight": "16.899999999999999",
+        "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac}dyDescent": "0.6"
+      },
+      "views": [
+        {
+          "showGridLines": null,
+          "zoomScale": "70",
+          "pane": {
+            "xSplit": "7",
+            "ySplit": "3",
+            "topLeftCell": "H4",
+            "activePane": "bottomRight",
+            "state": "frozen"
+          }
+        }
+      ],
+      "pageSetup": null,
+      "pageMargins": {
+        "left": "0.7",
+        "right": "0.7",
+        "top": "0.75",
+        "bottom": "0.75",
+        "header": "0.3",
+        "footer": "0.3"
+      },
+      "cols": [
+        {
+          "min": 1,
+          "max": 1,
+          "letters": "A",
+          "width": 2.44,
+          "hidden": false
+        },
+        {
+          "min": 2,
+          "max": 2,
+          "letters": "B",
+          "width": 13.56,
+          "hidden": false
+        },
+        {
+          "min": 3,
+          "max": 3,
+          "letters": "C",
+          "width": 15.31,
+          "hidden": false
+        },
+        {
+          "min": 4,
+          "max": 4,
+          "letters": "D",
+          "width": 16.69,
+          "hidden": false
+        },
+        {
+          "min": 5,
+          "max": 5,
+          "letters": "E",
+          "width": 19.38,
+          "hidden": false
+        },
+        {
+          "min": 6,
+          "max": 6,
+          "letters": "F",
+          "width": 11.38,
+          "hidden": false
+        },
+        {
+          "min": 7,
+          "max": 7,
+          "letters": "G",
+          "width": 0.88,
+          "hidden": false
+        },
+        {
+          "min": 8,
+          "max": 8,
+          "letters": "H",
+          "width": 19.38,
+          "hidden": false
+        },
+        {
+          "min": 9,
+          "max": 9,
+          "letters": "I",
+          "width": 23.62,
+          "hidden": false
+        },
+        {
+          "min": 10,
+          "max": 12,
+          "letters": "J-L",
+          "width": 19.38,
+          "hidden": false
+        },
+        {
+          "min": 13,
+          "max": 13,
+          "letters": "M",
+          "width": 0.88,
+          "hidden": false
+        },
+        {
+          "min": 14,
+          "max": 14,
+          "letters": "N",
+          "width": 20.69,
+          "hidden": false
+        },
+        {
+          "min": 15,
+          "max": 19,
+          "letters": "O-S",
+          "width": 18.19,
+          "hidden": false
+        },
+        {
+          "min": 20,
+          "max": 16384,
+          "letters": "T-XFD",
+          "width": 16.12,
+          "hidden": false
+        }
+      ],
+      "merges": [],
+      "rowHeightDistribution": {
+        "20.65": 1
+      },
+      "fontUsage": {
+        "맑은 고딕|11.0pt|B:False|C:theme:1": 1357,
+        "맑은 고딕|11.0pt|B:True|C:theme:1": 25,
+        "맑은 고딕|14.0pt|B:True|C:theme:1": 1
+      },
+      "fillUsage": {
+        "solid|#FFFFFF00": 9,
+        "solid|theme:9(tint=0.40)": 6,
+        "solid|theme:7(tint=0.60)": 5,
+        "solid|theme:4(tint=0.60)": 5,
+        "solid|theme:4(tint=-0.50)": 2
+      },
+      "drawingCount": 0
+    },
+    {
+      "name": "가시설",
+      "dimension": "A1:X70",
+      "sheetFormatPr": {
+        "defaultRowHeight": "84.85",
+        "customHeight": "1",
+        "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac}dyDescent": "0.6"
+      },
+      "views": [
+        {
+          "showGridLines": null,
+          "zoomScale": "55",
+          "pane": {
+            "xSplit": "7",
+            "ySplit": "3",
+            "topLeftCell": "H4",
+            "activePane": "bottomRight",
+            "state": "frozen"
+          }
+        }
+      ],
+      "pageSetup": {
+        "paperSize": "9",
+        "orientation": "portrait",
+        "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id": "rId1"
+      },
+      "pageMargins": {
+        "left": "0.7",
+        "right": "0.7",
+        "top": "0.75",
+        "bottom": "0.75",
+        "header": "0.3",
+        "footer": "0.3"
+      },
+      "cols": [
+        {
+          "min": 1,
+          "max": 1,
+          "letters": "A",
+          "width": 4.56,
+          "hidden": false
+        },
+        {
+          "min": 2,
+          "max": 2,
+          "letters": "B",
+          "width": 10.62,
+          "hidden": false
+        },
+        {
+          "min": 3,
+          "max": 3,
+          "letters": "C",
+          "width": 6.88,
+          "hidden": false
+        },
+        {
+          "min": 4,
+          "max": 4,
+          "letters": "D",
+          "width": 10.62,
+          "hidden": false
+        },
+        {
+          "min": 5,
+          "max": 5,
+          "letters": "E",
+          "width": 6.88,
+          "hidden": false
+        },
+        {
+          "min": 6,
+          "max": 6,
+          "letters": "F",
+          "width": 8.75,
+          "hidden": false
+        },
+        {
+          "min": 7,
+          "max": 7,
+          "letters": "G",
+          "width": 10.81,
+          "hidden": false
+        },
+        {
+          "min": 8,
+          "max": 8,
+          "letters": "H",
+          "width": 9.38,
+          "hidden": false
+        },
+        {
+          "min": 9,
+          "max": 9,
+          "letters": "I",
+          "width": 12.62,
+          "hidden": false
+        },
+        {
+          "min": 10,
+          "max": 10,
+          "letters": "J",
+          "width": 12.69,
+          "hidden": false
+        },
+        {
+          "min": 11,
+          "max": 11,
+          "letters": "K",
+          "width": 7.56,
+          "hidden": false
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "letters": "L",
+          "width": 7.69,
+          "hidden": false
+        },
+        {
+          "min": 13,
+          "max": 13,
+          "letters": "M",
+          "width": 5.0,
+          "hidden": false
+        },
+        {
+          "min": 14,
+          "max": 14,
+          "letters": "N",
+          "width": 12.69,
+          "hidden": false
+        },
+        {
+          "min": 15,
+          "max": 15,
+          "letters": "O",
+          "width": 11.94,
+          "hidden": false
+        },
+        {
+          "min": 16,
+          "max": 16,
+          "letters": "P",
+          "width": 40.75,
+          "hidden": false
+        },
+        {
+          "min": 17,
+          "max": 17,
+          "letters": "Q",
+          "width": 29.06,
+          "hidden": false
+        },
+        {
+          "min": 18,
+          "max": 18,
+          "letters": "R",
+          "width": 19.75,
+          "hidden": false
+        },
+        {
+          "min": 19,
+          "max": 19,
+          "letters": "S",
+          "width": 19.56,
+          "hidden": false
+        },
+        {
+          "min": 20,
+          "max": 20,
+          "letters": "T",
+          "width": 14.0,
+          "hidden": false
+        },
+        {
+          "min": 21,
+          "max": 22,
+          "letters": "U-V",
+          "width": 14.25,
+          "hidden": false
+        },
+        {
+          "min": 23,
+          "max": 36,
+          "letters": "W-AJ",
+          "width": 14.25,
+          "hidden": false
+        },
+        {
+          "min": 37,
+          "max": 16384,
+          "letters": "AK-XFD",
+          "width": 9.0,
+          "hidden": false
+        }
+      ],
+      "merges": [
+        "M2:R2",
+        "A2:A3",
+        "S2:V2",
+        "H2:L2",
+        "B2:D2",
+        "E2:G2"
+      ],
+      "rowHeightDistribution": {
+        "84.85": 60,
+        "40.9": 3,
+        "49.5": 3,
+        "16.9": 2,
+        "27.0": 1,
+        "33.75": 1
+      },
+      "fontUsage": {
+        "맑은 고딕|11.0pt|B:False|C:theme:1": 361,
+        "맑은 고딕|11.0pt|B:True|C:theme:0": 22,
+        "맑은 고딕|11.0pt|B:True|C:theme:1": 5,
+        "맑은 고딕|18.0pt|B:True|C:theme:1": 1
+      },
+      "fillUsage": {
+        "solid|#FF002060": 29,
+        "solid|theme:4": 6,
+        "solid|theme:7(tint=0.60)": 5,
+        "solid|theme:5(tint=-0.25)": 4
+      },
+      "drawingCount": 10
+    }
+  ],
+  "matrix9x9": [
+    {
+      "index": 1,
+      "col": "B",
+      "level1": "가시설",
+      "items": [
+        "비계",
+        "흙막이",
+        "동바리",
+        "거푸집",
+        "특수거푸집",
+        "철골",
+        "PC",
+        "데크플레이트",
+        "안전시설"
+      ]
+    },
+    {
+      "index": 2,
+      "col": "C",
+      "level1": "건설장비",
+      "items": [
+        "굴착장비",
+        "천공장비",
+        "지반장비",
+        "하역운반장비",
+        "양중장비",
+        "탑승장비",
+        "타설장비",
+        "토공장비",
+        "해상장비"
+      ]
+    },
+    {
+      "index": 3,
+      "col": "D",
+      "level1": "작업방법",
+      "items": [
+        "굴착작업",
+        "하역운반작업",
+        "양중작업",
+        "타설작업",
+        "운전조정작업",
+        "취급작업",
+        "설치해체작업",
+        "가공조립작업",
+        "전기작업"
+      ]
+    },
+    {
+      "index": 4,
+      "col": "E",
+      "level1": "작업공도구",
+      "items": [
+        "화기",
+        "회전기구",
+        "절단기구",
+        "운반기구",
+        "양중기구",
+        "다짐기구",
+        "압력기구",
+        "타정기구",
+        "수공구"
+      ]
+    },
+    {
+      "index": 5,
+      "col": "F",
+      "level1": "작업발판",
+      "items": [
+        "탑승케이지",
+        "공중 발판",
+        "고정식 발판",
+        "이동식 발판",
+        "매달림 발판",
+        "사다리 발판",
+        "낮은 발판",
+        "현장제작발판",
+        "구조물 이용"
+      ]
+    },
+    {
+      "index": 6,
+      "col": "G",
+      "level1": "작업장소(환경)",
+      "items": [
+        "고소 작업",
+        "개구부 주변",
+        "낙하 구역",
+        "중량물 주변",
+        "이동 통로",
+        "장비 상부",
+        "작업 공간",
+        "작업장 조건",
+        "작업환경"
+      ]
+    },
+    {
+      "index": 7,
+      "col": "H",
+      "level1": "전기시설",
+      "items": [
+        "수전시설",
+        "전선이송설비",
+        "가설분전반",
+        "전기콘센트",
+        "전선",
+        "접지시설",
+        "전등시설",
+        "전열기구",
+        "충전시설"
+      ]
+    },
+    {
+      "index": 8,
+      "col": "I",
+      "level1": "소방시설",
+      "items": [
+        "비상시설",
+        "화재수신반",
+        "화재감지시설",
+        "스프링쿨러",
+        "임시소방시설",
+        "불티비산방지",
+        "위험물저장소",
+        "가설건물",
+        "생활화재"
+      ]
+    },
+    {
+      "index": 9,
+      "col": "J",
+      "level1": "PPE",
+      "items": [
+        "안전모",
+        "보안경/면",
+        "귀덮개/마개",
+        "방진마스크",
+        "방독마스크",
+        "안전대",
+        "안전장갑",
+        "안전화",
+        "안전장화"
+      ]
+    }
+  ],
+  "taxonomy5Level": [
+    {
+      "row": 4,
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "수직/수평재",
+      "level5": "구조부재",
+      "checkPoints": [
+        "구조부 설치상태",
+        "지반상태(침하)",
+        "잭베이스/밑둥잡이",
+        "가새재",
+        "벽이음/벽버팀"
+      ],
+      "backupData": [
+        "비계설치도",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 5,
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "강관비계",
+      "level4": "수직/수평재",
+      "level5": "구조부재",
+      "checkPoints": [
+        "구조부 설치상태",
+        "지반상태(침하)",
+        "밑둥잡이",
+        "가새재",
+        "벽이음/벽버팀"
+      ],
+      "backupData": [
+        "비계설치도",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 6,
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "틀비계",
+      "level4": "틀",
+      "level5": "구조부재",
+      "checkPoints": [
+        "구조부 설치상태",
+        "지반상태(침하)",
+        "밑둥잡이",
+        "벽이음/벽버팀"
+      ],
+      "backupData": [
+        "비계설치도",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 7,
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "특수비계",
+      "level4": "수직/수평재",
+      "level5": "구조부재",
+      "checkPoints": [
+        "구조부 설치상태",
+        "받침재",
+        "경사재",
+        "가새재",
+        "벽이음/벽버팀"
+      ],
+      "backupData": [
+        "비계설치도",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 8,
+      "level1": "가시설",
+      "level2": "흙막이",
+      "level3": "H-Beam",
+      "level4": "수직/수평재",
+      "level5": "코너/경사부",
+      "checkPoints": [
+        "구조부 설치상태",
+        "통제구간 출입금지",
+        "지정통로 설치",
+        "굴착깊이",
+        "안식각"
+      ],
+      "backupData": [
+        "비계설치도",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 9,
+      "level1": "가시설",
+      "level2": "흙막이",
+      "level3": "CIP",
+      "level4": "수평재",
+      "level5": "코너/경사부",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "비계설치도",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 10,
+      "level1": "가시설",
+      "level2": "흙막이",
+      "level3": "SCW",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "비계설치도",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 11,
+      "level1": "가시설",
+      "level2": "동바리",
+      "level3": "시스템동바리",
+      "level4": "수직/수평재",
+      "level5": "작업발판",
+      "checkPoints": [
+        "구조부 설치상태",
+        "동바리 인증품",
+        "멍에받침대(U헤드)",
+        "수평연결재",
+        "꽂이핀 연결상태"
+      ],
+      "backupData": [
+        "설치도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 12,
+      "level1": "가시설",
+      "level2": "동바리",
+      "level3": "파이프서포트",
+      "level4": "보 동바리",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "동바리 인증품",
+        "멍에재 못고정",
+        "수평연결재",
+        "고정핀 연결상태"
+      ],
+      "backupData": [
+        "설치도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 13,
+      "level1": "가시설",
+      "level2": "동바리",
+      "level3": "파이프서포트",
+      "level4": "슬래브 동바리",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "동바리 인증품"
+      ],
+      "backupData": [
+        "설치도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 14,
+      "level1": "가시설",
+      "level2": "동바리",
+      "level3": "파이프서포트",
+      "level4": "계단/램프 동바리",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "동바리 인증품"
+      ],
+      "backupData": [
+        "설치도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 15,
+      "level1": "가시설",
+      "level2": "동바리",
+      "level3": "잭서포트",
+      "level4": "일반 잭서포트",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "동바리 인증품"
+      ],
+      "backupData": [
+        "배치도면",
+        "구조검토서",
+        "제조사 제원표",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 16,
+      "level1": "가시설",
+      "level2": "동바리",
+      "level3": "잭서포트",
+      "level4": "길이조절용 잭서포트",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "동바리 인증품"
+      ],
+      "backupData": [
+        "배치도면",
+        "구조검토서",
+        "제조사 제원표",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 17,
+      "level1": "가시설",
+      "level2": "동바리",
+      "level3": "센지주",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "동바리 인증품"
+      ],
+      "backupData": [
+        "배치도면",
+        "구조검토서",
+        "제조사 제원표",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 18,
+      "level1": "가시설",
+      "level2": "거푸집",
+      "level3": "갱폼",
+      "level4": "상부거푸집",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "통제구간 출입금지",
+        "고정볼트 설치상태",
+        "2열 체결후 로프해체"
+      ],
+      "backupData": [
+        "갱폼도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 19,
+      "level1": "가시설",
+      "level2": "거푸집",
+      "level3": "갱폼",
+      "level4": "하부케이지",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "풀림방지 연결볼트"
+      ],
+      "backupData": [
+        "갱폼도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 20,
+      "level1": "가시설",
+      "level2": "거푸집",
+      "level3": "알폼",
+      "level4": "슬래브판",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "일폼도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 21,
+      "level1": "가시설",
+      "level2": "거푸집",
+      "level3": "알폼",
+      "level4": "A/F 서포트",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "존치기간"
+      ],
+      "backupData": [
+        "일폼도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 22,
+      "level1": "가시설",
+      "level2": "거푸집",
+      "level3": "알폼",
+      "level4": "E/V 폼",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "일폼도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 23,
+      "level1": "가시설",
+      "level2": "거푸집",
+      "level3": "유로폼",
+      "level4": "벽체판",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "폼도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 24,
+      "level1": "가시설",
+      "level2": "거푸집",
+      "level3": "유로폼",
+      "level4": "슬래브판",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "폼도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 25,
+      "level1": "가시설",
+      "level2": "거푸집",
+      "level3": "유로폼",
+      "level4": "계단판",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "폼도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 26,
+      "level1": "가시설",
+      "level2": "특수거푸집",
+      "level3": "ACS",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "폼도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 27,
+      "level1": "가시설",
+      "level2": "특수거푸집",
+      "level3": "RCS",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "폼도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 28,
+      "level1": "가시설",
+      "level2": "특수거푸집",
+      "level3": "Slip Form",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "폼도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 29,
+      "level1": "가시설",
+      "level2": "철골",
+      "level3": "기둥",
+      "level4": "앙카철물",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "철골도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 30,
+      "level1": "가시설",
+      "level2": "철골",
+      "level3": "기둥",
+      "level4": "기둥",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "철골도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 31,
+      "level1": "가시설",
+      "level2": "철골",
+      "level3": "보",
+      "level4": "큰보",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "통제구간 출입금지",
+        "가잉와이어 4면 설치",
+        "쐐기 4면 설치",
+        "ㅁ 자 페합"
+      ],
+      "backupData": [
+        "철골도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 32,
+      "level1": "가시설",
+      "level2": "철골",
+      "level3": "보",
+      "level4": "작은보",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "철골도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 33,
+      "level1": "가시설",
+      "level2": "철골",
+      "level3": "보",
+      "level4": "경사보",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "철골도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 34,
+      "level1": "가시설",
+      "level2": "철골",
+      "level3": "계단/램프",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "철골도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 35,
+      "level1": "가시설",
+      "level2": "PC",
+      "level3": "기둥",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "통제구간 출입금지",
+        "Prop Support",
+        "지지철물",
+        "링크 클러치 방향"
+      ],
+      "backupData": [
+        "PC도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 36,
+      "level1": "가시설",
+      "level2": "PC",
+      "level3": "보",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "통제구간 출입금지",
+        "Prop Support",
+        "지지철물"
+      ],
+      "backupData": [
+        "PC도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 37,
+      "level1": "가시설",
+      "level2": "PC",
+      "level3": "벽체",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "통제구간 출입금지",
+        "기둥접합",
+        "걸침길이",
+        "페합"
+      ],
+      "backupData": [
+        "PC도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 38,
+      "level1": "가시설",
+      "level2": "PC",
+      "level3": "슬래브",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "통제구간 출입금지",
+        "걸침길이"
+      ],
+      "backupData": [
+        "PC도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 39,
+      "level1": "가시설",
+      "level2": "PC",
+      "level3": "계단/램프",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "통제구간 출입금지"
+      ],
+      "backupData": [
+        "PC도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 40,
+      "level1": "가시설",
+      "level2": "데크플레이트",
+      "level3": "데크상판",
+      "level4": "보접합부",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태",
+        "통제구간 출입금지",
+        "걸침길이"
+      ],
+      "backupData": [
+        "DP도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 41,
+      "level1": "가시설",
+      "level2": "데크플레이트",
+      "level3": "데크상판",
+      "level4": "코너부",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "DP도면",
+        "구조검토서",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 42,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지시설",
+      "level4": "개구부 방호",
+      "level5": "덮개",
+      "checkPoints": [
+        "재질",
+        "두께",
+        "강도",
+        "표식",
+        "야간 식인성"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 43,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지시설",
+      "level4": "개구부 방호",
+      "level5": "방호울",
+      "checkPoints": [
+        "재질"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 44,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지시설",
+      "level4": "안전난간",
+      "level5": "난간기둥",
+      "checkPoints": [
+        "재질"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 45,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지시설",
+      "level4": "안전난간",
+      "level5": "난간대",
+      "checkPoints": [
+        "재질",
+        "설치높이(2줄, 3줄 이상)",
+        "구조취약점 100kgf 내력"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 46,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지시설",
+      "level4": "안전난간",
+      "level5": "발끝막이판",
+      "checkPoints": [
+        "재질",
+        "설치높이",
+        "대체품(낙하방망)"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 47,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지시설",
+      "level4": "추락방호망",
+      "level5": "고정철물",
+      "checkPoints": [
+        "재질"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 48,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지시설",
+      "level4": "추락방호망",
+      "level5": "추락방망",
+      "checkPoints": [
+        "재질"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 49,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지시설",
+      "level4": "추락방지대",
+      "level5": "로립",
+      "checkPoints": [
+        "재질"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 50,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지시설",
+      "level4": "추락방지대",
+      "level5": "안전블럭",
+      "checkPoints": [
+        "재질"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 51,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지시설",
+      "level4": "추락방지대",
+      "level5": "안전블럭",
+      "checkPoints": [],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 52,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지시설",
+      "level4": "안전대 부착설비",
+      "level5": "생명줄",
+      "checkPoints": [
+        "재질"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 53,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "낙하방지시설",
+      "level4": "방호선반",
+      "level5": "",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 54,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "낙하방지시설",
+      "level4": "낙하물방지망",
+      "level5": "브라켓",
+      "checkPoints": [
+        "구조부 설치상태"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 55,
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "낙하방지시설",
+      "level4": "낙하물방지망",
+      "level5": "낙하방망",
+      "checkPoints": [
+        "구조부 설치상태",
+        "통제구간 출입금지",
+        "안전블럭 설치",
+        "브라켓 고정상태"
+      ],
+      "backupData": [
+        "시설물 설치도면",
+        "구조검토서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 58,
+      "level1": "건설장비",
+      "level2": "굴착장비",
+      "level3": "굴착기",
+      "level4": "3톤 미만",
+      "level5": "",
+      "checkPoints": [
+        "장비주변 접금금지"
+      ],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 59,
+      "level1": "건설장비",
+      "level2": "굴착장비",
+      "level3": "굴착기",
+      "level4": "3톤 이상",
+      "level5": "3톤 이상",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 60,
+      "level1": "건설장비",
+      "level2": "굴착장비",
+      "level3": "굴착기",
+      "level4": "3톤 이상",
+      "level5": "6톤 이상",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 61,
+      "level1": "건설장비",
+      "level2": "굴착장비",
+      "level3": "굴착기",
+      "level4": "3톤 이상",
+      "level5": "8톤 이상",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 62,
+      "level1": "건설장비",
+      "level2": "굴착장비",
+      "level3": "굴착기",
+      "level4": "3톤 이상",
+      "level5": "10톤 이상",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 63,
+      "level1": "건설장비",
+      "level2": "굴착장비",
+      "level3": "굴착기",
+      "level4": "3톤 이상",
+      "level5": "10톤 이상",
+      "checkPoints": [
+        "장비주변 접금금지",
+        "버킷 안전핀",
+        "고임목 설치"
+      ],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 64,
+      "level1": "건설장비",
+      "level2": "굴착장비",
+      "level3": "불도저",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "후진 경보장치"
+      ],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 65,
+      "level1": "건설장비",
+      "level2": "굴착장비",
+      "level3": "TBM",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 66,
+      "level1": "건설장비",
+      "level2": "천공장비",
+      "level3": "천공기",
+      "level4": "5톤 미만",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 67,
+      "level1": "건설장비",
+      "level2": "천공장비",
+      "level3": "천공기",
+      "level4": "5톤 이상",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 68,
+      "level1": "건설장비",
+      "level2": "천공장비",
+      "level3": "어스 드릴",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 69,
+      "level1": "건설장비",
+      "level2": "천공장비",
+      "level3": "락 드릴",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 70,
+      "level1": "건설장비",
+      "level2": "지반장비",
+      "level3": "항타기",
+      "level4": "리더 45m",
+      "level5": "",
+      "checkPoints": [
+        "장비주변 접금금지",
+        "파일 개구부",
+        "상부 방호선반"
+      ],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 71,
+      "level1": "건설장비",
+      "level2": "지반장비",
+      "level3": "항타기",
+      "level4": "리더 45m",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 72,
+      "level1": "건설장비",
+      "level2": "지반장비",
+      "level3": "항타기",
+      "level4": "리더 29m",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 73,
+      "level1": "건설장비",
+      "level2": "지반장비",
+      "level3": "항타기",
+      "level4": "리더 29m",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 74,
+      "level1": "건설장비",
+      "level2": "지반장비",
+      "level3": "DCM",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 75,
+      "level1": "건설장비",
+      "level2": "지반장비",
+      "level3": "RCD",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 76,
+      "level1": "건설장비",
+      "level2": "하역운반장비",
+      "level3": "하역 장비",
+      "level4": "지게차",
+      "level5": "3톤 미만",
+      "checkPoints": [
+        "장비주변 접금금지",
+        "하부 철판",
+        "안전장치 이상유무"
+      ],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 77,
+      "level1": "건설장비",
+      "level2": "하역운반장비",
+      "level3": "하역 장비",
+      "level4": "지게차",
+      "level5": "3톤 이상",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 78,
+      "level1": "건설장비",
+      "level2": "하역운반장비",
+      "level3": "하역 장비",
+      "level4": "지게차",
+      "level5": "5톤 이상",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 79,
+      "level1": "건설장비",
+      "level2": "하역운반장비",
+      "level3": "하역 장비",
+      "level4": "지게차",
+      "level5": "7톤 이상",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 80,
+      "level1": "건설장비",
+      "level2": "하역운반장비",
+      "level3": "하역 장비",
+      "level4": "폐이로더",
+      "level5": "",
+      "checkPoints": [
+        "하역반대방향 출입금지"
+      ],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 81,
+      "level1": "건설장비",
+      "level2": "하역운반장비",
+      "level3": "하역 장비",
+      "level4": "하이랜더",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 82,
+      "level1": "건설장비",
+      "level2": "하역운반장비",
+      "level3": "운반 장비",
+      "level4": "트레일러",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 83,
+      "level1": "건설장비",
+      "level2": "하역운반장비",
+      "level3": "운반 장비",
+      "level4": "덤프트럭",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 84,
+      "level1": "건설장비",
+      "level2": "하역운반장비",
+      "level3": "운반 장비",
+      "level4": "화물자동차",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 85,
+      "level1": "건설장비",
+      "level2": "하역운반장비",
+      "level3": "운반 장비",
+      "level4": "굴착기",
+      "level5": "포크형",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 86,
+      "level1": "건설장비",
+      "level2": "양중장비",
+      "level3": "크레인",
+      "level4": "타워크레인",
+      "level5": "T형",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 87,
+      "level1": "건설장비",
+      "level2": "양중장비",
+      "level3": "크레인",
+      "level4": "타워크레인",
+      "level5": "L형",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 88,
+      "level1": "건설장비",
+      "level2": "양중장비",
+      "level3": "크레인",
+      "level4": "타이어식크레인",
+      "level5": "붐대형",
+      "checkPoints": [
+        "장비주변 접금금지",
+        "자재 적재방법",
+        "줄걸이 방법"
+      ],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 89,
+      "level1": "건설장비",
+      "level2": "양중장비",
+      "level3": "크레인",
+      "level4": "타이어식크레인",
+      "level5": "T형",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 90,
+      "level1": "건설장비",
+      "level2": "양중장비",
+      "level3": "크레인",
+      "level4": "무한궤도식크레인",
+      "level5": "",
+      "checkPoints": [
+        "아웃트리거 100% 확장"
+      ],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 91,
+      "level1": "건설장비",
+      "level2": "양중장비",
+      "level3": "크레인",
+      "level4": "천장주행크레인",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 92,
+      "level1": "건설장비",
+      "level2": "양중장비",
+      "level3": "크레인",
+      "level4": "겐트리크레인",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 93,
+      "level1": "건설장비",
+      "level2": "양중장비",
+      "level3": "크레인",
+      "level4": "카고크레인",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 94,
+      "level1": "건설장비",
+      "level2": "양중장비",
+      "level3": "리프트",
+      "level4": "건설용리프트",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 95,
+      "level1": "건설장비",
+      "level2": "양중장비",
+      "level3": "리프트",
+      "level4": "호이스트",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 96,
+      "level1": "건설장비",
+      "level2": "양중장비",
+      "level3": "굴착기",
+      "level4": "후크형",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "중량물취급계획서",
+        "제조사 제원표"
+      ]
+    },
+    {
+      "row": 97,
+      "level1": "건설장비",
+      "level2": "탑승장비",
+      "level3": "고소작업대",
+      "level4": "시저형",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서"
+      ]
+    },
+    {
+      "row": 98,
+      "level1": "건설장비",
+      "level2": "탑승장비",
+      "level3": "고소작업대",
+      "level4": "붐형",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서"
+      ]
+    },
+    {
+      "row": 99,
+      "level1": "건설장비",
+      "level2": "탑승장비",
+      "level3": "고소작업차",
+      "level4": "붐형",
+      "level5": "",
+      "checkPoints": [
+        "장비주변 접금금지",
+        "아웃트리거 100% 확장"
+      ],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서"
+      ]
+    },
+    {
+      "row": 100,
+      "level1": "건설장비",
+      "level2": "탑승장비",
+      "level3": "고소작업차",
+      "level4": "굴절형",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "차량계건설기계계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서"
+      ]
+    },
+    {
+      "row": 101,
+      "level1": "건설장비",
+      "level2": "탑승장비",
+      "level3": "곤돌라",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "추락방지대"
+      ],
+      "backupData": [
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서"
+      ]
+    },
+    {
+      "row": 102,
+      "level1": "건설장비",
+      "level2": "타설장비",
+      "level3": "펌프카",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "아웃트리거 100% 확장",
+        "붐 하부 전입금지"
+      ],
+      "backupData": [
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서"
+      ]
+    },
+    {
+      "row": 103,
+      "level1": "건설장비",
+      "level2": "타설장비",
+      "level3": "레미콘믹스트럭",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "선단호스 1m이상 근입"
+      ],
+      "backupData": [
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서"
+      ]
+    },
+    {
+      "row": 104,
+      "level1": "건설장비",
+      "level2": "타설장비",
+      "level3": "콘크리트분배기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서"
+      ]
+    },
+    {
+      "row": 105,
+      "level1": "건설장비",
+      "level2": "타설장비",
+      "level3": "굴착기",
+      "level4": "버킷형",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 106,
+      "level1": "건설장비",
+      "level2": "토공장비",
+      "level3": "토공장비",
+      "level4": "골재포설기",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": [
+        "굴착작업계획서",
+        "제조사 제원표",
+        "위험성평가표",
+        "특별교육자료",
+        "시공계획서",
+        "유해위험방지계획서"
+      ]
+    },
+    {
+      "row": 107,
+      "level1": "건설장비",
+      "level2": "토공장비",
+      "level3": "토공장비",
+      "level4": "로울러",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 108,
+      "level1": "건설장비",
+      "level2": "토공장비",
+      "level3": "포장장비",
+      "level4": "아스팥트살포기",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 109,
+      "level1": "건설장비",
+      "level2": "토공장비",
+      "level3": "포장장비",
+      "level4": "차선도색기",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 110,
+      "level1": "건설장비",
+      "level2": "해상장비",
+      "level3": "동력선",
+      "level4": "예인선",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 111,
+      "level1": "건설장비",
+      "level2": "해상장비",
+      "level3": "동력선",
+      "level4": "통선",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 112,
+      "level1": "건설장비",
+      "level2": "해상장비",
+      "level3": "동력선",
+      "level4": "항타선",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 113,
+      "level1": "건설장비",
+      "level2": "해상장비",
+      "level3": "비동력선",
+      "level4": "바지선",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 114,
+      "level1": "건설장비",
+      "level2": "해상장비",
+      "level3": "비동력선",
+      "level4": "플로팅도크",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 116,
+      "level1": "작업방법",
+      "level2": "굴착작업",
+      "level3": "터파기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "굴착깊이"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 117,
+      "level1": "작업방법",
+      "level2": "굴착작업",
+      "level3": "관로파기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 118,
+      "level1": "작업방법",
+      "level2": "굴착작업",
+      "level3": "독립파기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 119,
+      "level1": "작업방법",
+      "level2": "하역운반작업",
+      "level3": "하역 작업",
+      "level4": "적재작업",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 120,
+      "level1": "작업방법",
+      "level2": "하역운반작업",
+      "level3": "하역 작업",
+      "level4": "상하차작업",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 121,
+      "level1": "작업방법",
+      "level2": "하역운반작업",
+      "level3": "하역 작업",
+      "level4": "인력",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 122,
+      "level1": "작업방법",
+      "level2": "하역운반작업",
+      "level3": "운반 작업",
+      "level4": "기계 사용",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 123,
+      "level1": "작업방법",
+      "level2": "하역운반작업",
+      "level3": "운반 작업",
+      "level4": "기구 사용",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 124,
+      "level1": "작업방법",
+      "level2": "하역운반작업",
+      "level3": "운반 작업",
+      "level4": "인력",
+      "level5": "압축기",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 125,
+      "level1": "작업방법",
+      "level2": "하역운반작업",
+      "level3": "운반 작업",
+      "level4": "인력",
+      "level5": "맨손",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 126,
+      "level1": "작업방법",
+      "level2": "양중작업",
+      "level3": "양중기계 사용",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 127,
+      "level1": "작업방법",
+      "level2": "양중작업",
+      "level3": "양중도구 사용",
+      "level4": "슬링",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 128,
+      "level1": "작업방법",
+      "level2": "양중작업",
+      "level3": "양중도구 사용",
+      "level4": "새클",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 129,
+      "level1": "작업방법",
+      "level2": "양중작업",
+      "level3": "양중도구 사용",
+      "level4": "양중함",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 130,
+      "level1": "작업방법",
+      "level2": "양중작업",
+      "level3": "줄걸이 작업",
+      "level4": "와이어로프",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 131,
+      "level1": "작업방법",
+      "level2": "양중작업",
+      "level3": "줄걸이 작업",
+      "level4": "라운드슬링",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 132,
+      "level1": "작업방법",
+      "level2": "양중작업",
+      "level3": "줄걸이 작업",
+      "level4": "체인 슬링",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 133,
+      "level1": "작업방법",
+      "level2": "타설작업",
+      "level3": "타설 작업",
+      "level4": "펌프카 타설",
+      "level5": "붐대 타설",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 134,
+      "level1": "작업방법",
+      "level2": "타설작업",
+      "level3": "타설 작업",
+      "level4": "펌프카 타설",
+      "level5": "호퍼 타설",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 135,
+      "level1": "작업방법",
+      "level2": "타설작업",
+      "level3": "타설 작업",
+      "level4": "분배기 타설",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 136,
+      "level1": "작업방법",
+      "level2": "타설작업",
+      "level3": "타설 작업",
+      "level4": "호퍼 타설",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 137,
+      "level1": "작업방법",
+      "level2": "타설작업",
+      "level3": "양생 작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 138,
+      "level1": "작업방법",
+      "level2": "운전조정작업",
+      "level3": "기계 운전",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 139,
+      "level1": "작업방법",
+      "level2": "운전조정작업",
+      "level3": "기구 조정",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 140,
+      "level1": "작업방법",
+      "level2": "취급작업",
+      "level3": "자재 취급",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 141,
+      "level1": "작업방법",
+      "level2": "취급작업",
+      "level3": "중량물 취급",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 142,
+      "level1": "작업방법",
+      "level2": "취급작업",
+      "level3": "위험물 취급",
+      "level4": "가스취급",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 143,
+      "level1": "작업방법",
+      "level2": "취급작업",
+      "level3": "위험물 취급",
+      "level4": "유류취급",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 144,
+      "level1": "작업방법",
+      "level2": "취급작업",
+      "level3": "위험물 취급",
+      "level4": "화학물질취급",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 145,
+      "level1": "작업방법",
+      "level2": "취급작업",
+      "level3": "식재",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 146,
+      "level1": "작업방법",
+      "level2": "설치해체작업",
+      "level3": "설치작업",
+      "level4": "설치",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 147,
+      "level1": "작업방법",
+      "level2": "설치해체작업",
+      "level3": "설치작업",
+      "level4": "판개",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 148,
+      "level1": "작업방법",
+      "level2": "설치해체작업",
+      "level3": "해체작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 149,
+      "level1": "작업방법",
+      "level2": "가공조립작업",
+      "level3": "절단작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "안식각"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 150,
+      "level1": "작업방법",
+      "level2": "가공조립작업",
+      "level3": "절곡작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 151,
+      "level1": "작업방법",
+      "level2": "가공조립작업",
+      "level3": "연마작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 152,
+      "level1": "작업방법",
+      "level2": "가공조립작업",
+      "level3": "천공작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 153,
+      "level1": "작업방법",
+      "level2": "가공조립작업",
+      "level3": "교반작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 154,
+      "level1": "작업방법",
+      "level2": "가공조립작업",
+      "level3": "달기작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 155,
+      "level1": "작업방법",
+      "level2": "가공조립작업",
+      "level3": "붙들기작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 156,
+      "level1": "작업방법",
+      "level2": "가공조립작업",
+      "level3": "다짐작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 157,
+      "level1": "작업방법",
+      "level2": "가공조립작업",
+      "level3": "박음작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 158,
+      "level1": "작업방법",
+      "level2": "전기작업",
+      "level3": "활선작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "추락 최하사점"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 159,
+      "level1": "작업방법",
+      "level2": "전기작업",
+      "level3": "활선근접작업",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 160,
+      "level1": "작업방법",
+      "level2": "전기작업",
+      "level3": "정전작업",
+      "level4": "배관작업",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 161,
+      "level1": "작업방법",
+      "level2": "전기작업",
+      "level3": "정전작업",
+      "level4": "배선작업",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 162,
+      "level1": "작업방법",
+      "level2": "전기작업",
+      "level3": "정전작업",
+      "level4": "결선작업",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 164,
+      "level1": "작업공도구",
+      "level2": "화기",
+      "level3": "용접 작업",
+      "level4": "전기용접기",
+      "level5": "교류용접기",
+      "checkPoints": [
+        "용접기 제원",
+        "불티비산방지포",
+        "소화기",
+        "가연물 제거(11m)",
+        "화재감시자"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 165,
+      "level1": "작업공도구",
+      "level2": "화기",
+      "level3": "용접 작업",
+      "level4": "전기용접기",
+      "level5": "직류용접기",
+      "checkPoints": [
+        "용접기 제원",
+        "불티비산방지포",
+        "소화기",
+        "가연물 제거(11m)",
+        "화재감시자"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 166,
+      "level1": "작업공도구",
+      "level2": "화기",
+      "level3": "용접 작업",
+      "level4": "가스용접기",
+      "level5": "",
+      "checkPoints": [
+        "용접기 제원",
+        "불티비산방지포",
+        "소화기",
+        "가연물 제거(11m)",
+        "화재감시자"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 167,
+      "level1": "작업공도구",
+      "level2": "화기",
+      "level3": "용접 작업",
+      "level4": "용접건",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 168,
+      "level1": "작업공도구",
+      "level2": "화기",
+      "level3": "용단 작업",
+      "level4": "산소절단기",
+      "level5": "",
+      "checkPoints": [
+        "용기 상태"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 169,
+      "level1": "작업공도구",
+      "level2": "화기",
+      "level3": "가열 작업",
+      "level4": "토치",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 171,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "드릴",
+      "level4": "핸드드릴",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 172,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "드릴",
+      "level4": "탁상드릴",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 173,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "드릴",
+      "level4": "코어드릴",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 174,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "드릴",
+      "level4": "믹서드릴",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 175,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "드릴",
+      "level4": "전동드릴/드라이버",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 176,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "드릴",
+      "level4": "마그네틱드릴",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 177,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "그라인더",
+      "level4": "핸드그라인더",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 178,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "그라인더",
+      "level4": "탁상그라인더",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 179,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "그라인더",
+      "level4": "콘크리트 샌딩기",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 180,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "그라인더",
+      "level4": "원형 사포",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 181,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "가공기",
+      "level4": "파이프머신",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 182,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "가공기",
+      "level4": "파이프홈가공기",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 183,
+      "level1": "작업공도구",
+      "level2": "회전기구",
+      "level3": "가공기",
+      "level4": "철근절곡기",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 184,
+      "level1": "작업공도구",
+      "level2": "절단기구",
+      "level3": "고속절단기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "절단날 속도",
+        "방호커버",
+        "측면 사용",
+        "보안경"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 185,
+      "level1": "작업공도구",
+      "level2": "절단기구",
+      "level3": "각도절단기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "자재 고정장치",
+        "방호커버"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 186,
+      "level1": "작업공도구",
+      "level2": "절단기구",
+      "level3": "톱",
+      "level4": "원형톱",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 187,
+      "level1": "작업공도구",
+      "level2": "절단기구",
+      "level3": "톱",
+      "level4": "자동목재톱",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 188,
+      "level1": "작업공도구",
+      "level2": "절단기구",
+      "level3": "톱",
+      "level4": "전동체인톱",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 189,
+      "level1": "작업공도구",
+      "level2": "절단기구",
+      "level3": "톱",
+      "level4": "밴드톱",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 190,
+      "level1": "작업공도구",
+      "level2": "절단기구",
+      "level3": "톱",
+      "level4": "전기컷쇼",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 191,
+      "level1": "작업공도구",
+      "level2": "절단기구",
+      "level3": "톱",
+      "level4": "직쏘",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 192,
+      "level1": "작업공도구",
+      "level2": "절단기구",
+      "level3": "절단기",
+      "level4": "철근절단기",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 193,
+      "level1": "작업공도구",
+      "level2": "절단기구",
+      "level3": "절단기",
+      "level4": "콘크리트절단기",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 194,
+      "level1": "작업공도구",
+      "level2": "절단기구",
+      "level3": "절단기",
+      "level4": "보도블럭절단기",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 195,
+      "level1": "작업공도구",
+      "level2": "운반기구",
+      "level3": "전동팔레트",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 196,
+      "level1": "작업공도구",
+      "level2": "운반기구",
+      "level3": "운반자키",
+      "level4": "전동자키",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 197,
+      "level1": "작업공도구",
+      "level2": "운반기구",
+      "level3": "운반자키",
+      "level4": "핸드자키",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 198,
+      "level1": "작업공도구",
+      "level2": "운반기구",
+      "level3": "인력운반기구",
+      "level4": "운반대차",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 199,
+      "level1": "작업공도구",
+      "level2": "운반기구",
+      "level3": "인력운반기구",
+      "level4": "운반수레",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 200,
+      "level1": "작업공도구",
+      "level2": "운반기구",
+      "level3": "인력운반기구",
+      "level4": "압축기",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 201,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "슬링",
+      "level4": "와이어로프",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 202,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "슬링",
+      "level4": "체인",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 203,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "슬링",
+      "level4": "벨트",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 204,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "슬링",
+      "level4": "라운드",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 205,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "양중블럭",
+      "level4": "체인블럭",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 206,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "양중블럭",
+      "level4": "레버블럭",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 207,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "윈치",
+      "level4": "고정식",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 208,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "윈치",
+      "level4": "이동식",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 209,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "양중도구",
+      "level4": "새클",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 210,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "양중도구",
+      "level4": "클램프",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 211,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "양중도구",
+      "level4": "턴버클",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 212,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "양중도구",
+      "level4": "마스터링",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 213,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "양중도구",
+      "level4": "리프팅클러치",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 214,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "양중도구",
+      "level4": "양중디바이스",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "종류, 규격",
+        "폐기기준"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 215,
+      "level1": "작업공도구",
+      "level2": "양중기구",
+      "level3": "양중함",
+      "level4": "양중함",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용",
+        "양중제한",
+        "폐기기준"
+      ],
+      "backupData": [
+        "구조검토서"
+      ]
+    },
+    {
+      "row": 216,
+      "level1": "작업공도구",
+      "level2": "다짐기구",
+      "level3": "콘크리트다짐기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": [
+        "비파괴검사"
+      ]
+    },
+    {
+      "row": 217,
+      "level1": "작업공도구",
+      "level2": "다짐기구",
+      "level3": "흙다짐기",
+      "level4": "진동로울러",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 218,
+      "level1": "작업공도구",
+      "level2": "다짐기구",
+      "level3": "흙다짐기",
+      "level4": "진동다짐기",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 219,
+      "level1": "작업공도구",
+      "level2": "압력기구",
+      "level3": "압력용기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 220,
+      "level1": "작업공도구",
+      "level2": "압력기구",
+      "level3": "해머드릴",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 221,
+      "level1": "작업공도구",
+      "level2": "압력기구",
+      "level3": "고속살수기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 222,
+      "level1": "작업공도구",
+      "level2": "압력기구",
+      "level3": "공기압축기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 223,
+      "level1": "작업공도구",
+      "level2": "압력기구",
+      "level3": "분사기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 224,
+      "level1": "작업공도구",
+      "level2": "타정기구",
+      "level3": "타카",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 225,
+      "level1": "작업공도구",
+      "level2": "타정기구",
+      "level3": "인슐레인션타카",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 226,
+      "level1": "작업공도구",
+      "level2": "타정기구",
+      "level3": "타정자동총",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "규정품 사용"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 227,
+      "level1": "작업공도구",
+      "level2": "수공구",
+      "level3": "바르기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 228,
+      "level1": "작업공도구",
+      "level2": "수공구",
+      "level3": "고르기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 229,
+      "level1": "작업공도구",
+      "level2": "수공구",
+      "level3": "붙히기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 230,
+      "level1": "작업공도구",
+      "level2": "수공구",
+      "level3": "채우기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 231,
+      "level1": "작업공도구",
+      "level2": "수공구",
+      "level3": "심기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 232,
+      "level1": "작업공도구",
+      "level2": "수공구",
+      "level3": "파기",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 234,
+      "level1": "작업발판",
+      "level2": "탑승 케이지",
+      "level3": "크레인",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 235,
+      "level1": "작업발판",
+      "level2": "탑승 케이지",
+      "level3": "고소작업차",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 236,
+      "level1": "작업발판",
+      "level2": "탑승 케이지",
+      "level3": "곤돌라",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 237,
+      "level1": "작업발판",
+      "level2": "공중 발판",
+      "level3": "E/V 발판",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "안전난간대",
+        "승하강시설",
+        "바퀴스토퍼"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 239,
+      "level1": "작업발판",
+      "level2": "고정식 발판",
+      "level3": "비계",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 240,
+      "level1": "작업발판",
+      "level2": "고정식 발판",
+      "level3": "작업발판형 대형폼",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 241,
+      "level1": "작업발판",
+      "level2": "고정식 발판",
+      "level3": "브라켓형 내민발판",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "작업높이(3.5m마만)",
+        "아웃트리거",
+        "아웃트리거",
+        "2인 1조"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 242,
+      "level1": "작업발판",
+      "level2": "이동식 발판",
+      "level3": "틀 비계",
+      "level4": "1단",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 243,
+      "level1": "작업발판",
+      "level2": "이동식 발판",
+      "level3": "틀 비계",
+      "level4": "2단 이상",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 244,
+      "level1": "작업발판",
+      "level2": "이동식 발판",
+      "level3": "말 비계",
+      "level4": "1.2m 초과",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 245,
+      "level1": "작업발판",
+      "level2": "이동식 발판",
+      "level3": "말 비계",
+      "level4": "1.2m 이하",
+      "level5": "",
+      "checkPoints": [
+        "승하강각도",
+        "벌림방지조치",
+        "아웃트리거(1.2m이상)",
+        "안전난간대(1.5m이상)",
+        "벌림방지조치"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 246,
+      "level1": "작업발판",
+      "level2": "이동식 발판",
+      "level3": "각립 비계",
+      "level4": "3.5m 이하",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 247,
+      "level1": "작업발판",
+      "level2": "이동식 발판",
+      "level3": "각립 비계",
+      "level4": "2m 이하",
+      "level5": "",
+      "checkPoints": [
+        "치상단 작업금지",
+        "단부조치"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 248,
+      "level1": "작업발판",
+      "level2": "이동식 발판",
+      "level3": "각립 비계",
+      "level4": "1m 이하",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 249,
+      "level1": "작업발판",
+      "level2": "이동식 발판",
+      "level3": "각립 비계",
+      "level4": "1m 이하",
+      "level5": "",
+      "checkPoints": [
+        "로프규격",
+        "2점 결속",
+        "모서리 로프보호대",
+        "바닥 1m이상 접지"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 250,
+      "level1": "작업발판",
+      "level2": "매달림 발판",
+      "level3": "달대 비계",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "추락방지대(로립)"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 251,
+      "level1": "작업발판",
+      "level2": "매달림 발판",
+      "level3": "달 비계",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 252,
+      "level1": "작업발판",
+      "level2": "사다리 발판",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "작업하중"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 253,
+      "level1": "작업발판",
+      "level2": "낮은 발판",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 254,
+      "level1": "작업발판",
+      "level2": "현장제작 발판",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 255,
+      "level1": "작업발판",
+      "level2": "구조물 이용",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "구조적 안정성",
+        "경사각도",
+        "미끄럼 방지조치"
+      ],
+      "backupData": [
+        "구조검토서"
+      ]
+    },
+    {
+      "row": 257,
+      "level1": "작업장소(환경)",
+      "level2": "고소 작업",
+      "level3": "10m 이상",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 258,
+      "level1": "작업장소(환경)",
+      "level2": "고소 작업",
+      "level3": "5m 이상",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 259,
+      "level1": "작업장소(환경)",
+      "level2": "고소 작업",
+      "level3": "2m 이상",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 260,
+      "level1": "작업장소(환경)",
+      "level2": "개구부 주변",
+      "level3": "수직개구부",
+      "level4": "단부",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 261,
+      "level1": "작업장소(환경)",
+      "level2": "개구부 주변",
+      "level3": "수평개구부",
+      "level4": "바닥",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 262,
+      "level1": "작업장소(환경)",
+      "level2": "낙하 구역",
+      "level3": "장비 구역",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 263,
+      "level1": "작업장소(환경)",
+      "level2": "낙하 구역",
+      "level3": "양중물 하부",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 264,
+      "level1": "작업장소(환경)",
+      "level2": "낙하 구역",
+      "level3": "구조물 하부",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 265,
+      "level1": "작업장소(환경)",
+      "level2": "중량물 주변",
+      "level3": "장비 주변",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 266,
+      "level1": "작업장소(환경)",
+      "level2": "중량물 주변",
+      "level3": "운반물 주변",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 267,
+      "level1": "작업장소(환경)",
+      "level2": "중량물 주변",
+      "level3": "미고정 물제 주변",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 268,
+      "level1": "작업장소(환경)",
+      "level2": "이동 통로",
+      "level3": "도로",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 269,
+      "level1": "작업장소(환경)",
+      "level2": "이동 통로",
+      "level3": "통로",
+      "level4": "수평이동통로",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 270,
+      "level1": "작업장소(환경)",
+      "level2": "이동 통로",
+      "level3": "통로",
+      "level4": "수직이동통로",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 271,
+      "level1": "작업장소(환경)",
+      "level2": "이동 통로",
+      "level3": "계단",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 272,
+      "level1": "작업장소(환경)",
+      "level2": "장비 상부",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 273,
+      "level1": "작업장소(환경)",
+      "level2": "작업 공간",
+      "level3": "밀폐공간",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 274,
+      "level1": "작업장소(환경)",
+      "level2": "작업 공간",
+      "level3": "협소공간",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 275,
+      "level1": "작업장소(환경)",
+      "level2": "작업 공간",
+      "level3": "천장 내부",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 276,
+      "level1": "작업장소(환경)",
+      "level2": "작업장 조건",
+      "level3": "조명부족",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 277,
+      "level1": "작업장소(환경)",
+      "level2": "작업장 조건",
+      "level3": "소음진동",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 278,
+      "level1": "작업장소(환경)",
+      "level2": "작업장 조건",
+      "level3": "온열장소",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 279,
+      "level1": "작업장소(환경)",
+      "level2": "작업장 조건",
+      "level3": "한랭장소",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 280,
+      "level1": "작업장소(환경)",
+      "level2": "작업 환경",
+      "level3": "먼지",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 281,
+      "level1": "작업장소(환경)",
+      "level2": "작업 환경",
+      "level3": "다습",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 282,
+      "level1": "작업장소(환경)",
+      "level2": "작업 환경",
+      "level3": "화학물질",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 283,
+      "level1": "작업장소(환경)",
+      "level2": "작업 환경",
+      "level3": "방사선",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 285,
+      "level1": "전기시설",
+      "level2": "수전시설",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 286,
+      "level1": "전기시설",
+      "level2": "전선이송설비",
+      "level3": "천장트레이",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 287,
+      "level1": "전기시설",
+      "level2": "전선이송설비",
+      "level3": "벽체트레이",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 288,
+      "level1": "전기시설",
+      "level2": "분전반",
+      "level3": "고정 분전반",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 289,
+      "level1": "전기시설",
+      "level2": "분전반",
+      "level3": "가설분전함",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 290,
+      "level1": "전기시설",
+      "level2": "전기콘센트",
+      "level3": "고정 콘센트",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 291,
+      "level1": "전기시설",
+      "level2": "전기콘센트",
+      "level3": "가설 콘센트",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 292,
+      "level1": "전기시설",
+      "level2": "전기콘센트",
+      "level3": "멀티콘센트",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 293,
+      "level1": "전기시설",
+      "level2": "전선",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 294,
+      "level1": "전기시설",
+      "level2": "접지시설",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 295,
+      "level1": "전기시설",
+      "level2": "전등시설",
+      "level3": "고정식",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 296,
+      "level1": "전기시설",
+      "level2": "전등시설",
+      "level3": "이동식",
+      "level4": "투광등",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 297,
+      "level1": "전기시설",
+      "level2": "전등시설",
+      "level3": "이동식",
+      "level4": "연결전등",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 298,
+      "level1": "전기시설",
+      "level2": "전열기구",
+      "level3": "냉방기구",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 299,
+      "level1": "전기시설",
+      "level2": "전열기구",
+      "level3": "난방기구",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 300,
+      "level1": "전기시설",
+      "level2": "충전시설",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 302,
+      "level1": "소방시설",
+      "level2": "비상시설",
+      "level3": "대피로",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "대피로",
+        "비상유도등",
+        "정전시 조치"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 303,
+      "level1": "소방시설",
+      "level2": "비상시설",
+      "level3": "비상구",
+      "level4": "비상구 알림표지",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 304,
+      "level1": "소방시설",
+      "level2": "비상시설",
+      "level3": "비상구",
+      "level4": "비상표시등",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 305,
+      "level1": "소방시설",
+      "level2": "비상시설",
+      "level3": "비상용구",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 306,
+      "level1": "소방시설",
+      "level2": "화재수신반",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 307,
+      "level1": "소방시설",
+      "level2": "화재감지시설",
+      "level3": "열감지기식",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 308,
+      "level1": "소방시설",
+      "level2": "화재감지시설",
+      "level3": "연기감지기식",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 309,
+      "level1": "소방시설",
+      "level2": "스프링쿨러",
+      "level3": "건식",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 310,
+      "level1": "소방시설",
+      "level2": "스프링쿨러",
+      "level3": "습식",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 311,
+      "level1": "소방시설",
+      "level2": "임시소방시설",
+      "level3": "소화전",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 312,
+      "level1": "소방시설",
+      "level2": "임시소방시설",
+      "level3": "소화기",
+      "level4": "분말식",
+      "level5": "A형",
+      "checkPoints": [
+        "표적가연물 종류"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 313,
+      "level1": "소방시설",
+      "level2": "임시소방시설",
+      "level3": "소화기",
+      "level4": "분말식",
+      "level5": "B형",
+      "checkPoints": [
+        "표적가연물 종류"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 314,
+      "level1": "소방시설",
+      "level2": "임시소방시설",
+      "level3": "소화기",
+      "level4": "분말식",
+      "level5": "C형",
+      "checkPoints": [
+        "표적가연물 종류"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 315,
+      "level1": "소방시설",
+      "level2": "임시소방시설",
+      "level3": "소화기",
+      "level4": "분말식",
+      "level5": "D형",
+      "checkPoints": [
+        "표적가연물 종류"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 316,
+      "level1": "소방시설",
+      "level2": "임시소방시설",
+      "level3": "소화기",
+      "level4": "가스식",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 317,
+      "level1": "소방시설",
+      "level2": "불티비산방지",
+      "level3": "불티비산방지포",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "성능인증품",
+        "틈새"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 318,
+      "level1": "소방시설",
+      "level2": "불티비산방지",
+      "level3": "불티비산방지막",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 319,
+      "level1": "소방시설",
+      "level2": "위험물저장소",
+      "level3": "실내저장소",
+      "level4": "유류저장소",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 320,
+      "level1": "소방시설",
+      "level2": "위험물저장소",
+      "level3": "실내저장소",
+      "level4": "가스저장소",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 321,
+      "level1": "소방시설",
+      "level2": "위험물저장소",
+      "level3": "실내저장소",
+      "level4": "가연성자재보관소",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 322,
+      "level1": "소방시설",
+      "level2": "위험물저장소",
+      "level3": "실외저장소",
+      "level4": "유류저장소",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 323,
+      "level1": "소방시설",
+      "level2": "위험물저장소",
+      "level3": "실외저장소",
+      "level4": "가스저장소",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 324,
+      "level1": "소방시설",
+      "level2": "위험물저장소",
+      "level3": "실외저장소",
+      "level4": "가연성자재보관소",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 325,
+      "level1": "소방시설",
+      "level2": "가설건물",
+      "level3": "가설사무실",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "전열기 사용",
+        "전기설비(차단기, 전선 등)",
+        "전원전등연동",
+        "금속외관배선",
+        "화재 위험물 방치"
+      ],
+      "backupData": []
+    },
+    {
+      "row": 326,
+      "level1": "소방시설",
+      "level2": "가설건물",
+      "level3": "가설창고",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 327,
+      "level1": "소방시설",
+      "level2": "가설건물",
+      "level3": "가설휴게소",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 328,
+      "level1": "소방시설",
+      "level2": "생활화재",
+      "level3": "냉난방기구",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 329,
+      "level1": "소방시설",
+      "level2": "생활화재",
+      "level3": "전열기구",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 330,
+      "level1": "소방시설",
+      "level2": "생활화재",
+      "level3": "담배꽁초",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 332,
+      "level1": "PPE",
+      "level2": "안전모",
+      "level3": "ABE형",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "보호구 인증품"
+      ],
+      "backupData": [
+        "인증확인서",
+        "성능확인서",
+        "보호구지급계획"
+      ]
+    },
+    {
+      "row": 333,
+      "level1": "PPE",
+      "level2": "보안경/면",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "보호구 인증품"
+      ],
+      "backupData": [
+        "인증확인서",
+        "성능확인서",
+        "보호구지급계획"
+      ]
+    },
+    {
+      "row": 334,
+      "level1": "PPE",
+      "level2": "귀덮개/마개",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "보호구 인증품"
+      ],
+      "backupData": [
+        "인증확인서",
+        "성능확인서",
+        "보호구지급계획"
+      ]
+    },
+    {
+      "row": 335,
+      "level1": "PPE",
+      "level2": "호흡기 보호구",
+      "level3": "방진마스크",
+      "level4": "특급",
+      "level5": "",
+      "checkPoints": [
+        "보호구 인증품"
+      ],
+      "backupData": [
+        "인증확인서",
+        "성능확인서",
+        "보호구지급계획"
+      ]
+    },
+    {
+      "row": 336,
+      "level1": "PPE",
+      "level2": "호흡기 보호구",
+      "level3": "방진마스크",
+      "level4": "1급",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 337,
+      "level1": "PPE",
+      "level2": "호흡기 보호구",
+      "level3": "방진마스크",
+      "level4": "2급",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 338,
+      "level1": "PPE",
+      "level2": "호흡기 보호구",
+      "level3": "방독마스크",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "보호구 인증품"
+      ],
+      "backupData": [
+        "인증확인서",
+        "성능확인서",
+        "보호구지급계획"
+      ]
+    },
+    {
+      "row": 339,
+      "level1": "PPE",
+      "level2": "호흡기 보호구",
+      "level3": "송기마스크",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 340,
+      "level1": "PPE",
+      "level2": "안전대",
+      "level3": "그네식",
+      "level4": "2줄고리",
+      "level5": "",
+      "checkPoints": [
+        "보호구 인증품"
+      ],
+      "backupData": [
+        "인증확인서",
+        "성능확인서",
+        "보호구지급계획"
+      ]
+    },
+    {
+      "row": 341,
+      "level1": "PPE",
+      "level2": "안전대",
+      "level3": "그네식",
+      "level4": "1줄고리",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 342,
+      "level1": "PPE",
+      "level2": "안전대",
+      "level3": "상체식",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 343,
+      "level1": "PPE",
+      "level2": "안전대",
+      "level3": "허리식",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 344,
+      "level1": "PPE",
+      "level2": "안전장갑",
+      "level3": "베임/찔림방지",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "보호구 인증품"
+      ],
+      "backupData": [
+        "인증확인서",
+        "성능확인서",
+        "보호구지급계획"
+      ]
+    },
+    {
+      "row": 345,
+      "level1": "PPE",
+      "level2": "안전장갑",
+      "level3": "화학물질방지",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 346,
+      "level1": "PPE",
+      "level2": "안전장갑",
+      "level3": "화상방지",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 347,
+      "level1": "PPE",
+      "level2": "안전장갑",
+      "level3": "절연장갑",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    },
+    {
+      "row": 348,
+      "level1": "PPE",
+      "level2": "안전화",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "보호구 인증품"
+      ],
+      "backupData": [
+        "인증확인서",
+        "성능확인서",
+        "보호구지급계획"
+      ]
+    },
+    {
+      "row": 349,
+      "level1": "PPE",
+      "level2": "안전장화",
+      "level3": "습지장화",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [
+        "보호구 인증품"
+      ],
+      "backupData": [
+        "인증확인서",
+        "성능확인서",
+        "보호구지급계획"
+      ]
+    },
+    {
+      "row": 350,
+      "level1": "PPE",
+      "level2": "안전장화",
+      "level3": "절연장화",
+      "level4": "",
+      "level5": "",
+      "checkPoints": [],
+      "backupData": []
+    }
+  ],
+  "gasisulChecklist": [
+    {
+      "row": 4,
+      "rowHeight": 33.75,
+      "no": "1",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "구조검토서",
+      "condition": "",
+      "mgmtAction": "구조검토 실시/승인",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 5,
+      "rowHeight": 40.9,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "구조검토서",
+      "condition": "",
+      "mgmtAction": "수직재, 수평재, 가새재 등 부재 규격 검토",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 6,
+      "rowHeight": 40.9,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "구조검토서",
+      "condition": "",
+      "mgmtAction": "벽이음, 경사버팀대 규격 및 설치조건 검토",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 7,
+      "rowHeight": 40.9,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "구조검토서",
+      "condition": "",
+      "mgmtAction": "각 부재의 설치간격",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 8,
+      "rowHeight": 49.5,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "비계설치도는 작성, 승인하였는가?",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 9,
+      "rowHeight": 49.5,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "단면, 평면 작성여부",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 10,
+      "rowHeight": 49.5,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "전개도 형식으로 작성여부\n(단면이 누락된 부분이 있는지?)",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 11,
+      "rowHeight": 84.85,
+      "no": "2",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "지반",
+      "checkPoint": "지반",
+      "condition": "지반의 지내력은 충분한가?\n(지반상태: 평탄화, 연약화)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 12,
+      "rowHeight": 84.85,
+      "no": "3",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "침하방지침목",
+      "checkPoint": "지반",
+      "condition": "깔판은 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 13,
+      "rowHeight": 84.85,
+      "no": "4",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "받침철물",
+      "condition": "받침철물은 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 14,
+      "rowHeight": 84.85,
+      "no": "5",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "받침철물",
+      "condition": "받침철물의 겹침길이는 충분한가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 15,
+      "rowHeight": 84.85,
+      "no": "6",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "수직재",
+      "condition": "수직재는 규격 대로 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 16,
+      "rowHeight": 84.85,
+      "no": "7",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "수직재",
+      "condition": "수직재의 설치간격은 적합한가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 17,
+      "rowHeight": 84.85,
+      "no": "8",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "가새",
+      "condition": "가새재는 규격 대로 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "가새재 미설치",
+      "defect2": ""
+    },
+    {
+      "row": 18,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "가새",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 19,
+      "rowHeight": 84.85,
+      "no": "9",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "수평재",
+      "condition": "수평재는 규격 대로 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 20,
+      "rowHeight": 84.85,
+      "no": "10",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "수평재",
+      "condition": "수평재의 설치간격은 적합한가?\n(첫단 2m이하, 그 외 1.8m 이하)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "수평재 미설치",
+      "defect2": ""
+    },
+    {
+      "row": 21,
+      "rowHeight": 84.85,
+      "no": "11",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "클램프",
+      "condition": "전용 클램프를 사용하였는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 22,
+      "rowHeight": 84.85,
+      "no": "12",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "클램프",
+      "condition": "클램프 조임상태(나사산 2~3개 노출)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 23,
+      "rowHeight": 84.85,
+      "no": "13",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "연직하중",
+      "condition": "적재하중은 게시, 이행되고 있는가?\n(연직하중 = 고정하중 + 작업하중)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "적재하중 초과적재",
+      "defect2": ""
+    },
+    {
+      "row": 24,
+      "rowHeight": 84.85,
+      "no": "14",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "연직하중",
+      "condition": "작업하중은 게시, 이행되고 있는가?\n(작업하중 = 안전하중 400kg - 적재하중)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 25,
+      "rowHeight": 84.85,
+      "no": "15",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "벽이음",
+      "condition": "벽이음재의 규격은 적합한가?\n(시험성적서 확인)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 26,
+      "rowHeight": 84.85,
+      "no": "16",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "벽이음",
+      "condition": "벽이음재는 규격 대로 설치되어 있는가?\n(제조사 규격, 5m*5m이하)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "E/V Pit내부비계 벽이음 미 설치",
+      "defect2": ""
+    },
+    {
+      "row": 27,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "벽이음",
+      "condition": "벽이음재는 규격 대로 설치되어 있는가?\n(제조사 규격, 5m*5m이하)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "외부비계 벽이음 미 설치",
+      "defect2": ""
+    },
+    {
+      "row": 28,
+      "rowHeight": 84.85,
+      "no": "17",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "벽버팀",
+      "condition": "벽버팀재의 규격은 적합한가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 29,
+      "rowHeight": 84.85,
+      "no": "18",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "벽버팀",
+      "condition": "벽버팀재는 규격 대로 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 30,
+      "rowHeight": 84.85,
+      "no": "19",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "작업발판",
+      "condition": "작업발판은 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 31,
+      "rowHeight": 84.85,
+      "no": "20",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "작업발판",
+      "condition": "작업발판에 개구부가 열려 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 32,
+      "rowHeight": 84.85,
+      "no": "21",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "안전난간",
+      "condition": "상부난간대는 설치되어 있는가?\n(높이: 90cm~120cm)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 33,
+      "rowHeight": 84.85,
+      "no": "22",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "안전난간",
+      "condition": "중간난간대는 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 34,
+      "rowHeight": 84.85,
+      "no": "23",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "발끝막이판",
+      "condition": "하부 발끝막이판은 설치되어 있는가?\n(높이: 10cm 이상)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 35,
+      "rowHeight": 84.85,
+      "no": "24",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "추락방지망",
+      "condition": "추락방지망은 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 36,
+      "rowHeight": 84.85,
+      "no": "25",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "생명줄",
+      "condition": "생명줄은 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 37,
+      "rowHeight": 84.85,
+      "no": "26",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "생명줄",
+      "condition": "최하사점은 확보되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 38,
+      "rowHeight": 84.85,
+      "no": "27",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "안전블럭",
+      "condition": "안전블럭의 규격에 적합한가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 39,
+      "rowHeight": 84.85,
+      "no": "28",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "안전블럭",
+      "condition": "안전블럭 부착장소는 적합한가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 40,
+      "rowHeight": 84.85,
+      "no": "29",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "안전대",
+      "condition": "안전대 규격은 적합한가?\n(그네식 안전대, 2중 고리형)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 41,
+      "rowHeight": 84.85,
+      "no": "30",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "추락",
+      "agent": "",
+      "checkPoint": "안전대",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "안전대를 사용하는가?",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 42,
+      "rowHeight": 84.85,
+      "no": "31",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "낙하",
+      "agent": "",
+      "checkPoint": "낙하방지망",
+      "condition": "낙하방지망은 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 43,
+      "rowHeight": 84.85,
+      "no": "32",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "낙하",
+      "agent": "",
+      "checkPoint": "방호선반",
+      "condition": "출입로/통로에 방호선반은 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 44,
+      "rowHeight": 84.85,
+      "no": "33",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "전도",
+      "agent": "",
+      "checkPoint": "발판틈새",
+      "condition": "발판틈새는 3cm 이하인가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 45,
+      "rowHeight": 84.85,
+      "no": "34",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "전도",
+      "agent": "",
+      "checkPoint": "발판단차",
+      "condition": "발판단차는 과도하지 않은가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 46,
+      "rowHeight": 84.85,
+      "no": "35",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "전도",
+      "agent": "",
+      "checkPoint": "발판경사",
+      "condition": "발판경사각이 과도한가?\n(30도 이상 시 미끄럼방지조치)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 47,
+      "rowHeight": 84.85,
+      "no": "36",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "시스템비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "전도",
+      "agent": "",
+      "checkPoint": "이동통로",
+      "condition": "이동통로는 설치되어 있는가?\n(설치간격: 30m 이내)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 48,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "강관비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "밑둥잡이",
+      "condition": "밑둥잡이는 설치되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "장선방향의 밑둥잡이 미 설치",
+      "defect2": ""
+    },
+    {
+      "row": 49,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "강관비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "수평재",
+      "condition": "수평재는 견고하게 설치되었는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "수평재의 휨 발생",
+      "defect2": ""
+    },
+    {
+      "row": 50,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "강관비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "경사버팀대",
+      "condition": "1. 경사버팀대는 정확한 위치에 설치되었는가?\n2. 경사버팀대의 침하방지조치는 되어 있는가?",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "1.경사버팀대 설치위치 불량\n2.참하방지용 깔판 미설치, 바닥불량",
+      "defect2": ""
+    },
+    {
+      "row": 51,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "강관비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "안전하중",
+      "condition": "적재하중은 게시, 이행되고 있는가?\n(적재하중 = 안전하중 400kg - 작업하중)",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "기둥 내부에 적재하중 초과작업",
+      "defect2": ""
+    },
+    {
+      "row": 52,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "비계",
+      "level3": "강관비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "설치도 작성 시, \n단면도 미작성-비계전체를 파악할 수 없음",
+      "defect2": ""
+    },
+    {
+      "row": 53,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "흙막이",
+      "level3": "강관비계",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 54,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "동바리",
+      "level3": "시스템동바리",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 55,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "동바리",
+      "level3": "파이프서포트",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 56,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "동바리",
+      "level3": "잭서포트",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 57,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "거푸집",
+      "level3": "AL/F",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 58,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "거푸집",
+      "level3": "재래형폼",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 59,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "특수폼",
+      "level3": "갱폼",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 60,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "특수폼",
+      "level3": "ACS",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 61,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "특수폼",
+      "level3": "RCS",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 62,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "특수폼",
+      "level3": "Slip Form",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 63,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "데크플레이트",
+      "level3": "Slip Form",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 64,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "철골",
+      "level3": "Slip Form",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 65,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "PC",
+      "level3": "Slip Form",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 66,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "안전난간",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 67,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "수직방호망",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 68,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "추락방지망",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 69,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "낙하물방지망",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    },
+    {
+      "row": 70,
+      "rowHeight": 84.85,
+      "no": "",
+      "level1": "가시설",
+      "level2": "안전시설",
+      "level3": "방호선반",
+      "level4": "",
+      "level5": "",
+      "hazardType": "붕괴",
+      "agent": "",
+      "checkPoint": "비계설치도",
+      "condition": "",
+      "mgmtAction": "",
+      "workAction": "",
+      "defect1": "",
+      "defect2": ""
+    }
+  ],
+  "gasisulDrawingAnchors": [
+    {
+      "index": 1,
+      "name": "그림 1",
+      "media": "xl/media/image1.png",
+      "from": {
+        "col": 18,
+        "row": 16,
+        "colOff": 1488854,
+        "rowOff": 34126
+      },
+      "to": {
+        "col": 20,
+        "row": 17,
+        "colOff": 1,
+        "rowOff": 18853
+      }
+    },
+    {
+      "index": 2,
+      "name": "그림 2",
+      "media": "xl/media/image2.png",
+      "from": {
+        "col": 19,
+        "row": 25,
+        "colOff": 34635,
+        "rowOff": 34637
+      },
+      "to": {
+        "col": 20,
+        "row": 26,
+        "colOff": 27691,
+        "rowOff": 8659
+      }
+    },
+    {
+      "index": 3,
+      "name": "그림 5",
+      "media": "xl/media/image3.png",
+      "from": {
+        "col": 19,
+        "row": 19,
+        "colOff": 8659,
+        "rowOff": 34637
+      },
+      "to": {
+        "col": 20,
+        "row": 19,
+        "colOff": 25978,
+        "rowOff": 1059313
+      }
+    },
+    {
+      "index": 4,
+      "name": "그림 6",
+      "media": "xl/media/image4.png",
+      "from": {
+        "col": 19,
+        "row": 26,
+        "colOff": 34636,
+        "rowOff": 17318
+      },
+      "to": {
+        "col": 20,
+        "row": 27,
+        "colOff": 51955,
+        "rowOff": -1
+      }
+    },
+    {
+      "index": 5,
+      "name": "그림 8",
+      "media": "xl/media/image5.png",
+      "from": {
+        "col": 19,
+        "row": 47,
+        "colOff": 0,
+        "rowOff": 1
+      },
+      "to": {
+        "col": 20,
+        "row": 47,
+        "colOff": 0,
+        "rowOff": 1068161
+      }
+    },
+    {
+      "index": 6,
+      "name": "그림 9",
+      "media": "xl/media/image6.png",
+      "from": {
+        "col": 19,
+        "row": 48,
+        "colOff": 6802,
+        "rowOff": 6805
+      },
+      "to": {
+        "col": 20,
+        "row": 48,
+        "colOff": -1,
+        "rowOff": 1054555
+      }
+    },
+    {
+      "index": 7,
+      "name": "그림 10",
+      "media": "xl/media/image7.png",
+      "from": {
+        "col": 20,
+        "row": 49,
+        "colOff": 0,
+        "rowOff": 6805
+      },
+      "to": {
+        "col": 20,
+        "row": 50,
+        "colOff": 1061357,
+        "rowOff": 1
+      }
+    },
+    {
+      "index": 8,
+      "name": "그림 11",
+      "media": "xl/media/image8.png",
+      "from": {
+        "col": 19,
+        "row": 49,
+        "colOff": 0,
+        "rowOff": 1
+      },
+      "to": {
+        "col": 19,
+        "row": 49,
+        "colOff": 1034141,
+        "rowOff": 1057159
+      }
+    },
+    {
+      "index": 9,
+      "name": "그림 12",
+      "media": "xl/media/image9.png",
+      "from": {
+        "col": 19,
+        "row": 50,
+        "colOff": 1,
+        "rowOff": 0
+      },
+      "to": {
+        "col": 19,
+        "row": 50,
+        "colOff": 1027339,
+        "rowOff": 1061357
+      }
+    },
+    {
+      "index": 10,
+      "name": "그림 13",
+      "media": "xl/media/image10.png",
+      "from": {
+        "col": 18,
+        "row": 51,
+        "colOff": 1483181,
+        "rowOff": 40822
+      },
+      "to": {
+        "col": 19,
+        "row": 51,
+        "colOff": 1041546,
+        "rowOff": 748392
+      }
+    }
+  ]
+}

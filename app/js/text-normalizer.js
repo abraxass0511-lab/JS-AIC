@@ -744,15 +744,15 @@ export function inferLocationCategory(rawCategory = '', location = '', content =
 }
 
 /**
- * 건설안전 9×9 개선(1).jpg 공식 3번 열 작업방법 (9종)
+ * 261129 건설안전점검표(9×9 개선판) 공식 3번 열 작업방법 (9종)
  */
 export const WORK_METHODS_9X9_IMPROVED = [
-  '굴착작업', '하역운반작업', '양중작업', '중량물취급작업',
-  '설치해체작업', '가공조립작업', '운전조정작업', '고소작업', '기타'
+  '굴착작업', '하역운반작업', '양중작업', '타설작업',
+  '운전조정작업', '취급작업', '설치해체작업', '가공조립작업', '전기작업'
 ];
 
 /**
- * 구버전 작업방법('설치조립작업','해체작업','밀폐공간작업' 등) 및 원문을 건설안전 9×9 개선(1).jpg 기준 9종으로 정규화
+ * 구버전 작업방법('중량물취급작업','고소작업','설치조립작업','해체작업','밀폐공간작업' 등) 및 원문을 261129 건설안전 9×9 기준 9종으로 정규화
  */
 export function normalizeWorkMethod9x9(raw = '', workGroup = '', content = '', location = '') {
   const s = String(raw || '').trim();
@@ -760,27 +760,30 @@ export function normalizeWorkMethod9x9(raw = '', workGroup = '', content = '', l
   // 2인자 호출 normalizeWorkMethod9x9(raw, ctx) 및 4인자 호출 모두 안전 지원
   const ctx = `${String(content || '').trim()} ${wg} ${s}`.trim();
   const textNoLocExc = ctx.replace(/흙막이\s*(?:상부|상단|하부|주변|근생|구간)\s*[:：]?/g, ' ');
-  const isElec = wg === '가설전기공사' || /가설전기|분전반|분전함|차단기|접지선|가설전선|전등|소켓|투광등|충전부|심선/.test(ctx);
-  const isGenuineExc = /굴착\s*작업|터파기|토류판|어스앙카|사면\s*붕괴|굴착면|법면|지반\s*굴착/.test(textNoLocExc);
+  const isElec = wg === '가설전기공사' || /가설전기|분전반|분전함|차단기|접지선|가설전선|전등|소켓|투광등|충전부|심선|활선|정전작업/.test(ctx);
+  const isGenuineExc = /굴착\s*작업|터파기|토류판|어스앙카|사면\s*붕괴|굴착면|법면|지반\s*굴착|관로파기|독립파기/.test(textNoLocExc);
 
   if (s && WORK_METHODS_9X9_IMPROVED.includes(s)) {
     if (s === '굴착작업' && !isGenuineExc && /흙막이\s*(?:상부|상단|주변|근생)/.test(`${location} ${ctx}`)) {
-      return isElec ? '설치해체작업' : '고소작업';
+      return isElec ? '전기작업' : '설치해체작업';
     }
     return s;
   }
-  // 구버전 명칭 → 건설안전 9×9 개선(1).jpg 공식 명칭 매핑
+  // 구버전 명칭 → 261129 건설안전 9×9 공식 명칭 매핑
   if (s === '설치조립작업' || s === '해체작업') return '설치해체작업';
-  if (s === '밀폐공간작업' || s === '협소공간작업') return '기타';
-  if (/하역|운반|상차|하차|지게차/.test(ctx)) return '하역운반작업';
-  if (/양중|크레인|슬링|샤클|인양|호이스트|유도로프/.test(ctx)) return '양중작업';
+  if (s === '중량물취급작업') return '취급작업';
+  if (s === '고소작업') return '설치해체작업';
+  if (s === '밀폐공간작업' || s === '협소공간작업') return '취급작업';
+  if (isElec) return '전기작업';
+  if (/타설|콘크리트\s*타설|양생|펌프카/.test(ctx)) return '타설작업';
+  if (/하역|운반|상차|하차|지게차|화물자동차/.test(ctx)) return '하역운반작업';
+  if (/양중|크레인|슬링|샤클|인양|호이스트|유도로프|줄걸이/.test(ctx)) return '양중작업';
   if (isGenuineExc) return '굴착작업';
-  if (/중량물|인력운반/.test(ctx)) return '중량물취급작업';
+  if (/중량물|인력운반|자재\s*취급|위험물\s*취급|식재/.test(ctx)) return '취급작업';
   if (/운전|조정|장비\s*주행|후진|유도원|신호/.test(ctx)) return '운전조정작업';
-  if (/가공|절단|용접|철근\s*조립|목공|그라인더/.test(ctx)) return '가공조립작업';
-  if (/비계|발판|고소|난간|개구부|추락|사다리|단부|달비계|안전대|생명줄/.test(ctx)) return '고소작업';
-  if (isElec || /설치|해체|철거|거푸집|동바리|조립/.test(ctx)) return '설치해체작업';
-  return '기타';
+  if (/가공|절단|절곡|연마|천공|교반|용접|철근\s*조립|목공|그라인더/.test(ctx)) return '가공조립작업';
+  if (/설치|해체|철거|거푸집|동바리|조립|비계|발판|고소|난간|개구부|추락|사다리|단부|달비계|안전대|생명줄/.test(ctx)) return '설치해체작업';
+  return '취급작업';
 }
 
 const INVALID_WORK_GROUP_ALIASES = new Set([

@@ -272,7 +272,7 @@ export const store = {
       [tax, kw, tax9x9] = await Promise.all([
         fetch('data/taxonomy.json').then(r => r.json()),
         fetch('data/keywords.json').then(r => r.json()),
-        fetch('data/taxonomy_9x9.json').then(r => r.json()).catch(() => null),
+        fetch('data/taxonomy_9x9.json?v=20261205_v77').then(r => r.json()).catch(() => null),
       ]);
     } catch (e) {
       console.warn('Failed to load taxonomy/keywords:', e);
