@@ -22,9 +22,9 @@
   <script src="js/classifier.js?v=20261115_v48"></script>
   <script src="js/excel-builder.js?v=20261205_v73"></script>
   <script src="js/onepage-generator.js?v=20261004_9"></script>
-  <script src="js/ppt-template-engine.js?v=20261205_v84"></script>
+  <script src="js/ppt-template-engine.js?v=20261205_v85"></script>
   <script src="js/html-report-builder.js?v=20261122_v68"></script>
-  <script src="js/ppt-generator.js?v=20261205_v84"></script>
+  <script src="js/ppt-generator.js?v=20261205_v85"></script>
   <script src="js/lmstudio-client.js?v=20261205_v73"></script>
 </head>
 
@@ -1755,32 +1755,10 @@
     </div>
   </div>
 
-  <!-- [v76] 통합 메일 발송 / 네이버 메일 / 모바일 바로 공유 팝업 모달 -->
-  <div id="mailShareModal" class="modal-overlay" style="display: none; z-index: 100002;">
-    <div class="pin-card" style="max-width: 440px; width: 92%; text-align: left; padding: 20px; background: #ffffff; border-radius: 14px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 8px;">
-        <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #0f172a;">📧 메일 발송 및 파일 공유</h3>
-        <button type="button" id="btnCloseMailShareModal" style="background: #f1f5f9; border: none; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-weight: 700; color: #475569;">✕</button>
-      </div>
-      <div id="mailShareFileName" style="font-size: 0.82rem; font-weight: 700; color: #1e40af; background: #eff6ff; padding: 8px 10px; border-radius: 8px; margin-bottom: 12px; word-break: break-all;"></div>
-      <div style="display: flex; flex-direction: column; gap: 8px;">
-        <button type="button" id="btnMailNativeShare" class="btn btn-primary" style="padding: 12px; font-weight: 800; font-size: 0.9rem; background: linear-gradient(135deg, #2563eb, #1d4ed8);">
-          📱 모바일 바로 공유 (파일 저장 + 카톡·네이버메일 공유창 열기)
-        </button>
-        <button type="button" id="btnMailDefaultApp" class="btn btn-outline" style="padding: 10px; font-weight: 700; font-size: 0.85rem;">
-          ✉️ 기본 메일 앱 열기 (파일 저장 + mailto)
-        </button>
-      </div>
-      <p style="font-size: 0.72rem; color: #64748b; margin-top: 10px; line-height: 1.45;">
-        💡 <strong>사용 방법</strong>: <strong>[📱 모바일 바로 공유]</strong>를 누르면 파일이 기기에 저장된 뒤 <strong>카카오톡·네이버메일 앱 공유창</strong>이 바로 열립니다. (안드로이드 크롬 보안 정책상 .pptx/.xlsx는 열린 앱에서 방금 저장된 파일을 📎 첨부해 주세요.)
-      </p>
-    </div>
-  </div>
-
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261205_v84"></script>
+  <script type="module" src="js/app.js?v=20261205_v85"></script>
 </body>
 
 </html>
