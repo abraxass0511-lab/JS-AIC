@@ -2645,10 +2645,11 @@
   }
 
   function widenMajorRoundGridCol(slideXml, deltaEmu = 438912) {
-    // 표 47 (id=48)의 col 8(작업장소: 2854300 EMU)에서 deltaEmu(0.48in)를 덜어 col 11(점검차수: 1887960 EMU -> 2326872 EMU)에 부여하여 '26년上 3차 1줄 완전 수용
+    // [v82] <a:gridCol w="...">가 self-closing이 아닌 <a:extLst>...</a:gridCol> 형태이므로 \/?> 로 매칭 수정!
+    // 표 47 (id=48)의 col 8(작업장소: 2854325 EMU)에서 deltaEmu(0.48in)를 덜어 col 11(점검차수: 1887982 -> 2326894 EMU, 2.55in)에 부여하여 '26년上 4차 등 100% 1줄 보장
     return slideXml.replace(/(<p:graphicFrame>[\s\S]*?<p:cNvPr\b[^>]*id="48"[\s\S]*?<a:tblGrid>)([\s\S]*?)(<\/a:tblGrid>)/, (m, pre, gridBody, post) => {
       let colIdx = 0;
-      const updated = gridBody.replace(/<a:gridCol\b[^>]*w="(\d+)"[^>]*\/>/g, (cm, wStr) => {
+      const updated = gridBody.replace(/<a:gridCol\b[^>]*w="(\d+)"[^>]*\/?>/g, (cm, wStr) => {
         const curIdx = colIdx++;
         let w = Number(wStr);
         if (curIdx === 8 && w > deltaEmu + 1500000) w -= deltaEmu;
@@ -2657,6 +2658,42 @@
       });
       return pre + updated + post;
     });
+  }
+
+  function shiftElementYAndH(slideXml, elementId, dyEmu, dhEmu = 0) {
+    if (!dyEmu && !dhEmu) return slideXml;
+    const idRe = new RegExp(`(<(?:p:sp|p:grpSp|p:graphicFrame)\\b[^>]*>[\\s\\S]*?<p:cNvPr\\b[^>]*id="${elementId}"[^>]*>[\\s\\S]*?<(?:a:xfrm|p:xfrm)\\b[^>]*>)([\\s\\S]*?)(<\\/(?:a:xfrm|p:xfrm)>)`);
+    return slideXml.replace(idRe, (m, pre, xfrmBody, post) => {
+      let body = xfrmBody;
+      if (dyEmu) {
+        body = body.replace(/(<a:off\b[^>]*\by=")(-?\d+)(")/, (om, p1, yStr, p3) => `${p1}${Number(yStr) + dyEmu}${p3}`);
+      }
+      if (dhEmu) {
+        body = body.replace(/(<a:ext\b[^>]*\bcy=")(\d+)(")/, (em, p1, cyStr, p3) => `${p1}${Math.max(200000, Number(cyStr) + dhEmu)}${p3}`);
+      }
+      return pre + body + post;
+    });
+  }
+
+  function adjustMajorContentOverflowLayout(slideXml, shiftEmu) {
+    if (!shiftEmu || shiftEmu <= 0) return slideXml;
+    let xml = slideXml;
+    // 1. 표 47 (id=48) Row 3(부적합 내용) 높이 +shiftEmu, Row 4(하단 컨테이너) 높이 -shiftEmu (전체 표 외곽선 유지)
+    xml = xml.replace(/(<p:graphicFrame>[\s\S]*?<p:cNvPr\b[^>]*id="48"[\s\S]*?<a:tbl>)([\s\S]*?)(<\/a:tbl>)/, (m, pre, tblBody, post) => {
+      let rowIdx = 0;
+      const updated = tblBody.replace(/<a:tr\b[^>]*\bh="(\d+)"[^>]*>/g, (rm, hStr) => {
+        const curRow = rowIdx++;
+        let h = Number(hStr);
+        if (curRow === 3) h += shiftEmu;
+        else if (curRow === 4) h = Math.max(2500000, h - shiftEmu);
+        return rm.replace(`h="${hStr}"`, `h="${h}"`);
+      });
+      return pre + updated + post;
+    });
+    // 2. 하단 부유 컴포넌트 전체를 +shiftEmu 만큼 일괄 하강 (최하단 박스 id=29,39는 높이 -shiftEmu 로 하단선 일치)
+    [30, 33, 42, 27, 28].forEach((id) => { xml = shiftElementYAndH(xml, id, shiftEmu, 0); });
+    [29, 39].forEach((id) => { xml = shiftElementYAndH(xml, id, shiftEmu, -shiftEmu); });
+    return xml;
   }
 
   function splitNumberedContentLines(rawText) {
@@ -2799,13 +2836,27 @@
 
     const subText = fitSingleLineByAbbr(polishInlineSpacing(data.subcontractor || ''), 2.30, 14, '협력사 : ');
     const workText = fitSingleLineByAbbr(polishInlineSpacing(data.workGroup || ''), 2.94, 14, '공종명 : ');
-    const locText = fitSingleLineByAbbr(polishInlineSpacing(data.location || ''), 2.80, 14, '작업장소 : ');
+    const locText = fitSingleLineByAbbr(polishInlineSpacing(data.location || ''), 2.54, 14, '작업장소 : ');
     const inspText = fitSingleLineByAbbr(polishInlineSpacing(data.inspector || ''), 1.78, 14, '점검자 : ');
-    const roundText = fitSingleLineByAbbr(polishInlineSpacing(data.inspectRound || ''), 2.34, 14, '점검차수 : ');
-    sXml = widenMajorRoundGridCol(sXml, 274320);
+    const roundText = fitSingleLineByAbbr(polishInlineSpacing(data.inspectRound || ''), 2.48, 14, '점검차수 : ');
+    sXml = widenMajorRoundGridCol(sXml, 438912);
 
     const rawContentLines = splitNumberedContentLines(data.mainContent || data.content || '');
-    const contentLines = fitMultilineByAbbr(rawContentLines, 10.65, 0.62, 14, 1.10, 0);
+    // [v82] 부적합 내용이 3~4개 이상일 때도 잘리지 않고 Row 3 높이와 하단 컴포넌트(사진요약·Hold Point·발생원인·사진)를 함께 조절
+    const allowContentHIn = rawContentLines.length >= 3
+      ? Math.min(1.28, 0.62 + (rawContentLines.length - 2) * 0.25)
+      : 0.62;
+    const contentLines = fitMultilineByAbbr(rawContentLines, 10.65, allowContentHIn, 14, 1.10, 0);
+    const contentVisualLines = contentLines.reduce((acc, ln) => {
+      const units = estimateVisualWidthUnits(ln);
+      return acc + Math.max(1, Math.ceil((units * 14) / (10.65 * 72)));
+    }, 0);
+    const extraContentLines = Math.max(0, Math.min(3, contentVisualLines - 2));
+    const contentShiftIn = extraContentLines * 0.24;
+    const contentShiftEmu = Math.round(contentShiftIn * 914400);
+    if (contentShiftEmu > 0) {
+      sXml = adjustMajorContentOverflowLayout(sXml, contentShiftEmu);
+    }
     // malgunbd.ttf 실측: 14pt '부적합 내용 : ' = 1,122,680 EMU, '1. ' = 212,090 EMU
     const labelHangEmu = 1122680;
     const numHangEmu = 212090;
@@ -3201,7 +3252,12 @@
 
     // 8. 좌측 실사 사진 임베딩 — 좌측 적색 배너 끝(280152) ~ 우측 Hold Point 박스 끝(7479378) 정확 정렬
     //    2장일 때는 균등 분할하지 않고 각 사진의 추출 면적(픽셀 크기·종횡비)에 비례해 배치 (Point #7)
-    const fullPhotoBox = { x: 280152, y: 2600000, w: 7199226, h: 4077270 };
+    const fullPhotoBox = {
+      x: 280152,
+      y: 2600000 + contentShiftEmu,
+      w: 7199226,
+      h: Math.max(2500000, 4077270 - contentShiftEmu),
+    };
     if (photo1Parsed && photo2Parsed) {
       const dims1 = getImageDimensionsFromBase64(photo1Parsed.ext, photo1Parsed.base64);
       const dims2 = getImageDimensionsFromBase64(photo2Parsed.ext, photo2Parsed.base64);
