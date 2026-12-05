@@ -7235,7 +7235,8 @@ async function handleSaveImportedRecords() {
       btnEmailEdu._boundV76 = true;
       btnEmailEdu.addEventListener('click', async () => {
         const selId = document.getElementById('selEduRecord')?.value;
-        const rec = (typeof currentEduRecords !== 'undefined' ? currentEduRecords : []).find(r => r.id === selId);
+        const rec = (typeof currentEduRecords !== 'undefined' ? currentEduRecords : []).find(r => r.id === selId)
+          || (typeof currentLoadedRecords !== 'undefined' ? currentLoadedRecords : []).find(r => r.id === selId);
         if (!rec) {
           toast('먼저 메일로 보낼 점검장표 항목을 선택해주세요.', 'warning');
           return;
@@ -7243,27 +7244,18 @@ async function handleSaveImportedRecords() {
         btnEmailEdu.disabled = true;
         btnEmailEdu.textContent = 'PPT 준비 중...';
         try {
-          const loadPhoto = async (p) => {
-            if (!p) return null;
-            if (typeof p === 'string' && p.startsWith('data:')) return p;
-            try {
-              const b = await store.photoBlob(p);
-              if (!b) return null;
-              return await new Promise((res) => {
-                const fr = new FileReader();
-                fr.onload = () => res(fr.result);
-                fr.onerror = () => res(null);
-                fr.readAsDataURL(b);
-              });
-            } catch (_) { return null; }
-          };
-          const p1 = await loadPhoto((rec.photos && rec.photos[0]) || rec.photo1);
-          const p2 = await loadPhoto((rec.photos && rec.photos[1]) || rec.photo2);
-          const sheetData = window.SafePPT.formatInspectionSheetData(rec, { photo1Url: p1, photo2Url: p2 });
-          const u8 = await window.SafePptTemplateEngine.buildSheetDeckBuffer([sheetData], { photo1List: [p1], photo2List: [p2] });
-          const blob = new Blob([u8], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
-          const safeSite = String(rec.site || '현장').replace(/[\\/:*?"<>|]/g, '_');
-          const filename = `점검장표_${safeSite}_${rec.inspectedDate || todayStr()}.pptx`;
+          const safeSite = String(rec.site || '현장').replace(/[\\/:*?"<>|]/g, '_').replace(/[\r\n\t]+/g, ' ').trim();
+          const safeLoc = String(rec.location || '위치').replace(/[\\/:*?"<>|]/g, '_').replace(/[\r\n\t]+/g, ' ').trim();
+          const filename = `점검장표_${safeSite}_${safeLoc}_${rec.inspectedDate || todayStr()}.pptx`;
+          const res = await window.SafePPT.generateInspectionSheetPPT({
+            records: [rec],
+            loadPhotoBase64: resolvePhotoBase64ForPPT,
+            download: false,
+            filename
+          });
+          const rawBlob = (res && res.blob) ? res.blob : res;
+          if (!rawBlob) throw new Error('점검장표 PPT 생성 결과가 비어 있습니다.');
+          const blob = new Blob([rawBlob], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
           const subject = `[SafePatrol] ${rec.site || '현장'} 부적합 점검장표 (${rec.severity || '중부적합'} · ${rec.type || '안전'})`;
           const body = `안녕하세요,\n\nSafePatrol 현장 패트롤 점검장표를 송부드립니다.\n\n- 현장명: ${rec.site || '-'}\n- 점검차수: ${rec.inspectRound || '-'}\n- 등급/유형: ${rec.severity || '중부적합'} / ${rec.type || '-'}\n- 부적합 내용: ${rec.content || '-'}\n\n※ 첨부된 점검장표(.pptx) 파일을 확인해 주시기 바랍니다.`;
           await shareOrEmailFile({ blob, filename, subject, body, mimeType: blob.type });
