@@ -760,27 +760,70 @@
                 💬 인터뷰 결과 및 관계자·점검자 의견 (선택 입력)
               </summary>
               <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
-                <div>
-                  <label class="form-label" style="font-size: 0.78rem;">관계자 의견 (시공관리자/근로자)</label>
-                  <input type="text" id="txtInterviewOpinion" class="form-control" placeholder="예: 작업 편의를 위해 임의 해체하였음">
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px;">
+                <div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px;">
                   <div>
-                    <label class="form-label" style="font-size: 0.78rem;">점검단 제안 구분 (파란 큰 글씨)</label>
-                    <select id="selInspectorOpinionType" class="form-control" style="font-size: 0.82rem;">
-                      <option value="" selected>선택 안함 (공란)</option>
-                      <option value="페널티">페널티</option>
-                      <option value="시스템 개선">시스템 개선</option>
-                      <option value="교육">교육</option>
+                    <label class="form-label" style="font-size: 0.78rem;">의견 대상자 선택</label>
+                    <select id="selInterviewAuthor" class="form-control" style="font-size: 0.82rem;">
+                      <option value="시공관리자" selected>시공관리자</option>
+                      <option value="협력사 관리감독자">협력사 관리감독자</option>
+                      <option value="안전관리자">안전관리자</option>
+                      <option value="시공관리자 및 안전관리자">시공관리자 및 안전관리자</option>
+                      <option value="현장소장">현장소장</option>
+                      <option value="협력사 작업팀장">협력사 작업팀장</option>
+                      <option value="근로자">근로자</option>
+                      <option value="__custom__">기타 (직접 입력)</option>
                     </select>
+                    <input type="text" id="txtInterviewAuthorCustom" class="form-control" placeholder="대상자 직책/이름 직접 입력"
+                      style="display: none; margin-top: 5px; font-size: 0.8rem; padding: 6px 8px;">
                   </div>
                   <div>
-                    <label class="form-label" style="font-size: 0.78rem;">점검단 제안 개선방안 (괄호 작은 글씨)</label>
-                    <select id="selInspectorOpinionSub" class="form-control" style="font-size: 0.82rem;">
-                      <option value="">구분 선택 시 자동 표시</option>
-                    </select>
+                    <label class="form-label" style="font-size: 0.78rem;">의견 내용</label>
+                    <input type="text" id="txtInterviewOpinion" class="form-control" placeholder="예: 작업 편의를 위해 임의 해체하였음">
                   </div>
                 </div>
+
+                <!-- 점검단 제안 구분 1 (큰 글씨 구분 + 작은 글씨 개선방안) + 선택 2순위 -->
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; padding: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <span style="font-size: 0.76rem; font-weight: 800; color: #1e3a8a;">📌 점검자 의견 구분 (파란 큰 글씨 · 괄호 작은 글씨)</span>
+                    <button type="button" id="btnToggleProp2" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 5px; padding: 2px 7px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">+ 2번째 구분 추가</button>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px;">
+                    <div>
+                      <label class="form-label" style="font-size: 0.74rem; color: #1d4ed8; font-weight: 700; margin-bottom: 2px;">큰 글씨 (구분 1)</label>
+                      <select id="selInspectorOpinionType" class="form-control" style="font-size: 0.82rem;">
+                        <option value="" selected>선택 안함 (공란)</option>
+                        <option value="페널티">페널티</option>
+                        <option value="시스템 개선">시스템 개선</option>
+                        <option value="교육">교육</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="form-label" style="font-size: 0.74rem; color: #334155; font-weight: 700; margin-bottom: 2px;">작은 글씨 (개선방안 1)</label>
+                      <select id="selInspectorOpinionSub" class="form-control" style="font-size: 0.82rem;">
+                        <option value="">구분 선택 시 자동 표시</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div id="boxInspectorOpinion2" style="display: none; grid-template-columns: 1fr 1.35fr; gap: 8px; margin-top: 7px; padding-top: 7px; border-top: 1px dashed #cbd5e1;">
+                    <div>
+                      <label class="form-label" style="font-size: 0.74rem; color: #1d4ed8; font-weight: 700; margin-bottom: 2px;">큰 글씨 (구분 2)</label>
+                      <select id="selInspectorOpinionType2" class="form-control" style="font-size: 0.82rem;">
+                        <option value="" selected>선택 안함 (공란)</option>
+                        <option value="페널티">페널티</option>
+                        <option value="시스템 개선">시스템 개선</option>
+                        <option value="교육">교육</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="form-label" style="font-size: 0.74rem; color: #334155; font-weight: 700; margin-bottom: 2px;">작은 글씨 (개선방안 2)</label>
+                      <select id="selInspectorOpinionSub2" class="form-control" style="font-size: 0.82rem;">
+                        <option value="">구분 선택 시 자동 표시</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <label class="form-label" style="font-size: 0.78rem;">점검단 제안 상세 내용</label>
                   <input type="text" id="txtAuditProposal" class="form-control"
@@ -1701,7 +1744,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261205_v74"></script>
+  <script type="module" src="js/app.js?v=20261205_v75"></script>
 </body>
 
 </html>

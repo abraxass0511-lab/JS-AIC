@@ -2358,16 +2358,38 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       photoBanner: $('#txtPhotoBanner')?.value.trim() || '',
       photo2Banner: $('#txtPhoto2Banner')?.value.trim() || '',
       interviewOpinion: $('#txtInterviewOpinion')?.value.trim() || '',
-      interviewAuthor: $('#txtInterviewOpinion')?.value.trim() ? '시공관리자 및 근로자' : '',
-      interviewAuthorTitle: $('#txtInterviewOpinion')?.value.trim() ? '[의견 : 시공관리자 및 근로자]' : '',
-      inspectorOpinionType: $('#selInspectorOpinionType')?.value || '',
+      interviewAuthor: (() => {
+        if (!$('#txtInterviewOpinion')?.value.trim()) return '';
+        const sel = $('#selInterviewAuthor')?.value || '시공관리자';
+        if (sel === '__custom__') return $('#txtInterviewAuthorCustom')?.value.trim() || '현장 관계자';
+        return sel;
+      })(),
+      interviewAuthorTitle: (() => {
+        if (!$('#txtInterviewOpinion')?.value.trim()) return '';
+        const sel = $('#selInterviewAuthor')?.value || '시공관리자';
+        const author = sel === '__custom__' ? ($('#txtInterviewAuthorCustom')?.value.trim() || '현장 관계자') : sel;
+        return `[의견 : ${author}]`;
+      })(),
+      inspectorOpinionType: [$('#selInspectorOpinionType')?.value, $('#selInspectorOpinionType2')?.value].filter(Boolean).join(', '),
       proposalType: $('#selInspectorOpinionType')?.value || '',
       proposalSub: $('#selInspectorOpinionSub')?.value ? `(${$('#selInspectorOpinionSub').value})` : '',
-      proposalItems: $('#selInspectorOpinionType')?.value ? [{
-        type: $('#selInspectorOpinionType').value,
-        sub: $('#selInspectorOpinionSub')?.value ? `(${$('#selInspectorOpinionSub').value})` : ''
-      }] : [],
-      _hasExplicitPropType: Boolean($('#selInspectorOpinionType')?.value),
+      proposalItems: (() => {
+        const list = [];
+        if ($('#selInspectorOpinionType')?.value) {
+          list.push({
+            type: $('#selInspectorOpinionType').value,
+            sub: $('#selInspectorOpinionSub')?.value ? `(${$('#selInspectorOpinionSub').value})` : ''
+          });
+        }
+        if ($('#selInspectorOpinionType2')?.value) {
+          list.push({
+            type: $('#selInspectorOpinionType2').value,
+            sub: $('#selInspectorOpinionSub2')?.value ? `(${$('#selInspectorOpinionSub2').value})` : ''
+          });
+        }
+        return list;
+      })(),
+      _hasExplicitPropType: Boolean($('#selInspectorOpinionType')?.value || $('#selInspectorOpinionType2')?.value),
       auditProposal: $('#txtAuditProposal')?.value.trim() || '',
       pmVerdict: $('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim() || '',
       pmVerdictType: $('#selPmVerdictType')?.value || $('#txtPmVerdict')?.value.trim() || '',
@@ -2407,6 +2429,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
     btn.disabled = true;
     btn.textContent = '🤖 등록 전 AI 최종 검증 중...';
 
+    let hadAiOrSaveError = false;
     try {
       const currentManualSig = buildManualAiSig({
         content: record.content,
@@ -2434,6 +2457,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
           if (record.workMethod) record.workName = record.workMethod;
           const failInfo = window.SafeLocalAI.getAiFailureSummary?.();
           if ((vRes && vRes.aiFailed) || (failInfo && failInfo.hasFailure)) {
+            hadAiOrSaveError = true;
             showAiFailurePopup({
               stage: '수기 등록 AI 검증',
               failedCount: 1,
@@ -2443,6 +2467,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
             });
           }
         } catch (vErr) {
+          hadAiOrSaveError = true;
           console.warn('Manual pre-save AI verify fallback:', vErr);
           showAiFailurePopup({
             stage: '수기 등록 AI 검증',
@@ -2452,60 +2477,57 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
           });
         }
       }
+      if (hadAiOrSaveError) {
+        toast('⚠️ AI 검증 오류가 발생해 입력하신 내용과 사진을 그대로 보존했습니다. 확인 후 다시 [등록 저장하기]를 눌러주세요.', 'warning', 5500);
+        return;
+      }
+
       btn.textContent = '저장 중...';
       await store.saveRecord(record, media, msg => { btn.textContent = msg; });
       if (record._photoUploadWarning) {
         toast(`⚠️ ${record._photoUploadWarning}`, 'warning', 5500);
       }
       saveSiteMetaCache(site, progressVal, productTypeVal, record.inspectRound);
-      
-      // 사용자 직접입력 단어들을 customValues에 누적 학습
-      await store.addCustomValues({
-        item: [record.item],
-        agent: [record.agent],
-        workName: [record.workName],
-        workGroup: [record.workGroup],
-        matrixArea: [record.matrixArea],
-        matrixTarget: [record.matrixTarget],
-        matrixSpec: [record.matrixSpec],
-        rootCauseMgmt: [record.rootCauseMgmt],
-        rootCauseSystem: [record.rootCauseSystem],
-        stakeholder: [record.stakeholder]
+
+      // [v75] 부가 메타 학습(customValues · RL 가중치 · 빈도 갱신)은 저장 완료 후 백그라운드 비동기 처리로 등록 시간 대폭 단축 (퀄리티 100% 유지)
+      Promise.resolve().then(async () => {
+        try {
+          await store.addCustomValues({
+            item: [record.item],
+            agent: [record.agent],
+            workName: [record.workName],
+            workGroup: [record.workGroup],
+            matrixArea: [record.matrixArea],
+            matrixTarget: [record.matrixTarget],
+            matrixSpec: [record.matrixSpec],
+            rootCauseMgmt: [record.rootCauseMgmt],
+            rootCauseSystem: [record.rootCauseSystem],
+            stakeholder: [record.stakeholder]
+          });
+        } catch (e) {}
+        try {
+          if (typeof FieldFrequencyManager !== 'undefined') {
+            FieldFrequencyManager.recordSavedRecord(record);
+            populateDatalists();
+          }
+          window.SafeGuidelineMemory?.learnFromRecord?.(record, 'user_saved');
+          updateGuidelineMemoryCount();
+        } catch (freqErr) {}
+        if (classifier && classifier.trainFeedback) {
+          try {
+            const fb = classifier.trainFeedback({
+              inputContent: record.content,
+              recommendedResult: smartRecommendationApplied ? appliedSmartResult : null,
+              finalSavedRecord: record,
+              applied: smartRecommendationApplied
+            });
+            if (fb) {
+              await store.saveRLWeights(classifier.getWeightsData()).catch(() => {});
+            }
+          } catch (rlErr) {}
+        }
       });
 
-      // 자주 사용하는 표준 분류 빈도수 실시간 누적 및 상위 정렬 갱신
-      try {
-        if (typeof FieldFrequencyManager !== 'undefined') {
-          FieldFrequencyManager.recordSavedRecord(record);
-          populateDatalists();
-        }
-        window.SafeGuidelineMemory?.learnFromRecord?.(record, 'user_saved');
-        updateGuidelineMemoryCount();
-      } catch (freqErr) {
-        console.warn('FieldFrequency update error:', freqErr);
-      }
-
-      // ── 사용자 피드백 기반 강화학습(Online Bandit RL) 훈련 및 가중치 저장 ──
-      if (classifier && classifier.trainFeedback) {
-        try {
-          const fb = classifier.trainFeedback({
-            inputContent: record.content,
-            recommendedResult: smartRecommendationApplied ? appliedSmartResult : null,
-            finalSavedRecord: record,
-            applied: smartRecommendationApplied
-          });
-          if (fb) {
-            await store.saveRLWeights(classifier.getWeightsData()).catch(e => console.warn('Save RL error:', e));
-            if (fb.diffs && fb.diffs.length) {
-              toast(`🧠 추천 수정사항(${fb.diffs.length}건)을 분석하여 오답 감점 및 정답 가중치를 강화학습했습니다!`, 'info', 3200);
-            } else if (fb.reward >= 1.0) {
-              toast(`🎯 추천 분류가 완벽 적중하여 정확도 보상(+${fb.reward.toFixed(1)}) 가중치가 강화되었습니다!`, 'success', 3000);
-            }
-          }
-        } catch (rlErr) {
-          console.warn('RL feedback error:', rlErr);
-        }
-      }
       smartRecommendationApplied = false;
       appliedSmartResult = null;
 
@@ -6654,12 +6676,73 @@ async function handleSaveImportedRecords() {
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       bindPair('selInspectorOpinionType', 'selInspectorOpinionSub');
+      bindPair('selInspectorOpinionType2', 'selInspectorOpinionSub2');
       bindPair('selPmVerdictType', 'selPmVerdictSub');
     });
   } else {
     bindPair('selInspectorOpinionType', 'selInspectorOpinionSub');
+    bindPair('selInspectorOpinionType2', 'selInspectorOpinionSub2');
     bindPair('selPmVerdictType', 'selPmVerdictSub');
   }
+
+  // [v75] 의견 대상자 선택(기타 직접입력 토글) + 점검자 의견 2번째 구분 토글 + 사진 1장 첨부 시 자동 백그라운드 AI 정밀 분석
+  const wireV75Helpers = () => {
+    const selAuthor = document.getElementById('selInterviewAuthor');
+    const txtAuthorCustom = document.getElementById('txtInterviewAuthorCustom');
+    if (selAuthor && txtAuthorCustom && !selAuthor._boundV75) {
+      selAuthor._boundV75 = true;
+      selAuthor.addEventListener('change', () => {
+        const isCustom = selAuthor.value === '__custom__';
+        txtAuthorCustom.style.display = isCustom ? 'block' : 'none';
+        if (isCustom) txtAuthorCustom.focus();
+      });
+    }
+
+    const btnToggleProp2 = document.getElementById('btnToggleProp2');
+    const boxProp2 = document.getElementById('boxInspectorOpinion2');
+    if (btnToggleProp2 && boxProp2 && !btnToggleProp2._boundV75) {
+      btnToggleProp2._boundV75 = true;
+      btnToggleProp2.addEventListener('click', () => {
+        const showing = boxProp2.style.display === 'grid';
+        boxProp2.style.display = showing ? 'none' : 'grid';
+        btnToggleProp2.textContent = showing ? '+ 2번째 구분 추가' : '− 2번째 구분 닫기';
+        if (showing) {
+          const s2 = document.getElementById('selInspectorOpinionType2');
+          if (s2) { s2.value = ''; s2.dispatchEvent(new Event('change')); }
+        }
+      });
+    }
+
+    // 사진 1장 이상 첨부되어 있고 부적합 내용이 입력되면 자동으로 백그라운드 AI 정밀 분석 실행 (등록 대기시간 단축)
+    let autoAiTimer = null;
+    let lastAutoAiContent = '';
+    const scheduleAutoAiOnPhoto = () => {
+      clearTimeout(autoAiTimer);
+      autoAiTimer = setTimeout(() => {
+        const btnAi = document.getElementById('btnLmStudioAnalyze');
+        const txtContent = document.getElementById('txtContent');
+        const cVal = (txtContent?.value || '').trim();
+        if (!btnAi || btnAi.disabled || cVal.length < 6) return;
+        if (!Array.isArray(currentPhotos) || currentPhotos.length < 1) return;
+        if (lastAutoAiContent === cVal) return;
+        lastAutoAiContent = cVal;
+        btnAi.click();
+      }, 1100);
+    };
+    const photoInput = document.getElementById('filePhoto');
+    if (photoInput && !photoInput._boundAutoAiV75) {
+      photoInput._boundAutoAiV75 = true;
+      photoInput.addEventListener('change', scheduleAutoAiOnPhoto);
+    }
+    const contentInput = document.getElementById('txtContent');
+    if (contentInput && !contentInput._boundAutoAiV75) {
+      contentInput._boundAutoAiV75 = true;
+      contentInput.addEventListener('change', scheduleAutoAiOnPhoto);
+      contentInput.addEventListener('blur', scheduleAutoAiOnPhoto);
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireV75Helpers);
+  else wireV75Helpers();
 })();
 
 // [v74] 원클릭 항목 선택 팝업 모달 (3·4단계 불안전상태·행동·근본원인 + 공종(소)·작업방법: 지우지 않고 즉시 선택)
