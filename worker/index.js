@@ -1696,7 +1696,7 @@ ${KOREAN_OSH_LAW_GUIDE}
             const llmVerify = await runCloudTextLLM(env, [
               { role: 'system', content: verifySystemPrompt },
               { role: 'user', content: JSON.stringify(promptItems) }
-            ], { maxTokens: dynamicVerifyMaxTokens, temperature: 0.05, requireJson: true, ctx, mode: 'verify_review' });
+            ], { maxTokens: dynamicVerifyMaxTokens, temperature: 0.05, requireJson: true, ctx, mode: 'verify_review', preferFast: promptItems.length === 1 });
             const parsedVerify = llmVerify.ok ? llmVerify.parsed : null;
             if (parsedVerify && Array.isArray(parsedVerify?.results)) {
                 const verifiedResults = parsedVerify.results.map((item, idx) => {
