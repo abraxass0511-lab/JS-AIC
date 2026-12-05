@@ -7098,10 +7098,17 @@ async function handleSaveImportedRecords() {
     if (searchEl) searchEl.value = '';
 
     const renderList = (query = '') => {
-      const q = String(query || '').trim().toLowerCase();
+      const rawQ = String(query || '').trim();
+      const q = rawQ.toLowerCase();
       const filtered = q ? allOpts.filter(o => o.toLowerCase().includes(q)) : allOpts;
-      if (!filtered.length) {
-        listEl.innerHTML = '<div style="text-align:center; padding:16px; color:#64748b; font-size:0.84rem;">일치하는 항목이 없습니다.</div>';
+      const customBtnHtml = (rawQ && !allOpts.includes(rawQ))
+        ? `<button type="button" data-opt="${rawQ.replace(/"/g, '&quot;')}" style="
+            text-align: left; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+            font-weight: 800; background: #ecfdf5; color: #047857; border: 1.5px solid #10b981;
+          ">✏️ "${rawQ.replace(/</g, '&lt;')}" 직접 입력 적용</button>`
+        : '';
+      if (!filtered.length && !customBtnHtml) {
+        listEl.innerHTML = '<div style="text-align:center; padding:16px; color:#64748b; font-size:0.84rem;">일치하는 항목이 없습니다. 위 검색창에 직접 입력하면 바로 적용할 수 있습니다.</div>';
         return;
       }
       listEl.innerHTML = filtered.map(opt => {
@@ -7113,7 +7120,7 @@ async function handleSaveImportedRecords() {
           color: ${isAct ? '#1d4ed8' : '#0f172a'};
           border: 1.5px solid ${isAct ? '#2563eb' : '#e2e8f0'};
         ">${isAct ? '✅ ' : ''}${opt}</button>`;
-      }).join('');
+      }).join('') + customBtnHtml;
       listEl.onclick = (e) => {
         const btn = e.target.closest('button[data-opt]');
         if (!btn) return;
@@ -7149,18 +7156,31 @@ async function handleSaveImportedRecords() {
       });
     });
 
-    // 3·4단계 입력창 클릭 시 값이 이미 들어있어도 지우지 않고 바로 팝업으로 선택 가능
+    // [v80] 공종(소)·작업방법·사고유형·장소분류·기인물(대/중/소)·불안전상태·행동·근본원인·점검차수 모두
+    // 기존 값을 지울 필요 없이 입력창 터치만으로 즉시 선택 팝업 열기 (+ 팝업 내 검색·직접 입력 지원)
     [
+      ['txtType', 'listTypes', '사고유형 선택'],
+      ['txtLocationCategory', 'listLocationCategories', '장소분류 선택'],
+      ['txtAgentMajor', 'listAgentMajor', '기인물 대분류 선택'],
+      ['txtAgentMid', 'listAgentMid', '기인물 중분류 선택'],
+      ['txtAgentMinor', 'listAgentMinor', '기인물 소분류 선택'],
+      ['txtWorkGroup', 'listWorkGroups', '공종(소) 선택'],
+      ['txtWorkName', 'listWorkNames', '작업방법 (9×9) 선택'],
       ['txtCondition', 'listConditions', '불안전 상태 선택'],
       ['txtAction', 'listActions', '불안전 행동 선택'],
       ['txtRootCauseMgmt', 'listRootCausesMgmt', '근본원인 (법적 관리감독 결여) 선택'],
-      ['txtRootCauseSystem', 'listRootCausesSystem', '근본원인 (안전관리시스템 결여) 선택']
+      ['txtRootCauseSystem', 'listRootCausesSystem', '근본원인 (안전관리시스템 결여) 선택'],
+      ['modalTxtInspectRound', 'listModalRounds', '점검차수 선택']
     ].forEach(([id, listId, title]) => {
       const el = document.getElementById(id);
       if (el && !el._boundClickPicker) {
         el._boundClickPicker = true;
-        el.addEventListener('click', () => {
-          if (el.value.trim()) openOptionPicker(id, listId, title);
+        el.readOnly = true;
+        el.style.cursor = 'pointer';
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          el.blur();
+          openOptionPicker(id, listId, title);
         });
       }
     });
