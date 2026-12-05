@@ -807,4 +807,23 @@ header .brand a {
   }
 }
 
+/* [v88] 전역 버튼 1줄 시인성 보장 (다운로/드, 조/회, 좌/로/이/동 세로 깨짐 원천 차단) */
+.btn,
+.chip {
+  white-space: nowrap;
+  word-break: keep-all;
+}
+#tblRecords td span,
+#tblRecords th {
+  white-space: nowrap;
+}
+#viewList .card-title {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#viewList .card-title > div {
+  flex-wrap: nowrap;
+}
+
+
 

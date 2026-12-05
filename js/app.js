@@ -215,7 +215,7 @@ function checkAuth() {
     showPinModal();
   } else {
     $('#userBadge').style.display = 'flex';
-    $('#userName').textContent = `${store.user.name} (${store.user.role === 'admin' ? '관리자' : '점검자'})`;
+    $('#userName').textContent = store.user.name || (store.user.role === 'admin' ? '관리자' : '점검자');
     hidePinModal();
     renderSites();
     reinitClassifier();
@@ -3918,7 +3918,8 @@ function initUserProfile() {
     btn.textContent = '저장 중...';
     try {
       await store.updateCurrentUserName(newName);
-      $('#userName').textContent = `${store.user.name} (${store.user.role === 'admin' ? '관리자' : '점검자'})`;
+      const roleTxt = store.user.role === 'admin' ? '관리자' : '점검자';
+      $('#userName').textContent = store.user.name === roleTxt ? store.user.name : store.user.name;
       toast(`점검자 이름이 [${newName}](으)로 변경되었습니다. 이후 등록되는 모든 점검에 반영됩니다.`, 'success');
       $('#userProfileModal').style.display = 'none';
     } catch (e) {
@@ -4527,25 +4528,26 @@ function initLmStudio() {
       qReset.textContent = formatResetCountdownText(q);
     }
 
-    // 상단 헤더 배지에도 현재 연결 무료 AI 모델명 + 잔여 건수/소진 상태 실시간 반영
+    // 상단 헤더 배지에도 현재 연결 무료 AI 모델명 + 잔여 건수 초간결 표시 (모바일 헤더 잘림 방지 · 중복 녹색점 제거)
     if (badge && statusText && dot) {
+      const compactModel = modelShort.replace(/-4-26B$/i, '').replace(/-3\.3-70B$/i, '').trim() || 'AI';
       if (isExhausted && !q.hasGeminiFallback) {
         dot.style.background = '#ef4444';
-        statusText.textContent = `🔴 ${modelShort} · 한도소진(09시)`;
+        statusText.textContent = `${compactModel} 한도소진`;
         badge.style.background = '#fef2f2';
         badge.style.borderColor = '#fca5a5';
         badge.style.color = '#b91c1c';
         badge.title = `연결 AI: ${modelLabel} — 오늘 무료 한도(10,000 Neurons) 소진, 내일 오전 09:00 자동 초기화(일 최대 PDF 약 ${maxPdf}건)`;
       } else if (isLow) {
         dot.style.background = '#f59e0b';
-        statusText.textContent = `🟠 ${modelShort} · PDF ~${estPdf}건`;
+        statusText.textContent = `${compactModel} ~${estPdf}`;
         badge.style.background = '#fffbeb';
         badge.style.borderColor = '#fcd34d';
         badge.style.color = '#b45309';
         badge.title = `연결 AI: ${modelLabel} — 잔여 ${remaining.toLocaleString()} / ${limit.toLocaleString()} Neurons (PDF 약 ${estPdf}건 / 수기 약 ${estManual}건)`;
       } else {
         dot.style.background = '#22c55e';
-        statusText.textContent = `🟢 ${modelShort} · PDF ~${estPdf}건`;
+        statusText.textContent = `${compactModel} ~${estPdf}`;
         badge.style.background = '#f0fdf4';
         badge.style.borderColor = '#86efac';
         badge.style.color = '#15803d';
@@ -5441,7 +5443,7 @@ function saveDraft() {
     inspectedDate: $('#txtInspectDate')?.value || ''
   };
   sessionStorage.setItem('sp_draft', JSON.stringify(draft));
-  $('#saveStatus').textContent = '세션 임시저장 됨';
+  $('#saveStatus').textContent = '임시저장 됨';
 }
 
 function loadDraft() {
