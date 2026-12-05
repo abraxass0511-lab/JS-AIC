@@ -1630,7 +1630,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             workTypeRaw: rec.workGroup || '',
             location: rec.location || '',
             content: rec.content || '',
-            banner: rawSheetBanner || rec.photoBanner || '',
+            // [v87] 원본 PDF/PPTX에 적색 배너가 실제로 있었을 때만 banner 전달 (정규식으로 잘린 임시 photoBanner를 원본 배너로 오인해 AI 요약을 건너뛰는 버그 원천 차단!)
+            banner: (rec._hasOriginalBanner && rawSheetBanner) ? rawSheetBanner : '',
             lawRaw: rec.rawLaw || rec.law || '',
             lawBody: rec.lawBody || '',
             pmVerdict: rec.pmVerdictType || rec.pmVerdict || '',
@@ -1784,36 +1785,45 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           const normBannerFn = (typeof window !== 'undefined' && window.SafeTextNormalizer?.normalizeFieldText)
             ? (s) => window.SafeTextNormalizer.normalizeFieldText(s, 'banner')
             : (s) => String(s || '').replace(/[\u2460-\u2487\u2776-\u277F]/g, '').trim();
-          const rawBannerOrig = String(rec._rawCellTexts?.banner || rec._originalBannerText || rawBannerOrigBeforePatch || '').trim();
+          // [v87] 진짜 원본 적색 배너가 있을 때만 보존하고, 정규식 폴백 photoBanner(예: '기초 바닥 터파기')는 절대 원본 배너로 취급하지 않음!
+          const rawBannerOrig = rec._hasOriginalBanner
+            ? String(rec._rawCellTexts?.banner || rec._originalBannerText || '').trim()
+            : '';
           const rawBannerFromSheet = normBannerFn(rawBannerOrig);
           const aiBanner = normBannerFn(String(aiItem.photoBanner || aiPatchObj?.photoBanner || aiPatchObj?.banner || '').trim());
           const hasUsefulSpaces = (s) => /\s/.test(s) || s.length < 10;
-          const isTruncatedRawBanner = (s) => /\([^)]*$/.test(s) || /^[^(]*\)/.test(s) || /(?:상태로|않는|없는|하는|되는|있는)$/.test(String(s || '').trim());
+          const isTruncatedRawBanner = (s) => /\([^)]*$/.test(s) || /^[^(]*\)/.test(s) || /(?:[을를의와과및]|상태로|않는|없는|하는|되는|있는)$/.test(String(s || '').trim());
+          const hasDefectPredicate = (s) => /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|없음|않음|근접\s*작업|미실시|작업\s*중\s*미착용)/.test(String(s || '').trim());
           const isLocBanner = (s) => typeof window !== 'undefined' && window.SafeTextNormalizer?.isLocationOnlyBanner?.(s, rec.location);
           const isGenericAiBanner = (s) => /^(?:안전기준\s*미준수|현장\s*부적합\s*작업\s*전경|안전시설\s*불량)$/.test(String(s || '').trim());
           const hasValidOriginalSheetBanner = Boolean(
+            rec._hasOriginalBanner &&
             rawBannerFromSheet &&
+            rawBannerFromSheet.length >= 6 &&
+            rawBannerFromSheet.length <= 22 &&
+            hasDefectPredicate(rawBannerFromSheet) &&
             !isLocBanner(rawBannerFromSheet) &&
             !isTruncatedRawBanner(rawBannerFromSheet) &&
             (normH?.isValidOriginalSheetBanner
               ? normH.isValidOriginalSheetBanner(rawBannerFromSheet, rec.content, rec.location)
-              : (hasUsefulSpaces(rawBannerFromSheet) && rawBannerFromSheet.length >= 4 && rawBannerFromSheet.length <= 45))
+              : hasUsefulSpaces(rawBannerFromSheet))
           );
           const canUseAiBanner = Boolean(
             aiBanner && !isLocBanner(aiBanner) && !isGenericAiBanner(aiBanner) && !/\uFFFD/.test(aiBanner) &&
-            aiBanner !== (rec.content || '').trim() && !isTruncatedRawBanner(aiBanner) && aiBanner.length >= 4
+            !isTruncatedRawBanner(aiBanner) && aiBanner.length >= 5 && aiBanner.length <= 26
           );
           if (hasValidOriginalSheetBanner) {
-            // [1순위] 원본 PDF/PPTX 장표에 적색 배너가 존재하고 정상 판독된 경우: AI 요약으로 덮어쓰지 않고 원본 배너 그대로 보존!
+            // [1순위] 진짜 원본 PDF/PPTX 적색 배너가 22자 이내 완결 위반 문구인 경우만 보존
             rec.photoBanner = rawBannerFromSheet;
             rec._hasOriginalBanner = true;
             rec._originalBannerText = rawBannerFromSheet;
-          } else if (rec._visionCleaned && rec.photoBanner && !isLocBanner(rec.photoBanner)) {
-            rec.photoBanner = cleanBannerText(rec.photoBanner, rec.content, rec.location);
           } else if (canUseAiBanner) {
-            // [2순위] 원본 장표에 적색 배너 박스가 없거나 OCR이 깨진 경우에만 AI가 부적합 내용에서 도출한 배너 적용
-            rec.photoBanner = cleanBannerText(aiBanner, rec.content, rec.location) || aiBanner;
-          } else if (rawBannerFromSheet && !isLocBanner(rawBannerFromSheet)) {
+            // [2순위 - 핵심] AI가 부적합 내용을 10~20자 완결 명사구로 요약한 결과를 우선 적용!
+            rec.photoBanner = aiBanner;
+            rec._hasOriginalBanner = false;
+          } else if (rec._visionCleaned && rec.photoBanner && !isLocBanner(rec.photoBanner) && hasDefectPredicate(rec.photoBanner)) {
+            rec.photoBanner = cleanBannerText(rec.photoBanner, rec.content, rec.location);
+          } else if (rawBannerFromSheet && !isLocBanner(rawBannerFromSheet) && hasDefectPredicate(rawBannerFromSheet)) {
             rec.photoBanner = cleanBannerText(rawBannerFromSheet, rec.content, rec.location);
           } else {
             rec.photoBanner = summarizeContentToBanner(rec.content);
@@ -2473,10 +2483,33 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     return records;
   }
 
+  async function summarizePhotoBanner(content = '', workGroup = '') {
+    const c = String(content || '').trim();
+    if (!c) return '';
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 20000);
+      const res = await fetch(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'summarize_banner', content: c, workGroup: String(workGroup || '') }),
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+      if (!res.ok) return '';
+      const data = await res.json();
+      notifyQuotaFromResponse(data);
+      return String(data?.photoBanner || '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
   return {
     checkConnection,
     quickRuleAnalysis,
     shouldAutoUseVision,
+    summarizePhotoBanner,
     streamAnalyzeSafetyText,
     cleanOcrRecord,
     classifyBatchRecords,

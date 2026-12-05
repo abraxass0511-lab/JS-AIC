@@ -2644,15 +2644,19 @@
     return '[의견 : 현장 관계자]';
   }
 
-  function widenMajorRoundGridCol(slideXml, deltaEmu = 438912) {
-    // [v82] <a:gridCol w="...">가 self-closing이 아닌 <a:extLst>...</a:gridCol> 형태이므로 \/?> 로 매칭 수정!
-    // 표 47 (id=48)의 col 8(작업장소: 2854325 EMU)에서 deltaEmu(0.48in)를 덜어 col 11(점검차수: 1887982 -> 2326894 EMU, 2.55in)에 부여하여 '26년上 4차 등 100% 1줄 보장
+  function widenMajorRoundGridCol(slideXml, deltaEmu = 330000) {
+    // [v87] col 8(작업장소)을 줄이면 Row 0의 관련기준 칸(col 7~9 병합)까지 줄어들어 TextBox 1(id=2)이 오른쪽으로 튀어나옴!
+    //       대신 관련기준(col 7~9) 바깥에 있는 col 10(점검자 우측 절반, 597323 EMU)에서만 330000 EMU(0.36in)를 덜어
+    //       col 11(점검차수: 1887982 -> 2217982 EMU, 2.43in)에 부여하면:
+    //       - 관련기준 칸(col 7~9)과 TextBox 1(id=2)은 100% 원본 치수 그대로 완벽 일치
+    //       - 점검자(col 9+10)는 1.45in 유지(1줄 완벽 수용)
+    //       - 점검차수(col 11)는 2.43in 확보('26년上 4차 / '26년下 12차 무조건 1줄 수용)
     return slideXml.replace(/(<p:graphicFrame>[\s\S]*?<p:cNvPr\b[^>]*id="48"[\s\S]*?<a:tblGrid>)([\s\S]*?)(<\/a:tblGrid>)/, (m, pre, gridBody, post) => {
       let colIdx = 0;
       const updated = gridBody.replace(/<a:gridCol\b[^>]*w="(\d+)"[^>]*\/?>/g, (cm, wStr) => {
         const curIdx = colIdx++;
         let w = Number(wStr);
-        if (curIdx === 8 && w > deltaEmu + 1500000) w -= deltaEmu;
+        if (curIdx === 10 && w > deltaEmu + 150000) w -= deltaEmu;
         else if (curIdx === 11) w += deltaEmu;
         return cm.replace(`w="${wStr}"`, `w="${w}"`);
       });
@@ -2836,10 +2840,10 @@
 
     const subText = fitSingleLineByAbbr(polishInlineSpacing(data.subcontractor || ''), 2.30, 14, '협력사 : ');
     const workText = fitSingleLineByAbbr(polishInlineSpacing(data.workGroup || ''), 2.94, 14, '공종명 : ');
-    const locText = fitSingleLineByAbbr(polishInlineSpacing(data.location || ''), 2.54, 14, '작업장소 : ');
-    const inspText = fitSingleLineByAbbr(polishInlineSpacing(data.inspector || ''), 1.78, 14, '점검자 : ');
-    const roundText = fitSingleLineByAbbr(polishInlineSpacing(data.inspectRound || ''), 2.48, 14, '점검차수 : ');
-    sXml = widenMajorRoundGridCol(sXml, 438912);
+    const locText = fitSingleLineByAbbr(polishInlineSpacing(data.location || ''), 2.95, 14, '작업장소 : ');
+    const inspText = fitSingleLineByAbbr(polishInlineSpacing(data.inspector || ''), 1.40, 14, '점검자 : ');
+    const roundText = fitSingleLineByAbbr(polishInlineSpacing(data.inspectRound || ''), 2.36, 14, '점검차수 : ');
+    sXml = widenMajorRoundGridCol(sXml, 330000);
 
     const rawContentLines = splitNumberedContentLines(data.mainContent || data.content || '');
     // [v82] 부적합 내용이 3~4개 이상일 때도 잘리지 않고 Row 3 높이와 하단 컴포넌트(사진요약·Hold Point·발생원인·사진)를 함께 조절
@@ -3013,15 +3017,18 @@
     if (data.isUnexecuted) checkMarks.push({ name: 'Chk_Unexecuted', x: 10958439, y: 177299, w: 287532, h: 360000 });
     if (data.isAction) checkMarks.push({ name: 'Chk_Action', x: 9835000, y: 659256, w: 287532, h: 360000 });
     if (data.isCondition) checkMarks.push({ name: 'Chk_Condition', x: 10958439, y: 659256, w: 287532, h: 360000 });
-    if (data.isHoldPoint) checkMarks.push({ name: 'Chk_HoldPoint', x: 5478000, y: 2145000, w: 287532, h: 360000 });
+    if (data.isHoldPoint) checkMarks.push({ name: 'Chk_HoldPoint', x: 5478000, y: 2145000 + contentShiftEmu, w: 287532, h: 360000 });
     checkMarks.forEach((cm) => {
       const spId = getNextShapeId(sXml);
       sXml = insertIntoSpTree(sXml, buildCheckmarkPicXml(spId, cm.name, 'rId3', cm));
     });
 
-    // 4. 좌측 사진 상단 적색 배너 (TextBox 29, id=30) — 원본 16pt Bold 고정 + 종결형 강제 보정 + 정중앙 배치
-    const rawClosedBanner = ensureBannerClosingFormLocal(data.photoBanner || '');
-    const bannerTxt = ensureBannerClosingFormLocal(fitSingleLineByAbbr(rawClosedBanner, 5.35, 16));
+    // 4. 좌측 사진 상단 적색 배너 (TextBox 29, id=30) — [v87] 말미 위반 서술어 보존 압축(22자 내) 적용 후 16pt Bold 1줄 배치
+    const normEng = (typeof window !== 'undefined' && window.SafeTextNormalizer) || (typeof globalThis !== 'undefined' && globalThis.SafeTextNormalizer) || null;
+    const rawHealedBanner = (normEng && typeof normEng.compressBannerKeepDefectTail === 'function')
+      ? normEng.compressBannerKeepDefectTail(data.photoBanner || '', data.mainContent || data.content || '', 22)
+      : ensureBannerClosingFormLocal(data.photoBanner || '');
+    const bannerTxt = ensureBannerClosingFormLocal(fitSingleLineByAbbr(rawHealedBanner, 5.35, 16));
     sXml = setShapeParagraphs(sXml, 30, [
       { text: bannerTxt, sz: 1600, bold: true, color: 'F2F2F2', glow: true, algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true },
     ], { algn: 'ctr', lIns: 35000, rIns: 35000, tIns: 0, bIns: 0, anchor: 'ctr', noAutofit: true });

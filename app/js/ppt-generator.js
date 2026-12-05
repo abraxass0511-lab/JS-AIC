@@ -2336,7 +2336,10 @@
     const hasPhoto1 = Boolean(photo1Url);
     const hasPhoto2 = Boolean(photo2Url);
     const bannerWidth = 5.4580;
-    const bannerText = ensureClosingPreview(fitSingle(ensureClosingPreview(String(data.photoBanner || '')), 5.35, 16));
+    const rawBannerHealed = (normPreview && typeof normPreview.compressBannerKeepDefectTail === 'function')
+      ? normPreview.compressBannerKeepDefectTail(String(data.photoBanner || ''), String(data.mainContent || data.content || ''), 22)
+      : ensureClosingPreview(String(data.photoBanner || ''));
+    const bannerText = ensureClosingPreview(fitSingle(rawBannerHealed, 5.35, 16));
 
     // 좌측 사진 영역 (PPTX fullPhotoBox와 동일 좌표: x=0.3064in ~ 8.1796in, w=7.8732in, h=4.4589in)
     const fullPhotoBox = { x: 0.3064, y: 2.8434, w: 7.8732, h: 4.4589 };
