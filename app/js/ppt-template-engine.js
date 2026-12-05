@@ -3024,7 +3024,7 @@
     // 4. 좌측 사진 상단 적색 배너 (TextBox 29, id=30) — [v87] 말미 위반 서술어 보존 압축(22자 내) 적용 후 16pt Bold 1줄 배치
     const normEng = (typeof window !== 'undefined' && window.SafeTextNormalizer) || (typeof globalThis !== 'undefined' && globalThis.SafeTextNormalizer) || null;
     const rawHealedBanner = (normEng && typeof normEng.compressBannerKeepDefectTail === 'function')
-      ? normEng.compressBannerKeepDefectTail(data.photoBanner || '', data.mainContent || data.content || '', 22)
+      ? normEng.compressBannerKeepDefectTail(data.photoBanner || '', data.mainContent || data.content || '', 26)
       : ensureBannerClosingFormLocal(data.photoBanner || '');
     const bannerTxt = ensureBannerClosingFormLocal(fitSingleLineByAbbr(rawHealedBanner, 5.35, 16));
     sXml = setShapeParagraphs(sXml, 30, [
