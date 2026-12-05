@@ -630,14 +630,14 @@
         const label = targetName || rolePrefix;
         if (label && !authors.includes(label)) authors.push(label);
       }
-      if (authors.length > 0) return authors.join(', ');
+      if (authors.length > 0) return authors.join(' 및 ');
     }
     if (Array.isArray(r.interviewOpinions) && r.interviewOpinions.length > 0) {
       const list = r.interviewOpinions.map(s => s.author || s.role).filter(Boolean);
-      if (list.length > 0) return Array.from(new Set(list)).join(', ');
+      if (list.length > 0) return Array.from(new Set(list)).join(' 및 ');
     }
     const auth = String(r.interviewAuthor || '').trim();
-    if (auth && auth !== '시공관리자 및 근로자' && auth !== '협력사 시공관리자') {
+    if (auth && (r._manualEntry || (auth !== '시공관리자 및 근로자' && auth !== '협력사 시공관리자'))) {
       return auth;
     }
     return cleanedBody ? (auth || '시공관리자 및 근로자') : '';

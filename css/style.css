@@ -681,16 +681,24 @@ header .brand a {
   gap: 6px;
 }
 .card-wizard-steps {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.card-wizard-steps::-webkit-scrollbar {
+  display: none;
 }
 .wizard-step-pill {
+  flex: 1 0 auto;
+  min-width: 66px;
   border: 1.5px solid #cbd5e1;
   background: #f8fafc;
   color: #475569;
   border-radius: 9px;
-  padding: 6px 3px;
+  padding: 6px 5px;
   font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
@@ -714,24 +722,67 @@ header .brand a {
   align-items: center;
   justify-content: center;
 }
+.wizard-step-pill .step-state {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.wizard-step-pill .step-state.filled {
+  color: #15803d;
+}
+/* [v91] 선택한 카드만 파란색 강조 (이전 단계 자동 초록색 제거!) */
 .wizard-step-pill.active {
   background: #eff6ff;
   border-color: #2563eb;
   color: #1d4ed8;
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
 }
 .wizard-step-pill.active .step-num {
   background: #2563eb;
   color: #ffffff;
 }
-.wizard-step-pill.done {
-  background: #f0fdf4;
-  border-color: #86efac;
-  color: #15803d;
+.reg-status-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
 }
-.wizard-step-pill.done .step-num {
-  background: #16a34a;
-  color: #ffffff;
+.reg-status-pill.pending {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+.reg-status-pill.saved {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+.ai-opt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.ai-opt-check:has(input:checked) {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.ai-opt-check input {
+  accent-color: #2563eb;
+  width: 15px;
+  height: 15px;
+  margin: 0;
 }
 
 /* 카드뉴스 모드에서 현재 카드만 표시 */
