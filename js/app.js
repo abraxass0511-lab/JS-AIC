@@ -4101,12 +4101,11 @@ async function shareOrEmailFile({ blob, filename, subject, body, mimeType }) {
         </div>
         <div id="mailShareFileName" style="font-size:0.82rem; font-weight:700; color:#1e40af; background:#eff6ff; padding:8px 10px; border-radius:8px; margin-bottom:12px; word-break:break-all;"></div>
         <div style="display:flex; flex-direction:column; gap:8px;">
-          <button type="button" id="btnMailNativeShare" class="btn btn-primary" style="padding:11px; font-weight:800; font-size:0.88rem; background:linear-gradient(135deg,#2563eb,#1d4ed8); color:#fff; border:none; border-radius:8px; cursor:pointer;">📱 모바일 바로 공유 (네이버메일 앱·카톡 파일 자동 첨부)</button>
-          <button type="button" id="btnMailNaverWeb" class="btn" style="padding:11px; font-weight:800; font-size:0.88rem; background:#03c75a; color:#ffffff; border:none; border-radius:8px; cursor:pointer;">🟢 네이버 메일 바로 열기 (파일 저장 + 쓰기창 열기)</button>
+          <button type="button" id="btnMailNativeShare" class="btn btn-primary" style="padding:12px; font-weight:800; font-size:0.9rem; background:linear-gradient(135deg,#2563eb,#1d4ed8); color:#fff; border:none; border-radius:8px; cursor:pointer;">📱 모바일 바로 공유 (파일 저장 + 카톡·네이버메일 공유창 열기)</button>
           <button type="button" id="btnMailDefaultApp" class="btn btn-outline" style="padding:10px; font-weight:700; font-size:0.85rem;">✉️ 기본 메일 앱 열기 (파일 저장 + mailto)</button>
         </div>
         <p style="font-size:0.72rem; color:#64748b; margin-top:10px; line-height:1.45;">
-          💡 <strong>파일 바로 첨부 팁</strong>: 모바일에서는 <strong>[📱 모바일 바로 공유]</strong>를 누른 뒤 공유 목록에서 <strong>네이버 메일 앱</strong>을 선택하면 파일이 자동 첨부됩니다. PC·웹 네이버 메일은 보안 정책상 저장된 파일을 클립(📎)으로 첨부해 주세요.
+          💡 <strong>사용 방법</strong>: <strong>[📱 모바일 바로 공유]</strong>를 누르면 파일이 기기에 저장된 뒤 <strong>카카오톡·네이버메일 앱 공유창</strong>이 바로 열립니다. (안드로이드 크롬 보안 정책상 .pptx/.xlsx는 열린 앱에서 방금 저장된 파일을 📎 첨부해 주세요.)
         </p>
       </div>`;
     document.body.appendChild(modal);
@@ -4114,7 +4113,6 @@ async function shareOrEmailFile({ blob, filename, subject, body, mimeType }) {
 
   const fileNameEl = document.getElementById('mailShareFileName');
   const btnNative = document.getElementById('btnMailNativeShare');
-  const btnNaver = document.getElementById('btnMailNaverWeb');
   const btnDefault = document.getElementById('btnMailDefaultApp');
   const btnClose = document.getElementById('btnCloseMailShareModal');
 
@@ -4130,40 +4128,41 @@ async function shareOrEmailFile({ blob, filename, subject, body, mimeType }) {
   };
 
   if (fileNameEl) fileNameEl.textContent = `📎 첨부 파일: ${filename}`;
-  // [v79] 기기·브라우저와 무관하게 3가지 버튼 모두 항상 표시
+  // [v83] 네이버 메일 바로 열기 제거 + 모바일 바로 공유: 파일 첨부 가능 시 직접 공유, 안드로이드 크롬(.pptx/.xlsx 차단) 시 파일 저장 직후 카톡·네이버메일 공유창(navigator.share) 즉시 오픈
   if (btnNative) {
     btnNative.style.display = 'block';
     btnNative.onclick = async () => {
       if (typeof navigator.share !== 'function') {
         triggerDownload();
-        toast('현재 브라우저(PC 등)는 기기 공유를 지원하지 않습니다. 파일을 저장했으니 아래 [🟢 네이버 메일 바로 열기]를 이용해 주세요.', 'warning', 5500);
+        toast('현재 브라우저(PC 등)는 모바일 공유창을 지원하지 않습니다. 파일을 저장했으니 기본 메일 앱을 이용해 주세요.', 'warning', 5500);
         return;
       }
-      try {
-        let shareFile = file;
-        if (navigator.canShare && !navigator.canShare({ files: [file] })) {
-          const fallbackFile = new File([blob], filename, { type: 'application/octet-stream' });
-          if (navigator.canShare({ files: [fallbackFile] })) shareFile = fallbackFile;
-        }
-        await navigator.share({ files: [shareFile], title: subject, text: body });
-        modal.style.display = 'none';
-        toast('파일이 첨부된 상태로 공유 앱이 열렸습니다.', 'success');
-      } catch (err) {
-        if (err && err.name !== 'AbortError') {
-          triggerDownload();
-          toast('기기 직접 공유가 제한되어 파일을 먼저 저장했습니다. 아래 [🟢 네이버 메일 바로 열기]를 눌러 첨부해 주세요.', 'warning', 5500);
+      const canAttachDirectly = Boolean(navigator.canShare && navigator.canShare({ files: [file] }));
+      if (canAttachDirectly) {
+        try {
+          await navigator.share({ files: [file], title: subject, text: body });
+          modal.style.display = 'none';
+          toast('파일이 첨부된 상태로 공유 앱이 열렸습니다.', 'success');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
         }
       }
-    };
-  }
-  if (btnNaver) {
-    btnNaver.style.display = 'block';
-    btnNaver.onclick = () => {
-      triggerDownload();
-      const naverUrl = `https://mail.naver.com/v2/new?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      window.open(naverUrl, '_blank', 'noopener');
-      modal.style.display = 'none';
-      toast('📥 파일 저장 완료! 열린 네이버 메일 창에서 클립(📎)을 눌러 방금 저장된 파일을 첨부하세요.', 'success', 6000);
+      // 안드로이드 크롬 등 .pptx/.xlsx 직접 첨부 불가 환경:
+      // 1) 같은 클릭 제스처 안에서 파일 저장 후 2) 즉시 카톡·네이버메일 앱 공유창 오픈
+      try {
+        triggerDownload();
+        await navigator.share({
+          title: subject,
+          text: `${body}\n\n📎 저장된 파일: ${filename}`
+        });
+        modal.style.display = 'none';
+        toast('📥 파일 저장 완료! 열린 앱(카톡·네이버메일)에서 방금 저장된 파일을 📎 첨부해 전송하세요.', 'success', 6000);
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          toast('공유창 열기에 실패했습니다. 저장된 파일을 카톡·메일 앱에서 직접 첨부해 주세요.', 'warning', 5500);
+        }
+      }
     };
   }
   if (btnDefault) {

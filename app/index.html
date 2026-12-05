@@ -22,9 +22,9 @@
   <script src="js/classifier.js?v=20261115_v48"></script>
   <script src="js/excel-builder.js?v=20261205_v73"></script>
   <script src="js/onepage-generator.js?v=20261004_9"></script>
-  <script src="js/ppt-template-engine.js?v=20261205_v82"></script>
+  <script src="js/ppt-template-engine.js?v=20261205_v83"></script>
   <script src="js/html-report-builder.js?v=20261122_v68"></script>
-  <script src="js/ppt-generator.js?v=20261205_v82"></script>
+  <script src="js/ppt-generator.js?v=20261205_v83"></script>
   <script src="js/lmstudio-client.js?v=20261205_v73"></script>
 </head>
 
@@ -1764,18 +1764,15 @@
       </div>
       <div id="mailShareFileName" style="font-size: 0.82rem; font-weight: 700; color: #1e40af; background: #eff6ff; padding: 8px 10px; border-radius: 8px; margin-bottom: 12px; word-break: break-all;"></div>
       <div style="display: flex; flex-direction: column; gap: 8px;">
-        <button type="button" id="btnMailNativeShare" class="btn btn-primary" style="padding: 11px; font-weight: 800; font-size: 0.88rem; background: linear-gradient(135deg, #2563eb, #1d4ed8);">
-          📱 모바일 바로 공유 (네이버메일 앱·카톡 파일 자동 첨부)
-        </button>
-        <button type="button" id="btnMailNaverWeb" class="btn" style="padding: 11px; font-weight: 800; font-size: 0.88rem; background: #03c75a; color: #ffffff; border: none; border-radius: 8px; cursor: pointer;">
-          🟢 네이버 메일 바로 열기 (파일 저장 + 쓰기창 열기)
+        <button type="button" id="btnMailNativeShare" class="btn btn-primary" style="padding: 12px; font-weight: 800; font-size: 0.9rem; background: linear-gradient(135deg, #2563eb, #1d4ed8);">
+          📱 모바일 바로 공유 (파일 저장 + 카톡·네이버메일 공유창 열기)
         </button>
         <button type="button" id="btnMailDefaultApp" class="btn btn-outline" style="padding: 10px; font-weight: 700; font-size: 0.85rem;">
           ✉️ 기본 메일 앱 열기 (파일 저장 + mailto)
         </button>
       </div>
       <p style="font-size: 0.72rem; color: #64748b; margin-top: 10px; line-height: 1.45;">
-        💡 <strong>파일 바로 첨부 팁</strong>: 모바일에서는 <strong>[📱 모바일 바로 공유]</strong>를 누른 뒤 공유 목록에서 <strong>네이버 메일 앱</strong>을 선택하면 파일이 자동 첨부됩니다. PC·웹 네이버 메일은 보안 정책상 저장된 파일을 클립(📎)으로 첨부해 주세요.
+        💡 <strong>사용 방법</strong>: <strong>[📱 모바일 바로 공유]</strong>를 누르면 파일이 기기에 저장된 뒤 <strong>카카오톡·네이버메일 앱 공유창</strong>이 바로 열립니다. (안드로이드 크롬 보안 정책상 .pptx/.xlsx는 열린 앱에서 방금 저장된 파일을 📎 첨부해 주세요.)
       </p>
     </div>
   </div>
@@ -1783,7 +1780,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261205_v82"></script>
+  <script type="module" src="js/app.js?v=20261205_v83"></script>
 </body>
 
 </html>
