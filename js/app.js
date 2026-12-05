@@ -4086,17 +4086,37 @@ async function shareOrEmailFile({ blob, filename, subject, body, mimeType }) {
   const type = mimeType || blob.type || 'application/octet-stream';
   const file = new File([blob], filename, { type });
 
-  const modal = document.getElementById('mailShareModal');
+  let modal = document.getElementById('mailShareModal');
+  if (!modal) {
+    // HTML 캐시 등으로 모달 DOM이 누락되어도 즉시 동적 생성하여 항상 3버튼 팝업 표시
+    modal = document.createElement('div');
+    modal.id = 'mailShareModal';
+    modal.className = 'modal-overlay';
+    modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.6); display:none; align-items:center; justify-content:center; padding:16px; z-index:100002;';
+    modal.innerHTML = `
+      <div class="pin-card" style="max-width:440px; width:92%; text-align:left; padding:20px; background:#ffffff; border-radius:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1.5px solid #e2e8f0; padding-bottom:8px;">
+          <h3 style="margin:0; font-size:1.05rem; font-weight:800; color:#0f172a;">📧 메일 발송 및 파일 공유</h3>
+          <button type="button" id="btnCloseMailShareModal" style="background:#f1f5f9; border:none; border-radius:6px; width:28px; height:28px; cursor:pointer; font-weight:700; color:#475569;">✕</button>
+        </div>
+        <div id="mailShareFileName" style="font-size:0.82rem; font-weight:700; color:#1e40af; background:#eff6ff; padding:8px 10px; border-radius:8px; margin-bottom:12px; word-break:break-all;"></div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button type="button" id="btnMailNativeShare" class="btn btn-primary" style="padding:11px; font-weight:800; font-size:0.88rem; background:linear-gradient(135deg,#2563eb,#1d4ed8); color:#fff; border:none; border-radius:8px; cursor:pointer;">📱 모바일 바로 공유 (네이버메일 앱·카톡 파일 자동 첨부)</button>
+          <button type="button" id="btnMailNaverWeb" class="btn" style="padding:11px; font-weight:800; font-size:0.88rem; background:#03c75a; color:#ffffff; border:none; border-radius:8px; cursor:pointer;">🟢 네이버 메일 바로 열기 (파일 저장 + 쓰기창 열기)</button>
+          <button type="button" id="btnMailDefaultApp" class="btn btn-outline" style="padding:10px; font-weight:700; font-size:0.85rem;">✉️ 기본 메일 앱 열기 (파일 저장 + mailto)</button>
+        </div>
+        <p style="font-size:0.72rem; color:#64748b; margin-top:10px; line-height:1.45;">
+          💡 <strong>파일 바로 첨부 팁</strong>: 모바일에서는 <strong>[📱 모바일 바로 공유]</strong>를 누른 뒤 공유 목록에서 <strong>네이버 메일 앱</strong>을 선택하면 파일이 자동 첨부됩니다. PC·웹 네이버 메일은 보안 정책상 저장된 파일을 클립(📎)으로 첨부해 주세요.
+        </p>
+      </div>`;
+    document.body.appendChild(modal);
+  }
+
   const fileNameEl = document.getElementById('mailShareFileName');
   const btnNative = document.getElementById('btnMailNativeShare');
   const btnNaver = document.getElementById('btnMailNaverWeb');
   const btnDefault = document.getElementById('btnMailDefaultApp');
   const btnClose = document.getElementById('btnCloseMailShareModal');
-
-  if (!modal) {
-    saveAndEmail(blob, filename, subject, body);
-    return true;
-  }
 
   const triggerDownload = () => {
     const url = URL.createObjectURL(blob);
@@ -4110,22 +4130,34 @@ async function shareOrEmailFile({ blob, filename, subject, body, mimeType }) {
   };
 
   if (fileNameEl) fileNameEl.textContent = `📎 첨부 파일: ${filename}`;
-  const canNativeFileShare = Boolean(navigator.canShare && navigator.canShare({ files: [file] }));
+  // [v79] 기기·브라우저와 무관하게 3가지 버튼 모두 항상 표시
   if (btnNative) {
-    btnNative.style.display = canNativeFileShare ? 'block' : 'none';
+    btnNative.style.display = 'block';
     btnNative.onclick = async () => {
+      if (typeof navigator.share !== 'function') {
+        triggerDownload();
+        toast('현재 브라우저(PC 등)는 기기 공유를 지원하지 않습니다. 파일을 저장했으니 아래 [🟢 네이버 메일 바로 열기]를 이용해 주세요.', 'warning', 5500);
+        return;
+      }
       try {
-        await navigator.share({ files: [file], title: subject, text: body });
+        let shareFile = file;
+        if (navigator.canShare && !navigator.canShare({ files: [file] })) {
+          const fallbackFile = new File([blob], filename, { type: 'application/octet-stream' });
+          if (navigator.canShare({ files: [fallbackFile] })) shareFile = fallbackFile;
+        }
+        await navigator.share({ files: [shareFile], title: subject, text: body });
         modal.style.display = 'none';
         toast('파일이 첨부된 상태로 공유 앱이 열렸습니다.', 'success');
       } catch (err) {
         if (err && err.name !== 'AbortError') {
-          toast('기기 공유 실패 — 아래 네이버 메일 또는 기본 메일 앱을 이용해 주세요.', 'warning');
+          triggerDownload();
+          toast('기기 직접 공유가 제한되어 파일을 먼저 저장했습니다. 아래 [🟢 네이버 메일 바로 열기]를 눌러 첨부해 주세요.', 'warning', 5500);
         }
       }
     };
   }
   if (btnNaver) {
+    btnNaver.style.display = 'block';
     btnNaver.onclick = () => {
       triggerDownload();
       const naverUrl = `https://mail.naver.com/v2/new?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -4135,6 +4167,7 @@ async function shareOrEmailFile({ blob, filename, subject, body, mimeType }) {
     };
   }
   if (btnDefault) {
+    btnDefault.style.display = 'block';
     btnDefault.onclick = () => {
       modal.style.display = 'none';
       saveAndEmail(blob, filename, subject, body);
