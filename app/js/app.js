@@ -806,9 +806,73 @@ function handleSiteSelectionChange(siteName) {
 }
 
 // ── 9×9단 패키지 연쇄 한정 선택기 (대분류 → 중분류 → 소분류) ──
-let currentPkgMajor = '가시설';
-let currentPkgMid = '비계';
-let currentPkgMinor = '시스템비계';
+// [v93] 초기값은 미선택('')으로 시작하여 3단계 기인물이 처음부터 '완료'로 표시되지 않도록 수정!
+let currentPkgMajor = '';
+let currentPkgMid = '';
+let currentPkgMinor = '';
+
+const PKG_AGENT_SYNONYMS = {
+  '화물자동차': /화물\s*자동차|화물차|카고|탑차|용달|운반\s*트럭|자재\s*운반\s*차량|자재\s*차량|자재차|운반\s*차량|트럭|고임목|고임대/i,
+  '덤프트럭': /덤프\s*트럭|덤프/i,
+  '지게차': /지게차|포크\s*리프트/i,
+  '트레일러': /트레일러|추레라/i,
+  '타이어식크레인': /이동식\s*크레인|타이어식\s*크레인|하이드로\s*크레인|크레인/i,
+  '카고크레인': /카고\s*크레인/i,
+  '타워크레인': /타워\s*크레인|T\/C/i,
+  '고소작업대': /고소\s*작업대|시저\s*리프트|스카이/i,
+  '고소작업차': /고소\s*작업차|바가지차/i,
+  '건설용 리프트': /건설용\s*리프트|호이스트/i,
+  '굴착기': /굴착기|굴삭기|포크레인|백호/i,
+  '펌프카': /펌프카/i,
+  '레미콘믹스트럭': /레미콘|믹서\s*트럭/i,
+  '시스템비계': /시스템\s*비계|외부\s*비계/i,
+  '강관비계': /강관\s*비계|단관\s*비계/i,
+  '틀비계': /틀\s*비계|이동식\s*비계|BT\s*비계/i,
+  '시스템동바리': /시스템\s*동바리|시스템\s*서포트/i,
+  '파이프서포트': /파이프\s*서포트|동바리/i,
+  '갱폼': /갱폼|gang\s*form/i,
+  '알폼': /알폼|al\s*form|alform/i,
+  '추락방지시설': /안전\s*난간|개구부|추락\s*방지|안전망/i,
+  '낙하방지시설': /낙하물\s*방지|방호선반|낙하/i,
+  '안전대': /안전대|안전고리|생명줄/i,
+  '안전모': /안전모/i
+};
+
+function scorePkgAgentLabel(label, ctx) {
+  if (!label || !ctx) return 0;
+  const normLabel = String(label).replace(/\s+/g, '');
+  const normCtx = String(ctx).replace(/\s+/g, '');
+  let score = 0;
+  if (normLabel.length >= 2 && normCtx.includes(normLabel)) score += 10;
+  const syn = PKG_AGENT_SYNONYMS[label];
+  if (syn && syn.test(ctx)) score += 14;
+  return score;
+}
+
+function findBestPackageAcrossTree(tree, hintText) {
+  if (!tree || !hintText) return null;
+  let best = null;
+  let bestScore = 0;
+  for (const maj of Object.keys(tree)) {
+    const midMap = tree[maj] || {};
+    const majSc = scorePkgAgentLabel(maj, hintText) * 0.5;
+    for (const mid of Object.keys(midMap)) {
+      const midSc = scorePkgAgentLabel(mid, hintText);
+      const minors = midMap[mid] || [];
+      if (!minors.length) {
+        const sc = majSc + midSc;
+        if (sc > bestScore) { bestScore = sc; best = { major: maj, mid, minor: '' }; }
+      } else {
+        for (const min of minors) {
+          const minSc = scorePkgAgentLabel(min, hintText);
+          const sc = majSc + midSc + minSc;
+          if (sc > bestScore) { bestScore = sc; best = { major: maj, mid, minor: min }; }
+        }
+      }
+    }
+  }
+  return bestScore >= 10 ? best : null;
+}
 
 function initPackage9x9Selector(agentTree) {
   const tree = agentTree || (typeof store !== 'undefined' && store && store.taxonomy9x9 && store.taxonomy9x9.agentTree);
@@ -826,52 +890,66 @@ function initPackage9x9Selector(agentTree) {
 
   function renderChips() {
     const majors = Object.keys(tree);
-    if (!majors.includes(currentPkgMajor)) {
-      currentPkgMajor = majors[0] || '가시설';
+    if (currentPkgMajor && !majors.includes(currentPkgMajor)) {
+      currentPkgMajor = '';
+      currentPkgMid = '';
+      currentPkgMinor = '';
     }
 
     // 1. 대분류 칩 렌더링
     majorContainer.innerHTML = majors.map(maj => {
-      const isActive = maj === currentPkgMajor;
+      const isActive = Boolean(currentPkgMajor && maj === currentPkgMajor);
       return `<button type="button" class="pkg-chip major-chip ${isActive ? 'active major-active' : ''}" data-major="${maj}">${maj}</button>`;
     }).join('');
 
-    if (majorLbl) majorLbl.textContent = currentPkgMajor;
+    if (majorLbl) majorLbl.textContent = currentPkgMajor || '대분류 먼저 선택';
 
-    // 2. 중분류 칩 렌더링 (대분류 선택에 따라 한정)
-    const midMap = tree[currentPkgMajor] || {};
+    // 2. 중분류 칩 렌더링 (대분류 선택 시에만 해당 중분류 노출)
+    const midMap = currentPkgMajor ? (tree[currentPkgMajor] || {}) : {};
     const mids = Object.keys(midMap);
-    if (!mids.includes(currentPkgMid)) {
-      currentPkgMid = mids[0] || '';
-    }
-
-    midContainer.innerHTML = mids.map(mid => {
-      const isActive = mid === currentPkgMid;
-      return `<button type="button" class="pkg-chip mid-chip ${isActive ? 'active mid-active' : ''}" data-mid="${mid}">${mid}</button>`;
-    }).join('');
-
-    if (midLbl) midLbl.textContent = currentPkgMid || '선택';
-
-    // 3. 소분류 칩 렌더링 (중분류 선택에 따라 한정)
-    const minors = (midMap && currentPkgMid && midMap[currentPkgMid]) ? midMap[currentPkgMid] : [];
-    if (minors.length > 0 && !minors.includes(currentPkgMinor)) {
-      currentPkgMinor = minors[0];
-    } else if (minors.length === 0) {
+    if (currentPkgMid && !mids.includes(currentPkgMid)) {
+      currentPkgMid = '';
       currentPkgMinor = '';
     }
 
-    minorContainer.innerHTML = minors.map(min => {
-      const isActive = min === currentPkgMinor;
-      return `<button type="button" class="pkg-chip minor-chip ${isActive ? 'active minor-active' : ''}" data-minor="${min}">${min}</button>`;
-    }).join('');
+    if (!currentPkgMajor) {
+      midContainer.innerHTML = '<span style="font-size:0.75rem;color:#64748b;padding:4px 2px;">① 대분류를 선택하면 관련 중분류만 표시됩니다.</span>';
+    } else {
+      midContainer.innerHTML = mids.map(mid => {
+        const isActive = Boolean(currentPkgMid && mid === currentPkgMid);
+        return `<button type="button" class="pkg-chip mid-chip ${isActive ? 'active mid-active' : ''}" data-mid="${mid}">${mid}</button>`;
+      }).join('');
+    }
+
+    if (midLbl) midLbl.textContent = currentPkgMid || '중분류 먼저 선택';
+
+    // 3. 소분류 칩 렌더링 (중분류 선택 시에만 해당 소분류 노출)
+    const minors = (currentPkgMajor && currentPkgMid && midMap[currentPkgMid]) ? midMap[currentPkgMid] : [];
+    if (currentPkgMinor && minors.length > 0 && !minors.includes(currentPkgMinor)) {
+      currentPkgMinor = '';
+    }
+
+    if (!currentPkgMid) {
+      minorContainer.innerHTML = '<span style="font-size:0.75rem;color:#64748b;padding:4px 2px;">② 중분류를 선택하면 관련 소분류만 표시됩니다.</span>';
+    } else if (!minors.length) {
+      minorContainer.innerHTML = '<span style="font-size:0.75rem;color:#64748b;padding:4px 2px;">선택된 중분류에 세부 소분류가 없습니다.</span>';
+    } else {
+      minorContainer.innerHTML = minors.map(min => {
+        const isActive = Boolean(currentPkgMinor && min === currentPkgMinor);
+        return `<button type="button" class="pkg-chip minor-chip ${isActive ? 'active minor-active' : ''}" data-minor="${min}">${min}</button>`;
+      }).join('');
+    }
 
     // 4. 상단 요약 뱃지 갱신
     if (summaryLbl) {
-      summaryLbl.textContent = `[${currentPkgMajor}] › [${currentPkgMid || '미지정'}] › [${currentPkgMinor || '전체'}]`;
+      summaryLbl.textContent = currentPkgMajor
+        ? `[${currentPkgMajor}] › [${currentPkgMid || '미선택'}] › [${currentPkgMinor || '미선택'}]`
+        : '미선택 (대분류 선택 또는 AI 자동분류)';
     }
 
     // 5. 텍스트 입력창 및 hidden 필드 동기화
     syncPackageInputs();
+    window._updateWizardStepCompletionBadges?.();
   }
 
   function syncPackageInputs() {
@@ -888,7 +966,7 @@ function initPackage9x9Selector(agentTree) {
     if (document.getElementById('txtMatrixSpec')) document.getElementById('txtMatrixSpec').value = currentPkgMinor;
   }
 
-  // [v74] 현재 부적합 내용·장소·배너 문맥 기반 최적 중/소분류 자동 매칭 (대분류 클릭 시 초기화 방지 + 화물자동차 등 정밀 선택)
+  // [v74/v93] 현재 부적합 내용·장소·배너 문맥 기반 최적 중/소분류 자동 매칭 (관련 키워드 있으면 즉시 체크, 없으면 관련 중분류만 펼쳐서 사용자 선택 유도)
   const getLiveDefectContext = () => [
     document.getElementById('txtContent')?.value || '',
     document.getElementById('txtLocation')?.value || '',
@@ -897,58 +975,21 @@ function initPackage9x9Selector(agentTree) {
     document.getElementById('txtWorkName')?.value || ''
   ].join(' ');
 
-  const AGENT_SYNONYMS = {
-    '화물자동차': /화물\s*자동차|화물차|카고|탑차|용달|운반\s*트럭|자재\s*운반\s*차량|트럭/i,
-    '덤프트럭': /덤프\s*트럭|덤프/i,
-    '지게차': /지게차|포크\s*리프트/i,
-    '트레일러': /트레일러|추레라/i,
-    '타이어식크레인': /이동식\s*크레인|타이어식\s*크레인|하이드로\s*크레인|크레인/i,
-    '카고크레인': /카고\s*크레인/i,
-    '타워크레인': /타워\s*크레인|T\/C/i,
-    '고소작업대': /고소\s*작업대|시저\s*리프트|스카이/i,
-    '고소작업차': /고소\s*작업차|바가지차/i,
-    '건설용 리프트': /건설용\s*리프트|호이스트/i,
-    '굴착기': /굴착기|굴삭기|포크레인|백호/i,
-    '펌프카': /펌프카/i,
-    '레미콘믹스트럭': /레미콘|믹서\s*트럭/i,
-    '시스템비계': /시스템\s*비계|외부\s*비계/i,
-    '강관비계': /강관\s*비계|단관\s*비계/i,
-    '틀비계': /틀\s*비계|이동식\s*비계|BT\s*비계/i,
-    '시스템동바리': /시스템\s*동바리|시스템\s*서포트/i,
-    '파이프서포트': /파이프\s*서포트|동바리/i,
-    '갱폼': /갱폼|gang\s*form/i,
-    '추락방지시설': /안전\s*난간|개구부|추락\s*방지|안전망/i,
-    '낙하방지시설': /낙하물\s*방지|방호선반|낙하/i,
-    '안전대': /안전대|안전고리|생명줄/i,
-    '안전모': /안전모/i
-  };
-
-  function scoreAgentLabel(label, ctx) {
-    if (!label || !ctx) return 0;
-    const normLabel = String(label).replace(/\s+/g, '');
-    const normCtx = String(ctx).replace(/\s+/g, '');
-    let score = 0;
-    if (normCtx.includes(normLabel)) score += 10;
-    const syn = AGENT_SYNONYMS[label];
-    if (syn && syn.test(ctx)) score += 12;
-    return score;
-  }
-
   function pickBestMidMinorForMajor(maj, ctx) {
     const midMap = tree[maj] || {};
     const mids = Object.keys(midMap);
     if (!mids.length) return { mid: '', minor: '' };
-    let bestMid = mids[0];
-    let bestMinor = (midMap[bestMid] || [])[0] || '';
-    let bestScore = -1;
+    let bestMid = '';
+    let bestMinor = '';
+    let bestScore = 0;
     for (const mid of mids) {
-      const midScore = scoreAgentLabel(mid, ctx);
+      const midScore = scorePkgAgentLabel(mid, ctx);
       const minors = midMap[mid] || [];
       if (!minors.length) {
         if (midScore > bestScore) { bestScore = midScore; bestMid = mid; bestMinor = ''; }
       } else {
         for (const min of minors) {
-          const total = midScore + scoreAgentLabel(min, ctx);
+          const total = midScore + scorePkgAgentLabel(min, ctx);
           if (total > bestScore) { bestScore = total; bestMid = mid; bestMinor = min; }
         }
       }
@@ -959,16 +1000,16 @@ function initPackage9x9Selector(agentTree) {
   function pickBestMinorForMid(maj, mid, ctx) {
     const minors = (tree[maj] && tree[maj][mid]) ? tree[maj][mid] : [];
     if (!minors.length) return '';
-    let bestMin = minors[0];
-    let bestScore = -1;
+    let bestMin = '';
+    let bestScore = 0;
     for (const min of minors) {
-      const sc = scoreAgentLabel(min, ctx);
+      const sc = scorePkgAgentLabel(min, ctx);
       if (sc > bestScore) { bestScore = sc; bestMin = min; }
     }
     return bestMin;
   }
 
-  // 대분류 클릭 시: 무조건 0번 초기화하지 않고 현재 부적합 내용에 가장 맞는 중·소분류(예: 화물자동차) 자동 선택!
+  // 대분류 클릭 시: 해당 대분류의 관련 중분류만 표시하고, 부적합 내용에 일치하는 키워드(예: 화물자동차)가 있으면 해당 중·소분류 즉시 자동 체크!
   majorContainer.onclick = (e) => {
     const btn = e.target.closest('.major-chip');
     if (!btn) return;
@@ -983,7 +1024,7 @@ function initPackage9x9Selector(agentTree) {
     }
   };
 
-  // 중분류 클릭 시: 현재 부적합 내용에 가장 맞는 소분류(예: 화물자동차) 자동 선택!
+  // 중분류 클릭 시: 해당 중분류의 관련 소분류만 표시하고, 내용 키워드 일치 시 자동 체크!
   midContainer.onclick = (e) => {
     const btn = e.target.closest('.mid-chip');
     if (!btn) return;
@@ -1008,11 +1049,11 @@ function initPackage9x9Selector(agentTree) {
     }
   };
 
-  // 초기화 버튼
+  // 초기화 버튼 -> 미선택 상태로 초기화
   if (btnReset && !btnReset._boundReset) {
     btnReset._boundReset = true;
     btnReset.addEventListener('click', () => {
-      setPackageSelection('가시설', '비계', '시스템비계');
+      setPackageSelection('', '', '');
     });
   }
 
@@ -1023,32 +1064,59 @@ function setPackageSelection(maj, mid, min) {
   const tree = (typeof store !== 'undefined' && store && store.taxonomy9x9 && store.taxonomy9x9.agentTree) || window._TAXONOMY_AGENT_TREE_FALLBACK;
   if (!tree) return;
 
-  if (maj && tree[maj]) {
-    currentPkgMajor = maj;
-  }
-  const midMap = tree[currentPkgMajor] || {};
-  if (mid && midMap[mid]) {
-    currentPkgMid = mid;
-  } else if (!midMap[currentPkgMid]) {
-    currentPkgMid = Object.keys(midMap)[0] || '';
-  }
-
-  const minors = (currentPkgMid && midMap[currentPkgMid]) ? midMap[currentPkgMid] : [];
-  if (min && minors.includes(min)) {
-    currentPkgMinor = min;
-  } else if (minors.length > 0) {
+  const isEmptyReset = !String(maj || '').trim() && !String(mid || '').trim() && !String(min || '').trim();
+  if (isEmptyReset) {
+    currentPkgMajor = '';
+    currentPkgMid = '';
+    currentPkgMinor = '';
+  } else {
     const liveCtx = [
       document.getElementById('txtContent')?.value || '',
       document.getElementById('txtLocation')?.value || '',
       document.getElementById('txtPhotoBanner')?.value || '',
-      min || ''
+      maj || '', mid || '', min || ''
     ].join(' ');
-    const matchedMinor = minors.find(m => liveCtx && liveCtx.replace(/\s+/g, '').includes(m.replace(/\s+/g, '')))
-      || (minors.includes('화물자동차') && /화물\s*자동차|화물차|카고|탑차|트럭/i.test(liveCtx) ? '화물자동차' : '')
-      || minors[0];
-    currentPkgMinor = matchedMinor;
-  } else {
-    currentPkgMinor = min || '';
+
+    // [v93] AI/분류기가 반환한 명칭이 트리 키와 약간 달라도(예: '운반장비'+'화물자동차') 전체 트리에서 정확 매칭!
+    const exactMajorValid = Boolean(maj && tree[maj]);
+    const exactMidValid = Boolean(exactMajorValid && mid && tree[maj][mid]);
+    const exactMinValid = Boolean(exactMidValid && min && Array.isArray(tree[maj][mid]) && tree[maj][mid].includes(min));
+
+    if (exactMajorValid && exactMidValid && (exactMinValid || !min)) {
+      currentPkgMajor = maj;
+      currentPkgMid = mid;
+      const minors = tree[maj][mid] || [];
+      if (exactMinValid) {
+        currentPkgMinor = min;
+      } else {
+        const matchedByCtx = minors.find(m => scorePkgAgentLabel(m, liveCtx) >= 10) || '';
+        currentPkgMinor = matchedByCtx || minors[0] || '';
+      }
+    } else {
+      const treeHit = findBestPackageAcrossTree(tree, `${min || ''} ${mid || ''} ${liveCtx}`);
+      if (treeHit) {
+        currentPkgMajor = treeHit.major;
+        currentPkgMid = treeHit.mid;
+        currentPkgMinor = treeHit.minor;
+      } else {
+        if (exactMajorValid) currentPkgMajor = maj;
+        const midMap = currentPkgMajor ? (tree[currentPkgMajor] || {}) : {};
+        if (mid && midMap[mid]) {
+          currentPkgMid = mid;
+        } else if (currentPkgMajor) {
+          const mids = Object.keys(midMap);
+          currentPkgMid = mids.find(m => scorePkgAgentLabel(m, liveCtx) >= 10) || mids[0] || '';
+        }
+        const minors = (currentPkgMajor && currentPkgMid && midMap[currentPkgMid]) ? midMap[currentPkgMid] : [];
+        if (min && minors.includes(min)) {
+          currentPkgMinor = min;
+        } else if (minors.length > 0) {
+          currentPkgMinor = minors.find(m => scorePkgAgentLabel(m, liveCtx) >= 10) || minors[0];
+        } else {
+          currentPkgMinor = min || '';
+        }
+      }
+    }
   }
 
   const majorContainer = document.getElementById('pkgMajorChips');
@@ -1061,27 +1129,41 @@ function setPackageSelection(maj, mid, min) {
   if (majorContainer && midContainer && minorContainer) {
     const majors = Object.keys(tree);
     majorContainer.innerHTML = majors.map(m => {
-      const isActive = m === currentPkgMajor;
+      const isActive = Boolean(currentPkgMajor && m === currentPkgMajor);
       return `<button type="button" class="pkg-chip major-chip ${isActive ? 'active major-active' : ''}" data-major="${m}">${m}</button>`;
     }).join('');
 
-    if (majorLbl) majorLbl.textContent = currentPkgMajor;
+    if (majorLbl) majorLbl.textContent = currentPkgMajor || '대분류 먼저 선택';
 
+    const midMap = currentPkgMajor ? (tree[currentPkgMajor] || {}) : {};
     const mids = Object.keys(midMap);
-    midContainer.innerHTML = mids.map(m => {
-      const isActive = m === currentPkgMid;
-      return `<button type="button" class="pkg-chip mid-chip ${isActive ? 'active mid-active' : ''}" data-mid="${m}">${m}</button>`;
-    }).join('');
+    if (!currentPkgMajor) {
+      midContainer.innerHTML = '<span style="font-size:0.75rem;color:#64748b;padding:4px 2px;">① 대분류를 선택하면 관련 중분류만 표시됩니다.</span>';
+    } else {
+      midContainer.innerHTML = mids.map(m => {
+        const isActive = Boolean(currentPkgMid && m === currentPkgMid);
+        return `<button type="button" class="pkg-chip mid-chip ${isActive ? 'active mid-active' : ''}" data-mid="${m}">${m}</button>`;
+      }).join('');
+    }
 
-    if (midLbl) midLbl.textContent = currentPkgMid || '선택';
+    if (midLbl) midLbl.textContent = currentPkgMid || '중분류 먼저 선택';
 
-    minorContainer.innerHTML = minors.map(m => {
-      const isActive = m === currentPkgMinor;
-      return `<button type="button" class="pkg-chip minor-chip ${isActive ? 'active minor-active' : ''}" data-minor="${m}">${m}</button>`;
-    }).join('');
+    const minors = (currentPkgMajor && currentPkgMid && midMap[currentPkgMid]) ? midMap[currentPkgMid] : [];
+    if (!currentPkgMid) {
+      minorContainer.innerHTML = '<span style="font-size:0.75rem;color:#64748b;padding:4px 2px;">② 중분류를 선택하면 관련 소분류만 표시됩니다.</span>';
+    } else if (!minors.length) {
+      minorContainer.innerHTML = '<span style="font-size:0.75rem;color:#64748b;padding:4px 2px;">선택된 중분류에 세부 소분류가 없습니다.</span>';
+    } else {
+      minorContainer.innerHTML = minors.map(m => {
+        const isActive = Boolean(currentPkgMinor && m === currentPkgMinor);
+        return `<button type="button" class="pkg-chip minor-chip ${isActive ? 'active minor-active' : ''}" data-minor="${m}">${m}</button>`;
+      }).join('');
+    }
 
     if (summaryLbl) {
-      summaryLbl.textContent = `[${currentPkgMajor}] › [${currentPkgMid || '미지정'}] › [${currentPkgMinor || '전체'}]`;
+      summaryLbl.textContent = currentPkgMajor
+        ? `[${currentPkgMajor}] › [${currentPkgMid || '미선택'}] › [${currentPkgMinor || '미선택'}]`
+        : '미선택 (대분류 선택 또는 AI 자동분류)';
     }
   }
 
@@ -1097,6 +1179,8 @@ function setPackageSelection(maj, mid, min) {
   if (document.getElementById('txtMatrixArea')) document.getElementById('txtMatrixArea').value = currentPkgMajor;
   if (document.getElementById('txtMatrixTarget')) document.getElementById('txtMatrixTarget').value = currentPkgMid;
   if (document.getElementById('txtMatrixSpec')) document.getElementById('txtMatrixSpec').value = currentPkgMinor;
+
+  window._updateWizardStepCompletionBadges?.();
 }
 
 function populateDatalists() {
@@ -4771,8 +4855,11 @@ function initLmStudio() {
         if ($('#txtAgent')) $('#txtAgent').value = res.agentMinor;
         if ($('#txtMatrixSpec')) $('#txtMatrixSpec').value = res.agentMinor;
       }
-      if (res.agentMajor && (res.agentMid || res.item) && typeof setPackageSelection === 'function') {
-        try { setPackageSelection(res.agentMajor, res.agentMid || res.item, res.agentMinor || ''); } catch (e) {}
+      if (typeof setPackageSelection === 'function') {
+        const hasAnyAgentHint = Boolean(res.agentMajor || res.agentMid || res.item || res.agentMinor || content);
+        if (hasAnyAgentHint) {
+          try { setPackageSelection(res.agentMajor || '', res.agentMid || res.item || '', res.agentMinor || ''); } catch (e) {}
+        }
       }
       // [v74] Cloud/Qwen AI 분석 결과도 3단계(불안전 상태·행동) 및 4단계(근본원인 관리감독·안전시스템)에 즉시 자동 반영
       if (res.condition && $('#txtCondition')) $('#txtCondition').value = res.condition;
@@ -5329,10 +5416,10 @@ function renderPhotoPreviews() {
   window._updateWizardStepCompletionBadges?.();
   if (currentPhotos.length > 0) window._markRegStatusPending?.();
 
-  // [v63 A4] 사진 등록 시점에 언제든 사진 1:2 비율을 미리 선택·확인할 수 있도록 상시 노출 + 2장 첨부 시 실시간 분할 비율 프리뷰 제공
+  // [v93] 사진 1:2 비율 선택기는 사진 2장 이상 첨부 시에만 표시하여 모바일 1단계 시인성·화면 공간 확보
   const ratioBox = $('#boxPhotoRatioSelector');
   if (ratioBox) {
-    ratioBox.style.display = 'block';
+    ratioBox.style.display = currentPhotos.length >= 2 ? 'block' : 'none';
     const ratioVal = selectedPhotoLayoutRatio || 'auto';
     $$('#photoRatioChips .chip').forEach(ch => {
       ch.classList.toggle('selected', (ch.dataset.ratio || 'auto') === ratioVal);
@@ -5445,6 +5532,7 @@ function clearForm() {
   if ($('#txtAgentMajor')) $('#txtAgentMajor').value = '';
   if ($('#txtAgentMid')) $('#txtAgentMid').value = '';
   if ($('#txtAgentMinor')) $('#txtAgentMinor').value = '';
+  if (typeof setPackageSelection === 'function') setPackageSelection('', '', '');
   if ($('#txtKind')) $('#txtKind').value = '';
   if ($('#txtItem')) $('#txtItem').value = '';
   if ($('#txtAgent')) $('#txtAgent').value = '';
@@ -5511,60 +5599,16 @@ function saveDraft() {
 }
 
 function loadDraft() {
-  // 새 창을 열었을 때는 공란으로 시작 (임시저장은 창이 켜져 있는 동안만 유지)
-  const raw = sessionStorage.getItem('sp_draft');
-  if (!raw) {
-    localStorage.removeItem('sp_draft');
-    if ($('#txtContent')) $('#txtContent').value = '';
-    return;
-  }
+  // [v93] 창을 새로 열거나 새로고침하면 이전 부적합 입력 내용은 항상 깨끗이 초기화 (현장/차수만 유지)
   try {
-    const d = JSON.parse(raw);
-    if (d.site) { $('#txtSite').value = d.site; handleSiteSelectionChange(d.site); }
-    if (d.content) {
-      $('#txtContent').value = d.content;
-      setTimeout(() => runSmartClassification(false), 120);
-    }
-    if (d.location) $('#txtLocation').value = d.location;
-    if (d.locationCategory && $('#txtLocationCategory')) $('#txtLocationCategory').value = d.locationCategory;
-    if (d.photoLayoutRatio) selectedPhotoLayoutRatio = d.photoLayoutRatio;
-    if (d.workName) $('#txtWorkName').value = d.workName;
-    if (d.agentMajor || d.agentMid || d.agentMinor || d.kind || d.item || d.agent) {
-      setPackageSelection(d.agentMajor || d.kind || '가시설', d.agentMid || d.item || '비계', d.agentMinor || d.agent || '');
-    }
-    if (d.agentMajor && $('#txtAgentMajor')) $('#txtAgentMajor').value = d.agentMajor;
-    if (d.agentMid && $('#txtAgentMid')) $('#txtAgentMid').value = d.agentMid;
-    if (d.agentMinor && $('#txtAgentMinor')) $('#txtAgentMinor').value = d.agentMinor;
-    if (d.kind) {
-      if ($('#txtKind')) $('#txtKind').value = d.kind;
-      if ($('#txtAgentMajor') && !$('#txtAgentMajor').value) $('#txtAgentMajor').value = d.kind;
-    }
-    if (d.item) {
-      if ($('#txtItem')) $('#txtItem').value = d.item;
-      if ($('#txtAgentMid') && !$('#txtAgentMid').value) $('#txtAgentMid').value = d.item;
-    }
-    if (d.agent) {
-      if ($('#txtAgent')) $('#txtAgent').value = d.agent;
-      if ($('#txtAgentMinor') && !$('#txtAgentMinor').value) $('#txtAgentMinor').value = d.agent;
-    }
-    if (d.workGroupMid && $('#selWorkGroupMid')) $('#selWorkGroupMid').value = d.workGroupMid;
-    if (d.workGroup) $('#txtWorkGroup').value = d.workGroup;
-    if (d.type) $('#txtType').value = d.type;
-    if (d.law) $('#txtLaw').value = d.law;
-    if (d.condition) $('#txtCondition').value = d.condition;
-    if (d.action) $('#txtAction').value = d.action;
-    if (d.matrixArea && $('#txtMatrixArea')) $('#txtMatrixArea').value = d.matrixArea;
-    if (d.matrixTarget && $('#txtMatrixTarget')) $('#txtMatrixTarget').value = d.matrixTarget;
-    if (d.matrixSpec && $('#txtMatrixSpec')) $('#txtMatrixSpec').value = d.matrixSpec;
-    if (d.rootCauseMgmt && $('#txtRootCauseMgmt')) $('#txtRootCauseMgmt').value = d.rootCauseMgmt;
-    if (d.rootCauseSystem && $('#txtRootCauseSystem')) $('#txtRootCauseSystem').value = d.rootCauseSystem;
-    if (d.stakeholder && $('#txtStakeholder')) $('#txtStakeholder').value = d.stakeholder;
-    if (d.causes) {
-      selectedCauses = new Set(d.causes);
-      updateCauseChips();
-    }
-    if (d.inspectedDate) $('#txtInspectDate').value = d.inspectedDate;
-  } catch (e) {}
+    sessionStorage.removeItem('sp_draft');
+    localStorage.removeItem('sp_draft');
+  } catch (_) {}
+  if ($('#txtContent')) $('#txtContent').value = '';
+  if ($('#txtPhotoBanner')) $('#txtPhotoBanner').value = '';
+  if ($('#saveStatus')) $('#saveStatus').textContent = '';
+  if (typeof setPackageSelection === 'function') setPackageSelection('', '', '');
+  window._updateWizardStepCompletionBadges?.();
 }
 
 function clearDraft() {
@@ -7161,6 +7205,7 @@ async function handleSaveImportedRecords() {
     // 기존 값을 지울 필요 없이 입력창 터치만으로 즉시 선택 팝업 열기 (+ 팝업 내 검색·직접 입력 지원)
     [
       ['txtType', 'listTypes', '사고유형 선택'],
+      ['txtLocation', 'listLocations', '장소/위치 선택'],
       ['txtLocationCategory', 'listLocationCategories', '장소분류 선택'],
       ['txtAgentMajor', 'listAgentMajor', '기인물 대분류 선택'],
       ['txtAgentMid', 'listAgentMid', '기인물 중분류 선택'],

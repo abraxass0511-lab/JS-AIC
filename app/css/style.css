@@ -817,7 +817,43 @@ header .brand a {
   display: none;
 }
 
-/* 모바일(<= 640px) 반응형 깨짐 완전 해결 */
+/* [v93] 현장 정보 헤더 바 (모바일 줄바꿈 방지 2단 레이아웃) */
+.active-site-bar {
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+  color: #ffffff;
+  border-radius: 11px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+  border: 1px solid #334155;
+}
+.active-site-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.active-site-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.active-site-meta-row::-webkit-scrollbar {
+  display: none;
+}
+.active-site-meta-row .meta-dot {
+  color: #64748b;
+}
+
+/* 모바일(<= 640px) 반응형 깨짐 완전 해결 & 시인성 강화 */
 @media (max-width: 640px) {
   header {
     padding: 8px 10px !important;
@@ -839,22 +875,62 @@ header .brand a {
     font-size: 0.7rem !important;
     padding: 4px 7px !important;
   }
+  #viewRegister > .card {
+    padding: 10px 10px 14px;
+  }
+  #aiQuotaBar {
+    padding: 6px 10px !important;
+    margin-bottom: 8px !important;
+  }
+  .active-site-bar {
+    padding: 9px 11px;
+    margin-bottom: 8px;
+  }
+  .active-site-meta-row {
+    font-size: 0.76rem;
+    gap: 5px;
+  }
+  .card-wizard-header {
+    padding: 9px 10px;
+    margin-bottom: 10px;
+  }
+  .card-wizard-title {
+    font-size: 0.84rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wizard-step-pill {
+    min-width: 56px;
+    font-size: 0.68rem;
+    padding: 6px 4px;
+    color: #334155;
+  }
+  .photo-uploader {
+    padding: 14px 10px !important;
+  }
+  .ai-opt-check {
+    padding: 5px 8px;
+    font-size: 0.74rem;
+    gap: 4px;
+  }
+  .reg-card-step {
+    padding: 12px !important;
+  }
   .reg-grid-2,
   .reg-grid-2-wide,
   .reg-grid-3 {
     grid-template-columns: 1fr !important;
     gap: 8px !important;
   }
-  .wizard-step-pill {
-    font-size: 0.66rem;
-    padding: 5px 2px;
-  }
   .pkg-chip {
     font-size: 0.76rem;
-    padding: 5px 10px;
+    padding: 6px 10px;
   }
-  #viewRegister > .card {
-    padding: 12px 10px;
+  .card-wizard-nav {
+    padding: 8px 10px;
+    gap: 6px;
   }
 }
 
