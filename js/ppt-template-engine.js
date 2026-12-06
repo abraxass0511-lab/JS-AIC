@@ -2507,6 +2507,65 @@
   }
 
   /**
+   * [v94] 원문 100% 무절단 폰트 자동 피팅 (발생원인·점검단 제안·개선대책 전용)
+   * - 단 한 글자·단 한 줄도 자르거나 삭제하지 않고, 12pt에서 박스를 넘칠 때만 폰트 크기(12→11.5→...→8.5pt)를 미세 축소
+   */
+  function fitMultilinePreserveAll(lines, widthIn, heightIn, baseFontPt = 12, baseLnSpc = 1.0, baseSpcAft = 3, minFontPt = 8.5) {
+    const cleanLines = (Array.isArray(lines) ? lines : [lines])
+      .map((l) => String(l || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    if (!cleanLines.length) return { lines: [], fontPt: baseFontPt, lnSpcRatio: baseLnSpc, spcAftPt: baseSpcAft };
+
+    const availH = Math.max(baseFontPt * 1.3, heightIn * 72 - 3);
+    const lw = Math.max(36, widthIn * 72 - 8);
+    const countWrappedAt = (str, pt) => {
+      const words = String(str || '').trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return 1;
+      const spPt = 0.34 * pt;
+      let curPt = 0;
+      let wrapped = 1;
+      for (const w of words) {
+        const wPt = estimateVisualWidthUnits(w) * pt;
+        if (curPt > 0 && curPt + spPt + wPt > lw) {
+          wrapped++;
+          curPt = wPt;
+        } else {
+          curPt = curPt > 0 ? (curPt + spPt + wPt) : wPt;
+        }
+        while (curPt > lw) {
+          wrapped++;
+          curPt -= lw;
+        }
+      }
+      return wrapped;
+    };
+    const calcH = (pt, lnR, spcA) => {
+      const lineH = pt * lnR * 1.22;
+      return cleanLines.reduce((sum, l, i) => sum + countWrappedAt(l, pt) * lineH + (i < cleanLines.length - 1 ? spcA : 0), 0);
+    };
+
+    // 1) 기본 폰트 크기 유지 + 단락 간격 미세 조정 먼저 시도
+    const spcTiers = [baseSpcAft, Math.min(baseSpcAft, Math.round(baseSpcAft / 2)), 2, 1];
+    for (const spc of spcTiers) {
+      if (calcH(baseFontPt, baseLnSpc, spc) <= availH) {
+        return { lines: cleanLines, fontPt: baseFontPt, lnSpcRatio: baseLnSpc, spcAftPt: spc };
+      }
+    }
+    // 2) 원문 100% 보존하면서 폰트 크기만 0.5pt 단위로 자동 축소 (11.5 → 8.5pt)
+    for (let pt = baseFontPt - 0.5; pt >= minFontPt - 0.01; pt -= 0.5) {
+      const roundedPt = Math.round(pt * 2) / 2;
+      const trySpc = roundedPt >= 10.5 ? Math.min(baseSpcAft, 3) : Math.min(baseSpcAft, 2);
+      if (calcH(roundedPt, baseLnSpc, trySpc) <= availH) {
+        return { lines: cleanLines, fontPt: roundedPt, lnSpcRatio: baseLnSpc, spcAftPt: trySpc };
+      }
+      if (calcH(roundedPt, Math.min(baseLnSpc, 0.96), 1) <= availH) {
+        return { lines: cleanLines, fontPt: roundedPt, lnSpcRatio: Math.min(baseLnSpc, 0.96), spcAftPt: 1 };
+      }
+    }
+    return { lines: cleanLines, fontPt: minFontPt, lnSpcRatio: Math.min(baseLnSpc, 0.95), spcAftPt: 1 };
+  }
+
+  /**
    * [원본 글자크기 100% 고정] 다중 줄 박스가 높이를 초과할 때만 문장/어절 단위로 축약 (말줄임표 '...' 금지, 글자크기 축소 금지)
    */
   function fitMultilineByAbbr(lines, widthIn, heightIn, fontPt, lnSpcRatio = 1.0, spcAftPt = 0, options = {}) {
@@ -2572,7 +2631,8 @@
     if (!src) return [];
     const out = [];
     src.split('\n').forEach((line) => {
-      const cleaned = line.trim();
+      // [v94] OCR 잡음 선두 따옴표('"-최하사점...' / "'해당구간...") 정리
+      const cleaned = line.trim().replace(/^["'“”‘’]+\s*(?=[-•▪]|[가-힣A-Za-z])/, '').replace(/^-(?=[가-힣A-Za-z0-9(\[])/, '- ').trim();
       if (!cleaned) return;
       // 본문 중간 ' - ' / ' • ' 항목을 줄바꿈 분리 (하이픈 모델코드 IZSW-024 등은 보존)
       const parts = cleaned.split(/\s+(?=-\s+|[•▪]\s*)/).map((s) => s.trim()).filter(Boolean);
@@ -3077,60 +3137,69 @@
     const ivBoxH = 1.52;
     const ivLineWidthPt = ivBoxW * 72 - 6;
     const ivAvailHPt = ivBoxH * 72 - 3;
-    const countIvWrap = (str, pt) => Math.max(1, Math.ceil((estimateVisualWidthUnits(str) * pt) / ivLineWidthPt));
-    const calcIvTotalH = (lnR, headerSpcA, bodySpcA) => {
+    const countIvWrap = (str, pt) => {
+      const words = String(str || '').trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return 1;
+      const spPt = 0.34 * pt;
+      let curPt = 0, wrapped = 1;
+      for (const w of words) {
+        const wPt = estimateVisualWidthUnits(w) * pt;
+        if (curPt > 0 && curPt + spPt + wPt > ivLineWidthPt) { wrapped++; curPt = wPt; }
+        else curPt = curPt > 0 ? (curPt + spPt + wPt) : wPt;
+        while (curPt > ivLineWidthPt) { wrapped++; curPt -= ivLineWidthPt; }
+      }
+      return wrapped;
+    };
+    const calcIvTotalH = (hdrPt, bodyPt, lnR, headerSpcA, bodySpcA) => {
       let h = 0;
       const totalParas = ivHeaderCount + allIvBodyLines.length;
       let pIdx = 0;
       sections.forEach((sec) => {
         if (sec.title) {
-          h += countIvWrap(sec.title, 14) * (14 * lnR * 1.22);
+          h += countIvWrap(sec.title, hdrPt) * (hdrPt * lnR * 1.22);
           if (++pIdx < totalParas) h += headerSpcA;
         }
         (sec.lines || []).forEach((ln) => {
-          h += countIvWrap(ln, 12) * (12 * lnR * 1.22);
+          h += countIvWrap(ln, bodyPt) * (bodyPt * lnR * 1.22);
           if (++pIdx < totalParas) h += bodySpcA;
         });
       });
       return h;
     };
-    // [v81] R1 마스터 명세 고정: 헤더([의견 : ...]) 단락 뒤 9pt(900) 및 줄 간격 1줄(100%) 절대 유지
+    // [v94] 원문 100% 무절단 보존! R1 표준(14pt 헤더/12pt 본문, 헤더 단락 뒤 9pt, 줄간격 1줄) 우선 적용 후,
+    //       박스를 넘칠 때만 문장을 자르지 않고 폰트 크기(12→11.5→...→8.5pt)를 미세 축소하여 전 문장 완결 표시!
     const ivTiers = [
-      { lnR: 1.0, headerSpcA: 9, bodySpcA: 9 },
-      { lnR: 1.0, headerSpcA: 9, bodySpcA: 6 },
-      { lnR: 1.0, headerSpcA: 9, bodySpcA: 3 },
+      { hdrPt: 14, bodyPt: 12, lnR: 1.0, headerSpcA: 9, bodySpcA: 9 },
+      { hdrPt: 14, bodyPt: 12, lnR: 1.0, headerSpcA: 9, bodySpcA: 6 },
+      { hdrPt: 14, bodyPt: 12, lnR: 1.0, headerSpcA: 9, bodySpcA: 3 },
+      { hdrPt: 13.5, bodyPt: 11.5, lnR: 1.0, headerSpcA: 9, bodySpcA: 3 },
+      { hdrPt: 13, bodyPt: 11, lnR: 1.0, headerSpcA: 9, bodySpcA: 3 },
+      { hdrPt: 12.5, bodyPt: 10.5, lnR: 1.0, headerSpcA: 9, bodySpcA: 2 },
+      { hdrPt: 12, bodyPt: 10, lnR: 1.0, headerSpcA: 9, bodySpcA: 2 },
+      { hdrPt: 11.5, bodyPt: 9.5, lnR: 1.0, headerSpcA: 6, bodySpcA: 2 },
+      { hdrPt: 11, bodyPt: 9, lnR: 1.0, headerSpcA: 6, bodySpcA: 1.5 },
+      { hdrPt: 10.5, bodyPt: 8.5, lnR: 0.96, headerSpcA: 4, bodySpcA: 1 },
     ];
     let chosenIvTier = ivTiers[ivTiers.length - 1];
-    let ivFitsAll = false;
     for (const t of ivTiers) {
-      if (calcIvTotalH(t.lnR, t.headerSpcA, t.bodySpcA) <= ivAvailHPt) {
+      if (calcIvTotalH(t.hdrPt, t.bodyPt, t.lnR, t.headerSpcA, t.bodySpcA) <= ivAvailHPt) {
         chosenIvTier = t;
-        ivFitsAll = true;
         break;
       }
     }
+    const ivHdrSzXml = Math.round(chosenIvTier.hdrPt * 100);
+    const ivBodySzXml = Math.round(chosenIvTier.bodyPt * 100);
     const ivHeaderSpcAftXml = Math.round(chosenIvTier.headerSpcA * 100);
     const ivBodySpcAftXml = Math.round(chosenIvTier.bodySpcA * 100);
     const ivLnSpcXml = Math.round(chosenIvTier.lnR * 100000);
+    const ivScaledHangEmu = Math.round(ivHangEmu * (chosenIvTier.bodyPt / 12));
     const ivParas = [];
-    // 전체 본문이 최소 간격으로도 진짜 박스를 초과할 때만 전체 가용 본문 높이 기준 비례 피팅
-    let fittedBodyQueue = null;
-    if (!ivFitsAll && allIvBodyLines.length) {
-      const headersHIn = (ivHeaderCount * (14 * chosenIvTier.lnR * 1.22 + chosenIvTier.headerSpcA)) / 72;
-      const remainBodyHIn = Math.max(0.45, ivBoxH - headersHIn);
-      fittedBodyQueue = fitMultilineSmart(allIvBodyLines, ivBoxW, remainBodyHIn, 12, chosenIvTier.lnR, chosenIvTier.bodySpcA).lines;
-    }
-    let bodyCursor = 0;
     sections.forEach((sec) => {
-      const secOrigLines = sec.lines || [];
-      const secLines = fittedBodyQueue
-        ? fittedBodyQueue.slice(bodyCursor, bodyCursor + secOrigLines.length)
-        : secOrigLines;
-      bodyCursor += secOrigLines.length;
+      const secLines = sec.lines || [];
       if (sec.title) {
         ivParas.push({
-          text: fitSingleLineByAbbr(sec.title, ivBoxW, 14),
-          sz: 1400,
+          text: fitSingleLineByAbbr(sec.title, ivBoxW, chosenIvTier.hdrPt),
+          sz: ivHdrSzXml,
           bold: true,
           color: BLACK,
           algn: 'l',
@@ -3146,15 +3215,15 @@
         const hasDash = /^[-•▪]\s+/.test(ln);
         ivParas.push({
           text: ln,
-          sz: 1200,
+          sz: ivBodySzXml,
           bold: false,
           color: BLACK,
           algn: 'l',
           spcBef: 0,
           spcAft: ivBodySpcAftXml,
           lnSpc: ivLnSpcXml,
-          marL: hasDash ? ivHangEmu : 0,
-          indent: hasDash ? -ivHangEmu : 0,
+          marL: hasDash ? ivScaledHangEmu : 0,
+          indent: hasDash ? -ivScaledHangEmu : 0,
           buNone: true,
         });
       });
@@ -3167,7 +3236,7 @@
     });
 
     // 6. 점검단 제안 분류 (id=55) 및 내용 (id=53)
-    //    - 원본 R1 정확 수치: 분류 14pt Bold(파랑)/11pt(검정), 본문 12pt Regular, 기본 단락 뒤 3pt(300), 줄 간격 1줄(100000), 임의 '-' 추가 금지
+    //    - [v94] 원문 100% 무절단 보존 (12pt 초과 시 폰트만 미세 축소, 임의 절단·항목 삭제 금지)
     const propItems = resolveVerdictItems(data.proposalItems, data.proposalType, data.proposalSub, [], data.proposalContent || '');
     const propTypeParas = [];
     propItems.forEach((it) => {
@@ -3190,17 +3259,18 @@
     });
 
     const rawPropLines = splitBulletLines(data.proposalContent || '');
-    const propFit = fitMultilineSmart(rawPropLines, 3.30, 0.98, 12, 1.0, 3);
+    const propFit = fitMultilinePreserveAll(rawPropLines, 3.30, 0.98, 12, 1.0, 3, 8.5);
     const propLines = propFit.lines;
+    const propSzXml = Math.round(propFit.fontPt * 100);
     const propSpcAftXml = Math.round(propFit.spcAftPt * 100);
     const propLnSpcXml = Math.round(propFit.lnSpcRatio * 100000);
-    const propHangEmu = 115570;
+    const propHangEmu = Math.round(115570 * (propFit.fontPt / 12));
     const propParas = propLines.length
       ? propLines.map((ln) => {
         const hasDash = /^[-•▪]\s+/.test(ln);
         return {
           text: ln,
-          sz: 1200, bold: false, color: BLACK, algn: 'l',
+          sz: propSzXml, bold: false, color: BLACK, algn: 'l',
           spcBef: 0, spcAft: propSpcAftXml, lnSpc: propLnSpcXml,
           marL: hasDash ? propHangEmu : 0, indent: hasDash ? -propHangEmu : 0, buNone: true,
         };
@@ -3211,20 +3281,20 @@
     });
 
     // 7. 개선대책 본문 (TextBox 38, id=39) 및 PM 판정 분류 (TextBox 28, id=29)
-    //    - [v62 Item #8] 개선대책 본문 글자크기 12pt Regular (발생원인과 동일!) 고정, 기본 단락 뒤 6pt(600), 원문 최대 무절단 보존
-    //    - PM 판정결과: PDF/사용자 입력에 명시된 경우만 표시, 없으면 완전 공란 (시스템 개선 강제 주입 금지!)
+    //    - [v94] 원문 100% 무절단 보존 (12pt 초과 시 폰트만 미세 축소, 아랫줄 누락 금지)
     const rawCmLines = splitBulletLines(data.countermeasureContent || '');
-    const cmFit = fitMultilineSmart(rawCmLines, 3.30, 1.34, 12, 1.0, 6);
+    const cmFit = fitMultilinePreserveAll(rawCmLines, 3.30, 1.34, 12, 1.0, 6, 8.5);
     const cmLines = cmFit.lines;
+    const cmSzXml = Math.round(cmFit.fontPt * 100);
     const cmSpcAftXml = Math.round(cmFit.spcAftPt * 100);
     const cmLnSpcXml = Math.round(cmFit.lnSpcRatio * 100000);
-    const cmHangEmu = 115570; // 12pt '- ' 실측 폭
+    const cmHangEmu = Math.round(115570 * (cmFit.fontPt / 12));
     const cmParas = cmLines.length
       ? cmLines.map((ln) => {
         const hasDash = /^[-•▪]\s+/.test(ln);
         return {
           text: ln,
-          sz: 1200, bold: false, color: BLACK, algn: 'l',
+          sz: cmSzXml, bold: false, color: BLACK, algn: 'l',
           spcBef: 0, spcAft: cmSpcAftXml, lnSpc: cmLnSpcXml,
           marL: hasDash ? cmHangEmu : 0, indent: hasDash ? -cmHangEmu : 0, buNone: true,
         };

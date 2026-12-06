@@ -2,7 +2,7 @@ import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEma
 import { store } from './store.js?v=20261122_v68';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261122_v68';
+import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261206_v94';
 import {
   WORK_GROUP_TREE,
   WORK_GROUP_MID_LIST,
@@ -12,7 +12,7 @@ import {
   WORK_METHODS_9X9_IMPROVED,
   normalizeWorkMethod9x9,
   SafeGuidelineMemory
-} from './text-normalizer.js?v=20261206_v92';
+} from './text-normalizer.js?v=20261206_v94';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 
@@ -6986,8 +6986,10 @@ async function handleSaveImportedRecords() {
         interviewOpinion: cleanedFinalOpinion,
         interviewOpinions: (parsedFinalOpinions?.sections && parsedFinalOpinions.sections.length >= 2) ? parsedFinalOpinions.sections : (rec.interviewOpinions || []),
         proposalItems: hasExplicitProp ? (rec.proposalItems || []) : [],
-        inspectorOpinionType: hasExplicitProp ? (rec.inspectorOpinionType || '') : '',
-        inspectorOpinionSub: hasExplicitProp ? (rec.inspectorOpinionSub || '') : '',
+        proposalType: hasExplicitProp ? (rec.proposalType || rec.inspectorOpinionType || '') : '',
+        proposalSub: hasExplicitProp ? (rec.proposalSub || rec.inspectorOpinionSub || '') : '',
+        inspectorOpinionType: hasExplicitProp ? (rec.inspectorOpinionType || rec.proposalType || '') : '',
+        inspectorOpinionSub: hasExplicitProp ? (rec.inspectorOpinionSub || rec.proposalSub || '') : '',
         _hasExplicitPropType: hasExplicitProp,
         auditProposal: (window.SafeExcel?.cleanProposalText ? window.SafeExcel.cleanProposalText(rec.auditProposal || rec.inspectorOpinion || '') : (rec.auditProposal || '')),
         actionPlan: (window.SafeExcel?.resolveActionPlanText ? window.SafeExcel.resolveActionPlanText(rec) : (rec.actionPlan || '')),

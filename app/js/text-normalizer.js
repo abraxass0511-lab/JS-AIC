@@ -1251,6 +1251,13 @@ export function normalizePhotoBannerText(rawBanner = '', content = '', location 
         : `${p1} ${p3}`
     ))
     .replace(/\(\s*60도\s*↓\s*\)\s*불량/g, '(60도↓) 불량')
+    .replace(/([가-힣A-Za-z0-9])\s*[:：]\s*(?=[가-힣A-Za-z])/g, '$1 ')
+    .replace(/근로자접근/g, '근로자 접근')
+    .replace(/임의고정/g, '임의 고정')
+    .replace(/지하층슬래브/g, '지하층 슬래브')
+    .replace(/매듭고정/g, '매듭 고정')
+    .replace(/천장작업/g, '천장 작업')
+    .replace(/외부노출/g, '외부 노출')
     .replace(/상태로$/g, '상태')
     .replace(/수평이\s*맞지\s*않는$/g, '수평이 맞지 않음')
     .replace(/(?:되지|하지|맞지)\s*않는$/g, (m) => m.replace(/않는$/, '않음'))
