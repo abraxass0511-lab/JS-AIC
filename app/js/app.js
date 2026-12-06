@@ -66,6 +66,7 @@ let currentManualSeverity = '중부적합';
 let importedRecords = []; // [{ severity, type, law, subcontractor, ... }]
 let listRenderSeq = 0;
 let isSyncingInProgress = false;
+let formSessionSeq = 0;
 
 // ── App Init ──
 window.addEventListener('DOMContentLoaded', async () => {
@@ -2258,6 +2259,10 @@ function renderSites() {
     expSel.innerHTML = '<option value="all">전체 현장 통합</option>' + 
       store.sites.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
   }
+  // [v97] 현장 추가·수정·삭제 즉시 부적합 목록 현장 필터 칩도 동기화
+  if (typeof updateSiteFilterChips === 'function') {
+    updateSiteFilterChips(currentLoadedRecords);
+  }
 }
 
 // ── UI Events ──
@@ -2857,8 +2862,30 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
     };
 
     const btn = $('#btnSubmitRecord');
-    btn.disabled = true;
-    btn.textContent = '🤖 등록 전 AI 최종 검증 중...';
+    const wizNextBtn = $('#btnWizardNext');
+    const saveProgBanner = $('#saveProgressBanner');
+    const saveProgText = $('#saveProgressText');
+    if (btn && btn.disabled) return;
+    const setSubmitProgress = (isSaving, msgText = '') => {
+      if (btn) {
+        btn.disabled = isSaving;
+        btn.textContent = isSaving ? (msgText || '⏳ 등록 진행 중...') : '등록 저장하기';
+      }
+      if (wizNextBtn) {
+        wizNextBtn.disabled = isSaving;
+        wizNextBtn.style.opacity = isSaving ? '0.75' : '1';
+        if (isSaving) {
+          wizNextBtn.textContent = msgText || '⏳ 등록 진행 중...';
+        }
+      }
+      if (saveProgBanner) {
+        saveProgBanner.style.display = isSaving ? 'flex' : 'none';
+      }
+      if (saveProgText && msgText) {
+        saveProgText.textContent = msgText;
+      }
+    };
+    setSubmitProgress(true, '⏳ 등록 진행 중... (AI 검증 확인)');
 
     let hadAiOrSaveError = false;
     try {
@@ -2879,6 +2906,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       );
       if (window.SafeLocalAI?.verifyRecordsBeforeSave && !alreadyManualAiClean) {
         try {
+          setSubmitProgress(true, '⏳ 등록 진행 중... (AI 최종 검증 중)');
           window.SafeLocalAI.clearAiFailures?.();
           const vRes = await window.SafeLocalAI.verifyRecordsBeforeSave([record]);
           if (window.SafeTextNormalizer?.isLawBodyOverflowing?.(record.lawBody || '') && window.SafeLocalAI?.condenseOverflowLawBodiesWithAI) {
@@ -2913,8 +2941,8 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
         return;
       }
 
-      btn.textContent = '저장 중...';
-      await store.saveRecord(record, media, msg => { btn.textContent = msg; });
+      setSubmitProgress(true, '⏳ 등록 진행 중... (서버 저장 중)');
+      await store.saveRecord(record, media, msg => { setSubmitProgress(true, `⏳ 등록 진행 중... (${msg})`); });
       if (record._photoUploadWarning) {
         toast(`⚠️ ${record._photoUploadWarning}`, 'warning', 5500);
       }
@@ -2962,13 +2990,14 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       smartRecommendationApplied = false;
       appliedSmartResult = null;
 
-      toast('부적합 사항이 정상 등록되었습니다!', 'success');
-      // 등록 직후 클라우드 서버 즉시 백그라운드 동기화
+      toast('✅ 부적합 사항이 정상 등록되었습니다!', 'success');
+      // 등록 직후 클라우드 서버 즉시 백그라운드 동기화 및 부적합 목록 갱신
       store.syncLocalToServer().catch(e => console.warn('Post-submit sync error:', e));
       clearForm();
       clearDraft();
       window._markRegStatusSaved?.();
-      window._goRegWizardStep?.(1, true);
+      window._goRegWizardStep?.(1, true, false);
+      renderRecordList(false).catch(() => {});
     } catch (err) {
       console.error('Record save error:', err);
       // 이미 로그인되어 있는 상태라면 절대 PIN 모달을 다시 띄우지 않음
@@ -2981,11 +3010,13 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
         clearForm();
         clearDraft();
         window._markRegStatusSaved?.();
-        window._goRegWizardStep?.(1, true);
+        window._goRegWizardStep?.(1, true, false);
+        renderRecordList(false).catch(() => {});
       }
     } finally {
-      btn.disabled = false;
-      btn.textContent = '등록 저장하기';
+      setSubmitProgress(false);
+      // 카드 위저드 버튼 텍스트·스타일을 현재 단계에 맞게 즉시 복원
+      window._syncWizardNavButton?.();
     }
   });
 
@@ -2994,7 +3025,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
     const filterSite = $('#selExportSite').value;
     const btn = $('#btnDownloadExcel');
     btn.disabled = true;
-    btn.textContent = '엑셀 생성 중...';
+    btn.textContent = '부적합 리스트 생성 중...';
 
     try {
       let records = [];
@@ -3008,7 +3039,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
         if (!bucket) {
           toast('대상 월을 선택해주세요.', 'danger');
           btn.disabled = false;
-          btn.textContent = '📥 부적합사항대장.xlsx 다운로드';
+          btn.textContent = '📥 부적합 리스트 다운로드 (.xlsx)';
           return;
         }
         records = await store.listMonth(bucket);
@@ -3019,7 +3050,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
         if (!start || !end) {
           toast('시작일과 종료일을 모두 입력해주세요.', 'danger');
           btn.disabled = false;
-          btn.textContent = '📥 부적합사항대장.xlsx 다운로드';
+          btn.textContent = '📥 부적합 리스트 다운로드 (.xlsx)';
           return;
         }
         records = await store.listPeriod(start, end);
@@ -3033,12 +3064,12 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       if (!records.length) {
         toast(`선택한 기간에 등록된 부적합 데이터가 없습니다.`, 'danger');
         btn.disabled = false;
-        btn.textContent = '📥 부적합사항대장.xlsx 다운로드';
+        btn.textContent = '📥 부적합 리스트 다운로드 (.xlsx)';
         return;
       }
 
       // [v63 A1 초고속 엑셀 생성] O(N^2) 바이트 루프 제거 + 260×195 경량 JPEG 썸네일 리사이즈·메모리 캐시로 73건(150장) 엑셀 생성 속도 15배+ 가속
-      btn.textContent = '엑셀 파일 생성 중...';
+      btn.textContent = '부적합 리스트 생성 중...';
       const excelThumbCache = new Map();
       const fastArrayBufferToBase64 = (buf) => {
         const bytes = new Uint8Array(buf);
@@ -3098,16 +3129,16 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       const blob = new Blob([buffer], { 
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
       });
-      const filename = `부적합사항대장_${periodLabel}${filterSite !== 'all' ? '_' + filterSite : ''}.xlsx`;
+      const filename = `부적합리스트_${periodLabel}${filterSite !== 'all' ? '_' + filterSite : ''}.xlsx`;
       downloadBlob(blob, filename);
 
-      toast('부적합사항대장 엑셀 파일이 다운로드되었습니다.', 'success');
+      toast('부적합 리스트 엑셀 파일이 다운로드되었습니다.', 'success');
     } catch (e) {
       console.error(e);
-      toast(`엑셀 다운로드 오류: ${e.message}`, 'danger');
+      toast(`부적합 리스트 다운로드 오류: ${e.message}`, 'danger');
     } finally {
       btn.disabled = false;
-      btn.textContent = '📥 부적합사항대장.xlsx 다운로드';
+      btn.textContent = '📥 부적합 리스트 다운로드 (.xlsx)';
     }
   });
 
@@ -3115,12 +3146,6 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
   $('#btnPreviewEdu')?.addEventListener('click', () => updateEduPreview());
   
   $('#btnDownloadJangpyoPpt')?.addEventListener('click', function (e) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (this.disabled) return;
-    downloadSingleJangpyoPPT(this);
-  });
-  $('#btnDownloadJangpyoPptBottom')?.addEventListener('click', function (e) {
     e.preventDefault();
     e.stopPropagation();
     if (this.disabled) return;
@@ -3601,7 +3626,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
   if (refreshBtn) {
     refreshBtn.addEventListener('click', () => {
       renderRecordList();
-      toast('대장 목록을 새로고침했습니다.', 'info');
+      toast('부적합 목록을 새로고침했습니다.', 'info');
     });
   }
 
@@ -3659,17 +3684,16 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
     });
   }
 
-  // 테이블 전체 선택 체크박스
-  const chkAll = $('#chkAllRecords');
-  if (chkAll) {
-    chkAll.addEventListener('change', (e) => {
+  // 테이블 전체 선택 체크박스 (동적 헤더 생성 시에도 작동하도록 thead 위임)
+  $('#tblRecordsHead')?.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'chkAllRecords') {
       const isChecked = e.target.checked;
       document.querySelectorAll('.chk-record-item').forEach(cb => {
         cb.checked = isChecked;
       });
       updateSelectedCount();
-    });
-  }
+    }
+  });
 
   // 음성입력, 현장관리, 프로필관리, 핀번호관리, 이메일 전송 초기화
   initVoiceInput();
@@ -4453,12 +4477,12 @@ function initLmStudio() {
       if (res.ok) {
         if (dot) dot.style.background = '#22c55e';
         if (res.isCloud) {
-          if (statusText) statusText.textContent = '🟢 Gemma-4-26B 클라우드';
+          if (statusText) statusText.textContent = 'Gemma 4';
           if (badge) {
             badge.style.background = '#f0fdf4';
             badge.style.borderColor = '#86efac';
             badge.style.color = '#15803d';
-            badge.title = 'Cloudflare 24시간 상시 가동 무료 클라우드 AI (Gemma-4-26B) 연결됨 (클릭하여 설정)';
+            badge.title = 'Cloudflare 24시간 상시 가동 무료 클라우드 AI (Gemma 4) 연결됨 (클릭하여 설정)';
           }
           if ($('#lmStudioInlineStatus')) {
             $('#lmStudioInlineStatus').textContent = '🟢 Gemma-4-26B 24시간 무료 클라우드 AI 준비 완료 (노트북 꺼져도 24시간 가동)';
@@ -4652,26 +4676,25 @@ function initLmStudio() {
       qReset.textContent = formatResetCountdownText(q);
     }
 
-    // 상단 헤더 배지에도 현재 연결 무료 AI 모델명 + 잔여 건수 초간결 표시 (모바일 헤더 잘림 방지 · 중복 녹색점 제거)
+    // 상단 헤더 배지: [v97] 직관적인 'Gemma 4' 표기 유지 (세부 잔여 한도는 툴팁·하단 신호등 위젯에서 확인)
     if (badge && statusText && dot) {
-      const compactModel = modelShort.replace(/-4-26B$/i, '').replace(/-3\.3-70B$/i, '').trim() || 'AI';
       if (isExhausted && !q.hasGeminiFallback) {
         dot.style.background = '#ef4444';
-        statusText.textContent = `${compactModel} 한도소진`;
+        statusText.textContent = 'Gemma 4 한도소진';
         badge.style.background = '#fef2f2';
         badge.style.borderColor = '#fca5a5';
         badge.style.color = '#b91c1c';
         badge.title = `연결 AI: ${modelLabel} — 오늘 무료 한도(10,000 Neurons) 소진, 내일 오전 09:00 자동 초기화(일 최대 PDF 약 ${maxPdf}건)`;
       } else if (isLow) {
         dot.style.background = '#f59e0b';
-        statusText.textContent = `${compactModel} ~${estPdf}`;
+        statusText.textContent = 'Gemma 4';
         badge.style.background = '#fffbeb';
         badge.style.borderColor = '#fcd34d';
         badge.style.color = '#b45309';
         badge.title = `연결 AI: ${modelLabel} — 잔여 ${remaining.toLocaleString()} / ${limit.toLocaleString()} Neurons (PDF 약 ${estPdf}건 / 수기 약 ${estManual}건)`;
       } else {
         dot.style.background = '#22c55e';
-        statusText.textContent = `${compactModel} ~${estPdf}`;
+        statusText.textContent = 'Gemma 4';
         badge.style.background = '#f0fdf4';
         badge.style.borderColor = '#86efac';
         badge.style.color = '#15803d';
@@ -4815,6 +4838,7 @@ function initLmStudio() {
       ? '👁️ Vision + Cloud AI 사진 판독 중...'
       : '⚡ 초고속 Cloud AI 표준분류·산안법 분석 중...';
 
+    const myAiSessionSeq = formSessionSeq;
     try {
       const extraContext = {
         workGroupMid: $('#selWorkGroupMid')?.value || '',
@@ -4828,8 +4852,11 @@ function initLmStudio() {
       };
 
       const res = await window.SafeLocalAI.streamAnalyzeSafetyText(content, extraContext, (prog) => {
+        if (myAiSessionSeq !== formSessionSeq) return;
         if (btnText) btnText.textContent = prog.message;
       });
+      // [v97] 분석 도중 등록 저장/초기화가 완료된 경우 구 분석 결과가 새 입력폼을 덮어쓰지 않도록 즉시 중단
+      if (myAiSessionSeq !== formSessionSeq) return;
 
       // Qwen AI 판정 결과 반영 (PM 판정결과는 PDF/사용자 직접 입력 전용이므로 AI가 임의 주입하지 않음)
       if (res.severity === '중부적합') $('#btnSeverityMajor')?.click();
@@ -5534,15 +5561,33 @@ function renderGuidelineMemoryModal(query = '') {
 }
 
 function clearForm() {
+  // [v97] 세션 시퀀스 증가로 직전 백그라운드 AI 응답이 초기화된 폼을 다시 채우는 현상 원천 차단
+  formSessionSeq++;
   currentPhotos = [];
   selectedPhotoLayoutRatio = 'auto';
+  currentManualSeverity = '중부적합';
   selectedCauses.clear();
   smartRecommendationApplied = false;
   appliedSmartResult = null;
   aiAnalyzedLawBody = '';
   lastManualAiVerifiedSig = '';
+  if ($('#filePhoto')) $('#filePhoto').value = '';
+  if ($('#fileCamera')) $('#fileCamera').value = '';
   renderPhotoPreviews();
   updateCauseChips();
+  // 등급 버튼 기본값(중부적합) 복원
+  if ($('#btnSeverityMajor') && $('#btnSeverityMinor')) {
+    $('#btnSeverityMajor').classList.add('active');
+    $('#btnSeverityMajor').style.background = '#fef2f2';
+    $('#btnSeverityMinor').classList.remove('active');
+    $('#btnSeverityMinor').style.background = 'white';
+  }
+  // 사진 비율 칩 기본값(자동) 복원
+  document.querySelectorAll('#photoLayoutRatioChips .chip').forEach(ch => {
+    ch.classList.toggle('selected', ch.dataset.ratio === 'auto');
+  });
+  if ($('#boxPhotoLayoutRatio')) $('#boxPhotoLayoutRatio').style.display = 'none';
+  if ($('#chkHoldPoint')) $('#chkHoldPoint').checked = false;
   $('#txtContent').value = '';
   if ($('#txtPhotoBanner')) $('#txtPhotoBanner').value = '';
   $('#txtLocation').value = '';
@@ -5555,11 +5600,18 @@ function clearForm() {
   if ($('#txtKind')) $('#txtKind').value = '';
   if ($('#txtItem')) $('#txtItem').value = '';
   if ($('#txtAgent')) $('#txtAgent').value = '';
-  if ($('#selWorkGroupMid')) $('#selWorkGroupMid').value = '';
+  if ($('#selWorkGroupMid')) {
+    $('#selWorkGroupMid').value = '';
+    $('#selWorkGroupMid').dispatchEvent(new Event('change'));
+  }
   $('#txtWorkGroup').value = '';
   if ($('#txtWorkName')) $('#txtWorkName').value = '';
   $('#txtType').value = '';
   $('#txtLaw').value = '';
+  if ($('#guidelineRecommendBar')) {
+    $('#guidelineRecommendBar').style.display = 'none';
+    $('#guidelineRecommendBar').innerHTML = '';
+  }
   $('#txtCondition').value = '';
   $('#txtAction').value = '';
   if ($('#txtMatrixArea')) $('#txtMatrixArea').value = '';
@@ -5574,9 +5626,13 @@ function clearForm() {
     $('#txtInterviewAuthorCustom').style.display = 'none';
   }
   if ($('#txtAuditProposal')) $('#txtAuditProposal').value = '';
-  if ($('#aiAutoRunStatusBanner')) $('#aiAutoRunStatusBanner').style.display = 'none';
+  if ($('#txtInspectDate')) $('#txtInspectDate').value = todayStr();
+  if ($('#aiAutoRunStatusBanner')) {
+    $('#aiAutoRunStatusBanner').style.display = 'none';
+    $('#aiAutoRunStatusBanner').textContent = '';
+  }
   if ($('#lblSelectedPhotoRatio')) $('#lblSelectedPhotoRatio').textContent = '자동 (사진 면적·비율 비례)';
-  $('#smartClassifyBox').classList.remove('active');
+  $('#smartClassifyBox')?.classList.remove('active');
   document.querySelectorAll('.quick-chip-btn').forEach(b => b.classList.remove('active'));
   window._resetV91Card7Inputs?.();
   window._resetWizardAutoAiSig?.();
@@ -5644,9 +5700,62 @@ function syncTableTopScrollWidth() {
   const tbl = $('#tblRecords');
   const dummy = $('#recordTableTopScrollDummy');
   if (tbl && dummy) {
-    const w = Math.max(tbl.scrollWidth, tbl.offsetWidth, 2750);
+    const w = Math.max(tbl.scrollWidth, tbl.offsetWidth, 3950);
     dummy.style.width = w + 'px';
   }
+}
+
+function ensureExcelSyncedTableHeader() {
+  const se = window.SafeExcel || {};
+  const excelCols = Array.isArray(se.COLS) && se.COLS.length ? se.COLS : [];
+  const thead = $('#tblRecordsHead');
+  if (!thead || !excelCols.length || thead.dataset.builtCols === String(excelCols.length)) return excelCols;
+  const groupBgMap = {
+    '부적합 사항': '#fde047',
+    '공종·작업방법': '#fef08a',
+    '부적합 분류': '#fed7aa',
+    '재해유형': '#ffedd5',
+    '관련근거': '#e2e8f0',
+    '불안전 상황': '#fef3c7',
+    '근본원인 분석': '#fee2e2',
+    '발생원인': '#fbcfe8',
+    '관계자·점검자 의견': '#ddd6fe',
+    '현장/컨설팅': '#e0e7ff',
+    '조치사항': '#c6efce',
+    '관리정보(자동)': '#d9e1f2'
+  };
+  const dataCols = excelCols.slice(1);
+  const groupRuns = [];
+  for (const col of dataCols) {
+    const grp = col[0] || '';
+    if (groupRuns.length && groupRuns[groupRuns.length - 1].group === grp) {
+      groupRuns[groupRuns.length - 1].span++;
+    } else {
+      groupRuns.push({ group: grp, span: 1 });
+    }
+  }
+  const row1Html = `
+    <th colspan="2" style="padding:6px 4px; border:1px solid #eab308; position:sticky; left:0; z-index:20; background:#fde047;">선택/No</th>
+    ${groupRuns.map(g => `<th colspan="${g.span}" style="padding:6px 4px; border:1px solid #eab308; background:${groupBgMap[g.group] || '#fde047'}; white-space:nowrap;">${g.group}</th>`).join('')}
+    <th colspan="1" style="padding:6px 4px; border:1px solid #eab308; background:#fde047;">관리</th>
+  `;
+  const row2Html = `
+    <th style="padding:8px 4px; border:1px solid #fde047; width:44px; position:sticky; left:0; z-index:20; background:#fef08a;">
+      <input type="checkbox" id="chkAllRecords" title="전체 선택/해제" style="width:20px; height:20px; cursor:pointer; accent-color:#ef4444; vertical-align:middle;">
+    </th>
+    <th style="padding:8px 4px; border:1px solid #fde047; width:62px; position:sticky; left:44px; z-index:20; background:#fef08a;">No</th>
+    ${dataCols.map(col => {
+      const grp = col[0];
+      const label = col[1];
+      const pxW = grp === '재해유형' ? 42 : Math.max(58, Math.round((col[2] || 12) * 7.5));
+      const align = /^(내용|사진 요약|산업안전보건법|관계자 의견|점검자 의견|조치내용)/.test(label) ? 'text-align:left;' : '';
+      return `<th style="padding:8px 5px; border:1px solid #fde047; min-width:${pxW}px; ${align} white-space:nowrap;">${label}</th>`;
+    }).join('')}
+    <th style="padding:8px 6px; border:1px solid #fde047; min-width:95px; white-space:nowrap;">관리</th>
+  `;
+  thead.innerHTML = `<tr style="background:#fde047; font-size:0.78rem;">${row1Html}</tr><tr style="background:#fef08a;">${row2Html}</tr>`;
+  thead.dataset.builtCols = String(excelCols.length);
+  return excelCols;
 }
 
 // ── Record List View ──
@@ -5773,8 +5882,17 @@ function updateSiteFilterChips(records) {
     '방화6': 'B6 (방화6)',
     'B6': 'B6 (방화6)'
   };
-  const sites = [...new Set(records.map(r => r.site).filter(Boolean))];
-  if (sites.length <= 1) return;
+  // [v97] 현장 관리(store.sites)에 현재 등록된 현장 기준으로만 필터 칩 표시 (삭제된 현장 잔류 방지)
+  const managedSites = (typeof store !== 'undefined' && store && Array.isArray(store.sites))
+    ? [...new Set(store.sites.map(s => String(s?.name || '').trim()).filter(Boolean))]
+    : [];
+  const sites = managedSites.length
+    ? managedSites
+    : [...new Set((records || []).map(r => r.site).filter(Boolean))];
+  if (listSiteFilter !== 'all' && !sites.includes(listSiteFilter)) {
+    listSiteFilter = 'all';
+    $('#btnFilterSiteAll')?.classList.add('selected');
+  }
   for (const s of sites) {
     const chipText = siteAliasMap[s] || s;
     const btn = h('button.chip.filter-site-item', {
@@ -5825,6 +5943,8 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
     });
   }
 
+  const excelColsForEmpty = ensureExcelSyncedTableHeader();
+
   if (!filtered.length) {
     let msg = '선택한 기간에 등록된 내역이 없습니다.';
     if (listOnlyUnfixed) {
@@ -5835,7 +5955,8 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
       msg = '해당 월에 등록된 내역이 없습니다.';
     }
     if (c) c.innerHTML = `<div style="text-align:center; padding:30px; color:var(--gray-500); font-weight:500;">${msg}</div>`;
-    if (tbody) tbody.innerHTML = `<tr><td colspan="38" style="padding:30px; color:var(--gray-500); font-weight:500;">${msg}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="${Math.max(38, excelColsForEmpty.length + 2)}" style="padding:30px; color:var(--gray-500); font-weight:500;">${msg}</td></tr>`;
+    syncTableTopScrollWidth();
     return;
   }
 
@@ -5997,8 +6118,12 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
       cardElements.push(card);
     }
 
-    // 2) 엑셀 스프레드시트 테이블 뷰 (35개 열 완전 일치, 초고속 썸네일)
+    // 2) 엑셀 스프레드시트 테이블 뷰 — [v97] window.SafeExcel.COLS와 100% 동일 항목·순서·값으로 자동 연동!
     if (tbody) {
+      const excelCols = ensureExcelSyncedTableHeader();
+
+      const escHtml = (val) => String(val ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const setupTableThumb = (path, title, size = 40) => {
         if (!path) return '<span style="color:var(--gray-400); font-size:0.75rem;">-</span>';
         const workerUrl = (store.backend && store.backend.url) ? `${store.backend.url}/file?path=${encodeURIComponent(path)}&raw=1` : '';
@@ -6011,16 +6136,58 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
       const p2Thumb = setupTableThumb(r.photos && r.photos[1], '사진 2 원본보기', 40);
       const fixThumb = setupTableThumb(r.fix && r.fix.photo, '조치완료 사진', 36);
 
-      const cause1 = markCauseFn(r, '계획 미수립') || '-';
-      const cause2 = markCauseFn(r, '계획 미이행') || '-';
-      const cause3 = markCauseFn(r, '불안전 행동') || '-';
-      const cause4 = markCauseFn(r, '불안전 상태') || '-';
-
       const tr = document.createElement('tr');
       tr.style.borderBottom = '1px solid #e2e8f0';
       const origBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
       tr.style.background = origBg;
       tr.dataset.origBg = origBg;
+
+      const dataCellsHtml = excelCols.slice(1).map(col => {
+        const grp = col[0];
+        const label = col[1];
+        const valFn = col[4];
+        if (label === '사진 1') return `<td style="padding:4px;">${p1Thumb}</td>`;
+        if (label === '사진 2') return `<td style="padding:4px;">${p2Thumb}</td>`;
+        if (label === '조치사진') return `<td style="padding:4px;">${fixThumb}</td>`;
+        let rawVal = '';
+        try { rawVal = typeof valFn === 'function' ? valFn(r, idx) : ''; } catch (_) { rawVal = ''; }
+        const textVal = String(rawVal ?? '').trim();
+
+        if (label === '부적합 등급') {
+          const isMajCell = textVal ? (textVal === '중부적합') : isMajor;
+          return `<td style="padding:6px; font-weight:700; color:${isMajCell ? '#dc2626' : '#d97706'}; font-size:0.75rem; white-space:nowrap;">${isMajCell ? '🚨 중부적합' : '⚠️ 경부적합'}</td>`;
+        }
+        if (grp === '재해유형' || grp === '발생원인') {
+          const marked = textVal === '●';
+          return `<td style="padding:6px 2px; font-weight:700; color:${marked ? '#dc2626' : '#cbd5e1'};">${marked ? '●' : ''}</td>`;
+        }
+        if (label === '유형') {
+          return `<td style="padding:8px 6px; white-space:nowrap;"><span class="badge" style="font-size:0.74rem;">${escHtml(textVal || '-')}</span></td>`;
+        }
+        if (label === '점검자 의견 구분') {
+          return `<td style="padding:8px 6px;"><span class="badge" style="font-size:0.72rem; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">${escHtml(textVal || '-')}</span></td>`;
+        }
+        if (label === 'PM 판정결과') {
+          return `<td style="padding:8px 6px;"><span class="badge" style="font-size:0.72rem; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;">${escHtml(textVal || '-')}</span></td>`;
+        }
+        if (/^(내용|관계자 의견|점검자 의견|조치내용)$/.test(label)) {
+          return `<td style="padding:8px 10px; text-align:left; white-space:pre-line; color:${textVal ? 'var(--gray-900)' : 'var(--gray-400)'}; min-width:180px;">${escHtml(textVal || '-')}</td>`;
+        }
+        if (label === '사진 요약(배너)' || label === '산업안전보건법') {
+          return `<td style="padding:8px 8px; text-align:left; color:var(--gray-700); font-size:0.76rem;">${escHtml(textVal || '-')}</td>`;
+        }
+        if (label === '장소 분류') {
+          return `<td style="padding:8px 6px; color:#1d4ed8; font-weight:600; white-space:nowrap;">${escHtml(textVal || '-')}</td>`;
+        }
+        if (label === '공종(중)') {
+          return `<td style="padding:8px 6px; color:#0f766e; font-weight:600; white-space:nowrap;">${escHtml(textVal || '-')}</td>`;
+        }
+        if (label === '현장명' || label === '기인물(대)') {
+          return `<td style="padding:8px 6px; font-weight:600; color:var(--gray-800); white-space:nowrap;">${escHtml(textVal || '-')}</td>`;
+        }
+        return `<td style="padding:8px 6px; color:var(--gray-700);">${escHtml(textVal || '-')}</td>`;
+      }).join('');
+
       tr.innerHTML = `
         <td style="padding:6px 2px; position:sticky; left:0; z-index:5; background:${origBg}; cursor:pointer; width:44px; text-align:center;" class="cell-chk" title="클릭하여 선택/해제">
           <input type="checkbox" class="chk-record-item" data-id="${r.id}" style="width:20px; height:20px; cursor:pointer; accent-color:#ef4444; vertical-align:middle;">
@@ -6031,42 +6198,7 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
             <button type="button" class="btn-quick-row-del" title="이 항목 즉시 삭제" style="border:none; background:transparent; color:#ef4444; cursor:pointer; font-size:1.05rem; padding:1px 3px; border-radius:4px; opacity:0.75; transition:all 0.15s;" onmouseover="this.style.opacity='1'; this.style.transform='scale(1.2)';" onmouseout="this.style.opacity='0.75'; this.style.transform='scale(1)';">🗑️</button>
           </div>
         </td>
-        <td style="padding:4px;">${p1Thumb}</td>
-        <td style="padding:4px;">${p2Thumb}</td>
-        <td style="padding:6px; font-weight:700; color:${isMajor ? '#dc2626' : '#d97706'}; font-size:0.75rem;">${isMajor ? '🚨 중부적합' : '⚠️ 경부적합'}</td>
-        <td style="padding:8px 10px; text-align:left; white-space:pre-line; font-weight:500; color:var(--gray-900); min-width:220px;">${cleanedContent || ''}</td>
-        <td style="padding:8px 6px; color:var(--gray-700);">${r.subcontractor || '-'}</td>
-        <td style="padding:8px 6px; color:var(--gray-700); font-weight:500;">${cleanedLocation || '-'}</td>
-        <td style="padding:8px 6px; color:#1d4ed8; font-weight:600;">${resolvedLocationCategory || '-'}</td>
-        <td style="padding:8px 6px; color:#0f766e; font-weight:600;">${cleanedWorkGroupMid || '-'}</td>
-        <td style="padding:8px 6px; color:var(--gray-700);">${cleanedWorkGroup}</td>
-        <td style="padding:8px 6px; color:var(--gray-700);">${resolveDisplayWorkMethod(r)}</td>
-        <td style="padding:8px 6px;"><span class="badge" style="font-size:0.74rem;">${accType}</span></td>
-        <td style="padding:8px 6px; font-weight:600; color:var(--gray-800);">${agent.major}</td>
-        <td style="padding:8px 6px; color:var(--gray-700);">${agent.mid}</td>
-        <td style="padding:8px 6px; color:var(--gray-700); font-weight:500;">${agent.minor}</td>
-        <td style="padding:8px 6px; color:var(--gray-600); font-size:0.75rem; text-align:left;">${r.law || (r.basis && r.basis.law) || '-'}</td>
-        <td style="padding:8px 6px; color:var(--gray-700);">${resolveDisplayCondition(r)}</td>
-        <td style="padding:8px 6px; color:var(--gray-700);">${resolveDisplayAction(r)}</td>
-        <td style="padding:8px 6px; color:var(--gray-700);">${r.rootCauseMgmt || (r.basis && r.basis.근본원인_관리감독) || '-'}</td>
-        <td style="padding:8px 6px; color:var(--gray-700);">${r.rootCauseSystem || (r.basis && r.basis.근본원인_안전시스템) || '-'}</td>
-        <td style="padding:8px 4px; font-weight:700; color:${cause1 === '●' ? '#dc2626' : 'var(--gray-400)'};">${cause1}</td>
-        <td style="padding:8px 4px; font-weight:700; color:${cause2 === '●' ? '#dc2626' : 'var(--gray-400)'};">${cause2}</td>
-        <td style="padding:8px 4px; font-weight:700; color:${cause3 === '●' ? '#dc2626' : 'var(--gray-400)'};">${cause3}</td>
-        <td style="padding:8px 4px; font-weight:700; color:${cause4 === '●' ? '#dc2626' : 'var(--gray-400)'};">${cause4}</td>
-        <td style="padding:8px 6px; color:var(--gray-700); text-align:left; white-space:pre-line;">${cleanedInterviewOp || '-'}</td>
-        <td style="padding:8px 6px;"><span class="badge" style="font-size:0.72rem; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">${opType}</span></td>
-        <td style="padding:8px 10px; color:var(--gray-700); text-align:left; min-width:150px; white-space:pre-line;">${cleanedAuditProp || '-'}</td>
-        <td style="padding:8px 6px; font-weight:600; color:var(--gray-800);">${r.site || '-'}</td>
-        <td style="padding:8px 6px; color:var(--gray-700);">${r.productType || '공동주택'}</td>
-        <td style="padding:8px 4px; color:var(--gray-700);">${r.progressRate !== undefined && r.progressRate !== null ? (r.progressRate + '%') : '-'}</td>
-        <td style="padding:8px 6px; color:var(--gray-700);">${r.stage || '지하 골조 단계'}</td>
-        <td style="padding:8px 6px; white-space:nowrap;"><span class="badge ${isFixed ? 'success' : 'danger'}" style="font-size:0.75rem;">${isFixed ? '✅ 조치완료' : '⚠️ 미조치'}</span></td>
-        <td style="padding:8px 10px; text-align:left; white-space:pre-line; color:${hasActionText ? 'var(--gray-800)' : 'var(--gray-400)'}; min-width:180px;">${actionPlanText}</td>
-        <td style="padding:8px 6px;"><span class="badge" style="font-size:0.72rem; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;">${pmType}</span></td>
-        <td style="padding:4px;">${fixThumb}</td>
-        <td style="padding:8px 6px; color:var(--gray-600);">${r.inspectedDate || '-'}</td>
-        <td style="padding:8px 6px; color:var(--gray-600);">${r.inspector || '-'}</td>
+        ${dataCellsHtml}
         <td style="padding:6px 4px; white-space:nowrap;">
           <div style="display:flex; gap:3px; justify-content:center;">
             <button type="button" class="btn btn-outline btn-table-jangpyo" style="padding:3px 6px; font-size:0.75rem; color:#1e40af; border-color:#bfdbfe; background:#eff6ff;" title="점검장표 PPT 열기">장표</button>
@@ -7698,23 +7830,22 @@ async function handleSaveImportedRecords() {
 
     const btnPrev = document.getElementById('btnWizardPrev');
     const btnNext = document.getElementById('btnWizardNext');
-    const btnQuick = document.getElementById('btnWizardQuickSave');
     if (btnPrev) {
       btnPrev.disabled = (clamped === 1);
       btnPrev.style.opacity = (clamped === 1) ? '0.45' : '1';
     }
-    if (btnQuick) {
-      btnQuick.style.display = (clamped < TOTAL_STEPS) ? 'inline-flex' : 'none';
-    }
-    if (btnNext) {
-      if (clamped === TOTAL_STEPS) {
+    const syncWizardNavBtn = () => {
+      if (!btnNext) return;
+      if (currentStep === TOTAL_STEPS) {
         btnNext.textContent = '✅ 등록 저장하기';
         btnNext.style.background = 'linear-gradient(135deg, #16a34a, #15803d)';
       } else {
         btnNext.textContent = '다음 단계 ▶';
         btnNext.style.background = '';
       }
-    }
+    };
+    window._syncWizardNavButton = syncWizardNavBtn;
+    syncWizardNavBtn();
     updateWizardStepCompletionBadges();
     if (shouldScroll) {
       document.getElementById('cardWizardHeader')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -7972,9 +8103,6 @@ async function handleSaveImportedRecords() {
       } else {
         document.getElementById('btnSubmitRecord')?.click();
       }
-    });
-    document.getElementById('btnWizardQuickSave')?.addEventListener('click', () => {
-      document.getElementById('btnSubmitRecord')?.click();
     });
 
     // 입력 변경 시 단계별 완료/미입력 상태 및 미등록 상태 실시간 갱신

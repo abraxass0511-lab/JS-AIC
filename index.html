@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SafePatrol - 현장 패트롤 부적합 관리</title>
   <link rel="stylesheet" href="css/style.css?v=20261206_v93">
+  <style>@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
   <!-- Vendor Libraries (Offline / Local) -->
   <script src="vendor/jszip.min.js"></script>
   <script src="vendor/exifr.lite.umd.js"></script>
@@ -47,7 +48,7 @@
         title="Cloudflare 24시간 상시 가동 무료 클라우드 AI 연결됨 (클릭하여 설정)">
         <span id="lmStudioDot"
           style="width: 7px; height: 7px; border-radius: 50%; background: #22c55e; display: inline-block; flex-shrink: 0;"></span>
-        <span id="lmStudioStatusText" style="font-weight: 700;">Gemma AI</span>
+        <span id="lmStudioStatusText" style="font-weight: 700;">Gemma 4</span>
       </div>
       <div id="userBadge" class="user-badge" style="display: none; cursor: pointer;">
         <span id="userName">점검자</span>
@@ -71,7 +72,7 @@
             </button>
             <button type="button" id="btnModeImport" class="chip"
               style="padding: 6px 11px; font-weight: 700; font-size: 0.82rem; white-space: nowrap; background: #e0e7ff; border-color: #a5b4fc; color: #4338ca;">
-              📑 PPT 불러오기
+              📑 자료 등록
             </button>
           </div>
           <span id="saveStatus"
@@ -1036,16 +1037,18 @@
             </div>
           </div>
 
-          <!-- ── 🃏 [v86] 카드뉴스 하단 이전/다음/등록 네비게이션 바 ── -->
+          <!-- ── ⏳ 등록 저장 진행 상태 배너 (카드 모드·전체 모드 공용) ── -->
+          <div id="saveProgressBanner"
+            style="display: none; margin-top: 10px; padding: 11px 14px; border-radius: 10px; background: #eff6ff; border: 1.5px solid #60a5fa; color: #1d4ed8; font-size: 0.86rem; font-weight: 800; align-items: center; justify-content: center; gap: 8px;">
+            <span class="save-progress-spinner" style="display: inline-block; width: 14px; height: 14px; border: 2.5px solid #93c5fd; border-top-color: #1d4ed8; border-radius: 50%; animation: spin 0.8s linear infinite;"></span>
+            <span id="saveProgressText">등록 진행 중...</span>
+          </div>
+
+          <!-- ── 🃏 [v86/v97] 카드뉴스 하단 이전/다음/등록 네비게이션 바 ── -->
           <div id="cardWizardNav" class="card-wizard-nav">
             <button type="button" id="btnWizardPrev" class="btn btn-outline"
               style="padding: 10px 14px; font-weight: 700; font-size: 0.86rem; white-space: nowrap;">
               ◀ 이전
-            </button>
-            <button type="button" id="btnWizardQuickSave" class="btn btn-outline"
-              style="padding: 10px 10px; font-weight: 800; font-size: 0.8rem; border-color: #16a34a; color: #15803d; background: #f0fdf4; white-space: nowrap;"
-              title="AI 자동분류 결과로 중간 단계를 건너뛰고 바로 저장합니다">
-              ⚡ 바로 등록
             </button>
             <button type="button" id="btnWizardNext" class="btn btn-primary"
               style="flex: 1; padding: 11px 14px; font-weight: 800; font-size: 0.92rem; white-space: nowrap;">
@@ -1064,11 +1067,11 @@
       </div>
     </section>
 
-    <!-- View 2: 순회점검 대장 목록 -->
+    <!-- View 2: 부적합 목록 -->
     <section id="viewList" class="view-section">
       <div class="card">
         <div class="card-title">
-          <span>📋 순회점검 대장</span>
+          <span>📋 부적합 목록</span>
           <div style="display: flex; gap: 6px;">
             <button type="button" id="btnSyncCloud" class="btn btn-outline"
               style="padding: 4px 10px; font-size: 0.8rem; border-color: #3b82f6; color: #2563eb; font-weight: 600;"
@@ -1157,8 +1160,8 @@
         <div id="recordTableScrollToolbar"
           style="display: none; flex-direction: column; gap: 6px; background: #f8fafc; border: 1px solid var(--gray-300); border-bottom: none; border-radius: 8px 8px 0 0; padding: 8px 10px; margin-top: 6px;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;">
-            <span style="font-size: 0.82rem; font-weight: 800; color: var(--gray-800); white-space: nowrap;">📊 엑셀 대장 전체
-              표</span>
+            <span style="font-size: 0.82rem; font-weight: 800; color: var(--gray-800); white-space: nowrap;">📊 부적합 리스트 전체
+              표 (엑셀 100% 동일)</span>
             <span style="font-size: 0.72rem; color: var(--gray-500);">좌·우 스크롤로 전체 항목 확인</span>
           </div>
           <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
@@ -1183,80 +1186,13 @@
           <div id="recordTableTopScrollDummy" style="height: 1px; min-width: 2750px;"></div>
         </div>
 
-        <!-- 메인 표 컨테이너 (max-height와 내부 스크롤로 브라우저 하단까지 갈 필요 없이 바로 조작) -->
+        <!-- 메인 표 컨테이너 (max-height와 내부 스크롤로 브라우저 하단까지 갈 필요 없이 바로 조작 · 엑셀 항목과 100% 자동 연동) -->
         <div id="recordTableContainer"
           style="display: none; overflow: auto; max-height: 70vh; border: 1px solid var(--gray-300); border-radius: 0 0 8px 8px; background: #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
           <table id="tblRecords"
-            style="width: 100%; min-width: 2750px; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; text-align: center;">
-            <thead
+            style="width: 100%; min-width: 3950px; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; text-align: center;">
+            <thead id="tblRecordsHead"
               style="position: sticky; top: 0; z-index: 10; background: #fef08a; color: #713f12; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-              <!-- 1행: 그룹 헤더 (엑셀 대장 상단 그룹과 100% 일치) -->
-              <tr style="background: #fde047; font-size: 0.78rem;">
-                <th colspan="2"
-                  style="padding: 6px 4px; border: 1px solid #eab308; position: sticky; left: 0; z-index: 20; background: #fde047;">
-                  선택/No</th>
-                <th colspan="7" style="padding: 6px 4px; border: 1px solid #eab308;">부적합 사항</th>
-                <th colspan="3" style="padding: 6px 4px; border: 1px solid #eab308;">공종·작업방법</th>
-                <th colspan="4" style="padding: 6px 4px; border: 1px solid #eab308;">부적합 분류</th>
-                <th colspan="1" style="padding: 6px 4px; border: 1px solid #eab308;">관련근거</th>
-                <th colspan="2" style="padding: 6px 4px; border: 1px solid #eab308;">불안전 상황</th>
-                <th colspan="2" style="padding: 6px 4px; border: 1px solid #eab308;">근본원인 분석</th>
-                <th colspan="4" style="padding: 6px 4px; border: 1px solid #eab308;">발생원인 (4대요인)</th>
-                <th colspan="3" style="padding: 6px 4px; border: 1px solid #eab308;">관계자·점검자 의견</th>
-                <th colspan="4" style="padding: 6px 4px; border: 1px solid #eab308;">현장/컨설팅</th>
-                <th colspan="4" style="padding: 6px 4px; border: 1px solid #eab308;">조치사항</th>
-                <th colspan="2" style="padding: 6px 4px; border: 1px solid #eab308;">관리정보</th>
-                <th colspan="1" style="padding: 6px 4px; border: 1px solid #eab308;">관리</th>
-              </tr>
-              <!-- 2행: 세부 항목 헤더 (총 38개 열) -->
-              <tr style="background: #fef08a;">
-                <th
-                  style="padding: 8px 4px; border: 1px solid #fde047; width: 44px; position: sticky; left: 0; z-index: 20; background: #fef08a;">
-                  <input type="checkbox" id="chkAllRecords" title="전체 선택/해제"
-                    style="width: 20px; height: 20px; cursor: pointer; accent-color:#ef4444; vertical-align: middle;">
-                </th>
-                <th
-                  style="padding: 8px 4px; border: 1px solid #fde047; width: 62px; position: sticky; left: 44px; z-index: 20; background: #fef08a;">
-                  No</th>
-                <th style="padding: 8px 4px; border: 1px solid #fde047; width: 60px;">사진 1</th>
-                <th style="padding: 8px 4px; border: 1px solid #fde047; width: 60px;">사진 2</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 85px;">부적합 등급</th>
-                <th style="padding: 8px 10px; border: 1px solid #fde047; text-align: left; min-width: 220px;">내용</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 100px;">협력사</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 100px;">장소/위치</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 95px;">장소 분류</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 85px;">공종(중)</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 105px;">공종(소)</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 105px;">작업방법</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 95px;">유형</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 90px;">기인물(대)</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 95px;">기인물(중)</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 110px;">기인물(소)</th>
-                <th style="padding: 8px 8px; border: 1px solid #fde047; width: 130px;">산업안전보건법</th>
-                <th style="padding: 8px 8px; border: 1px solid #fde047; width: 110px;">상태</th>
-                <th style="padding: 8px 8px; border: 1px solid #fde047; width: 110px;">행동</th>
-                <th style="padding: 8px 8px; border: 1px solid #fde047; width: 110px;">법적 관리감독</th>
-                <th style="padding: 8px 8px; border: 1px solid #fde047; width: 120px;">안전시스템</th>
-                <th style="padding: 8px 4px; border: 1px solid #fde047; width: 65px;">계획 미수립</th>
-                <th style="padding: 8px 4px; border: 1px solid #fde047; width: 65px;">계획 미이행</th>
-                <th style="padding: 8px 4px; border: 1px solid #fde047; width: 65px;">불안전 행동</th>
-                <th style="padding: 8px 4px; border: 1px solid #fde047; width: 65px;">불안전 상태</th>
-                <th style="padding: 8px 8px; border: 1px solid #fde047; width: 120px;">관계자 의견</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 95px;">점검자 의견 구분</th>
-                <th style="padding: 8px 10px; border: 1px solid #fde047; min-width: 150px; text-align: left;">점검자 의견
-                </th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 110px;">현장명</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 85px;">상품유형</th>
-                <th style="padding: 8px 4px; border: 1px solid #fde047; width: 65px;">공정률(%)</th>
-                <th style="padding: 8px 8px; border: 1px solid #fde047; width: 120px;">표준공정단계</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 80px;">조치상태</th>
-                <th style="padding: 8px 10px; border: 1px solid #fde047; text-align: left; min-width: 180px;">조치내용</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 95px;">PM 판정결과</th>
-                <th style="padding: 8px 4px; border: 1px solid #fde047; width: 60px;">조치사진</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 85px;">점검일자</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 75px;">점검자</th>
-                <th style="padding: 8px 6px; border: 1px solid #fde047; width: 95px;">관리</th>
-              </tr>
             </thead>
             <tbody id="tblRecordsBody"></tbody>
           </table>
@@ -1379,15 +1315,8 @@
           </div>
         </div>
         <div id="eduPreviewWrapper"
-          style="overflow-x: auto; background: #1e293b; padding: 16px; border-radius: 8px; margin-bottom: 14px; box-shadow: inset 0 2px 6px rgba(0,0,0,0.3); -webkit-overflow-scrolling: touch;">
+          style="overflow-x: auto; background: #1e293b; padding: 16px; border-radius: 8px; margin-bottom: 6px; box-shadow: inset 0 2px 6px rgba(0,0,0,0.3); -webkit-overflow-scrolling: touch;">
           <div id="eduContainer" style="min-width: 880px; width: 100%; max-width: 1040px; margin: 0 auto;"></div>
-        </div>
-
-        <div style="display: flex; gap: 8px;">
-          <button type="button" id="btnDownloadJangpyoPptBottom" class="btn btn-primary btn-block"
-            style="padding: 14px; font-size: 0.95rem; background: #1e40af; border-color: #1d4ed8;">
-            📥 위 점검장표 파워포인트 (.pptx) 다운로드 (맑은 고딕 폰트)
-          </button>
         </div>
       </div>
     </section>
@@ -1445,9 +1374,9 @@
 
         <hr style="border: 0; border-top: 1px solid var(--gray-200); margin: 20px 0;">
 
-        <!-- 1. 엑셀 다운로드 -->
+        <!-- 1. 부적합 리스트 다운로드 -->
         <div class="card-title" style="margin-bottom: 6px;">
-          <span>📥 부적합사항대장 엑셀 다운로드</span>
+          <span>📥 부적합 리스트 다운로드</span>
         </div>
         <p style="font-size: 0.82rem; color: var(--gray-600); margin-bottom: 12px;">
           선택한 기간의 모든 부적합 데이터를 원본 서식(2단 병합 헤더, 노란색 헤더, 사진 셀 삽입) 그대로 .xlsx로 생성합니다.
@@ -1455,7 +1384,7 @@
         <div style="display: flex; gap: 8px; margin-bottom: 6px;">
           <button type="button" id="btnDownloadExcel" class="btn btn-primary"
             style="flex: 2; padding: 12px 10px; font-size: 0.85rem; white-space: nowrap;">
-            📥 엑셀(.xlsx) 다운로드
+            📥 부적합 리스트 다운로드 (.xlsx)
           </button>
           <button type="button" id="btnEmailExcel" class="btn btn-outline"
             style="flex: 1; padding: 12px 10px; font-size: 0.85rem; border-color: #10b981; color: #047857; font-weight: 700; white-space: nowrap;">
@@ -1521,7 +1450,7 @@
     </button>
     <button class="nav-item" data-view="viewList">
       <span class="icon">📋</span>
-      <span>대장 목록</span>
+      <span>부적합 목록</span>
     </button>
     <button class="nav-item" data-view="viewEdu">
       <span class="icon">📑</span>
@@ -2040,7 +1969,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261206_v96"></script>
+  <script type="module" src="js/app.js?v=20261206_v97"></script>
 </body>
 
 </html>
