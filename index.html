@@ -537,23 +537,28 @@
               <datalist id="listTypes"></datalist>
             </div>
 
-            <!-- 장소/위치 (팝업 선택 + 직접 입력 지원 · 장소 분류는 자동분류 처리) -->
+            <!-- 장소/위치 (자유 직접 입력 + 선택 버튼 참고 · 장소 분류는 자동분류 처리) -->
             <div class="form-group" style="margin-bottom: 10px;">
               <div class="reg-field-head">
                 <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">장소/위치<span
                     class="required">*</span> <span style="font-size: 0.7rem; color: #2563eb; font-weight: 600;">(장소분류 자동적용)</span></label>
-                <button type="button" class="btn-open-picker" data-target="txtLocation" data-list="listLocations" data-title="장소/위치 선택"
+                <button type="button" class="btn-open-picker" data-target="txtLocation" data-list="listLocations" data-title="장소/위치 선택 (직접 입력 가능)"
                   style="background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋 선택</button>
               </div>
               <input type="text" id="txtLocation" class="form-control" list="listLocations"
-                placeholder="터치하여 선택 또는 직접 입력 (예: 104동 14층 슬래브 단부)">
+                placeholder="직접 입력 (예: 104동 14층 슬래브 단부)">
               <datalist id="listLocations"></datalist>
             </div>
 
-            <!-- 협력사명 (점검차수는 상단 현장바에서 자동 반영) -->
+            <!-- 협력사명 (자유 직접 입력 + 선택 버튼 참고 · 점검차수는 상단 현장바에서 자동 반영) -->
             <div class="form-group" style="margin-bottom: 10px;">
-              <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">협력사명</label>
-              <input type="text" id="txtSubcontractor" class="form-control" placeholder="예: OO건설(주), 가설이엔지">
+              <div class="reg-field-head">
+                <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">협력사명</label>
+                <button type="button" class="btn-open-picker" data-target="txtSubcontractor" data-list="listSubcontractors" data-title="협력사명 선택 (직접 입력 가능)"
+                  style="background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋 선택</button>
+              </div>
+              <input type="text" id="txtSubcontractor" class="form-control" list="listSubcontractors" placeholder="직접 입력 (예: OO건설(주), 가설이엔지)">
+              <datalist id="listSubcontractors"></datalist>
             </div>
 
             <!-- 산업안전보건법 조문 & 학습된 안전작업지침 원클릭 선택 -->
@@ -1906,7 +1911,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261206_v94"></script>
+  <script type="module" src="js/app.js?v=20261206_v95"></script>
 </body>
 
 </html>

@@ -438,6 +438,7 @@ const FieldFrequencyManager = {
         workGroup: rec.workGroup,
         type: rec.type,
         location: rec.location,
+        subcontractor: rec.subcontractor,
         agentMajor: rec.agentMajor,
         agentMid: rec.agentMid,
         agentMinor: rec.agentMinor
@@ -451,7 +452,7 @@ const FieldFrequencyManager = {
       }
     });
 
-    const categories = ['workMethod', 'workGroup', 'type', 'location', 'agentMajor', 'agentMid', 'agentMinor'];
+    const categories = ['workMethod', 'workGroup', 'type', 'location', 'subcontractor', 'agentMajor', 'agentMid', 'agentMinor'];
     const merged = {};
     categories.forEach(cat => {
       merged[cat] = { ...(base[cat] || {}) };
@@ -2040,9 +2041,20 @@ function populateDatalists() {
       });
     }
   }
-  const locationsList = (window.SafeExcel && window.SafeExcel.ACCIDENT_LOCATIONS) || STANDARD_LOCATION_CATEGORIES;
+  const recordedLocations = Array.isArray(currentLoadedRecords)
+    ? currentLoadedRecords.map(r => String(r?.location || '').trim()).filter(Boolean)
+    : [];
+  const locationsList = [...new Set([
+    ...recordedLocations,
+    ...((window.SafeExcel && window.SafeExcel.ACCIDENT_LOCATIONS) || STANDARD_LOCATION_CATEGORIES)
+  ])];
   addOpts('listLocations', locationsList, 'location');
   addOpts('listLocationCategories', STANDARD_LOCATION_CATEGORIES, 'locationCategory');
+
+  const recordedSubcontractors = Array.isArray(currentLoadedRecords)
+    ? [...new Set(currentLoadedRecords.map(r => String(r?.subcontractor || '').trim()).filter(Boolean))]
+    : [];
+  addOpts('listSubcontractors', recordedSubcontractors, 'subcontractor');
 
   const typesList = (window.SafeExcel && window.SafeExcel.ACCIDENT_TYPES) || [
     '추락', '낙하', '비래', '붕괴', '도괴', '전복', '전도', '협착',
@@ -5529,6 +5541,7 @@ function clearForm() {
   if ($('#txtPhotoBanner')) $('#txtPhotoBanner').value = '';
   $('#txtLocation').value = '';
   if ($('#txtLocationCategory')) $('#txtLocationCategory').value = '';
+  if ($('#txtSubcontractor')) $('#txtSubcontractor').value = '';
   if ($('#txtAgentMajor')) $('#txtAgentMajor').value = '';
   if ($('#txtAgentMid')) $('#txtAgentMid').value = '';
   if ($('#txtAgentMinor')) $('#txtAgentMinor').value = '';
@@ -5571,6 +5584,7 @@ function saveDraft() {
     content: $('#txtContent')?.value || '',
     location: $('#txtLocation')?.value || '',
     locationCategory: $('#txtLocationCategory')?.value || '',
+    subcontractor: $('#txtSubcontractor')?.value || '',
     photoLayoutRatio: selectedPhotoLayoutRatio || 'auto',
     agentMajor: $('#txtAgentMajor')?.value || '',
     agentMid: $('#txtAgentMid')?.value || '',
@@ -7203,11 +7217,10 @@ async function handleSaveImportedRecords() {
       });
     });
 
-    // [v80] 공종(소)·작업방법·사고유형·장소분류·기인물(대/중/소)·불안전상태·행동·근본원인·점검차수 모두
-    // 기존 값을 지울 필요 없이 입력창 터치만으로 즉시 선택 팝업 열기 (+ 팝업 내 검색·직접 입력 지원)
+    // [v95] 정해진 분류 목록은 입력창 터치 시 즉시 선택 팝업 열기
+    //       단, 장소/위치(txtLocation)와 협력사명(txtSubcontractor)은 정해진 값이 아니므로 자유 직접 입력 유지 (선택 버튼으로만 팝업 참고)
     [
       ['txtType', 'listTypes', '사고유형 선택'],
-      ['txtLocation', 'listLocations', '장소/위치 선택'],
       ['txtLocationCategory', 'listLocationCategories', '장소분류 선택'],
       ['txtAgentMajor', 'listAgentMajor', '기인물 대분류 선택'],
       ['txtAgentMid', 'listAgentMid', '기인물 중분류 선택'],
@@ -7988,6 +8001,7 @@ async function handleSaveImportedRecords() {
         hiddenCat.value = inferLocationCategory('', loc, cnt);
       }
     };
+    document.getElementById('txtLocation')?.addEventListener('input', syncAutoLocationCat);
     document.getElementById('txtLocation')?.addEventListener('change', syncAutoLocationCat);
     document.getElementById('txtContent')?.addEventListener('change', syncAutoLocationCat);
 
