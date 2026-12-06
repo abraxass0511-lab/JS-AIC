@@ -40,6 +40,14 @@ function resolveDisplayAction(r) {
 let classifier = null;
 let currentPhotos = []; // [{ blob, previewUrl, dateTaken }]
 let selectedPhotoLayoutRatio = 'auto';
+const PHOTO_RATIO_LABELS = {
+  'auto': '자동 (사진 면적·비율 비례)',
+  '50:50': '50 : 50 균등 분할',
+  '60:40': '60 : 40 (사진1 강조)',
+  '70:30': '70 : 30 (사진1 확대)',
+  '40:60': '40 : 60 (사진2 강조)',
+  '30:70': '30 : 70 (사진2 확대)'
+};
 let selectedCauses = new Set();
 let smartResult = null;
 let smartRecommendationApplied = false;
@@ -95,7 +103,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   try {
     await store.init();
     await store.seedDemoIfEmpty();
-    
+
     // 자동분류기 인스턴스 초기화 (강화학습 가중치 포함)
     reinitClassifier();
 
@@ -167,12 +175,12 @@ function runSmartClassification(forceShow = false) {
     const rlBadge = (res.rlBoost && res.rlBoost > 0)
       ? `<span class="badge" style="background:#fef08a; color:#854d0e; font-weight:700; margin-left:6px;">⚡ 강화학습 추천 (+${res.rlBoost})</span>`
       : '';
-    
+
     const descEl = $('#smartDesc');
     if (descEl) {
       descEl.innerHTML = `<strong>${x.종류} › ${x.항목}</strong> (${x.유형})${rlBadge}<br><small style="color:var(--gray-600);">${x.산업안전보건법 || ''}</small>`;
     }
-    
+
     const tagsEl = $('#smartTags');
     if (tagsEl) {
       const m9Badge = x.점검영역9x9
@@ -190,7 +198,7 @@ function runSmartClassification(forceShow = false) {
         <span class="badge">원인: ${(x.발생원인 && x.발생원인.join(', ')) || '-'}</span>
       `;
     }
-    
+
     if (box) {
       box.classList.add('active');
       box.style.display = 'block';
@@ -245,7 +253,7 @@ document.addEventListener('visibilitychange', () => {
         toast(`🔄 클라우드 자동 동기화 완료 (${res.synced}건)`, 'success', 2500);
         renderRecordList(false);
       }
-    }).catch(() => {});
+    }).catch(() => { });
   }
 });
 
@@ -277,7 +285,7 @@ function updatePinDisplay() {
 // ══════════════════════════════════════════════════════════════
 const FieldFrequencyManager = {
   STORAGE_KEY: 'sp_field_frequency_v1',
-  
+
   // 최초 시드 기본 빈도수 (현장 실무 1~5위 핵심 항목 사전 상위 노출)
   DEFAULT_SEEDS: {
     workMethod: {
@@ -362,28 +370,28 @@ const FieldFrequencyManager = {
     try {
       const raw = localStorage.getItem(this.USER_CUSTOM_KEY);
       if (raw) return JSON.parse(raw);
-    } catch (e) {}
+    } catch (e) { }
     return {};
   },
 
   saveUserCustom(data) {
     try {
       localStorage.setItem(this.USER_CUSTOM_KEY, JSON.stringify(data));
-    } catch (e) {}
+    } catch (e) { }
   },
 
   getAll() {
     try {
       const raw = localStorage.getItem(this.STORAGE_KEY);
       if (raw) return JSON.parse(raw);
-    } catch (e) {}
+    } catch (e) { }
     return JSON.parse(JSON.stringify(this.DEFAULT_SEEDS));
   },
 
   saveAll(data) {
     try {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
-    } catch (e) {}
+    } catch (e) { }
   },
 
   getFrequency(category, value) {
@@ -525,9 +533,9 @@ function renderQuickChipsForField(customKey, sortedList) {
   container.innerHTML = `
     <span class="quick-chip-label">⚡자주사용:</span>
     ${topItems.map(item => {
-      const isActive = inputEl.value.trim() === item;
-      return `<button type="button" class="quick-chip-btn ${isActive ? 'active' : ''}" data-val="${item}" title="클릭 시 '${item}' 자동 입력">${item}</button>`;
-    }).join('')}
+    const isActive = inputEl.value.trim() === item;
+    return `<button type="button" class="quick-chip-btn ${isActive ? 'active' : ''}" data-val="${item}" title="클릭 시 '${item}' 자동 입력">${item}</button>`;
+  }).join('')}
   `;
 
   container.querySelectorAll('.quick-chip-btn').forEach(btn => {
@@ -538,7 +546,7 @@ function renderQuickChipsForField(customKey, sortedList) {
       FieldFrequencyManager.recordUsage(customKey, val);
       inputEl.dispatchEvent(new Event('input', { bubbles: true }));
       inputEl.dispatchEvent(new Event('change', { bubbles: true }));
-      
+
       container.querySelectorAll('.quick-chip-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
     };
@@ -1199,7 +1207,7 @@ function populateDatalists() {
     const el = document.getElementById(id);
     if (!el) return;
     const all = [...new Set([...(list || []), ...(custom[customKey] || [])])];
-    
+
     // 자주 입력하는 항목이 상위에 뜨도록 빈도수 순 정렬!
     const sorted = (typeof FieldFrequencyManager !== 'undefined' && FieldFrequencyManager.sortByFrequency)
       ? FieldFrequencyManager.sortByFrequency(customKey, all)
@@ -1219,740 +1227,740 @@ function populateDatalists() {
 
   // 🎯 기인물 대/중/소 3단계 계층 Datalist 연동
   window._TAXONOMY_AGENT_TREE_FALLBACK = {
-  "가시설": {
-    "비계": [
-      "시스템비계",
-      "강관비계",
-      "틀비계",
-      "특수비계"
-    ],
-    "흙막이": [
-      "H-Beam",
-      "CIP",
-      "SCW",
-      "수직재",
-      "수평재",
-      "코너부",
-      "경사재",
-      "토사부",
-      "상부"
-    ],
-    "동바리": [
-      "시스템동바리",
-      "파이프서포트",
-      "잭서포트",
-      "센지주"
-    ],
-    "거푸집": [
-      "갱폼",
-      "알폼",
-      "유로폼"
-    ],
-    "특수거푸집": [
-      "ACS",
-      "RCS",
-      "Slip Form",
-      "갱폼",
-      "SLIP"
-    ],
-    "철골": [
-      "기둥",
-      "보",
-      "계단/램프",
-      "큰보",
-      "작은보",
-      "경사보",
-      "계단"
-    ],
-    "PC": [
-      "기둥",
-      "보",
-      "벽체",
-      "슬래브",
-      "계단/램프",
-      "기둥(C)",
-      "큰보(G)",
-      "작은보(B)"
-    ],
-    "데크플레이트": [
-      "데크상판",
-      "보접합부",
-      "코너부",
-      "데크"
-    ],
-    "안전시설": [
-      "추락방지시설",
-      "낙하방지시설"
-    ],
-    "거푸집/동바리": [
-      "시스템동바리",
-      "파이프서포트",
-      "잭서포트"
-    ],
-    "기타": [
-      "기타"
-    ]
-  },
-  "건설장비": {
-    "굴착장비": [
-      "굴착기",
-      "불도저",
-      "TBM"
-    ],
-    "천공장비": [
-      "천공기",
-      "어스 드릴",
-      "락 드릴",
-      "어스드릴",
-      "오거",
-      "항타/항발기"
-    ],
-    "지반장비": [
-      "항타기",
-      "DCM",
-      "RCD"
-    ],
-    "하역운반장비": [
-      "하역 장비",
-      "지게차",
-      "폐이로더",
-      "하이랜더",
-      "운반 장비",
-      "트레일러",
-      "덤프트럭",
-      "화물자동차",
-      "굴착기",
-      "페이로더",
-      "컨베이어"
-    ],
-    "양중장비": [
-      "크레인",
-      "타워크레인",
-      "타이어식크레인",
-      "무한궤도식크레인",
-      "천장주행크레인",
-      "겐트리크레인",
-      "카고크레인",
-      "리프트",
-      "건설용리프트",
-      "호이스트",
-      "굴착기"
-    ],
-    "탑승장비": [
-      "고소작업대",
-      "고소작업차",
-      "곤돌라",
-      "건설용 리프트"
-    ],
-    "타설장비": [
-      "펌프카",
-      "레미콘믹스트럭",
-      "콘크리트분배기",
-      "굴착기"
-    ],
-    "토공장비": [
-      "토공장비",
-      "포장장비",
-      "아스팔트피니셔"
-    ],
-    "해상장비": [
-      "동력선",
-      "비동력선",
-      "예인선",
-      "통선",
-      "바지선",
-      "항타선",
-      "크레인선",
-      "플로팅도크",
-      "준설선"
-    ],
-    "기타": [
-      "기타"
-    ]
-  },
-  "작업방법": {
-    "굴착작업": [
-      "터파기",
-      "관로파기",
-      "독립파기",
-      "되메우기",
-      "사면굴착",
-      "기타"
-    ],
-    "하역운반작업": [
-      "하역 작업",
-      "운반 작업",
-      "자재하역",
-      "자재상차",
-      "소운반",
-      "기타"
-    ],
-    "양중작업": [
-      "양중기계 사용",
-      "양중도구 사용",
-      "줄걸이 작업",
-      "타워크레인양중",
-      "이동식크레인양중",
-      "줄걸이작업",
-      "신호작업",
-      "기타"
-    ],
-    "타설작업": [
-      "타설 작업",
-      "양생 작업"
-    ],
-    "운전조정작업": [
-      "기계 운전",
-      "기구 조정",
-      "건설기계운전",
-      "장비점검",
-      "신호유도",
-      "기타"
-    ],
-    "취급작업": [
-      "자재 취급",
-      "중량물 취급",
-      "위험물 취급",
-      "식재"
-    ],
-    "설치해체작업": [
-      "설치작업",
-      "해체작업",
-      "비계설치해체",
-      "거푸집설치해체",
-      "동바리설치해체",
-      "철골설치해체",
-      "안전시설설치해체",
-      "기타"
-    ],
-    "가공조립작업": [
-      "절단작업",
-      "절곡작업",
-      "연마작업",
-      "천공작업",
-      "교반작업",
-      "달기작업",
-      "붙들기작업",
-      "다짐작업",
-      "박음작업",
-      "철근가공조립",
-      "배관가공",
-      "목공작업",
-      "기타"
-    ],
-    "전기작업": [
-      "활선작업",
-      "활선근접작업",
-      "정전작업"
-    ],
-    "중량물취급작업": [
-      "인력운반",
-      "중량물거치",
-      "기타"
-    ],
-    "고소작업": [
-      "2m이상단부작업",
-      "개구부주변작업",
-      "지붕작업",
-      "철골상부작업",
-      "기타"
-    ],
-    "기타": [
-      "기타"
-    ]
-  },
-  "작업공도구": {
-    "화기": [
-      "용접 작업",
-      "전기용접기",
-      "가스용접기",
-      "용접건",
-      "용단 작업",
-      "산소절단기",
-      "가열 작업",
-      "토치"
-    ],
-    "회전기구": [
-      "드릴",
-      "핸드드릴",
-      "탁상드릴",
-      "코어드릴",
-      "믹서드릴",
-      "전동드릴/드라이버",
-      "마그네틱드릴",
-      "그라인더",
-      "핸드그라인더",
-      "탁상그라인더",
-      "콘크리트 샌딩기",
-      "원형 사포",
-      "가공기",
-      "파이프머신",
-      "파이프홈가공기",
-      "철근절곡기",
-      "원형사포",
-      "파이프홀가공기"
-    ],
-    "절단기구": [
-      "고속절단기",
-      "각도절단기",
-      "톱",
-      "원형톱",
-      "자동목재톱",
-      "전동체인톱",
-      "밴드톱",
-      "전기컷쇼",
-      "직쏘",
-      "절단기",
-      "철근절단기",
-      "콘크리트절단기",
-      "보도블럭절단기",
-      "직소",
-      "전기컷쏘",
-      "파이프머신",
-      "콘크리트 절단기",
-      "보도블럭 절단기"
-    ],
-    "운반기구": [
-      "전동팔레트",
-      "운반자키",
-      "인력운반기구",
-      "손동력카트",
-      "전동샤키",
-      "핸드자키"
-    ],
-    "양중기구": [
-      "슬링",
-      "와이어로프",
-      "체인",
-      "벨트",
-      "라운드",
-      "양중블럭",
-      "윈치",
-      "양중도구",
-      "새클",
-      "클램프",
-      "턴버클",
-      "마스터링",
-      "리프팅클러치",
-      "양중디바이스",
-      "양중함",
-      "와이어로프 슬링",
-      "체인슬링",
-      "벨트슬링",
-      "라운드슬링",
-      "샤클",
-      "리프팅 클러치",
-      "체인블럭",
-      "레버블럭"
-    ],
-    "다짐기구": [
-      "콘크리트다짐기",
-      "흙다짐기",
-      "콘크리트 다짐기",
-      "다짐롤러"
-    ],
-    "압력기구": [
-      "압력용기",
-      "해머드릴",
-      "고속살수기",
-      "공기압축기",
-      "분사기"
-    ],
-    "타정기구": [
-      "타카",
-      "인슐레인션타카",
-      "타정자동총",
-      "인슬레이션 타카",
-      "타징자동총"
-    ],
-    "수공구": [
-      "바르기",
-      "고르기",
-      "붙히기",
-      "채우기",
-      "심기",
-      "파기"
-    ],
-    "기타": [
-      "기타"
-    ]
-  },
-  "작업발판": {
-    "탑승 케이지": [
-      "크레인",
-      "고소작업차",
-      "곤돌라"
-    ],
-    "공중 발판": [
-      "E/V 발판"
-    ],
-    "고정식 발판": [
-      "비계",
-      "작업발판형 대형폼",
-      "브라켓형 내민발판"
-    ],
-    "이동식 발판": [
-      "틀 비계",
-      "말 비계",
-      "각립 비계"
-    ],
-    "매달림 발판": [
-      "달대 비계",
-      "달 비계"
-    ],
-    "사다리 발판": [],
-    "낮은 발판": [],
-    "현장제작 발판": [],
-    "구조물 이용": [],
-    "탑승케이지": [],
-    "현장제작발판": [
-      "목재발판",
-      "합판발판",
-      "강재발판"
-    ],
-    "이동식틀비계": [
-      "상부안전난간",
-      "전도방지대(아웃트리거)",
-      "바퀴스토퍼",
-      "작업발판",
-      "승강설비"
-    ],
-    "사다리": [
-      "A형사다리",
-      "일자사다리",
-      "신축형사다리",
-      "발판사다리"
-    ],
-    "말비계": [
-      "1단말비계",
-      "2단말비계",
-      "도배우마",
-      "목공우마"
-    ],
-    "각립비계": [
-      "디딤판",
-      "힌지고정쇠",
-      "미끄럼방지캡",
-      "수평연결재"
-    ],
-    "달비계": [
-      "작업대",
-      "달기로프",
-      "구명줄",
-      "안전대체결점"
-    ],
-    "달대비계": [
-      "달대체인",
-      "행거",
-      "작업발판",
-      "발판고정철물"
-    ],
-    "낮은발판": [
-      "이동식발판",
-      "우마발판",
-      "단부받침대"
-    ],
-    "기타": [
-      "기타"
-    ]
-  },
-  "작업장소(환경)": {
-    "고소 작업": [
-      "10m 이상",
-      "5m 이상",
-      "2m 이상"
-    ],
-    "개구부 주변": [
-      "수직개구부",
-      "수평개구부"
-    ],
-    "낙하 구역": [
-      "장비 구역",
-      "양중물 하부",
-      "구조물 하부"
-    ],
-    "중량물 주변": [
-      "장비 주변",
-      "운반물 주변",
-      "미고정 물제 주변"
-    ],
-    "이동 통로": [
-      "도로",
-      "통로",
-      "계단"
-    ],
-    "장비 상부": [],
-    "작업 공간": [
-      "밀폐공간",
-      "협소공간",
-      "천장 내부"
-    ],
-    "작업장 조건": [
-      "조명부족",
-      "소음진동",
-      "온열장소",
-      "한랭장소"
-    ],
-    "작업 환경": [
-      "먼지",
-      "다습",
-      "화학물질",
-      "방사선"
-    ],
-    "작업환경": [],
-    "습윤장소": [
-      "바닥물고임",
-      "지하침수구간",
-      "외부노출습윤지"
-    ],
-    "밀폐공간": [
-      "정화조/맨홀",
-      "배관피트/PS실",
-      "물탱크/저수조",
-      "지하실구석"
-    ],
-    "협소공간": [
-      "승강기피트",
-      "배관샤프트",
-      "옹벽틈새"
-    ],
-    "조명채광부족": [
-      "지하암실",
-      "야간작업구간",
-      "조명미설치구간"
-    ],
-    "소음진동": [
-      "압축기/발전기주변",
-      "파쇄작업구간",
-      "착암구간"
-    ],
-    "개구부/단부주변": [
-      "슬래브단부",
-      "바닥개구부주변",
-      "계단참개구부",
-      "엘리베이터개구부"
-    ],
-    "중량물 하부/주변": [
-      "크레인양중하부",
-      "자재적재하부",
-      "차량동선주변"
-    ],
-    "통로/계단": [
-      "가설통로",
-      "계단실",
-      "경사로",
-      "사다리통로"
-    ],
-    "기타": [
-      "기타"
-    ]
-  },
-  "전기시설": {
-    "수전시설": [
-      "특고압변압기",
-      "수전반",
-      "인입전주"
-    ],
-    "전선이송설비": [
-      "천장트레이",
-      "벽체트레이",
-      "가공전선지지대",
-      "케이블트레이",
-      "전선보호관"
-    ],
-    "분전반": [
-      "고정 분전반",
-      "가설분전함",
-      "누전차단기(ELCB)",
-      "외함접지",
-      "도어잠금장치"
-    ],
-    "전기콘센트": [
-      "고정 콘센트",
-      "가설 콘센트",
-      "멀티콘센트"
-    ],
-    "전선": [
-      "이동전선(캡타이어)",
-      "가설배선",
-      "가공전선",
-      "피복손상전선"
-    ],
-    "접지시설": [
-      "제3종접지",
-      "기계외함접지",
-      "접지선연결",
-      "접지극"
-    ],
-    "전등시설": [
-      "고정식",
-      "이동식"
-    ],
-    "전열기구": [
-      "냉방기구",
-      "난방기구"
-    ],
-    "충전시설": [
-      "배터리보관함",
-      "화재안전충전함",
-      "고소작업대충전기"
-    ],
-    "가설분전반": [],
-    "조명시설": [
-      "투광등",
-      "작업등",
-      "핸드램프",
-      "비상유도등"
-    ],
-    "냉난방기": [
-      "전기온풍기",
-      "열풍기",
-      "에어컨",
-      "제습기"
-    ],
-    "기타": [
-      "기타"
-    ]
-  },
-  "소방시설": {
-    "비상시설": [
-      "대피로",
-      "비상구",
-      "비상용구"
-    ],
-    "화재수신반": [
-      "가설화재수신기",
-      "방재실수신반",
-      "발신기"
-    ],
-    "화재감지시설": [
-      "열감지기식",
-      "연기감지기식",
-      "단독경보형감지기",
-      "열감지기",
-      "연기감지기"
-    ],
-    "스프링쿨러": [
-      "건식",
-      "습식",
-      "소방배관",
-      "헤드방호",
-      "간이스프링클러"
-    ],
-    "임시소방시설": [
-      "소화전",
-      "소화기",
-      "분말소화기(ABC)",
-      "간이소화장치",
-      "비상경보장치",
-      "간이피난유도선"
-    ],
-    "불티비산방지": [
-      "불티비산방지포",
-      "불티비산방지막",
-      "불티비산방지포(방포)",
-      "용접차단막",
-      "모래통/수조"
-    ],
-    "위험물저장소": [
-      "실내저장소",
-      "실외저장소"
-    ],
-    "가설건물": [
-      "가설사무실",
-      "가설창고",
-      "가설휴게소",
-      "컨테이너사무실",
-      "근로자휴게실",
-      "자재창고"
-    ],
-    "생활화재": [
-      "냉난방기구",
-      "전열기구",
-      "담배꽁초",
-      "흡연장소",
-      "난로/전열기주변",
-      "취사설비"
-    ],
-    "비상통로": [
-      "비상대피로",
-      "유도등/표지판",
-      "피난계단"
-    ],
-    "기타": [
-      "기타"
-    ]
-  },
-  "개인보호구": {
-    "안전모": [
-      "ABE형",
-      "턱끈체결",
-      "충격흡수재",
-      "안전모모체"
-    ],
-    "보안경/면": [],
-    "귀덮개/마개": [],
-    "호흡기 보호구": [
-      "방진마스크",
-      "방독마스크",
-      "송기마스크"
-    ],
-    "안전대": [
-      "그네식",
-      "상체식",
-      "허리식",
-      "상체식하네스",
-      "전체식하네스",
-      "죔줄/카라비너",
-      "충격흡수장치(쇽업소버)",
-      "이중고리"
-    ],
-    "안전장갑": [
-      "베임/찔림방지",
-      "화학물질방지",
-      "화상방지",
-      "절연장갑",
-      "코팅장갑",
-      "가죽용접장갑",
-      "내화학장갑"
-    ],
-    "안전화": [
-      "가죽안전화",
-      "선심/답판보호",
-      "단화/중단화",
-      "정전기안전화"
-    ],
-    "안전장화": [
-      "습지장화",
-      "절연장화"
-    ],
-    "방진마스크": [],
-    "방독마스크": [],
-    "보안경": [
-      "보안경착용",
-      "차광보안경",
-      "용접면"
-    ],
-    "귀마개/덮개": [
-      "귀마개",
-      "귀덮개",
-      "방음보호구"
-    ],
-    "호흡기 마스크": [
-      "방진마스크(1급/특급)",
-      "방독마스크",
-      "송기마스크"
-    ],
-    "절연장화": [
-      "절연화",
-      "방수절연장화",
-      "정전화"
-    ],
-    "기타": [
-      "기타"
-    ]
-  }
-};
+    "가시설": {
+      "비계": [
+        "시스템비계",
+        "강관비계",
+        "틀비계",
+        "특수비계"
+      ],
+      "흙막이": [
+        "H-Beam",
+        "CIP",
+        "SCW",
+        "수직재",
+        "수평재",
+        "코너부",
+        "경사재",
+        "토사부",
+        "상부"
+      ],
+      "동바리": [
+        "시스템동바리",
+        "파이프서포트",
+        "잭서포트",
+        "센지주"
+      ],
+      "거푸집": [
+        "갱폼",
+        "알폼",
+        "유로폼"
+      ],
+      "특수거푸집": [
+        "ACS",
+        "RCS",
+        "Slip Form",
+        "갱폼",
+        "SLIP"
+      ],
+      "철골": [
+        "기둥",
+        "보",
+        "계단/램프",
+        "큰보",
+        "작은보",
+        "경사보",
+        "계단"
+      ],
+      "PC": [
+        "기둥",
+        "보",
+        "벽체",
+        "슬래브",
+        "계단/램프",
+        "기둥(C)",
+        "큰보(G)",
+        "작은보(B)"
+      ],
+      "데크플레이트": [
+        "데크상판",
+        "보접합부",
+        "코너부",
+        "데크"
+      ],
+      "안전시설": [
+        "추락방지시설",
+        "낙하방지시설"
+      ],
+      "거푸집/동바리": [
+        "시스템동바리",
+        "파이프서포트",
+        "잭서포트"
+      ],
+      "기타": [
+        "기타"
+      ]
+    },
+    "건설장비": {
+      "굴착장비": [
+        "굴착기",
+        "불도저",
+        "TBM"
+      ],
+      "천공장비": [
+        "천공기",
+        "어스 드릴",
+        "락 드릴",
+        "어스드릴",
+        "오거",
+        "항타/항발기"
+      ],
+      "지반장비": [
+        "항타기",
+        "DCM",
+        "RCD"
+      ],
+      "하역운반장비": [
+        "하역 장비",
+        "지게차",
+        "폐이로더",
+        "하이랜더",
+        "운반 장비",
+        "트레일러",
+        "덤프트럭",
+        "화물자동차",
+        "굴착기",
+        "페이로더",
+        "컨베이어"
+      ],
+      "양중장비": [
+        "크레인",
+        "타워크레인",
+        "타이어식크레인",
+        "무한궤도식크레인",
+        "천장주행크레인",
+        "겐트리크레인",
+        "카고크레인",
+        "리프트",
+        "건설용리프트",
+        "호이스트",
+        "굴착기"
+      ],
+      "탑승장비": [
+        "고소작업대",
+        "고소작업차",
+        "곤돌라",
+        "건설용 리프트"
+      ],
+      "타설장비": [
+        "펌프카",
+        "레미콘믹스트럭",
+        "콘크리트분배기",
+        "굴착기"
+      ],
+      "토공장비": [
+        "토공장비",
+        "포장장비",
+        "아스팔트피니셔"
+      ],
+      "해상장비": [
+        "동력선",
+        "비동력선",
+        "예인선",
+        "통선",
+        "바지선",
+        "항타선",
+        "크레인선",
+        "플로팅도크",
+        "준설선"
+      ],
+      "기타": [
+        "기타"
+      ]
+    },
+    "작업방법": {
+      "굴착작업": [
+        "터파기",
+        "관로파기",
+        "독립파기",
+        "되메우기",
+        "사면굴착",
+        "기타"
+      ],
+      "하역운반작업": [
+        "하역 작업",
+        "운반 작업",
+        "자재하역",
+        "자재상차",
+        "소운반",
+        "기타"
+      ],
+      "양중작업": [
+        "양중기계 사용",
+        "양중도구 사용",
+        "줄걸이 작업",
+        "타워크레인양중",
+        "이동식크레인양중",
+        "줄걸이작업",
+        "신호작업",
+        "기타"
+      ],
+      "타설작업": [
+        "타설 작업",
+        "양생 작업"
+      ],
+      "운전조정작업": [
+        "기계 운전",
+        "기구 조정",
+        "건설기계운전",
+        "장비점검",
+        "신호유도",
+        "기타"
+      ],
+      "취급작업": [
+        "자재 취급",
+        "중량물 취급",
+        "위험물 취급",
+        "식재"
+      ],
+      "설치해체작업": [
+        "설치작업",
+        "해체작업",
+        "비계설치해체",
+        "거푸집설치해체",
+        "동바리설치해체",
+        "철골설치해체",
+        "안전시설설치해체",
+        "기타"
+      ],
+      "가공조립작업": [
+        "절단작업",
+        "절곡작업",
+        "연마작업",
+        "천공작업",
+        "교반작업",
+        "달기작업",
+        "붙들기작업",
+        "다짐작업",
+        "박음작업",
+        "철근가공조립",
+        "배관가공",
+        "목공작업",
+        "기타"
+      ],
+      "전기작업": [
+        "활선작업",
+        "활선근접작업",
+        "정전작업"
+      ],
+      "중량물취급작업": [
+        "인력운반",
+        "중량물거치",
+        "기타"
+      ],
+      "고소작업": [
+        "2m이상단부작업",
+        "개구부주변작업",
+        "지붕작업",
+        "철골상부작업",
+        "기타"
+      ],
+      "기타": [
+        "기타"
+      ]
+    },
+    "작업공도구": {
+      "화기": [
+        "용접 작업",
+        "전기용접기",
+        "가스용접기",
+        "용접건",
+        "용단 작업",
+        "산소절단기",
+        "가열 작업",
+        "토치"
+      ],
+      "회전기구": [
+        "드릴",
+        "핸드드릴",
+        "탁상드릴",
+        "코어드릴",
+        "믹서드릴",
+        "전동드릴/드라이버",
+        "마그네틱드릴",
+        "그라인더",
+        "핸드그라인더",
+        "탁상그라인더",
+        "콘크리트 샌딩기",
+        "원형 사포",
+        "가공기",
+        "파이프머신",
+        "파이프홈가공기",
+        "철근절곡기",
+        "원형사포",
+        "파이프홀가공기"
+      ],
+      "절단기구": [
+        "고속절단기",
+        "각도절단기",
+        "톱",
+        "원형톱",
+        "자동목재톱",
+        "전동체인톱",
+        "밴드톱",
+        "전기컷쇼",
+        "직쏘",
+        "절단기",
+        "철근절단기",
+        "콘크리트절단기",
+        "보도블럭절단기",
+        "직소",
+        "전기컷쏘",
+        "파이프머신",
+        "콘크리트 절단기",
+        "보도블럭 절단기"
+      ],
+      "운반기구": [
+        "전동팔레트",
+        "운반자키",
+        "인력운반기구",
+        "손동력카트",
+        "전동샤키",
+        "핸드자키"
+      ],
+      "양중기구": [
+        "슬링",
+        "와이어로프",
+        "체인",
+        "벨트",
+        "라운드",
+        "양중블럭",
+        "윈치",
+        "양중도구",
+        "새클",
+        "클램프",
+        "턴버클",
+        "마스터링",
+        "리프팅클러치",
+        "양중디바이스",
+        "양중함",
+        "와이어로프 슬링",
+        "체인슬링",
+        "벨트슬링",
+        "라운드슬링",
+        "샤클",
+        "리프팅 클러치",
+        "체인블럭",
+        "레버블럭"
+      ],
+      "다짐기구": [
+        "콘크리트다짐기",
+        "흙다짐기",
+        "콘크리트 다짐기",
+        "다짐롤러"
+      ],
+      "압력기구": [
+        "압력용기",
+        "해머드릴",
+        "고속살수기",
+        "공기압축기",
+        "분사기"
+      ],
+      "타정기구": [
+        "타카",
+        "인슐레인션타카",
+        "타정자동총",
+        "인슬레이션 타카",
+        "타징자동총"
+      ],
+      "수공구": [
+        "바르기",
+        "고르기",
+        "붙히기",
+        "채우기",
+        "심기",
+        "파기"
+      ],
+      "기타": [
+        "기타"
+      ]
+    },
+    "작업발판": {
+      "탑승 케이지": [
+        "크레인",
+        "고소작업차",
+        "곤돌라"
+      ],
+      "공중 발판": [
+        "E/V 발판"
+      ],
+      "고정식 발판": [
+        "비계",
+        "작업발판형 대형폼",
+        "브라켓형 내민발판"
+      ],
+      "이동식 발판": [
+        "틀 비계",
+        "말 비계",
+        "각립 비계"
+      ],
+      "매달림 발판": [
+        "달대 비계",
+        "달 비계"
+      ],
+      "사다리 발판": [],
+      "낮은 발판": [],
+      "현장제작 발판": [],
+      "구조물 이용": [],
+      "탑승케이지": [],
+      "현장제작발판": [
+        "목재발판",
+        "합판발판",
+        "강재발판"
+      ],
+      "이동식틀비계": [
+        "상부안전난간",
+        "전도방지대(아웃트리거)",
+        "바퀴스토퍼",
+        "작업발판",
+        "승강설비"
+      ],
+      "사다리": [
+        "A형사다리",
+        "일자사다리",
+        "신축형사다리",
+        "발판사다리"
+      ],
+      "말비계": [
+        "1단말비계",
+        "2단말비계",
+        "도배우마",
+        "목공우마"
+      ],
+      "각립비계": [
+        "디딤판",
+        "힌지고정쇠",
+        "미끄럼방지캡",
+        "수평연결재"
+      ],
+      "달비계": [
+        "작업대",
+        "달기로프",
+        "구명줄",
+        "안전대체결점"
+      ],
+      "달대비계": [
+        "달대체인",
+        "행거",
+        "작업발판",
+        "발판고정철물"
+      ],
+      "낮은발판": [
+        "이동식발판",
+        "우마발판",
+        "단부받침대"
+      ],
+      "기타": [
+        "기타"
+      ]
+    },
+    "작업장소(환경)": {
+      "고소 작업": [
+        "10m 이상",
+        "5m 이상",
+        "2m 이상"
+      ],
+      "개구부 주변": [
+        "수직개구부",
+        "수평개구부"
+      ],
+      "낙하 구역": [
+        "장비 구역",
+        "양중물 하부",
+        "구조물 하부"
+      ],
+      "중량물 주변": [
+        "장비 주변",
+        "운반물 주변",
+        "미고정 물제 주변"
+      ],
+      "이동 통로": [
+        "도로",
+        "통로",
+        "계단"
+      ],
+      "장비 상부": [],
+      "작업 공간": [
+        "밀폐공간",
+        "협소공간",
+        "천장 내부"
+      ],
+      "작업장 조건": [
+        "조명부족",
+        "소음진동",
+        "온열장소",
+        "한랭장소"
+      ],
+      "작업 환경": [
+        "먼지",
+        "다습",
+        "화학물질",
+        "방사선"
+      ],
+      "작업환경": [],
+      "습윤장소": [
+        "바닥물고임",
+        "지하침수구간",
+        "외부노출습윤지"
+      ],
+      "밀폐공간": [
+        "정화조/맨홀",
+        "배관피트/PS실",
+        "물탱크/저수조",
+        "지하실구석"
+      ],
+      "협소공간": [
+        "승강기피트",
+        "배관샤프트",
+        "옹벽틈새"
+      ],
+      "조명채광부족": [
+        "지하암실",
+        "야간작업구간",
+        "조명미설치구간"
+      ],
+      "소음진동": [
+        "압축기/발전기주변",
+        "파쇄작업구간",
+        "착암구간"
+      ],
+      "개구부/단부주변": [
+        "슬래브단부",
+        "바닥개구부주변",
+        "계단참개구부",
+        "엘리베이터개구부"
+      ],
+      "중량물 하부/주변": [
+        "크레인양중하부",
+        "자재적재하부",
+        "차량동선주변"
+      ],
+      "통로/계단": [
+        "가설통로",
+        "계단실",
+        "경사로",
+        "사다리통로"
+      ],
+      "기타": [
+        "기타"
+      ]
+    },
+    "전기시설": {
+      "수전시설": [
+        "특고압변압기",
+        "수전반",
+        "인입전주"
+      ],
+      "전선이송설비": [
+        "천장트레이",
+        "벽체트레이",
+        "가공전선지지대",
+        "케이블트레이",
+        "전선보호관"
+      ],
+      "분전반": [
+        "고정 분전반",
+        "가설분전함",
+        "누전차단기(ELCB)",
+        "외함접지",
+        "도어잠금장치"
+      ],
+      "전기콘센트": [
+        "고정 콘센트",
+        "가설 콘센트",
+        "멀티콘센트"
+      ],
+      "전선": [
+        "이동전선(캡타이어)",
+        "가설배선",
+        "가공전선",
+        "피복손상전선"
+      ],
+      "접지시설": [
+        "제3종접지",
+        "기계외함접지",
+        "접지선연결",
+        "접지극"
+      ],
+      "전등시설": [
+        "고정식",
+        "이동식"
+      ],
+      "전열기구": [
+        "냉방기구",
+        "난방기구"
+      ],
+      "충전시설": [
+        "배터리보관함",
+        "화재안전충전함",
+        "고소작업대충전기"
+      ],
+      "가설분전반": [],
+      "조명시설": [
+        "투광등",
+        "작업등",
+        "핸드램프",
+        "비상유도등"
+      ],
+      "냉난방기": [
+        "전기온풍기",
+        "열풍기",
+        "에어컨",
+        "제습기"
+      ],
+      "기타": [
+        "기타"
+      ]
+    },
+    "소방시설": {
+      "비상시설": [
+        "대피로",
+        "비상구",
+        "비상용구"
+      ],
+      "화재수신반": [
+        "가설화재수신기",
+        "방재실수신반",
+        "발신기"
+      ],
+      "화재감지시설": [
+        "열감지기식",
+        "연기감지기식",
+        "단독경보형감지기",
+        "열감지기",
+        "연기감지기"
+      ],
+      "스프링쿨러": [
+        "건식",
+        "습식",
+        "소방배관",
+        "헤드방호",
+        "간이스프링클러"
+      ],
+      "임시소방시설": [
+        "소화전",
+        "소화기",
+        "분말소화기(ABC)",
+        "간이소화장치",
+        "비상경보장치",
+        "간이피난유도선"
+      ],
+      "불티비산방지": [
+        "불티비산방지포",
+        "불티비산방지막",
+        "불티비산방지포(방포)",
+        "용접차단막",
+        "모래통/수조"
+      ],
+      "위험물저장소": [
+        "실내저장소",
+        "실외저장소"
+      ],
+      "가설건물": [
+        "가설사무실",
+        "가설창고",
+        "가설휴게소",
+        "컨테이너사무실",
+        "근로자휴게실",
+        "자재창고"
+      ],
+      "생활화재": [
+        "냉난방기구",
+        "전열기구",
+        "담배꽁초",
+        "흡연장소",
+        "난로/전열기주변",
+        "취사설비"
+      ],
+      "비상통로": [
+        "비상대피로",
+        "유도등/표지판",
+        "피난계단"
+      ],
+      "기타": [
+        "기타"
+      ]
+    },
+    "개인보호구": {
+      "안전모": [
+        "ABE형",
+        "턱끈체결",
+        "충격흡수재",
+        "안전모모체"
+      ],
+      "보안경/면": [],
+      "귀덮개/마개": [],
+      "호흡기 보호구": [
+        "방진마스크",
+        "방독마스크",
+        "송기마스크"
+      ],
+      "안전대": [
+        "그네식",
+        "상체식",
+        "허리식",
+        "상체식하네스",
+        "전체식하네스",
+        "죔줄/카라비너",
+        "충격흡수장치(쇽업소버)",
+        "이중고리"
+      ],
+      "안전장갑": [
+        "베임/찔림방지",
+        "화학물질방지",
+        "화상방지",
+        "절연장갑",
+        "코팅장갑",
+        "가죽용접장갑",
+        "내화학장갑"
+      ],
+      "안전화": [
+        "가죽안전화",
+        "선심/답판보호",
+        "단화/중단화",
+        "정전기안전화"
+      ],
+      "안전장화": [
+        "습지장화",
+        "절연장화"
+      ],
+      "방진마스크": [],
+      "방독마스크": [],
+      "보안경": [
+        "보안경착용",
+        "차광보안경",
+        "용접면"
+      ],
+      "귀마개/덮개": [
+        "귀마개",
+        "귀덮개",
+        "방음보호구"
+      ],
+      "호흡기 마스크": [
+        "방진마스크(1급/특급)",
+        "방독마스크",
+        "송기마스크"
+      ],
+      "절연장화": [
+        "절연화",
+        "방수절연장화",
+        "정전화"
+      ],
+      "기타": [
+        "기타"
+      ]
+    }
+  };
   const agentTree = (tax9 && tax9.agentTree) || window._TAXONOMY_AGENT_TREE_FALLBACK;
 
   // 3단계 연쇄 한정 패키지 선택기 초기화
@@ -2250,13 +2258,13 @@ function populateDatalists() {
 function renderSites() {
   const datalist = $('#listSites');
   const expSel = $('#selExportSite');
-  
+
   if (datalist) {
     datalist.innerHTML = store.sites.map(s => `<option value="${s.name}">`).join('');
   }
-  
+
   if (expSel) {
-    expSel.innerHTML = '<option value="all">전체 현장 통합</option>' + 
+    expSel.innerHTML = '<option value="all">전체 현장 통합</option>' +
       store.sites.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
   }
   // [v97] 현장 추가·수정·삭제 즉시 부적합 목록 현장 필터 칩도 동기화
@@ -2336,7 +2344,7 @@ function bindEvents() {
     });
   });
 
-  
+
   // ── 현장 선택 팝업 모달 이벤트 ──
   $('#btnChangeActiveSite')?.addEventListener('click', () => {
     openSiteSelectModal();
@@ -2480,14 +2488,6 @@ function bindEvents() {
   });
 
   // ── 📐 사진 2장 배치 비율 선택 칩 (직접 등록 화면) ──
-  const PHOTO_RATIO_LABELS = {
-    'auto': '자동 (사진 면적·비율 비례)',
-    '50:50': '50 : 50 균등 분할',
-    '60:40': '60 : 40 (사진1 강조)',
-    '70:30': '70 : 30 (사진1 확대)',
-    '40:60': '40 : 60 (사진2 강조)',
-    '30:70': '30 : 70 (사진2 확대)'
-  };
   $$('#photoRatioChips .chip').forEach(chip => {
     chip.addEventListener('click', () => {
       selectedPhotoLayoutRatio = chip.dataset.ratio || 'auto';
@@ -2511,7 +2511,7 @@ function bindEvents() {
           renderGuidelineMemoryModal($('#txtGuidelineSearch')?.value || '');
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   });
   $('#btnCloseGuidelineMemory')?.addEventListener('click', () => {
     if ($('#guidelineMemoryModal')) $('#guidelineMemoryModal').style.display = 'none';
@@ -2619,33 +2619,33 @@ function bindEvents() {
     });
   });
 
-// ── [v65] AI 응답 실패 시 사유 안내 모달 팝업 (무응답·한도초과·5단계 폴백 실패 시 침묵 처리 전면 금지!) ──
-function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, totalCount = 0, reasons = [], quotaExceeded = false } = {}) {
-  const uniqueReasons = [...new Set((Array.isArray(reasons) ? reasons : [reasons]).map(r => String(r || '').trim()).filter(Boolean))];
-  const reasonText = uniqueReasons.length
-    ? uniqueReasons.map(r => `• ${r}`).join('\n')
-    : '• 클라우드 AI 5단계 폴백 모델(Llama-3.3 / Gemma-4 / GLM-4.7 / Qwen-3.8 / GPT-OSS) 모두로부터 유효한 응답을 받지 못했습니다.';
-  const countLine = totalCount > 0
-    ? `영향 항목: ${failedCount > 0 ? `${Math.min(failedCount, totalCount)}건` : '일부 항목'} / 전체 ${totalCount}건`
-    : (failedCount > 0 ? `실패 건수: ${failedCount}건` : '');
-  const guidance = quotaExceeded
-    ? 'Cloudflare 무료 일일 AI 할당량(10,000 Neurons)이 소진되었습니다. UTC 자정 초기화 후 다시 시도하거나 Worker 환경변수(GEMINI_API_KEY) 또는 로컬 LM Studio를 연결해 주세요.'
-    : '일시적 AI 서버 지연 또는 네트워크 오류로 관련기준·띄어쓰기·분류 일부가 AI 검증되지 못했습니다. 공란/오류를 확인하시거나 잠시 후 [🤖 등록 전 AI 최종 검증]을 다시 실행해 주세요.';
+  // ── [v65] AI 응답 실패 시 사유 안내 모달 팝업 (무응답·한도초과·5단계 폴백 실패 시 침묵 처리 전면 금지!) ──
+  function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, totalCount = 0, reasons = [], quotaExceeded = false } = {}) {
+    const uniqueReasons = [...new Set((Array.isArray(reasons) ? reasons : [reasons]).map(r => String(r || '').trim()).filter(Boolean))];
+    const reasonText = uniqueReasons.length
+      ? uniqueReasons.map(r => `• ${r}`).join('\n')
+      : '• 클라우드 AI 5단계 폴백 모델(Llama-3.3 / Gemma-4 / GLM-4.7 / Qwen-3.8 / GPT-OSS) 모두로부터 유효한 응답을 받지 못했습니다.';
+    const countLine = totalCount > 0
+      ? `영향 항목: ${failedCount > 0 ? `${Math.min(failedCount, totalCount)}건` : '일부 항목'} / 전체 ${totalCount}건`
+      : (failedCount > 0 ? `실패 건수: ${failedCount}건` : '');
+    const guidance = quotaExceeded
+      ? 'Cloudflare 무료 일일 AI 할당량(10,000 Neurons)이 소진되었습니다. UTC 자정 초기화 후 다시 시도하거나 Worker 환경변수(GEMINI_API_KEY) 또는 로컬 LM Studio를 연결해 주세요.'
+      : '일시적 AI 서버 지연 또는 네트워크 오류로 관련기준·띄어쓰기·분류 일부가 AI 검증되지 못했습니다. 공란/오류를 확인하시거나 잠시 후 [🤖 등록 전 AI 최종 검증]을 다시 실행해 주세요.';
 
-  if (typeof document === 'undefined' || !document.body) {
-    if (typeof alert === 'function') alert(`⚠️ AI 응답 실패 (${stage})\n${countLine}\n\n[실패 사유]\n${reasonText}\n\n${guidance}`);
-    return;
-  }
+    if (typeof document === 'undefined' || !document.body) {
+      if (typeof alert === 'function') alert(`⚠️ AI 응답 실패 (${stage})\n${countLine}\n\n[실패 사유]\n${reasonText}\n\n${guidance}`);
+      return;
+    }
 
-  let modal = document.getElementById('spAiFailureModal');
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'spAiFailureModal';
-    modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
-    document.body.appendChild(modal);
-  }
-  const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  modal.innerHTML = `
+    let modal = document.getElementById('spAiFailureModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'spAiFailureModal';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
+      document.body.appendChild(modal);
+    }
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    modal.innerHTML = `
     <div style="background:#ffffff;max-width:460px;width:100%;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,0.3);overflow:hidden;border:2px solid #ef4444;">
       <div style="background:#fef2f2;padding:14px 18px;border-bottom:1px solid #fecaca;display:flex;align-items:center;justify-content:space-between;">
         <div style="display:flex;align-items:center;gap:8px;color:#b91c1c;font-weight:800;font-size:1.02rem;">
@@ -2665,12 +2665,12 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       </div>
     </div>
   `;
-  modal.style.display = 'flex';
-  const closeFn = () => { modal.style.display = 'none'; };
-  modal.querySelector('#btnCloseAiFailX')?.addEventListener('click', closeFn);
-  modal.querySelector('#btnCloseAiFailOk')?.addEventListener('click', closeFn);
-  modal.addEventListener('click', (ev) => { if (ev.target === modal) closeFn(); });
-}
+    modal.style.display = 'flex';
+    const closeFn = () => { modal.style.display = 'none'; };
+    modal.querySelector('#btnCloseAiFailX')?.addEventListener('click', closeFn);
+    modal.querySelector('#btnCloseAiFailOk')?.addEventListener('click', closeFn);
+    modal.addEventListener('click', (ev) => { if (ev.target === modal) closeFn(); });
+  }
 
   // Submit Patrol Record
   $('#btnSubmitRecord').addEventListener('click', async () => {
@@ -2804,8 +2804,8 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
         const author = (typeof window._getSelectedInterviewAuthor === 'function')
           ? window._getSelectedInterviewAuthor()
           : ($('#selInterviewAuthor')?.value === '__custom__'
-              ? ($('#txtInterviewAuthorCustom')?.value.trim() || '현장 관계자')
-              : ($('#selInterviewAuthor')?.value || '시공관리자'));
+            ? ($('#txtInterviewAuthorCustom')?.value.trim() || '현장 관계자')
+            : ($('#selInterviewAuthor')?.value || '시공관리자'));
         return `[의견 : ${author}]`;
       })(),
       inspectorOpinionType: [$('#selInspectorOpinionType')?.value, $('#selInspectorOpinionType2')?.value].filter(Boolean).join(', '),
@@ -2963,7 +2963,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
             rootCauseSystem: [record.rootCauseSystem],
             stakeholder: [record.stakeholder]
           });
-        } catch (e) {}
+        } catch (e) { }
         try {
           if (typeof FieldFrequencyManager !== 'undefined') {
             FieldFrequencyManager.recordSavedRecord(record);
@@ -2971,7 +2971,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
           }
           window.SafeGuidelineMemory?.learnFromRecord?.(record, 'user_saved');
           updateGuidelineMemoryCount();
-        } catch (freqErr) {}
+        } catch (freqErr) { }
         if (classifier && classifier.trainFeedback) {
           try {
             const fb = classifier.trainFeedback({
@@ -2981,9 +2981,9 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
               applied: smartRecommendationApplied
             });
             if (fb) {
-              await store.saveRLWeights(classifier.getWeightsData()).catch(() => {});
+              await store.saveRLWeights(classifier.getWeightsData()).catch(() => { });
             }
-          } catch (rlErr) {}
+          } catch (rlErr) { }
         }
       });
 
@@ -2997,7 +2997,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       clearDraft();
       window._markRegStatusSaved?.();
       window._goRegWizardStep?.(1, true, false);
-      renderRecordList(false).catch(() => {});
+      renderRecordList(false).catch(() => { });
     } catch (err) {
       console.error('Record save error:', err);
       // 이미 로그인되어 있는 상태라면 절대 PIN 모달을 다시 띄우지 않음
@@ -3011,7 +3011,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
         clearDraft();
         window._markRegStatusSaved?.();
         window._goRegWizardStep?.(1, true, false);
-        renderRecordList(false).catch(() => {});
+        renderRecordList(false).catch(() => { });
       }
     } finally {
       setSubmitProgress(false);
@@ -3113,7 +3113,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
               if (comma > 0) {
                 resObj = { base64: dataUrl.slice(comma + 1), extension: 'jpeg' };
               }
-            } catch (_) {}
+            } catch (_) { }
           }
           if (!resObj) {
             const buf = await blob.arrayBuffer();
@@ -3126,8 +3126,8 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       });
 
       const buffer = await wb.xlsx.writeBuffer();
-      const blob = new Blob([buffer], { 
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
       });
       const filename = `부적합리스트_${periodLabel}${filterSite !== 'all' ? '_' + filterSite : ''}.xlsx`;
       downloadBlob(blob, filename);
@@ -3144,7 +3144,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
 
   // ── 현장 패트롤 점검장표 PPT 자동 생성 및 다운로드 핸들러 ──
   $('#btnPreviewEdu')?.addEventListener('click', () => updateEduPreview());
-  
+
   $('#btnDownloadJangpyoPpt')?.addEventListener('click', function (e) {
     e.preventDefault();
     e.stopPropagation();
@@ -4792,7 +4792,7 @@ function initLmStudio() {
     if (resultCard) resultCard.style.display = 'none';
   });
 
-    // ── ✨ Qwen AI 자동 분석 버튼 실행 (하드코딩 법령 규칙 전면 제거 · 부적합 내용 + 첨부 사진 Qwen 통합 판정) ──
+  // ── ✨ Qwen AI 자동 분석 버튼 실행 (하드코딩 법령 규칙 전면 제거 · 부적합 내용 + 첨부 사진 Qwen 통합 판정) ──
   btnAnalyze?.addEventListener('click', async () => {
     const content = $('#txtContent')?.value.trim();
     if (!content) {
@@ -4817,10 +4817,10 @@ function initLmStudio() {
     const autoUseVision = forceVision
       ? (currentPhotos.length > 0)
       : (skipVision
-          ? false
-          : (window.SafeLocalAI?.shouldAutoUseVision
-              ? window.SafeLocalAI.shouldAutoUseVision(content, currentPhotos)
-              : false));
+        ? false
+        : (window.SafeLocalAI?.shouldAutoUseVision
+          ? window.SafeLocalAI.shouldAutoUseVision(content, currentPhotos)
+          : false));
     btnAnalyze.disabled = true;
     const btnVision = $('#btnLmStudioVisionAnalyze');
     if (btnVision) btnVision.disabled = true;
@@ -4903,7 +4903,7 @@ function initLmStudio() {
       if (typeof setPackageSelection === 'function') {
         const hasAnyAgentHint = Boolean(res.agentMajor || res.agentMid || res.item || res.agentMinor || content);
         if (hasAnyAgentHint) {
-          try { setPackageSelection(res.agentMajor || '', res.agentMid || res.item || '', res.agentMinor || ''); } catch (e) {}
+          try { setPackageSelection(res.agentMajor || '', res.agentMid || res.item || '', res.agentMinor || ''); } catch (e) { }
         }
       }
       // [v74] Cloud/Qwen AI 분석 결과도 3단계(불안전 상태·행동) 및 4단계(근본원인 관리감독·안전시스템)에 즉시 자동 반영
@@ -5044,7 +5044,7 @@ async function resolvePhotoBase64ForPPT(path, record = null, photoIndex = 0) {
         const blob = await res.blob();
         return await blobToBase64(blob);
       }
-    } catch (err) {}
+    } catch (err) { }
   }
 
   if (!path) return '';
@@ -5179,7 +5179,7 @@ async function openJangpyoForRecord(recordId) {
   // 1. 하단 탭 및 화면 전환
   $$('.bottom-nav .nav-item').forEach(b => b.classList.remove('active'));
   $$('.view-section').forEach(v => v.classList.remove('active'));
-  
+
   const eduNavBtn = document.querySelector('.bottom-nav .nav-item[data-view="viewEdu"]');
   if (eduNavBtn) eduNavBtn.classList.add('active');
   const viewEdu = $('#viewEdu');
@@ -5229,7 +5229,7 @@ async function updateEduPreview() {
 
   // 관련 법령 핵심 수칙 찾기 (taxonomy.categories에서 item 검색)
   let rules = [];
-  const allItems = (store.taxonomy && store.taxonomy.categories && store.taxonomy.categories.list) 
+  const allItems = (store.taxonomy && store.taxonomy.categories && store.taxonomy.categories.list)
     ? store.taxonomy.categories.list.flatMap(c => c.items || [])
     : [];
   const foundItem = allItems.find(it => it.name === rec.item);
@@ -5250,10 +5250,10 @@ async function updateEduPreview() {
     // 사용자가 직접 등록한 부적합 사진만 표시 (조치 후 사진 rec.fix.photo 및 임의 샘플 자동 주입 금지)
     const p2 = (rec.photos && rec.photos[1]) || rec.photo2 || '';
     if (p1 && !isDummySample(p1)) {
-      try { photo1Url = await store.photoURL(p1); } catch (e) {}
+      try { photo1Url = await store.photoURL(p1); } catch (e) { }
     }
     if (p2 && !isDummySample(p2)) {
-      try { photo2Url = await store.photoURL(p2); } catch (e) {}
+      try { photo2Url = await store.photoURL(p2); } catch (e) { }
     }
   }
 
@@ -5380,7 +5380,7 @@ async function populateEduOptions(targetRecordId = null) {
 
   currentEduRecords = records;
   currentEduPeriodLabel = periodLabel;
-  
+
   if (!records.length) {
     sel.innerHTML = '<option value="">선택한 기간에 등록된 부적합 내역이 없습니다.</option>';
     $('#eduContainer').innerHTML = `
@@ -5505,7 +5505,7 @@ function updateGuidelineMemoryCount() {
     const count = SafeGuidelineMemory.getAll().length;
     const el = $('#guidelineMemoryCount');
     if (el) el.textContent = String(count);
-  } catch (e) {}
+  } catch (e) { }
 }
 
 function renderGuidelineMemoryModal(query = '') {
@@ -5571,10 +5571,11 @@ function clearForm() {
   appliedSmartResult = null;
   aiAnalyzedLawBody = '';
   lastManualAiVerifiedSig = '';
+  if ($('#filePhotos')) $('#filePhotos').value = '';
   if ($('#filePhoto')) $('#filePhoto').value = '';
   if ($('#fileCamera')) $('#fileCamera').value = '';
-  renderPhotoPreviews();
-  updateCauseChips();
+  try { renderPhotoPreviews(); } catch (e) { console.warn('clearForm renderPhotoPreviews:', e); }
+  try { updateCauseChips(); } catch (e) { console.warn('clearForm updateCauseChips:', e); }
   // 등급 버튼 기본값(중부적합) 복원
   if ($('#btnSeverityMajor') && $('#btnSeverityMinor')) {
     $('#btnSeverityMajor').classList.add('active');
@@ -5583,37 +5584,41 @@ function clearForm() {
     $('#btnSeverityMinor').style.background = 'white';
   }
   // 사진 비율 칩 기본값(자동) 복원
-  document.querySelectorAll('#photoLayoutRatioChips .chip').forEach(ch => {
-    ch.classList.toggle('selected', ch.dataset.ratio === 'auto');
+  document.querySelectorAll('#photoRatioChips .chip, #photoLayoutRatioChips .chip').forEach(ch => {
+    ch.classList.toggle('selected', (ch.dataset.ratio || 'auto') === 'auto');
   });
+  if ($('#boxPhotoRatioSelector')) $('#boxPhotoRatioSelector').style.display = 'none';
   if ($('#boxPhotoLayoutRatio')) $('#boxPhotoLayoutRatio').style.display = 'none';
   if ($('#chkHoldPoint')) $('#chkHoldPoint').checked = false;
-  $('#txtContent').value = '';
+  if ($('#txtContent')) $('#txtContent').value = '';
   if ($('#txtPhotoBanner')) $('#txtPhotoBanner').value = '';
-  $('#txtLocation').value = '';
+  if ($('#txtLocation')) $('#txtLocation').value = '';
   if ($('#txtLocationCategory')) $('#txtLocationCategory').value = '';
   if ($('#txtSubcontractor')) $('#txtSubcontractor').value = '';
   if ($('#txtAgentMajor')) $('#txtAgentMajor').value = '';
   if ($('#txtAgentMid')) $('#txtAgentMid').value = '';
   if ($('#txtAgentMinor')) $('#txtAgentMinor').value = '';
-  if (typeof setPackageSelection === 'function') setPackageSelection('', '', '');
+  if (typeof setPackageSelection === 'function') {
+    try { setPackageSelection('', '', ''); } catch (e) { console.warn('clearForm setPackageSelection:', e); }
+  }
   if ($('#txtKind')) $('#txtKind').value = '';
   if ($('#txtItem')) $('#txtItem').value = '';
   if ($('#txtAgent')) $('#txtAgent').value = '';
+  // [v99] 공종(소) 먼저 비운 뒤 공종(중) change를 발생시켜 이전 공종(소) 칩 잔류 차단
+  if ($('#txtWorkGroup')) $('#txtWorkGroup').value = '';
+  if ($('#txtWorkName')) $('#txtWorkName').value = '';
   if ($('#selWorkGroupMid')) {
     $('#selWorkGroupMid').value = '';
-    $('#selWorkGroupMid').dispatchEvent(new Event('change'));
+    try { $('#selWorkGroupMid').dispatchEvent(new Event('change')); } catch (_) { }
   }
-  $('#txtWorkGroup').value = '';
-  if ($('#txtWorkName')) $('#txtWorkName').value = '';
-  $('#txtType').value = '';
-  $('#txtLaw').value = '';
+  if ($('#txtType')) $('#txtType').value = '';
+  if ($('#txtLaw')) $('#txtLaw').value = '';
   if ($('#guidelineRecommendBar')) {
     $('#guidelineRecommendBar').style.display = 'none';
     $('#guidelineRecommendBar').innerHTML = '';
   }
-  $('#txtCondition').value = '';
-  $('#txtAction').value = '';
+  if ($('#txtCondition')) $('#txtCondition').value = '';
+  if ($('#txtAction')) $('#txtAction').value = '';
   if ($('#txtMatrixArea')) $('#txtMatrixArea').value = '';
   if ($('#txtMatrixTarget')) $('#txtMatrixTarget').value = '';
   if ($('#txtMatrixSpec')) $('#txtMatrixSpec').value = '';
@@ -5679,7 +5684,7 @@ function loadDraft() {
   try {
     sessionStorage.removeItem('sp_draft');
     localStorage.removeItem('sp_draft');
-  } catch (_) {}
+  } catch (_) { }
   if ($('#txtContent')) $('#txtContent').value = '';
   if ($('#txtPhotoBanner')) $('#txtPhotoBanner').value = '';
   if ($('#saveStatus')) $('#saveStatus').textContent = '';
@@ -5745,12 +5750,12 @@ function ensureExcelSyncedTableHeader() {
     </th>
     <th style="padding:8px 4px; border:1px solid #fde047; width:62px; position:sticky; left:44px; z-index:20; background:#fef08a;">No</th>
     ${dataCols.map(col => {
-      const grp = col[0];
-      const label = col[1];
-      const pxW = grp === '재해유형' ? 42 : Math.max(58, Math.round((col[2] || 12) * 7.5));
-      const align = /^(내용|사진 요약|산업안전보건법|관계자 의견|점검자 의견|조치내용)/.test(label) ? 'text-align:left;' : '';
-      return `<th style="padding:8px 5px; border:1px solid #fde047; min-width:${pxW}px; ${align} white-space:nowrap;">${label}</th>`;
-    }).join('')}
+    const grp = col[0];
+    const label = col[1];
+    const pxW = grp === '재해유형' ? 42 : Math.max(58, Math.round((col[2] || 12) * 7.5));
+    const align = /^(내용|사진 요약|산업안전보건법|관계자 의견|점검자 의견|조치내용)/.test(label) ? 'text-align:left;' : '';
+    return `<th style="padding:8px 5px; border:1px solid #fde047; min-width:${pxW}px; ${align} white-space:nowrap;">${label}</th>`;
+  }).join('')}
     <th style="padding:8px 6px; border:1px solid #fde047; min-width:95px; white-space:nowrap;">관리</th>
   `;
   thead.innerHTML = `<tr style="background:#fde047; font-size:0.78rem;">${row1Html}</tr><tr style="background:#fef08a;">${row2Html}</tr>`;
@@ -5803,7 +5808,7 @@ async function renderRecordList(triggerSync = true) {
 
   if (c) c.innerHTML = '<div style="text-align:center; padding:20px; color:var(--gray-400);">목록을 불러오는 중...</div>';
   if (tbody) tbody.innerHTML = '<tr><td colspan="38" style="padding:20px; color:var(--gray-400);">데이터를 불러오는 중...</td></tr>';
-  
+
   if ($('#chkAllRecords')) $('#chkAllRecords').checked = false;
   updateSelectedCount();
 
@@ -5870,19 +5875,7 @@ function updateSiteFilterChips(records) {
   const container = $('#boxDynamicSiteChips');
   if (!container) return;
   container.innerHTML = '';
-  const siteAliasMap = {
-    '송도1': 'S1 (송도1)',
-    'S1': 'S1 (송도1)',
-    '송도2': 'S2 (송도2)',
-    'S2': 'S2 (송도2)',
-    '송도3': 'S3 (송도3)',
-    'S3': 'S3 (송도3)',
-    '반포3': 'B3 (반포3)',
-    'B3': 'B3 (반포3)',
-    '방화6': 'B6 (방화6)',
-    'B6': 'B6 (방화6)'
-  };
-  // [v97] 현장 관리(store.sites)에 현재 등록된 현장 기준으로만 필터 칩 표시 (삭제된 현장 잔류 방지)
+  // [v99] 현장 관리(store.sites)에 등록된 현장명 그대로 1:1 표시 (하드코딩 'S1 (송도1)' 등 별칭 제거)
   const managedSites = (typeof store !== 'undefined' && store && Array.isArray(store.sites))
     ? [...new Set(store.sites.map(s => String(s?.name || '').trim()).filter(Boolean))]
     : [];
@@ -5894,10 +5887,9 @@ function updateSiteFilterChips(records) {
     $('#btnFilterSiteAll')?.classList.add('selected');
   }
   for (const s of sites) {
-    const chipText = siteAliasMap[s] || s;
     const btn = h('button.chip.filter-site-item', {
       type: 'button',
-      class: (listSiteFilter === s || (siteAliasMap[listSiteFilter] && siteAliasMap[listSiteFilter] === siteAliasMap[s])) ? 'selected' : '',
+      class: listSiteFilter === s ? 'selected' : '',
       style: { padding: '6px 14px', fontSize: '0.82rem', whiteSpace: 'nowrap', flexShrink: '0' },
       onclick: () => {
         listSiteFilter = s;
@@ -5906,7 +5898,7 @@ function updateSiteFilterChips(records) {
         btn.classList.add('selected');
         applyListFiltersAndRender();
       }
-    }, chipText);
+    }, s);
     container.append(btn);
   }
 }
@@ -6067,7 +6059,7 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
               store._photoCache.set(path, u);
               img.src = u;
             }
-          }).catch(() => {});
+          }).catch(() => { });
         }
         return img;
       };
@@ -6369,7 +6361,7 @@ async function handlePptxImportChange(e) {
         try {
           if (progStatus) progStatus.textContent = `🤖 관련기준 칸 초과 항목 정리 중 (${stillOverflow.length}건)...`;
           await window.SafeLocalAI.condenseOverflowLawBodiesWithAI(stillOverflow);
-        } catch (_) {}
+        } catch (_) { }
       }
     }
     const importAiFail = window.SafeLocalAI?.getAiFailureSummary?.();
@@ -6379,7 +6371,7 @@ async function handlePptxImportChange(e) {
       progStatus.textContent = importAiFail?.hasFailure
         ? `⚠️ 분석 완료(${importedRecords.length}건) — 단, 일부 항목 AI 응답 실패 (${importAiFail.reasons[0] || '응답 없음'})`
         : `✅ 분석 및 AI 자동 검증 완료: 점검장표 ${importedRecords.length}건` +
-          (totalSkippedPages > 0 ? ` (일반 글씨/간지 ${totalSkippedPages}페이지 자동 생략)` : '');
+        (totalSkippedPages > 0 ? ` (일반 글씨/간지 ${totalSkippedPages}페이지 자동 생략)` : '');
     }
     const skipMsg = totalSkippedPages > 0 ? ` (일반 글씨 ${totalSkippedPages}장 생략)` : '';
     if (importAiFail?.hasFailure) {
@@ -6829,7 +6821,7 @@ function loadImportedRecordToManualForm(rec) {
       try {
         const r = await fetch(url);
         b = await r.blob();
-      } catch (e) {}
+      } catch (e) { }
       return {
         blob: b,
         previewUrl: url,
@@ -6960,7 +6952,7 @@ async function handleSaveImportedRecords() {
     if (!siteObj) {
       siteObj = { name: site, progress: progressRate + '%', scale: '', amount: '' };
       store.sites.push(siteObj);
-      store.saveSites(store.sites).catch(() => {});
+      store.saveSites(store.sites).catch(() => { });
       renderSites();
     }
 
@@ -7065,8 +7057,8 @@ async function handleSaveImportedRecords() {
       const hasFinalOpinion = Boolean(cleanedFinalOpinion && cleanedFinalOpinion.trim());
       const resolvedAuthor = hasFinalOpinion
         ? (window.SafeExcel?.resolveInterviewAuthor
-            ? window.SafeExcel.resolveInterviewAuthor(rec)
-            : (rec.interviewAuthor || '시공관리자 및 근로자'))
+          ? window.SafeExcel.resolveInterviewAuthor(rec)
+          : (rec.interviewAuthor || '시공관리자 및 근로자'))
         : '';
       const hasExplicitProp = Boolean(
         (Array.isArray(rec.proposalItems) && rec.proposalItems.length > 0) ||
@@ -7207,7 +7199,7 @@ async function handleSaveImportedRecords() {
     if ($('#filePptxImport')) $('#filePptxImport').value = '';
 
     if (window._lastImportedRecordId) {
-      populateEduOptions(window._lastImportedRecordId).catch(() => {});
+      populateEduOptions(window._lastImportedRecordId).catch(() => { });
     }
 
     // 대장 목록 뷰로 자동 전환
@@ -7452,15 +7444,15 @@ async function handleSaveImportedRecords() {
       <div style="font-size:0.72rem;font-weight:800;color:#3730a3;margin-bottom:5px;">📚 학습된 관련기준 유사 추천 (클릭 시 즉시 적용)</div>
       <div style="display:flex;flex-direction:column;gap:4px;">
         ${cands.map((g, i) => {
-          const title = String(g.title || g.rawLaw || g.code || '').trim();
-          const body = String(g.body || g.lawBody || '').trim();
-          const pct = g.score ? `${Math.min(99, Math.max(40, Math.round(g.score)))}%` : `추천 ${i + 1}`;
-          return `<button type="button" data-gidx="${i}" style="text-align:left;background:#ffffff;border:1px solid #a5b4fc;border-radius:6px;padding:6px 8px;cursor:pointer;font-size:0.76rem;color:#1e293b;">
+      const title = String(g.title || g.rawLaw || g.code || '').trim();
+      const body = String(g.body || g.lawBody || '').trim();
+      const pct = g.score ? `${Math.min(99, Math.max(40, Math.round(g.score)))}%` : `추천 ${i + 1}`;
+      return `<button type="button" data-gidx="${i}" style="text-align:left;background:#ffffff;border:1px solid #a5b4fc;border-radius:6px;padding:6px 8px;cursor:pointer;font-size:0.76rem;color:#1e293b;">
             <span style="background:#4f46e5;color:#fff;font-size:0.66rem;font-weight:800;padding:1px 5px;border-radius:4px;margin-right:5px;">${pct}</span>
             <strong>${title}</strong>
             ${body ? `<div style="font-size:0.7rem;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${body}</div>` : ''}
           </button>`;
-        }).join('')}
+    }).join('')}
       </div>
     `;
     bar.querySelectorAll('button[data-gidx]').forEach(btn => {
@@ -7822,7 +7814,7 @@ async function handleSaveImportedRecords() {
       if (isAct) activePill = pill;
     });
     if (activePill && typeof activePill.scrollIntoView === 'function') {
-      try { activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (_) {}
+      try { activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (_) { }
     }
 
     const lbl = document.getElementById('cardWizardCurrentLabel');
@@ -7891,7 +7883,7 @@ async function handleSaveImportedRecords() {
     const typeLabel = document.getElementById(typeLabelId);
     const hiddenType = document.getElementById(hiddenTypeId);
     const hiddenSub = document.getElementById(hiddenSubId);
-    if (!typeWrap || !subWrap || !hiddenType || !hiddenSub) return () => {};
+    if (!typeWrap || !subWrap || !hiddenType || !hiddenSub) return () => { };
 
     const renderSubs = (cat, preselectSub = '') => {
       const table = window.SafeTextNormalizer?.JUST_CULTURE_IMPROVEMENT_TABLE || JUST_CULTURE_FALLBACK;
@@ -8070,7 +8062,7 @@ async function handleSaveImportedRecords() {
       container.classList.toggle('wizard-mode', isWizard);
       if (btnToggle) btnToggle.textContent = isWizard ? '📑 전체 펼치기' : '🃏 카드 모드';
       if (persist) {
-        try { localStorage.setItem('safepatrol_wizard_mode_v91', isWizard ? '1' : '0'); } catch (_) {}
+        try { localStorage.setItem('safepatrol_wizard_mode_v91', isWizard ? '1' : '0'); } catch (_) { }
       }
     };
     const savedModeV91 = (() => { try { return localStorage.getItem('safepatrol_wizard_mode_v91'); } catch (_) { return null; } })();

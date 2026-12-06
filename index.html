@@ -6,7 +6,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SafePatrol - 현장 패트롤 부적합 관리</title>
   <link rel="stylesheet" href="css/style.css?v=20261206_v93">
-  <style>@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
+  <style>
+    @keyframes spin {
+      from {
+        transform: rotate(0deg)
+      }
+
+      to {
+        transform: rotate(360deg)
+      }
+    }
+  </style>
   <!-- Vendor Libraries (Offline / Local) -->
   <script src="vendor/jszip.min.js"></script>
   <script src="vendor/exifr.lite.umd.js"></script>
@@ -1040,7 +1050,8 @@
           <!-- ── ⏳ 등록 저장 진행 상태 배너 (카드 모드·전체 모드 공용) ── -->
           <div id="saveProgressBanner"
             style="display: none; margin-top: 10px; padding: 11px 14px; border-radius: 10px; background: #eff6ff; border: 1.5px solid #60a5fa; color: #1d4ed8; font-size: 0.86rem; font-weight: 800; align-items: center; justify-content: center; gap: 8px;">
-            <span class="save-progress-spinner" style="display: inline-block; width: 14px; height: 14px; border: 2.5px solid #93c5fd; border-top-color: #1d4ed8; border-radius: 50%; animation: spin 0.8s linear infinite;"></span>
+            <span class="save-progress-spinner"
+              style="display: inline-block; width: 14px; height: 14px; border: 2.5px solid #93c5fd; border-top-color: #1d4ed8; border-radius: 50%; animation: spin 0.8s linear infinite;"></span>
             <span id="saveProgressText">등록 진행 중...</span>
           </div>
 
@@ -1160,7 +1171,8 @@
         <div id="recordTableScrollToolbar"
           style="display: none; flex-direction: column; gap: 6px; background: #f8fafc; border: 1px solid var(--gray-300); border-bottom: none; border-radius: 8px 8px 0 0; padding: 8px 10px; margin-top: 6px;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;">
-            <span style="font-size: 0.82rem; font-weight: 800; color: var(--gray-800); white-space: nowrap;">📊 부적합 리스트 전체
+            <span style="font-size: 0.82rem; font-weight: 800; color: var(--gray-800); white-space: nowrap;">📊 부적합 리스트
+              전체
               표 (엑셀 100% 동일)</span>
             <span style="font-size: 0.72rem; color: var(--gray-500);">좌·우 스크롤로 전체 항목 확인</span>
           </div>
@@ -1969,7 +1981,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261206_v98"></script>
+  <script type="module" src="js/app.js?v=20261206_v99"></script>
 </body>
 
 </html>
