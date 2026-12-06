@@ -33,8 +33,11 @@
   <script src="js/classifier.js?v=20261206_v93"></script>
   <script src="js/excel-builder.js?v=20261206_v102"></script>
   <script src="js/onepage-generator.js?v=20261004_9"></script>
+  <script src="js/ppt-template-engine.js?v=20261206_v102"></script>
   <script src="js/ppt-template-engine.js?v=20261206_v104"></script>
   <script src="js/html-report-builder.js?v=20261122_v68"></script>
+  <script src="js/ppt-generator.js?v=20261206_v102"></script>
+  <script src="js/lmstudio-client.js?v=20261206_v102"></script>
   <script src="js/ppt-generator.js?v=20261206_v104"></script>
   <script src="js/lmstudio-client.js?v=20261206_v104"></script>
 </head>
@@ -1140,10 +1143,15 @@
               style="padding: 6px 14px; font-size: 0.82rem; white-space: nowrap;">조회</button>
           </div>
 
-          <!-- 점검차수 복수 선택 칩 -->
-          <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--gray-200);">
-            <div style="font-size: 0.78rem; font-weight: 700; color: #1e3a8a; margin-bottom: 5px;">🏷️ 점검차수 <span style="font-weight: 500; color: var(--gray-500); font-size: 0.72rem;">(복수 선택 가능)</span></div>
-            <div id="boxListRoundChips" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
+          <!-- 점검차수 팝업 선택 바 -->
+          <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--gray-200); display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 0.8rem; font-weight: 700; color: var(--primary); white-space: nowrap;">🏷️ 점검차수</span>
+            <button type="button" id="btnOpenListRoundModal"
+              style="flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff; cursor: pointer; text-align: left; min-width: 0; transition: all 0.15s;">
+              <span id="boxListRoundChips"
+                style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 0.8rem; font-weight: 700; color: #334155; min-width: 0;">전체</span>
+              <span style="font-size: 0.74rem; font-weight: 700; color: #1d4ed8; white-space: nowrap; flex-shrink: 0;">선택 ▾</span>
+            </button>
           </div>
         </div>
 
@@ -1229,41 +1237,48 @@
         <!-- 기간 및 점검차수 필터 -->
         <div
           style="background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;">
-          <div
-            style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
-            <label class="form-label" style="font-weight: 700; margin-bottom: 0; font-size: 0.82rem; color: var(--primary);">📅 기간 선택</label>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <label class="form-label"
+              style="font-weight: 700; margin-bottom: 0; font-size: 0.82rem; color: var(--primary);">📅 기간 선택</label>
             <div style="display: flex; gap: 4px;">
               <button type="button" id="btnEduModeAll" class="chip selected"
                 style="padding: 3px 9px; font-size: 0.76rem;">전체</button>
               <button type="button" id="btnEduModeMonth" class="chip"
                 style="padding: 3px 9px; font-size: 0.76rem;">월별</button>
-              <button type="button" id="btnEduModeRange" class="chip"
-                style="padding: 3px 9px; font-size: 0.76rem;">기간 지정</button>
+              <button type="button" id="btnEduModeRange" class="chip" style="padding: 3px 9px; font-size: 0.76rem;">기간
+                지정</button>
             </div>
           </div>
           <div id="boxEduPeriodMonth" style="display: none; gap: 8px; align-items: center; margin-top: 8px;">
             <input type="month" id="selEduMonth" class="form-control"
               style="padding: 6px 10px; font-size: 0.85rem; flex: 1;">
           </div>
-          <div id="boxEduPeriodRange" style="display: none; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px;">
+          <div id="boxEduPeriodRange"
+            style="display: none; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px;">
             <input type="date" id="txtEduStartDate" class="form-control"
               style="padding: 6px 8px; font-size: 0.82rem; flex: 1; min-width: 120px;">
             <span style="color: var(--gray-600);">~</span>
             <input type="date" id="txtEduEndDate" class="form-control"
               style="padding: 6px 8px; font-size: 0.82rem; flex: 1; min-width: 120px;">
           </div>
-          <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--gray-200);">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
-              <span style="font-size: 0.78rem; font-weight: 700; color: #1e3a8a;">🏷️ 점검차수 <span style="font-weight: 500; color: var(--gray-500); font-size: 0.72rem;">(복수 선택 가능)</span></span>
-              <span id="eduMatchCountBadge" style="font-size: 0.74rem; font-weight: 700; color: #1d4ed8; background: #dbeafe; padding: 2px 8px; border-radius: 999px;">0건</span>
-            </div>
-            <div id="boxEduRoundChips" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
+          <!-- 점검차수 팝업 선택 바 -->
+          <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--gray-200); display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 0.8rem; font-weight: 700; color: var(--primary); white-space: nowrap;">🏷️ 점검차수</span>
+            <button type="button" id="btnOpenEduRoundModal"
+              style="flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff; cursor: pointer; text-align: left; min-width: 0; transition: all 0.15s;">
+              <span id="boxEduRoundChips"
+                style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 0.8rem; font-weight: 700; color: #334155; min-width: 0;">전체</span>
+              <span style="font-size: 0.74rem; font-weight: 700; color: #1d4ed8; white-space: nowrap; flex-shrink: 0;">선택 ▾</span>
+            </button>
+            <span id="eduMatchCountBadge"
+              style="font-size: 0.74rem; font-weight: 800; color: #1d4ed8; background: #dbeafe; padding: 4px 9px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;">0건</span>
           </div>
         </div>
 
         <!-- 대상 항목 선택 -->
         <div class="form-group" style="margin-bottom: 10px;">
-          <label class="form-label" style="font-weight: 700; font-size: 0.82rem; color: #1e3a8a; margin-bottom: 5px;">📋 대상 항목</label>
+          <label class="form-label" style="font-weight: 700; font-size: 0.82rem; color: #1e3a8a; margin-bottom: 5px;">📋
+            대상 항목</label>
           <select id="selEduRecord" class="form-control"
             style="border: 2px solid #3b82f6; font-size: 0.88rem; padding: 9px 10px; background: #f8fafc; font-weight: 600;">
             <option value="">-- 목록 불러오는 중 --</option>
@@ -1300,9 +1315,11 @@
             중부적합 양식</span>
           <div style="display: flex; align-items: center; gap: 5px;">
             <button type="button" id="btnSwitchMajorTemplate" class="btn btn-sm"
-              style="padding: 4px 9px; font-size: 0.75rem; font-weight: 700; border-radius: 6px; border: 1px solid #dc2626; background: #fef2f2; color: #b91c1c; cursor: pointer; white-space: nowrap;">🚨 중부적합</button>
+              style="padding: 4px 9px; font-size: 0.75rem; font-weight: 700; border-radius: 6px; border: 1px solid #dc2626; background: #fef2f2; color: #b91c1c; cursor: pointer; white-space: nowrap;">🚨
+              중부적합</button>
             <button type="button" id="btnSwitchMinorTemplate" class="btn btn-sm"
-              style="padding: 4px 9px; font-size: 0.75rem; font-weight: 700; border-radius: 6px; border: 1px solid #d97706; background: #fffbeb; color: #b45309; cursor: pointer; white-space: nowrap;">⚠️ 경부적합</button>
+              style="padding: 4px 9px; font-size: 0.75rem; font-weight: 700; border-radius: 6px; border: 1px solid #d97706; background: #fffbeb; color: #b45309; cursor: pointer; white-space: nowrap;">⚠️
+              경부적합</button>
           </div>
         </div>
         <!-- 2장 사진 비율 실시간 조절 바 (선택 항목에 사진 2장 있을 때 자동 표시) -->
@@ -1335,10 +1352,12 @@
     <!-- View 4: 엑셀 및 보고서 PPT 다운로드 -->
     <section id="viewExport" class="view-section">
       <div class="card">
-        <div class="card-title" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+        <div class="card-title"
+          style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
           <span>📦 엑셀 / PPT 내보내기</span>
           <span id="exportMatchCountBadge"
-            style="font-size: 0.78rem; font-weight: 800; color: #1d4ed8; background: #dbeafe; padding: 3px 10px; border-radius: 999px;">대상 0건</span>
+            style="font-size: 0.78rem; font-weight: 800; color: #1d4ed8; background: #dbeafe; padding: 3px 10px; border-radius: 999px;">대상
+            0건</span>
         </div>
 
         <!-- 통합 필터 카드 (기간 · 점검차수 · 현장) -->
@@ -1347,7 +1366,8 @@
           <!-- 1. 기간 선택 -->
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
-              <label class="form-label" style="font-weight: 700; margin-bottom: 0; font-size: 0.82rem; color: var(--primary);">📅 기간 선택</label>
+              <label class="form-label"
+                style="font-weight: 700; margin-bottom: 0; font-size: 0.82rem; color: var(--primary);">📅 기간 선택</label>
               <div style="display: flex; gap: 4px;">
                 <button type="button" id="btnExportModeAll" class="chip selected"
                   style="padding: 3px 9px; font-size: 0.76rem;">전체</button>
@@ -1361,26 +1381,39 @@
             <div id="boxExportPeriodAll" style="display: none;"></div>
 
             <div id="boxExportPeriodMonth" style="display: none; margin-top: 8px;">
-              <input type="month" id="selExportMonth" class="form-control" style="padding: 6px 10px; font-size: 0.85rem;">
+              <input type="month" id="selExportMonth" class="form-control"
+                style="padding: 6px 10px; font-size: 0.85rem;">
             </div>
 
-            <div id="boxExportPeriodRange" style="display: none; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px;">
-              <input type="date" id="txtExportStartDate" class="form-control" style="flex: 1; min-width: 120px; padding: 6px 8px; font-size: 0.82rem;">
+            <div id="boxExportPeriodRange"
+              style="display: none; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px;">
+              <input type="date" id="txtExportStartDate" class="form-control"
+                style="flex: 1; min-width: 120px; padding: 6px 8px; font-size: 0.82rem;">
               <span style="color: var(--gray-600);">~</span>
-              <input type="date" id="txtExportEndDate" class="form-control" style="flex: 1; min-width: 120px; padding: 6px 8px; font-size: 0.82rem;">
+              <input type="date" id="txtExportEndDate" class="form-control"
+                style="flex: 1; min-width: 120px; padding: 6px 8px; font-size: 0.82rem;">
             </div>
           </div>
 
-          <!-- 2. 점검차수 복수 선택 -->
-          <div style="padding-top: 8px; border-top: 1px dashed var(--gray-200);">
-            <div style="font-size: 0.78rem; font-weight: 700; color: #1e3a8a; margin-bottom: 5px;">🏷️ 점검차수 <span style="font-weight: 500; color: var(--gray-500); font-size: 0.72rem;">(복수 선택 가능)</span></div>
-            <div id="boxExportRoundChips" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
+          <!-- 2. 점검차수 팝업 선택 바 -->
+          <div style="padding-top: 8px; border-top: 1px dashed var(--gray-200); display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 0.8rem; font-weight: 700; color: var(--primary); white-space: nowrap;">🏷️ 점검차수</span>
+            <button type="button" id="btnOpenExportRoundModal"
+              style="flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff; cursor: pointer; text-align: left; min-width: 0; transition: all 0.15s;">
+              <span id="boxExportRoundChips"
+                style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 0.8rem; font-weight: 700; color: #334155; min-width: 0;">전체</span>
+              <span style="font-size: 0.74rem; font-weight: 700; color: #1d4ed8; white-space: nowrap; flex-shrink: 0;">선택 ▾</span>
+            </button>
           </div>
 
           <!-- 3. 현장 선택 -->
-          <div style="padding-top: 8px; border-top: 1px dashed var(--gray-200); display: flex; align-items: center; gap: 8px;">
-            <label class="form-label" style="margin: 0; font-size: 0.8rem; font-weight: 700; color: var(--gray-700); white-space: nowrap;">🏗️ 현장</label>
-            <select id="selExportSite" class="form-control" style="flex: 1; padding: 6px 10px; font-size: 0.84rem; font-weight: 600;">
+          <div
+            style="padding-top: 8px; border-top: 1px dashed var(--gray-200); display: flex; align-items: center; gap: 8px;">
+            <label class="form-label"
+              style="margin: 0; font-size: 0.8rem; font-weight: 700; color: var(--gray-700); white-space: nowrap;">🏗️
+              현장</label>
+            <select id="selExportSite" class="form-control"
+              style="flex: 1; padding: 6px 10px; font-size: 0.84rem; font-weight: 600;">
               <option value="all">전체 현장</option>
             </select>
           </div>
@@ -1390,7 +1423,8 @@
         <div style="display: flex; flex-direction: column; gap: 10px;">
           <!-- 1. 부적합 리스트 (.xlsx) -->
           <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px 12px; background: #ffffff;">
-            <div style="font-size: 0.86rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">📥 부적합 리스트 (.xlsx)</div>
+            <div style="font-size: 0.86rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">📥 부적합 리스트 (.xlsx)
+            </div>
             <div style="display: flex; gap: 7px;">
               <button type="button" id="btnDownloadExcel" class="btn btn-primary"
                 style="flex: 2; padding: 10px 10px; font-size: 0.84rem; white-space: nowrap;">
@@ -1967,10 +2001,53 @@
     </div>
   </div>
 
+  <!-- ════════════ 점검차수 선택 팝업 모달 (전체 / 복수 선택) ════════════ -->
+  <div id="roundFilterModal" class="modal-overlay" style="display: none; z-index: 100003;">
+    <div class="pin-card"
+      style="max-width: 440px; width: 92%; max-height: 82vh; display: flex; flex-direction: column; text-align: left; padding: 18px; background: #ffffff; border-radius: 16px; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);">
+      <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 7px;">
+          <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #0f172a;">🏷️ 점검차수 선택</h3>
+          <span id="roundFilterModalTabBadge"
+            style="font-size: 0.72rem; font-weight: 700; color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; padding: 2px 8px; border-radius: 999px;">부적합 목록</span>
+        </div>
+        <button type="button" id="btnCloseRoundModal"
+          style="background: #f1f5f9; border: none; border-radius: 8px; width: 30px; height: 30px; cursor: pointer; font-weight: 800; color: #475569; font-size: 0.9rem;">✕</button>
+      </div>
+
+      <!-- 전체 선택 토글 버튼 -->
+      <button type="button" id="btnRoundModalAll"
+        style="width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border-radius: 10px; font-size: 0.88rem; font-weight: 800; cursor: pointer; margin-bottom: 10px; transition: all 0.15s;">
+        <span id="roundModalAllLabel">✓ 전체 차수</span>
+        <span id="roundModalAllCount" style="font-size: 0.78rem; font-weight: 700; opacity: 0.9;">0건</span>
+      </button>
+
+      <!-- 개별 점검차수 복수 선택 그리드 -->
+      <div id="roundFilterModalGrid"
+        style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow-y: auto; max-height: 44vh; padding: 2px 2px 6px 2px; margin-bottom: 12px;">
+      </div>
+
+      <!-- 선택 요약 및 확인 버튼 -->
+      <div style="border-top: 1.5px solid #e2e8f0; padding-top: 12px;">
+        <div id="roundFilterModalSummary"
+          style="font-size: 0.8rem; font-weight: 700; color: #1e40af; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px; margin-bottom: 10px; line-height: 1.4;">
+          전체 차수 (0건)
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" id="btnCancelRoundModal" class="btn btn-outline"
+            style="flex: 1; padding: 10px; font-size: 0.86rem; font-weight: 700;">취소</button>
+          <button type="button" id="btnConfirmRoundModal" class="btn btn-primary"
+            style="flex: 2; padding: 10px; font-size: 0.88rem; font-weight: 800; background: #1e40af; border-color: #1d4ed8;">✓ 선택 완료</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261206_v104"></script>
+  <script type="module" src="js/app.js?v=20261207_v105"></script>
 </body>
 
 </html>

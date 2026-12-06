@@ -1,4 +1,4 @@
-import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261122_v68';
+import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261207_v105';
 import { store } from './store.js?v=20261122_v68';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
@@ -143,15 +143,15 @@ function formatSelectedRoundsFilename(selectedSet) {
   return sorted.length <= 2 ? sorted.join('+') : `${sorted[0]}외${sorted.length - 1}차`;
 }
 
-function renderRoundFilterChips(containerEl, records, selectedSet, onChange) {
+function renderRoundFilterChips(containerEl, records, selectedSet, _onChange) {
   if (!containerEl) return;
+  const triggerBtn = containerEl.closest('button');
   containerEl.innerHTML = '';
   const countMap = new Map();
   (records || []).forEach(r => {
     const key = getRecordRoundKey(r);
     countMap.set(key, (countMap.get(key) || 0) + 1);
   });
-  const sortedRounds = sortRoundKeys(countMap.keys());
 
   // 현재 기간에 없는 선택 차수는 자동 해제
   for (const r of [...selectedSet]) {
@@ -159,33 +159,226 @@ function renderRoundFilterChips(containerEl, records, selectedSet, onChange) {
   }
 
   const totalCount = (records || []).length;
-  const allBtn = h('button.chip', {
-    type: 'button',
-    class: selectedSet.size === 0 ? 'selected' : '',
-    style: { padding: '4px 10px', fontSize: '0.75rem', whiteSpace: 'nowrap' },
-    onclick: () => {
-      selectedSet.clear();
-      renderRoundFilterChips(containerEl, records, selectedSet, onChange);
-      if (typeof onChange === 'function') onChange();
+  if (selectedSet.size === 0) {
+    if (triggerBtn) {
+      triggerBtn.style.borderColor = '#cbd5e1';
+      triggerBtn.style.background = '#ffffff';
     }
-  }, `전체 (${totalCount})`);
-  containerEl.append(allBtn);
+    containerEl.append(
+      h('span', { style: { color: '#334155', fontWeight: '700', fontSize: '0.8rem' } }, `전체 (${totalCount}건)`)
+    );
+    return;
+  }
 
-  for (const rd of sortedRounds) {
-    const cnt = countMap.get(rd) || 0;
-    const isSel = selectedSet.has(rd);
-    const chipBtn = h('button.chip', {
-      type: 'button',
-      class: isSel ? 'selected' : '',
-      style: { padding: '4px 10px', fontSize: '0.75rem', whiteSpace: 'nowrap' },
-      onclick: () => {
-        if (selectedSet.has(rd)) selectedSet.delete(rd);
-        else selectedSet.add(rd);
-        renderRoundFilterChips(containerEl, records, selectedSet, onChange);
-        if (typeof onChange === 'function') onChange();
+  if (triggerBtn) {
+    triggerBtn.style.borderColor = '#2563eb';
+    triggerBtn.style.background = '#eff6ff';
+  }
+  const sortedSel = sortRoundKeys(selectedSet);
+  let matchedCount = 0;
+  for (const rd of sortedSel) {
+    matchedCount += (countMap.get(rd) || 0);
+    containerEl.append(
+      h('span', {
+        style: {
+          display: 'inline-flex',
+          alignItems: 'center',
+          padding: '2px 8px',
+          borderRadius: '999px',
+          background: '#1e40af',
+          color: '#ffffff',
+          fontSize: '0.73rem',
+          fontWeight: '700',
+          lineHeight: '1.3',
+          whiteSpace: 'nowrap'
+        }
+      }, rd)
+    );
+  }
+  containerEl.append(
+    h('span', {
+      style: {
+        color: '#1d4ed8',
+        fontSize: '0.74rem',
+        fontWeight: '800',
+        marginLeft: '2px',
+        whiteSpace: 'nowrap'
       }
-    }, `${rd} (${cnt})`);
-    containerEl.append(chipBtn);
+    }, `(${matchedCount}건)`)
+  );
+}
+
+// ── 점검차수 선택 팝업 모달 (부적합 목록 / 점검장표 PPT / 엑셀·PPT 탭별 독립 적용) ──
+let _roundModalCtx = null;
+
+function renderRoundFilterModalBody() {
+  if (!_roundModalCtx) return;
+  const { records, draftSet } = _roundModalCtx;
+  const countMap = new Map();
+  (records || []).forEach(r => {
+    const key = getRecordRoundKey(r);
+    countMap.set(key, (countMap.get(key) || 0) + 1);
+  });
+  const sortedRounds = sortRoundKeys(countMap.keys());
+  const totalCount = (records || []).length;
+
+  // 전체 차수 버튼 스타일 동기화
+  const btnAll = $('#btnRoundModalAll');
+  const lblAll = $('#roundModalAllLabel');
+  const cntAll = $('#roundModalAllCount');
+  const isAll = draftSet.size === 0;
+  if (btnAll) {
+    btnAll.style.background = isAll ? '#1e40af' : '#f8fafc';
+    btnAll.style.color = isAll ? '#ffffff' : '#475569';
+    btnAll.style.border = isAll ? '2px solid #1e3a8a' : '1.5px solid #cbd5e1';
+    btnAll.style.boxShadow = isAll ? '0 3px 10px rgba(30, 64, 175, 0.25)' : 'none';
+  }
+  if (lblAll) lblAll.textContent = isAll ? '✓ 전체 차수' : '전체 차수';
+  if (cntAll) cntAll.textContent = `${totalCount}건`;
+
+  // 개별 점검차수 2열 카드 그리드
+  const grid = $('#roundFilterModalGrid');
+  if (grid) {
+    grid.innerHTML = '';
+    if (!sortedRounds.length) {
+      grid.append(
+        h('div', {
+          style: {
+            gridColumn: '1 / -1',
+            textAlign: 'center',
+            padding: '22px 10px',
+            color: '#94a3b8',
+            fontSize: '0.84rem'
+          }
+        }, '선택한 기간에 등록된 점검차수가 없습니다.')
+      );
+    } else {
+      for (const rd of sortedRounds) {
+        const cnt = countMap.get(rd) || 0;
+        const isSel = draftSet.has(rd);
+        const cardBtn = h('button', {
+          type: 'button',
+          style: {
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '6px',
+            padding: '11px 11px',
+            borderRadius: '10px',
+            cursor: 'pointer',
+            transition: 'all 0.14s ease',
+            background: isSel ? '#1e40af' : '#ffffff',
+            color: isSel ? '#ffffff' : '#1e293b',
+            border: isSel ? '2px solid #1e3a8a' : '1.5px solid #cbd5e1',
+            boxShadow: isSel ? '0 3px 10px rgba(30, 64, 175, 0.24)' : '0 1px 2px rgba(15, 23, 42, 0.04)',
+            fontWeight: isSel ? '800' : '700',
+            fontSize: '0.84rem',
+            textAlign: 'left'
+          },
+          onclick: () => {
+            if (draftSet.has(rd)) draftSet.delete(rd);
+            else draftSet.add(rd);
+            renderRoundFilterModalBody();
+          }
+        },
+          h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, isSel ? `✓ ${rd}` : rd),
+          h('span', {
+            style: {
+              fontSize: '0.72rem',
+              fontWeight: '700',
+              padding: '2px 7px',
+              borderRadius: '999px',
+              background: isSel ? 'rgba(255,255,255,0.22)' : '#f1f5f9',
+              color: isSel ? '#ffffff' : '#475569',
+              whiteSpace: 'nowrap',
+              flexShrink: '0'
+            }
+          }, `${cnt}건`)
+        );
+        grid.append(cardBtn);
+      }
+    }
+  }
+
+  // 하단 요약 갱신
+  const sumEl = $('#roundFilterModalSummary');
+  if (sumEl) {
+    if (draftSet.size === 0) {
+      sumEl.textContent = `선택됨: 전체 차수 (총 ${totalCount}건)`;
+      sumEl.style.color = '#334155';
+      sumEl.style.background = '#f8fafc';
+      sumEl.style.borderColor = '#e2e8f0';
+    } else {
+      const sortedSel = sortRoundKeys(draftSet);
+      const matched = sortedSel.reduce((acc, rd) => acc + (countMap.get(rd) || 0), 0);
+      sumEl.textContent = `선택됨 (${sortedSel.length}개): ${sortedSel.join(', ')} — 총 ${matched}건`;
+      sumEl.style.color = '#1e40af';
+      sumEl.style.background = '#eff6ff';
+      sumEl.style.borderColor = '#bfdbfe';
+    }
+  }
+}
+
+async function openRoundFilterModal(tabKey) {
+  let tabLabel = '부적합 목록';
+  let records = [];
+  let targetSet = listSelectedRounds;
+
+  if (tabKey === 'list') {
+    tabLabel = '부적합 목록';
+    records = currentLoadedRecords || [];
+    targetSet = listSelectedRounds;
+  } else if (tabKey === 'edu') {
+    tabLabel = '점검장표 PPT';
+    records = currentEduAllPeriodRecords || [];
+    targetSet = eduSelectedRounds;
+  } else if (tabKey === 'export') {
+    tabLabel = '엑셀/PPT';
+    if (!currentExportAllPeriodRecords || !currentExportAllPeriodRecords.length) {
+      await refreshExportFilterPreview();
+    }
+    const filterSite = $('#selExportSite')?.value || 'all';
+    records = filterSite !== 'all'
+      ? (currentExportAllPeriodRecords || []).filter(r => matchesSiteFilter(r.site, filterSite))
+      : (currentExportAllPeriodRecords || []);
+    targetSet = exportSelectedRounds;
+  }
+
+  _roundModalCtx = {
+    tabKey,
+    records,
+    targetSet,
+    draftSet: new Set(targetSet)
+  };
+  if ($('#roundFilterModalTabBadge')) $('#roundFilterModalTabBadge').textContent = tabLabel;
+  renderRoundFilterModalBody();
+  if ($('#roundFilterModal')) $('#roundFilterModal').style.display = 'flex';
+}
+
+function closeRoundFilterModal() {
+  if ($('#roundFilterModal')) $('#roundFilterModal').style.display = 'none';
+  _roundModalCtx = null;
+}
+
+function confirmRoundFilterModal() {
+  if (!_roundModalCtx) {
+    closeRoundFilterModal();
+    return;
+  }
+  const { tabKey, records, targetSet, draftSet } = _roundModalCtx;
+  targetSet.clear();
+  for (const rd of draftSet) targetSet.add(rd);
+  closeRoundFilterModal();
+
+  if (tabKey === 'list') {
+    updateListRoundChips(currentLoadedRecords);
+    applyListFiltersAndRender();
+  } else if (tabKey === 'edu') {
+    renderRoundFilterChips($('#boxEduRoundChips'), currentEduAllPeriodRecords, eduSelectedRounds);
+    applyEduRoundFilterAndRender();
+  } else if (tabKey === 'export') {
+    renderRoundFilterChips($('#boxExportRoundChips'), records, exportSelectedRounds);
+    updateExportMatchBadge();
   }
 }
 
@@ -3614,6 +3807,22 @@ function bindEvents() {
   $('#btnQueryMonth')?.addEventListener('click', () => renderRecordList());
   $('#btnQueryRange')?.addEventListener('click', () => renderRecordList());
   $('#selListMonth')?.addEventListener('change', () => renderRecordList());
+
+  // ── 점검차수 선택 팝업 모달 이벤트 바인딩 (부적합 목록 / 점검장표 PPT / 엑셀·PPT) ──
+  $('#btnOpenListRoundModal')?.addEventListener('click', () => openRoundFilterModal('list'));
+  $('#btnOpenEduRoundModal')?.addEventListener('click', () => openRoundFilterModal('edu'));
+  $('#btnOpenExportRoundModal')?.addEventListener('click', () => openRoundFilterModal('export'));
+  $('#btnCloseRoundModal')?.addEventListener('click', () => closeRoundFilterModal());
+  $('#btnCancelRoundModal')?.addEventListener('click', () => closeRoundFilterModal());
+  $('#btnConfirmRoundModal')?.addEventListener('click', () => confirmRoundFilterModal());
+  $('#btnRoundModalAll')?.addEventListener('click', () => {
+    if (!_roundModalCtx) return;
+    _roundModalCtx.draftSet.clear();
+    renderRoundFilterModalBody();
+  });
+  $('#roundFilterModal')?.addEventListener('click', (e) => {
+    if (e.target === $('#roundFilterModal')) closeRoundFilterModal();
+  });
 
   // ── 클라우드 수동 즉시 동기화 버튼 ──
   $('#btnSyncCloud')?.addEventListener('click', async () => {
