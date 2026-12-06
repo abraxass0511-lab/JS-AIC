@@ -1212,46 +1212,34 @@
       </div>
     </section>
 
-    <!-- View 3: 현장 패트롤 점검장표 PPT 생성기 (1p 교육자료 대체) -->
+    <!-- View 3: 점검장표 PPT -->
     <section id="viewEdu" class="view-section">
       <div class="card">
         <div class="card-title"
-          style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-          <span>📑 현장 패트롤 점검장표 (PPT 자동 생성)</span>
-          <span
-            style="font-size: 0.78rem; color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; padding: 3px 8px; border-radius: 4px; font-weight: 600;">
-            맑은 고딕(Malgun Gothic) 100% 적용
-          </span>
+          style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+          <span>📑 점검장표 PPT</span>
         </div>
-        <p style="font-size: 0.88rem; color: var(--gray-600); margin-bottom: 14px; line-height: 1.5;">
-          부적합 항목을 선택하면 공유해주신 점검장표 서식에 맞추어 현장 패트롤 점검장표가 <strong>맑은 고딕 폰트</strong>로 자동 생성됩니다. 아래 미리보기에서 실시간 확인하고 고화질
-          파워포인트(.pptx) 파일로 바로 다운로드하세요.
-        </p>
 
-        <!-- 점검장표 대상 기간 선택기 -->
+        <!-- 기간 필터 (컴팩트 1줄) -->
         <div
-          style="background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px;">
+          style="background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px;">
           <div
-            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
-            <label class="form-label" style="font-weight: 700; margin-bottom: 0; font-size: 0.82rem;">📅 점검 대상 기간
-              필터</label>
+            style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <label class="form-label" style="font-weight: 700; margin-bottom: 0; font-size: 0.8rem;">📅 기간</label>
             <div style="display: flex; gap: 4px;">
               <button type="button" id="btnEduModeAll" class="chip selected"
-                style="padding: 3px 8px; font-size: 0.75rem;">전체</button>
+                style="padding: 3px 9px; font-size: 0.76rem;">전체</button>
               <button type="button" id="btnEduModeMonth" class="chip"
-                style="padding: 3px 8px; font-size: 0.75rem;">월별</button>
-              <button type="button" id="btnEduModeRange" class="chip" style="padding: 3px 8px; font-size: 0.75rem;">기간
-                직접지정</button>
+                style="padding: 3px 9px; font-size: 0.76rem;">월별</button>
+              <button type="button" id="btnEduModeRange" class="chip"
+                style="padding: 3px 9px; font-size: 0.76rem;">직접지정</button>
             </div>
           </div>
-          <div id="boxEduPeriodAll" style="display: block; font-size: 0.82rem; color: var(--gray-600); padding: 4px 0;">
-            등록된 전체 부적합 목록 중에서 점검장표 대상을 선택합니다.
-          </div>
-          <div id="boxEduPeriodMonth" style="display: none; gap: 8px; align-items: center;">
+          <div id="boxEduPeriodMonth" style="display: none; gap: 8px; align-items: center; margin-top: 8px;">
             <input type="month" id="selEduMonth" class="form-control"
               style="padding: 6px 10px; font-size: 0.85rem; flex: 1;">
           </div>
-          <div id="boxEduPeriodRange" style="display: none; gap: 6px; align-items: center; flex-wrap: wrap;">
+          <div id="boxEduPeriodRange" style="display: none; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px;">
             <input type="date" id="txtEduStartDate" class="form-control"
               style="padding: 6px 8px; font-size: 0.82rem; flex: 1; min-width: 120px;">
             <span style="color: var(--gray-600);">~</span>
@@ -1260,50 +1248,48 @@
           </div>
         </div>
 
-        <div class="form-group" style="margin-bottom: 14px;">
-          <label class="form-label" style="font-weight: 700; color: #1e3a8a;">📋 점검장표 생성 대상 부적합 항목 선택</label>
+        <!-- 대상 항목 선택 -->
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label class="form-label" style="font-weight: 700; font-size: 0.82rem; color: #1e3a8a; margin-bottom: 5px;">📋 대상 항목</label>
           <select id="selEduRecord" class="form-control"
-            style="border: 2px solid #3b82f6; font-size: 0.9rem; padding: 10px 12px; background: #f8fafc; font-weight: 500;">
-            <option value="">-- 등록된 부적합 목록 불러오는 중 --</option>
+            style="border: 2px solid #3b82f6; font-size: 0.88rem; padding: 9px 10px; background: #f8fafc; font-weight: 600;">
+            <option value="">-- 목록 불러오는 중 --</option>
           </select>
         </div>
 
-        <div style="display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap;">
+        <!-- 실행 버튼 영역 (모바일 2단 정렬: 1행 메인 다운로드 / 2행 일괄·메일·새로고침 3균등) -->
+        <div style="display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px;">
           <button type="button" id="btnDownloadJangpyoPpt" class="btn btn-primary"
-            style="flex: 2; min-width: 200px; padding: 12px 16px; font-size: 0.9rem; background: #1e40af; border-color: #1d4ed8; display: flex; align-items: center; justify-content: center; gap: 6px;">
+            style="width: 100%; padding: 11px 14px; font-size: 0.9rem; background: #1e40af; border-color: #1d4ed8; display: flex; align-items: center; justify-content: center; gap: 6px;">
             <span>📥</span> <strong>선택 항목 점검장표(.pptx) 다운로드</strong>
           </button>
-          <button type="button" id="btnDownloadAllJangpyoPpt" class="btn btn-outline"
-            style="flex: 1.3; min-width: 155px; padding: 12px 12px; font-size: 0.84rem; color: #1e40af; border-color: #3b82f6; background: #eff6ff; display: flex; align-items: center; justify-content: center; gap: 6px;">
-            <span>📑</span> <span>전체 일괄(PPT)</span>
-          </button>
-          <button type="button" id="btnEmailJangpyoPpt" class="btn btn-outline"
-            style="flex: 1; min-width: 120px; padding: 12px 12px; font-size: 0.85rem; color: #047857; border-color: #10b981; background: #ecfdf5; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 5px;">
-            <span>📧</span> <span>메일 발송</span>
-          </button>
-          <button type="button" id="btnPreviewEdu" class="btn btn-secondary"
-            style="padding: 12px 14px; font-size: 0.85rem;">
-            🔄 새로고침
-          </button>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
+            <button type="button" id="btnDownloadAllJangpyoPpt" class="btn btn-outline"
+              style="padding: 9px 4px; font-size: 0.78rem; font-weight: 700; color: #1e40af; border-color: #3b82f6; background: #eff6ff; white-space: nowrap;">
+              📑 전체 일괄
+            </button>
+            <button type="button" id="btnEmailJangpyoPpt" class="btn btn-outline"
+              style="padding: 9px 4px; font-size: 0.78rem; font-weight: 700; color: #047857; border-color: #10b981; background: #ecfdf5; white-space: nowrap;">
+              📧 메일 발송
+            </button>
+            <button type="button" id="btnPreviewEdu" class="btn btn-secondary"
+              style="padding: 9px 4px; font-size: 0.78rem; font-weight: 700; white-space: nowrap;">
+              🔄 새로고침
+            </button>
+          </div>
         </div>
 
-        <!-- 16:9 점검장표 실시간 미리보기 컨테이너 -->
+        <!-- 16:9 점검장표 실시간 미리보기 양식 바 -->
         <div
-          style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 12px;">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span style="font-size: 0.84rem; font-weight: 700; color: var(--gray-800);">🖥️ 점검장표 PPT 양식:</span>
-            <span id="eduCurrentTemplateBadge"
-              style="font-size: 0.8rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #fee2e2; color: #b91c1c;">🚨
-              중부적합 장표 양식</span>
-          </div>
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <span style="font-size: 0.75rem; color: #475569; font-weight: 600;">양식 전환:</span>
+          style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px 10px;">
+          <span id="eduCurrentTemplateBadge"
+            style="font-size: 0.78rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #fee2e2; color: #b91c1c;">🚨
+            중부적합 양식</span>
+          <div style="display: flex; align-items: center; gap: 5px;">
             <button type="button" id="btnSwitchMajorTemplate" class="btn btn-sm"
-              style="padding: 4px 10px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; border: 1px solid #dc2626; background: #fef2f2; color: #b91c1c; cursor: pointer;">🚨
-              중부적합 양식</button>
+              style="padding: 4px 9px; font-size: 0.75rem; font-weight: 700; border-radius: 6px; border: 1px solid #dc2626; background: #fef2f2; color: #b91c1c; cursor: pointer; white-space: nowrap;">🚨 중부적합</button>
             <button type="button" id="btnSwitchMinorTemplate" class="btn btn-sm"
-              style="padding: 4px 10px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; border: 1px solid #d97706; background: #fffbeb; color: #b45309; cursor: pointer;">⚠️
-              경부적합 양식</button>
+              style="padding: 4px 9px; font-size: 0.75rem; font-weight: 700; border-radius: 6px; border: 1px solid #d97706; background: #fffbeb; color: #b45309; cursor: pointer; white-space: nowrap;">⚠️ 경부적합</button>
           </div>
         </div>
         <!-- 2장 사진 비율 실시간 조절 바 (선택 항목에 사진 2장 있을 때 자동 표시) -->
@@ -1981,7 +1967,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261206_v100"></script>
+  <script type="module" src="js/app.js?v=20261206_v101"></script>
 </body>
 
 </html>
