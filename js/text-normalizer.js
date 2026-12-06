@@ -1223,8 +1223,8 @@ export function extractCoreViolationBanner(rawBanner = '', contentText = '', loc
 export function splitInlineBullets(text = '') {
   if (!text) return '';
   return String(text).replace(
-    /(?:(?<=[.!?\]\)])\s*|(?<=[가-힣A-Za-z0-9])\s+)[-•*·▪]\s*(?=[가-힣A-Za-z0-9(\[])/g,
-    '\n- '
+    /(?:(?<=[.!?\]\)])[ \t]*|(?<=[가-힣A-Za-z0-9])[ \t]+)([-•*·▪])[ \t]*(?=[가-힣A-Za-z0-9(\[])/g,
+    (_m, sym) => (sym === '·' || sym === '*' ? `\n${sym} ` : '\n- ')
   );
 }
 

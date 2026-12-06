@@ -2590,6 +2590,26 @@
    *   첫 줄 잉크 시작 = tInsPt + 0.08*pt, 줄 간격 스텝(lnSpc=100%) = 1.188*pt, 마지막 줄 잉크 높이 = 0.92*pt, 단락 간격 = 1.12*spcAft
    * - 12pt로 칸에 들어가면 무조건 12pt 유지, 칸을 넘을 때만 0.5pt씩 낮추다가 칸에 들어오는 즉시 멈춤
    */
+  function computeBulletLayout(line, fontPt) {
+    const s = String(line || '').trim();
+    const scale = fontPt / 12;
+    const dashHangEmu = Math.round(115570 * scale); // 12pt '- ' 실측 9.1pt
+    if (/^[→↔]\s+/.test(s)) {
+      const subShiftEmu = Math.round(90000 * scale);
+      const arrowHangEmu = Math.round(165000 * scale); // '→ ' 약 13pt
+      return { marL: subShiftEmu + arrowHangEmu, indent: -arrowHangEmu, firstOffsetPt: subShiftEmu / 12700, contOffsetPt: (subShiftEmu + arrowHangEmu) / 12700 };
+    }
+    if (/^[·*]\s+/.test(s)) {
+      const subShiftEmu = Math.round(85000 * scale);
+      const dotHangEmu = Math.round(80000 * scale);
+      return { marL: subShiftEmu + dotHangEmu, indent: -dotHangEmu, firstOffsetPt: subShiftEmu / 12700, contOffsetPt: (subShiftEmu + dotHangEmu) / 12700 };
+    }
+    if (/^[-•▪]\s+/.test(s)) {
+      return { marL: dashHangEmu, indent: -dashHangEmu, firstOffsetPt: 0, contOffsetPt: dashHangEmu / 12700 };
+    }
+    return { marL: 0, indent: 0, firstOffsetPt: 0, contOffsetPt: 0 };
+  }
+
   function fitMultilinePreserveAll(lines, widthIn, heightIn, baseFontPt = 12, baseLnSpc = 1.0, baseSpcAft = 3, minFontPt = 7.5, insets = {}) {
     const cleanLines = (Array.isArray(lines) ? lines : [lines])
       .map((l) => String(l || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim())
@@ -2606,9 +2626,8 @@
     const countWrappedAt = (str, pt) => {
       const s = String(str || '').trim();
       if (!s) return 1;
-      const hasDash = /^[-•▪]\s+/.test(s);
-      const hangPt = hasDash ? (9.1 * (pt / 12)) : 0;
-      return countPowerPointWrappedLines(s, pt, baseBoxW, Math.max(36, baseBoxW - hangPt), false);
+      const bl = computeBulletLayout(s, pt);
+      return countPowerPointWrappedLines(s, pt, Math.max(36, baseBoxW - bl.firstOffsetPt), Math.max(36, baseBoxW - bl.contOffsetPt), false);
     };
     const calcBottomPt = (pt, lnR, spcA) => {
       let totalLines = 0;
@@ -2789,10 +2808,14 @@
     if (!src) return [];
     const out = [];
     src.split('\n').forEach((line) => {
-      // [v94] OCR 잡음 선두 따옴표('"-최하사점...' / "'해당구간...") 정리
-      const cleaned = line.trim().replace(/^["'“”‘’]+\s*(?=[-•▪]|[가-힣A-Za-z])/, '').replace(/^-(?=[가-힣A-Za-z0-9(\[])/, '- ').trim();
+      // [v104] 원본 PDF 기호(-, ·, *, →, ↔) 그대로 보존하고 선두 따옴표 노이즈만 정리
+      const cleaned = line.trim()
+        .replace(/^["'“”‘’]+\s*(?=[-•▪·*→↔]|[가-힣A-Za-z])/, '')
+        .replace(/^-(?=[가-힣A-Za-z0-9(\[])/, '- ')
+        .replace(/^([·*→↔])(?=[가-힣A-Za-z0-9(\[])/, '$1 ')
+        .trim();
       if (!cleaned) return;
-      // 본문 중간 ' - ' / ' • ' 항목을 줄바꿈 분리 (하이픈 모델코드 IZSW-024 등은 보존)
+      // 본문 중간 ' - ' / ' • ' 항목만 줄바꿈 분리 (하이픈 모델코드 IZSW-024 등은 보존)
       const parts = cleaned.split(/\s+(?=-\s+|[•▪]\s*)/).map((s) => s.trim()).filter(Boolean);
       parts.forEach((p) => out.push(p));
     });
@@ -3330,9 +3353,8 @@
     const countIvWrap = (str, pt, isBold = false) => {
       const s = String(str || '').trim();
       if (!s) return 1;
-      const hasDash = /^[-•▪]\s+/.test(s);
-      const hangPt = hasDash ? (9.1 * (pt / 12)) : 0;
-      return countPowerPointWrappedLines(s, pt, ivBaseW, Math.max(36, ivBaseW - hangPt), isBold);
+      const bl = computeBulletLayout(s, pt);
+      return countPowerPointWrappedLines(s, pt, Math.max(36, ivBaseW - bl.firstOffsetPt), Math.max(36, ivBaseW - bl.contOffsetPt), isBold);
     };
     const calcIvTotalH = (hdrPt, bodyPt, lnR, headerSpcA, bodySpcA) => {
       let y = ivTInsPt;
@@ -3412,7 +3434,7 @@
         });
       }
       secLines.forEach((ln) => {
-        const hasDash = /^[-•▪]\s+/.test(ln);
+        const bl = computeBulletLayout(ln, chosenIvTier.bodyPt);
         ivParas.push({
           text: ln,
           sz: ivBodySzXml,
@@ -3422,8 +3444,8 @@
           spcBef: 0,
           spcAft: ivBodySpcAftXml,
           lnSpc: ivLnSpcXml,
-          marL: hasDash ? ivScaledHangEmu : 0,
-          indent: hasDash ? -ivScaledHangEmu : 0,
+          marL: bl.marL,
+          indent: bl.indent,
           buNone: true,
         });
       });
@@ -3453,12 +3475,12 @@
     const propHangEmu = Math.round(115570 * (propFit.fontPt / 12));
     const propParas = propLines.length
       ? propLines.map((ln) => {
-        const hasDash = /^[-•▪]\s+/.test(ln);
+        const bl = computeBulletLayout(ln, propFit.fontPt);
         return {
           text: ln,
           sz: propSzXml, bold: false, color: BLACK, algn: 'l',
           spcBef: 0, spcAft: propSpcAftXml, lnSpc: propLnSpcXml,
-          marL: hasDash ? propHangEmu : 0, indent: hasDash ? -propHangEmu : 0, buNone: true,
+          marL: bl.marL, indent: bl.indent, buNone: true,
         };
       })
       : [{ text: '', sz: 1200, bold: false, color: BLACK, algn: 'l', spcBef: 0, spcAft: 300, lnSpc: 100000, marL: 0, indent: 0, buNone: true }];
@@ -3478,12 +3500,12 @@
     const cmHangEmu = Math.round(115570 * (cmFit.fontPt / 12));
     const cmParas = cmLines.length
       ? cmLines.map((ln) => {
-        const hasDash = /^[-•▪]\s+/.test(ln);
+        const bl = computeBulletLayout(ln, cmFit.fontPt);
         return {
           text: ln,
           sz: cmSzXml, bold: false, color: BLACK, algn: 'l',
           spcBef: 0, spcAft: cmSpcAftXml, lnSpc: cmLnSpcXml,
-          marL: hasDash ? cmHangEmu : 0, indent: hasDash ? -cmHangEmu : 0, buNone: true,
+          marL: bl.marL, indent: bl.indent, buNone: true,
         };
       })
       : [{ text: '', sz: 1200, bold: false, color: BLACK, algn: 'l', spcBef: 0, spcAft: 600, lnSpc: 100000, marL: 0, indent: 0, buNone: true }];
