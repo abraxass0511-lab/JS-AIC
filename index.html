@@ -1094,31 +1094,31 @@
           </div>
         </div>
 
-        <!-- 기간 선택 컨트롤 바 -->
+        <!-- 기간 및 점검차수 필터 바 -->
         <div
-          style="background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px;">
+          style="background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;">
           <div
             style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
             <div
               style="font-size: 0.82rem; font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 4px;">
-              <span>📅</span> <span>조회 기간 설정</span>
+              <span>📅</span> <span>기간 선택</span>
             </div>
             <div style="display: flex; gap: 4px;">
               <button type="button" id="btnPeriodModeAll" class="chip selected"
-                style="padding: 3px 8px; font-size: 0.75rem;">전체</button>
+                style="padding: 3px 9px; font-size: 0.76rem;">전체</button>
               <button type="button" id="btnPeriodModeMonth" class="chip"
-                style="padding: 3px 8px; font-size: 0.75rem;">월별</button>
+                style="padding: 3px 9px; font-size: 0.76rem;">월별</button>
               <button type="button" id="btnPeriodModeRange" class="chip"
-                style="padding: 3px 8px; font-size: 0.75rem;">기간 직접지정</button>
+                style="padding: 3px 9px; font-size: 0.76rem;">기간 지정</button>
             </div>
           </div>
 
-          <!-- 전체 선택 안내 -->
+          <!-- 전체 선택 -->
           <div id="boxListPeriodAll"
-            style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px;">
-            <span style="font-size: 0.8rem; color: var(--gray-600); line-height: 1.35;">누적된 모든 기간 데이터를 조회합니다.</span>
+            style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px;">
+            <span style="font-size: 0.78rem; color: var(--gray-600);">전체 누적 기간</span>
             <button type="button" id="btnQueryAll" class="btn btn-primary"
-              style="padding: 6px 12px; font-size: 0.8rem; white-space: nowrap; flex-shrink: 0;">전체 조회</button>
+              style="padding: 5px 12px; font-size: 0.78rem; white-space: nowrap; flex-shrink: 0;">조회</button>
           </div>
 
           <!-- 월별 선택기 -->
@@ -1138,6 +1138,12 @@
               style="padding: 6px 8px; font-size: 0.82rem; flex: 1; min-width: 120px;">
             <button type="button" id="btnQueryRange" class="btn btn-primary"
               style="padding: 6px 14px; font-size: 0.82rem; white-space: nowrap;">조회</button>
+          </div>
+
+          <!-- 점검차수 복수 선택 칩 -->
+          <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--gray-200);">
+            <div style="font-size: 0.78rem; font-weight: 700; color: #1e3a8a; margin-bottom: 5px;">🏷️ 점검차수 <span style="font-weight: 500; color: var(--gray-500); font-size: 0.72rem;">(복수 선택 가능)</span></div>
+            <div id="boxListRoundChips" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
           </div>
         </div>
 
@@ -1220,19 +1226,19 @@
           <span>📑 점검장표 PPT</span>
         </div>
 
-        <!-- 기간 필터 (컴팩트 1줄) -->
+        <!-- 기간 및 점검차수 필터 -->
         <div
-          style="background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px;">
+          style="background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;">
           <div
             style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
-            <label class="form-label" style="font-weight: 700; margin-bottom: 0; font-size: 0.8rem;">📅 기간</label>
+            <label class="form-label" style="font-weight: 700; margin-bottom: 0; font-size: 0.82rem; color: var(--primary);">📅 기간 선택</label>
             <div style="display: flex; gap: 4px;">
               <button type="button" id="btnEduModeAll" class="chip selected"
                 style="padding: 3px 9px; font-size: 0.76rem;">전체</button>
               <button type="button" id="btnEduModeMonth" class="chip"
                 style="padding: 3px 9px; font-size: 0.76rem;">월별</button>
               <button type="button" id="btnEduModeRange" class="chip"
-                style="padding: 3px 9px; font-size: 0.76rem;">직접지정</button>
+                style="padding: 3px 9px; font-size: 0.76rem;">기간 지정</button>
             </div>
           </div>
           <div id="boxEduPeriodMonth" style="display: none; gap: 8px; align-items: center; margin-top: 8px;">
@@ -1245,6 +1251,13 @@
             <span style="color: var(--gray-600);">~</span>
             <input type="date" id="txtEduEndDate" class="form-control"
               style="padding: 6px 8px; font-size: 0.82rem; flex: 1; min-width: 120px;">
+          </div>
+          <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--gray-200);">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+              <span style="font-size: 0.78rem; font-weight: 700; color: #1e3a8a;">🏷️ 점검차수 <span style="font-weight: 500; color: var(--gray-500); font-size: 0.72rem;">(복수 선택 가능)</span></span>
+              <span id="eduMatchCountBadge" style="font-size: 0.74rem; font-weight: 700; color: #1d4ed8; background: #dbeafe; padding: 2px 8px; border-radius: 999px;">0건</span>
+            </div>
+            <div id="boxEduRoundChips" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
           </div>
         </div>
 
@@ -1319,123 +1332,113 @@
       </div>
     </section>
 
-    <!-- View 4: 엑셀 및 회의용 PPT 다운로드 -->
+    <!-- View 4: 엑셀 및 보고서 PPT 다운로드 -->
     <section id="viewExport" class="view-section">
       <div class="card">
-        <div class="card-title">
-          <span>📦 기간 및 현장 내보내기 설정</span>
+        <div class="card-title" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+          <span>📦 엑셀 / PPT 내보내기</span>
+          <span id="exportMatchCountBadge"
+            style="font-size: 0.78rem; font-weight: 800; color: #1d4ed8; background: #dbeafe; padding: 3px 10px; border-radius: 999px;">대상 0건</span>
         </div>
-        <p style="font-size: 0.88rem; color: var(--gray-600); margin-bottom: 14px; line-height: 1.5;">
-          출력할 대상 기간(전체 누적, 월별, 시작일~종료일 직접 지정)과 현장을 선택한 뒤 엑셀 대장이나 회의용 PPT를 내려받으세요.
-        </p>
 
-        <!-- 기간 선택기 -->
+        <!-- 통합 필터 카드 (기간 · 점검차수 · 현장) -->
         <div
-          style="background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
-          <div
-            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
-            <label class="form-label" style="font-weight: 700; margin-bottom: 0; font-size: 0.85rem;">📅 대상 기간
-              선택</label>
-            <div style="display: flex; gap: 4px;">
-              <button type="button" id="btnExportModeAll" class="chip selected"
-                style="padding: 3px 8px; font-size: 0.75rem;">전체</button>
-              <button type="button" id="btnExportModeMonth" class="chip"
-                style="padding: 3px 8px; font-size: 0.75rem;">월별</button>
-              <button type="button" id="btnExportModeRange" class="chip"
-                style="padding: 3px 8px; font-size: 0.75rem;">기간 직접지정</button>
+          style="background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 10px; padding: 11px 12px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;">
+          <!-- 1. 기간 선택 -->
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+              <label class="form-label" style="font-weight: 700; margin-bottom: 0; font-size: 0.82rem; color: var(--primary);">📅 기간 선택</label>
+              <div style="display: flex; gap: 4px;">
+                <button type="button" id="btnExportModeAll" class="chip selected"
+                  style="padding: 3px 9px; font-size: 0.76rem;">전체</button>
+                <button type="button" id="btnExportModeMonth" class="chip"
+                  style="padding: 3px 9px; font-size: 0.76rem;">월별</button>
+                <button type="button" id="btnExportModeRange" class="chip"
+                  style="padding: 3px 9px; font-size: 0.76rem;">기간 지정</button>
+              </div>
+            </div>
+
+            <div id="boxExportPeriodAll" style="display: none;"></div>
+
+            <div id="boxExportPeriodMonth" style="display: none; margin-top: 8px;">
+              <input type="month" id="selExportMonth" class="form-control" style="padding: 6px 10px; font-size: 0.85rem;">
+            </div>
+
+            <div id="boxExportPeriodRange" style="display: none; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px;">
+              <input type="date" id="txtExportStartDate" class="form-control" style="flex: 1; min-width: 120px; padding: 6px 8px; font-size: 0.82rem;">
+              <span style="color: var(--gray-600);">~</span>
+              <input type="date" id="txtExportEndDate" class="form-control" style="flex: 1; min-width: 120px; padding: 6px 8px; font-size: 0.82rem;">
             </div>
           </div>
 
-          <div id="boxExportPeriodAll"
-            style="display: block; padding: 6px 2px; font-size: 0.85rem; color: var(--primary); font-weight: 600;">
-            🌟 전체 누적 데이터 (모든 등록 기간의 부적합 데이터 포함)
+          <!-- 2. 점검차수 복수 선택 -->
+          <div style="padding-top: 8px; border-top: 1px dashed var(--gray-200);">
+            <div style="font-size: 0.78rem; font-weight: 700; color: #1e3a8a; margin-bottom: 5px;">🏷️ 점검차수 <span style="font-weight: 500; color: var(--gray-500); font-size: 0.72rem;">(복수 선택 가능)</span></div>
+            <div id="boxExportRoundChips" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
           </div>
 
-          <div id="boxExportPeriodMonth" style="display: none;">
-            <input type="month" id="selExportMonth" class="form-control">
-          </div>
-
-          <div id="boxExportPeriodRange" style="display: none; gap: 6px; align-items: center; flex-wrap: wrap;">
-            <input type="date" id="txtExportStartDate" class="form-control" style="flex: 1; min-width: 120px;">
-            <span style="color: var(--gray-600);">~</span>
-            <input type="date" id="txtExportEndDate" class="form-control" style="flex: 1; min-width: 120px;">
-          </div>
-        </div>
-
-        <!-- 현장 필터 -->
-        <div class="form-group">
-          <label class="form-label">현장 필터</label>
-          <select id="selExportSite" class="form-control">
-            <option value="all">전체 현장 통합</option>
-          </select>
-        </div>
-
-        <hr style="border: 0; border-top: 1px solid var(--gray-200); margin: 20px 0;">
-
-        <!-- 1. 부적합 리스트 다운로드 -->
-        <div class="card-title" style="margin-bottom: 6px;">
-          <span>📥 부적합 리스트 다운로드</span>
-        </div>
-        <p style="font-size: 0.82rem; color: var(--gray-600); margin-bottom: 12px;">
-          선택한 기간의 모든 부적합 데이터를 원본 서식(2단 병합 헤더, 노란색 헤더, 사진 셀 삽입) 그대로 .xlsx로 생성합니다.
-        </p>
-        <div style="display: flex; gap: 8px; margin-bottom: 6px;">
-          <button type="button" id="btnDownloadExcel" class="btn btn-primary"
-            style="flex: 2; padding: 12px 10px; font-size: 0.85rem; white-space: nowrap;">
-            📥 부적합 리스트 다운로드 (.xlsx)
-          </button>
-          <button type="button" id="btnEmailExcel" class="btn btn-outline"
-            style="flex: 1; padding: 12px 10px; font-size: 0.85rem; border-color: #10b981; color: #047857; font-weight: 700; white-space: nowrap;">
-            📧 메일 발송
-          </button>
-        </div>
-        <p style="font-size: 0.75rem; color: var(--gray-500); margin-bottom: 20px;">
-          💡 [메일 발송] 시 파일이 저장되고 메일 앱이 열립니다. 클립(📎)으로 첨부해 주세요.
-        </p>
-
-        <!-- 2. 관리자용 / 근로자용 PPT 및 상세 HTML 다운로드 -->
-        <div class="card-title" style="margin-bottom: 6px;">
-          <span>📊 관리자용 PPT · 상세 HTML 생성</span>
-        </div>
-        <p style="font-size: 0.8rem; color: var(--gray-600); margin-bottom: 10px;">
-          선택한 기간의 부적합 현황·유형·원인·3E 대책을 관리자 보고서 PPT와 상세 HTML로 제작합니다.
-        </p>
-        <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px;">
-          <button type="button" id="btnDownloadPPT" class="btn btn-accent"
-            style="width: 100%; padding: 12px 10px; font-size: 0.88rem; white-space: nowrap;">
-            📊 관리자용 PPT (.pptx) 다운로드
-          </button>
-          <div style="display: flex; gap: 8px;">
-            <button type="button" id="btnDownloadDetailHTML" class="btn btn-primary"
-              style="flex: 2; padding: 12px 10px; font-size: 0.85rem; white-space: nowrap;">
-              🌐 상세 보고서 (.html)
-            </button>
-            <button type="button" id="btnEmailPPT" class="btn btn-outline"
-              style="flex: 1; padding: 12px 10px; font-size: 0.85rem; border-color: #d97706; color: #b45309; font-weight: 700; white-space: nowrap;">
-              📧 메일 발송
-            </button>
+          <!-- 3. 현장 선택 -->
+          <div style="padding-top: 8px; border-top: 1px dashed var(--gray-200); display: flex; align-items: center; gap: 8px;">
+            <label class="form-label" style="margin: 0; font-size: 0.8rem; font-weight: 700; color: var(--gray-700); white-space: nowrap;">🏗️ 현장</label>
+            <select id="selExportSite" class="form-control" style="flex: 1; padding: 6px 10px; font-size: 0.84rem; font-weight: 600;">
+              <option value="all">전체 현장</option>
+            </select>
           </div>
         </div>
 
-        <div class="card-title" style="margin-bottom: 6px;">
-          <span>👷 근로자용 TBM PPT 생성</span>
+        <!-- 다운로드 항목 (심플 3단 카드) -->
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <!-- 1. 부적합 리스트 (.xlsx) -->
+          <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px 12px; background: #ffffff;">
+            <div style="font-size: 0.86rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">📥 부적합 리스트 (.xlsx)</div>
+            <div style="display: flex; gap: 7px;">
+              <button type="button" id="btnDownloadExcel" class="btn btn-primary"
+                style="flex: 2; padding: 10px 10px; font-size: 0.84rem; white-space: nowrap;">
+                📥 부적합 리스트 다운로드 (.xlsx)
+              </button>
+              <button type="button" id="btnEmailExcel" class="btn btn-outline"
+                style="flex: 1; padding: 10px 8px; font-size: 0.82rem; border-color: #10b981; color: #047857; font-weight: 700; white-space: nowrap;">
+                📧 메일
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. 관리자 보고서 (PPT / HTML) -->
+          <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px 12px; background: #ffffff;">
+            <div style="font-size: 0.86rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">📊 관리자 보고서</div>
+            <div style="display: flex; flex-direction: column; gap: 7px;">
+              <button type="button" id="btnDownloadPPT" class="btn btn-accent"
+                style="width: 100%; padding: 10px 10px; font-size: 0.86rem; white-space: nowrap;">
+                📊 관리자용 PPT (.pptx) 다운로드
+              </button>
+              <div style="display: flex; gap: 7px;">
+                <button type="button" id="btnDownloadDetailHTML" class="btn btn-primary"
+                  style="flex: 2; padding: 10px 10px; font-size: 0.84rem; white-space: nowrap;">
+                  🌐 상세 보고서 (.html)
+                </button>
+                <button type="button" id="btnEmailPPT" class="btn btn-outline"
+                  style="flex: 1; padding: 10px 8px; font-size: 0.82rem; border-color: #d97706; color: #b45309; font-weight: 700; white-space: nowrap;">
+                  📧 메일
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 근로자용 TBM PPT -->
+          <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px 12px; background: #ffffff;">
+            <div style="font-size: 0.86rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">👷 근로자용 TBM PPT</div>
+            <div style="display: flex; gap: 7px;">
+              <button type="button" id="btnDownloadWorkerPPT" class="btn btn-primary"
+                style="flex: 2; padding: 10px 10px; font-size: 0.84rem; white-space: nowrap;">
+                👷 근로자용 PPT (.pptx) 다운로드
+              </button>
+              <button type="button" id="btnEmailWorkerPPT" class="btn btn-outline"
+                style="flex: 1; padding: 10px 8px; font-size: 0.82rem; border-color: #2563eb; color: #1d4ed8; font-weight: 700; white-space: nowrap;">
+                📧 메일
+              </button>
+            </div>
+          </div>
         </div>
-        <p style="font-size: 0.8rem; color: var(--gray-600); margin-bottom: 10px;">
-          주요 위험유형 Top 3, 기인물, 안전Point, 현장 사례를 근로자 TBM 레터(.pptx)로 제작합니다.
-        </p>
-        <div style="display: flex; gap: 8px; margin-bottom: 6px;">
-          <button type="button" id="btnDownloadWorkerPPT" class="btn btn-primary"
-            style="flex: 2; padding: 12px 10px; font-size: 0.85rem; white-space: nowrap;">
-            👷 근로자용 PPT 다운로드
-          </button>
-          <button type="button" id="btnEmailWorkerPPT" class="btn btn-outline"
-            style="flex: 1; padding: 12px 10px; font-size: 0.85rem; border-color: #2563eb; color: #1d4ed8; font-weight: 700; white-space: nowrap;">
-            📧 메일 발송
-          </button>
-        </div>
-        <p style="font-size: 0.76rem; color: var(--gray-500); margin-bottom: 10px;">
-          💡 [메일 발송] 시 파일이 다운로드되며 메일 앱이 열립니다. 메일 앱 상단의 클립(📎)을 눌러 방금 저장된 파일을 첨부해 주세요.
-        </p>
       </div>
     </section>
   </main>
@@ -1967,7 +1970,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261206_v102"></script>
+  <script type="module" src="js/app.js?v=20261206_v103"></script>
 </body>
 
 </html>

@@ -68,8 +68,188 @@ let eduPeriodMode = 'all'; // 'all', 'month', or 'range'
 let currentLoadedRecords = [];
 let listOnlyUnfixed = false;
 let listSiteFilter = 'all';
+let listSelectedRounds = new Set(); // 빈 Set = 전체 차수
+let eduSelectedRounds = new Set(); // 빈 Set = 전체 차수
+let exportSelectedRounds = new Set(); // 빈 Set = 전체 차수
+let currentEduAllPeriodRecords = [];
+let currentEduBasePeriodLabel = '';
+let currentExportAllPeriodRecords = [];
 let currentEduRecords = [];
 let currentEduPeriodLabel = '';
+
+const SITE_EQUIV_MAP = {
+  '송도1': ['송도1', 'S1'],
+  'S1': ['송도1', 'S1'],
+  '송도2': ['송도2', 'S2'],
+  'S2': ['송도2', 'S2'],
+  '송도3': ['송도3', 'S3'],
+  'S3': ['송도3', 'S3'],
+  '반포3': ['반포3', 'B3'],
+  'B3': ['반포3', 'B3'],
+  '방화6': ['방화6', 'B6'],
+  'B6': ['방화6', 'B6']
+};
+
+function matchesSiteFilter(recordSite, filterSite) {
+  if (!filterSite || filterSite === 'all') return true;
+  if (recordSite === filterSite) return true;
+  return Boolean(SITE_EQUIV_MAP[filterSite] && SITE_EQUIV_MAP[filterSite].includes(recordSite));
+}
+
+function getRecordRoundKey(rec) {
+  const raw = String((rec && (rec.inspectRound || rec.round || rec.inspectionRound)) || '').trim();
+  if (!raw || raw === '-' || raw === '미지정') return '미지정';
+  try {
+    return normalizeRoundText(raw) || raw;
+  } catch (_) {
+    return raw;
+  }
+}
+
+function sortRoundKeys(keys) {
+  const parseKey = (k) => {
+    if (k === '미지정') return [9999, 9, 9999, k];
+    const m = String(k).match(/(\d{2})년([上下상하])(\d{1,2})/);
+    if (!m) return [9000, 9, 9000, k];
+    const yr = Number(m[1]);
+    const half = (m[2] === '上' || m[2] === '상') ? 1 : 2;
+    const num = Number(m[3]);
+    return [yr, half, num, k];
+  };
+  return [...keys].sort((a, b) => {
+    const pa = parseKey(a);
+    const pb = parseKey(b);
+    for (let i = 0; i < 3; i++) {
+      if (pa[i] !== pb[i]) return pa[i] - pb[i];
+    }
+    return String(pa[3]).localeCompare(String(pb[3]), 'ko');
+  });
+}
+
+function filterRecordsByRounds(records, selectedSet) {
+  const list = Array.isArray(records) ? records : [];
+  if (!selectedSet || selectedSet.size === 0) return list;
+  return list.filter(r => selectedSet.has(getRecordRoundKey(r)));
+}
+
+function formatSelectedRoundsLabel(selectedSet) {
+  if (!selectedSet || selectedSet.size === 0) return '';
+  return sortRoundKeys(selectedSet).join(', ');
+}
+
+function formatSelectedRoundsFilename(selectedSet) {
+  if (!selectedSet || selectedSet.size === 0) return '';
+  const sorted = sortRoundKeys(selectedSet);
+  return sorted.length <= 2 ? sorted.join('+') : `${sorted[0]}외${sorted.length - 1}차`;
+}
+
+function renderRoundFilterChips(containerEl, records, selectedSet, onChange) {
+  if (!containerEl) return;
+  containerEl.innerHTML = '';
+  const countMap = new Map();
+  (records || []).forEach(r => {
+    const key = getRecordRoundKey(r);
+    countMap.set(key, (countMap.get(key) || 0) + 1);
+  });
+  const sortedRounds = sortRoundKeys(countMap.keys());
+
+  // 현재 기간에 없는 선택 차수는 자동 해제
+  for (const r of [...selectedSet]) {
+    if (!countMap.has(r)) selectedSet.delete(r);
+  }
+
+  const totalCount = (records || []).length;
+  const allBtn = h('button.chip', {
+    type: 'button',
+    class: selectedSet.size === 0 ? 'selected' : '',
+    style: { padding: '4px 10px', fontSize: '0.75rem', whiteSpace: 'nowrap' },
+    onclick: () => {
+      selectedSet.clear();
+      renderRoundFilterChips(containerEl, records, selectedSet, onChange);
+      if (typeof onChange === 'function') onChange();
+    }
+  }, `전체 (${totalCount})`);
+  containerEl.append(allBtn);
+
+  for (const rd of sortedRounds) {
+    const cnt = countMap.get(rd) || 0;
+    const isSel = selectedSet.has(rd);
+    const chipBtn = h('button.chip', {
+      type: 'button',
+      class: isSel ? 'selected' : '',
+      style: { padding: '4px 10px', fontSize: '0.75rem', whiteSpace: 'nowrap' },
+      onclick: () => {
+        if (selectedSet.has(rd)) selectedSet.delete(rd);
+        else selectedSet.add(rd);
+        renderRoundFilterChips(containerEl, records, selectedSet, onChange);
+        if (typeof onChange === 'function') onChange();
+      }
+    }, `${rd} (${cnt})`);
+    containerEl.append(chipBtn);
+  }
+}
+
+function getFilteredListRecords() {
+  let filtered = currentLoadedRecords || [];
+  if (listOnlyUnfixed) {
+    filtered = filtered.filter(r => r.status !== '조치완료');
+  }
+  if (listSiteFilter !== 'all') {
+    filtered = filtered.filter(r => matchesSiteFilter(r.site, listSiteFilter));
+  }
+  filtered = filterRecordsByRounds(filtered, listSelectedRounds);
+  return filtered;
+}
+
+function updateListRoundChips(records) {
+  const container = $('#boxListRoundChips');
+  if (!container) return;
+  renderRoundFilterChips(container, records, listSelectedRounds, () => applyListFiltersAndRender());
+}
+
+function updateExportMatchBadge() {
+  const badge = $('#exportMatchCountBadge');
+  if (!badge) return;
+  const filterSite = $('#selExportSite')?.value || 'all';
+  let list = currentExportAllPeriodRecords || [];
+  if (filterSite !== 'all') {
+    list = list.filter(r => matchesSiteFilter(r.site, filterSite));
+  }
+  list = filterRecordsByRounds(list, exportSelectedRounds);
+  badge.textContent = `대상 ${list.length}건`;
+}
+
+async function refreshExportFilterPreview() {
+  const badge = $('#exportMatchCountBadge');
+  if (badge) badge.textContent = '조회 중...';
+  let records = [];
+  try {
+    if (exportPeriodMode === 'all') {
+      records = await store.listAll();
+    } else if (exportPeriodMode === 'month') {
+      const m = $('#selExportMonth')?.value;
+      records = m ? await store.listMonth(m) : [];
+    } else {
+      const start = $('#txtExportStartDate')?.value;
+      const end = $('#txtExportEndDate')?.value;
+      records = (start && end) ? await store.listPeriod(start, end) : [];
+    }
+  } catch (e) {
+    console.warn('Export filter preview error:', e);
+    records = [];
+  }
+  const dedupMap = new Map();
+  (records || []).forEach(r => {
+    if (r && r.id && !dedupMap.has(r.id)) dedupMap.set(r.id, r);
+  });
+  currentExportAllPeriodRecords = Array.from(dedupMap.values());
+  const filterSite = $('#selExportSite')?.value || 'all';
+  const siteScoped = filterSite !== 'all'
+    ? currentExportAllPeriodRecords.filter(r => matchesSiteFilter(r.site, filterSite))
+    : currentExportAllPeriodRecords;
+  renderRoundFilterChips($('#boxExportRoundChips'), siteScoped, exportSelectedRounds, () => updateExportMatchBadge());
+  updateExportMatchBadge();
+}
 let currentManualSeverity = '중부적합';
 let importedRecords = []; // [{ severity, type, law, subcontractor, ... }]
 let listRenderSeq = 0;
@@ -2264,7 +2444,7 @@ function renderSites() {
   }
 
   if (expSel) {
-    expSel.innerHTML = '<option value="all">전체 현장 통합</option>' +
+    expSel.innerHTML = '<option value="all">전체 현장</option>' +
       store.sites.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
   }
   // [v97] 현장 추가·수정·삭제 즉시 부적합 목록 현장 필터 칩도 동기화
@@ -2296,6 +2476,7 @@ function bindEvents() {
       }
       if (viewId === 'viewList') renderRecordList();
       if (viewId === 'viewEdu') populateEduOptions(window._lastImportedRecordId || null);
+      if (viewId === 'viewExport') refreshExportFilterPreview();
     });
   });
 
@@ -3058,11 +3239,13 @@ function bindEvents() {
       }
 
       if (filterSite !== 'all') {
-        records = records.filter(r => r.site === filterSite);
+        records = records.filter(r => matchesSiteFilter(r.site, filterSite));
       }
+      records = filterRecordsByRounds(records, exportSelectedRounds);
+      const roundFileSuffix = formatSelectedRoundsFilename(exportSelectedRounds);
 
       if (!records.length) {
-        toast(`선택한 기간에 등록된 부적합 데이터가 없습니다.`, 'danger');
+        toast(`선택한 조건(기간·점검차수·현장)에 해당하는 부적합 데이터가 없습니다.`, 'danger');
         btn.disabled = false;
         btn.textContent = '📥 부적합 리스트 다운로드 (.xlsx)';
         return;
@@ -3129,7 +3312,7 @@ function bindEvents() {
       const blob = new Blob([buffer], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
       });
-      const filename = `부적합리스트_${periodLabel}${filterSite !== 'all' ? '_' + filterSite : ''}.xlsx`;
+      const filename = `부적합리스트_${periodLabel}${roundFileSuffix ? '_' + roundFileSuffix : ''}${filterSite !== 'all' ? '_' + filterSite : ''}.xlsx`;
       downloadBlob(blob, filename);
 
       toast('부적합 리스트 엑셀 파일이 다운로드되었습니다.', 'success');
@@ -3169,7 +3352,7 @@ function bindEvents() {
       const ids = new Set(checkedBoxes.map(cb => cb.dataset.id));
       records = currentLoadedRecords.filter(r => ids.has(r.id));
     } else {
-      records = currentLoadedRecords;
+      records = getFilteredListRecords();
     }
     if (!records.length) {
       toast('점검장표로 생성할 부적합 항목이 없습니다.', 'warning');
@@ -3195,7 +3378,8 @@ function bindEvents() {
   }
 
   async function collectExportReportPayload(filterSite) {
-    const applySite = (list) => (filterSite !== 'all' ? (list || []).filter(r => r.site === filterSite) : (list || []));
+    const applySite = (list) => (filterSite !== 'all' ? (list || []).filter(r => matchesSiteFilter(r.site, filterSite)) : (list || []));
+    const applyScope = (list) => filterRecordsByRounds(applySite(list), exportSelectedRounds);
     const allRecords = await store.listAll().catch(() => []);
     let records = [];
     let priorRecords = null;
@@ -3206,7 +3390,7 @@ function bindEvents() {
     let filePeriodLabel = '';
 
     if (exportPeriodMode === 'all') {
-      records = applySite(allRecords);
+      records = applyScope(allRecords);
       periodLabel = '전체 누적 기간';
       filePeriodLabel = '전체누적';
     } else if (exportPeriodMode === 'month') {
@@ -3218,7 +3402,7 @@ function bindEvents() {
       month = bucket;
       periodLabel = bucket;
       filePeriodLabel = bucket;
-      records = applySite(await store.listMonth(bucket));
+      records = applyScope(await store.listMonth(bucket));
       const prevB = prevMonthBucket(bucket);
       if (prevB) {
         priorRecords = applySite(await store.listMonth(prevB).catch(() => []));
@@ -3234,7 +3418,7 @@ function bindEvents() {
       rangeEnd = end;
       periodLabel = `${start} ~ ${end}`;
       filePeriodLabel = `${start}_${end}`;
-      records = applySite(await store.listPeriod(start, end));
+      records = applyScope(await store.listPeriod(start, end));
       const sMs = Date.parse(`${start}T00:00:00Z`);
       const eMs = Date.parse(`${end}T00:00:00Z`);
       if (!Number.isNaN(sMs) && !Number.isNaN(eMs) && eMs >= sMs) {
@@ -3245,8 +3429,15 @@ function bindEvents() {
       }
     }
 
+    const roundLabel = formatSelectedRoundsLabel(exportSelectedRounds);
+    const roundFile = formatSelectedRoundsFilename(exportSelectedRounds);
+    if (roundLabel) {
+      periodLabel = `${periodLabel} (${roundLabel})`;
+      filePeriodLabel = `${filePeriodLabel}_${roundFile}`;
+    }
+
     if (!records.length) {
-      toast('PPT를 생성할 점검 데이터가 없습니다.', 'danger');
+      toast('선택한 조건(기간·점검차수·현장)에 해당하는 데이터가 없습니다.', 'danger');
       return null;
     }
 
@@ -3537,15 +3728,16 @@ function bindEvents() {
     });
   });
 
-  // ── 엑셀/PPT 내보내기 기간 선택 모드 전환 (전체 vs 월별 vs 직접지정) ──
+  // ── 엑셀/PPT 내보내기 기간 선택 모드 전환 (전체 vs 월별 vs 기간 지정) ──
   $('#btnExportModeAll')?.addEventListener('click', () => {
     exportPeriodMode = 'all';
     $('#btnExportModeAll')?.classList.add('selected');
     $('#btnExportModeMonth')?.classList.remove('selected');
     $('#btnExportModeRange')?.classList.remove('selected');
-    if ($('#boxExportPeriodAll')) $('#boxExportPeriodAll').style.display = 'block';
+    if ($('#boxExportPeriodAll')) $('#boxExportPeriodAll').style.display = 'none';
     if ($('#boxExportPeriodMonth')) $('#boxExportPeriodMonth').style.display = 'none';
     if ($('#boxExportPeriodRange')) $('#boxExportPeriodRange').style.display = 'none';
+    refreshExportFilterPreview();
   });
 
   $('#btnExportModeMonth')?.addEventListener('click', () => {
@@ -3556,6 +3748,7 @@ function bindEvents() {
     if ($('#boxExportPeriodAll')) $('#boxExportPeriodAll').style.display = 'none';
     if ($('#boxExportPeriodMonth')) $('#boxExportPeriodMonth').style.display = 'block';
     if ($('#boxExportPeriodRange')) $('#boxExportPeriodRange').style.display = 'none';
+    refreshExportFilterPreview();
   });
 
   $('#btnExportModeRange')?.addEventListener('click', () => {
@@ -3566,6 +3759,19 @@ function bindEvents() {
     if ($('#boxExportPeriodAll')) $('#boxExportPeriodAll').style.display = 'none';
     if ($('#boxExportPeriodMonth')) $('#boxExportPeriodMonth').style.display = 'none';
     if ($('#boxExportPeriodRange')) $('#boxExportPeriodRange').style.display = 'flex';
+    refreshExportFilterPreview();
+  });
+
+  $('#selExportMonth')?.addEventListener('change', () => refreshExportFilterPreview());
+  $('#txtExportStartDate')?.addEventListener('change', () => refreshExportFilterPreview());
+  $('#txtExportEndDate')?.addEventListener('change', () => refreshExportFilterPreview());
+  $('#selExportSite')?.addEventListener('change', () => {
+    const filterSite = $('#selExportSite')?.value || 'all';
+    const siteScoped = filterSite !== 'all'
+      ? currentExportAllPeriodRecords.filter(r => matchesSiteFilter(r.site, filterSite))
+      : currentExportAllPeriodRecords;
+    renderRoundFilterChips($('#boxExportRoundChips'), siteScoped, exportSelectedRounds, () => updateExportMatchBadge());
+    updateExportMatchBadge();
   });
 
   // ── 대장 목록 뷰 모드 토글 (카드 vs 엑셀 표) ──
@@ -3645,6 +3851,7 @@ function bindEvents() {
       currentLoadedRecords = currentLoadedRecords.filter(x => !delIds.has(x.id));
       currentEduRecords = currentEduRecords.filter(x => !delIds.has(x.id));
       updateSiteFilterChips(currentLoadedRecords);
+      updateListRoundChips(currentLoadedRecords);
       applyListFiltersAndRender();
 
       await store.deleteRecordsBatch(targetRecs);
@@ -3664,9 +3871,7 @@ function bindEvents() {
   const btnDelAllFiltered = $('#btnDeleteAllFiltered');
   if (btnDelAllFiltered) {
     btnDelAllFiltered.addEventListener('click', async () => {
-      let targetRecs = currentLoadedRecords;
-      if (listOnlyUnfixed) targetRecs = targetRecs.filter(r => r.status !== '조치완료');
-      if (listSiteFilter !== 'all') targetRecs = targetRecs.filter(r => r.site === listSiteFilter);
+      let targetRecs = getFilteredListRecords();
       if (!targetRecs.length) {
         toast('삭제할 부적합 내역이 없습니다.', 'warning');
         return;
@@ -3677,6 +3882,7 @@ function bindEvents() {
       currentLoadedRecords = currentLoadedRecords.filter(x => !delIds.has(x.id));
       currentEduRecords = currentEduRecords.filter(x => !delIds.has(x.id));
       updateSiteFilterChips(currentLoadedRecords);
+      updateListRoundChips(currentLoadedRecords);
       applyListFiltersAndRender();
 
       await store.deleteRecordsBatch(targetRecs);
@@ -4335,6 +4541,7 @@ function initEmailExportHandlers() {
     let periodLabel = '전체 기간';
     let records = [];
     const btn = $('#btnEmailExcel');
+    const origEmailExcelText = btn.textContent;
     btn.disabled = true;
     btn.textContent = '엑셀 생성 중...';
 
@@ -4361,10 +4568,14 @@ function initEmailExportHandlers() {
         periodLabel = `${start}_${end}`;
       }
       if (filterSite !== 'all') {
-        records = records.filter(r => r.site === filterSite);
+        records = records.filter(r => matchesSiteFilter(r.site, filterSite));
       }
+      records = filterRecordsByRounds(records, exportSelectedRounds);
+      const roundLabelMail = formatSelectedRoundsLabel(exportSelectedRounds);
+      const roundFileMail = formatSelectedRoundsFilename(exportSelectedRounds);
+      if (roundLabelMail) periodLabel = `${periodLabel} (${roundLabelMail})`;
       if (!records.length) {
-        toast('선택한 기간에 등록된 부적합 데이터가 없습니다.', 'danger');
+        toast('선택한 조건(기간·점검차수·현장)에 해당하는 부적합 데이터가 없습니다.', 'danger');
         return;
       }
 
@@ -4388,7 +4599,8 @@ function initEmailExportHandlers() {
       const blob = new Blob([buffer], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
       });
-      const filename = `부적합사항대장_${periodLabel}${filterSite !== 'all' ? '_' + filterSite : ''}.xlsx`;
+      const fileBasePeriod = periodLabel.replace(/\s*\([^)]*\)$/, '');
+      const filename = `부적합리스트_${fileBasePeriod}${roundFileMail ? '_' + roundFileMail : ''}${filterSite !== 'all' ? '_' + filterSite : ''}.xlsx`;
 
       const total = records.length;
       const unfixed = records.filter(r => r.status !== '조치완료').length;
@@ -4409,7 +4621,7 @@ function initEmailExportHandlers() {
       toast(`엑셀 메일 발송 준비 실패: ${e.message}`, 'danger');
     } finally {
       btn.disabled = false;
-      btn.textContent = '📧 메일 발송';
+      btn.textContent = origEmailExcelText || '📧 메일';
     }
   });
 
@@ -4417,6 +4629,7 @@ function initEmailExportHandlers() {
     const isWorker = kind === 'worker';
     const btn = $(isWorker ? '#btnEmailWorkerPPT' : '#btnEmailPPT');
     if (!btn) return;
+    const origPptEmailText = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'PPT 생성 중...';
 
@@ -4447,7 +4660,7 @@ function initEmailExportHandlers() {
       toast(`PPT 메일 발송 준비 실패: ${e.message}`, 'danger');
     } finally {
       btn.disabled = false;
-      btn.textContent = '📧 메일 발송';
+      btn.textContent = origPptEmailText || '📧 메일';
     }
   }
 
@@ -5022,6 +5235,7 @@ async function deleteOneRecord(rec) {
     currentLoadedRecords = currentLoadedRecords.filter(x => x.id !== rec.id);
     currentEduRecords = currentEduRecords.filter(x => x.id !== rec.id);
     updateSiteFilterChips(currentLoadedRecords);
+    updateListRoundChips(currentLoadedRecords);
     applyListFiltersAndRender();
 
     await store.deleteRecord(rec);
@@ -5378,32 +5592,51 @@ async function populateEduOptions(targetRecordId = null) {
   });
   records = Array.from(dedupMap.values());
 
+  currentEduAllPeriodRecords = records;
+  currentEduBasePeriodLabel = periodLabel;
+  renderRoundFilterChips($('#boxEduRoundChips'), currentEduAllPeriodRecords, eduSelectedRounds, () => applyEduRoundFilterAndRender());
+  applyEduRoundFilterAndRender(targetRecordId);
+}
+
+function applyEduRoundFilterAndRender(targetRecordId = null) {
+  const sel = $('#selEduRecord');
+  if (!sel) return;
+  const records = filterRecordsByRounds(currentEduAllPeriodRecords, eduSelectedRounds);
+  const roundLabel = formatSelectedRoundsLabel(eduSelectedRounds);
+  const roundFile = formatSelectedRoundsFilename(eduSelectedRounds);
+  const displayPeriod = roundLabel ? `${currentEduBasePeriodLabel} (${roundLabel})` : currentEduBasePeriodLabel;
+
   currentEduRecords = records;
-  currentEduPeriodLabel = periodLabel;
+  currentEduPeriodLabel = roundFile ? `${currentEduBasePeriodLabel}_${roundFile}` : currentEduBasePeriodLabel;
+  if ($('#eduMatchCountBadge')) $('#eduMatchCountBadge').textContent = `${records.length}건`;
 
   if (!records.length) {
-    sel.innerHTML = '<option value="">선택한 기간에 등록된 부적합 내역이 없습니다.</option>';
+    sel.innerHTML = '<option value="">선택한 조건에 등록된 부적합 내역이 없습니다.</option>';
     $('#eduContainer').innerHTML = `
       <div style="text-align: center; padding: 40px 20px; color: #94a3b8; font-size: 0.9rem;">
-        선택한 기간(<strong>${periodLabel}</strong>)에 등록된 부적합 데이터가 없습니다.<br>
-        다른 기간을 선택하시거나 부적합 사항을 등록해주세요.
+        선택한 조건(<strong>${displayPeriod}</strong>)에 등록된 부적합 데이터가 없습니다.<br>
+        다른 기간이나 점검차수를 선택해 주세요.
       </div>
     `;
     return;
   }
 
+  const prevVal = sel.value;
   sel.innerHTML = records.map(r => {
     const sevVal = (window.SafePPT && typeof window.SafePPT.inferRecordSeverity === 'function')
       ? window.SafePPT.inferRecordSeverity(r)
       : (r.severity === '중부적합' || (!r.severity && r.status !== '조치완료') ? '중부적합' : '경부적합');
     const isMajor = sevVal === '중부적합';
     const sev = isMajor ? '🚨중부적합' : '⚠️경부적합';
-    const title = `[${r.site || '현장'}] [${sev}] ${r.content || ''} (${r.location || '-'}, ${r.inspectedDate || ''})`;
+    const rdTag = getRecordRoundKey(r);
+    const title = `[${r.site || '현장'}] [${rdTag}] [${sev}] ${r.content || ''} (${r.location || '-'}, ${r.inspectedDate || ''})`;
     return `<option value="${r.id}">${title}</option>`;
   }).join('');
 
   if (targetRecordId && records.some(r => r.id === targetRecordId)) {
     sel.value = targetRecordId;
+  } else if (prevVal && records.some(r => r.id === prevVal)) {
+    sel.value = prevVal;
   }
 
   updateEduPreview();
@@ -5885,6 +6118,7 @@ async function renderRecordList(triggerSync = true) {
     console.warn('FieldFrequency seeding error:', seedErr);
   }
   updateSiteFilterChips(currentLoadedRecords);
+  updateListRoundChips(currentLoadedRecords);
   await applyListFiltersAndRender(thisSeq);
 }
 
@@ -5928,36 +6162,16 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
   if ($('#chkAllRecords')) $('#chkAllRecords').checked = false;
   updateSelectedCount();
 
-  let filtered = currentLoadedRecords;
-  if (listOnlyUnfixed) {
-    filtered = filtered.filter(r => r.status !== '조치완료');
-  }
-  if (listSiteFilter !== 'all') {
-    const siteEquivMap = {
-      '송도1': ['송도1', 'S1'],
-      'S1': ['송도1', 'S1'],
-      '송도2': ['송도2', 'S2'],
-      'S2': ['송도2', 'S2'],
-      '송도3': ['송도3', 'S3'],
-      'S3': ['송도3', 'S3'],
-      '반포3': ['반포3', 'B3'],
-      'B3': ['반포3', 'B3'],
-      '방화6': ['방화6', 'B6'],
-      'B6': ['방화6', 'B6']
-    };
-    filtered = filtered.filter(r => {
-      if (r.site === listSiteFilter) return true;
-      if (siteEquivMap[listSiteFilter] && siteEquivMap[listSiteFilter].includes(r.site)) return true;
-      return false;
-    });
-  }
+  let filtered = getFilteredListRecords();
 
   const excelColsForEmpty = ensureExcelSyncedTableHeader();
 
   if (!filtered.length) {
-    let msg = '선택한 기간에 등록된 내역이 없습니다.';
+    let msg = '선택한 조건(기간·점검차수·현장)에 등록된 내역이 없습니다.';
     if (listOnlyUnfixed) {
       msg = '🎉 미조치된 부적합 내역이 없습니다. (모든 항목 조치 완료)';
+    } else if (listSelectedRounds.size > 0) {
+      msg = `선택한 점검차수(${formatSelectedRoundsLabel(listSelectedRounds)})에 해당하는 내역이 없습니다.`;
     } else if (listPeriodMode === 'all') {
       msg = '누적된 부적합 내역이 없습니다.';
     } else if (listPeriodMode === 'month') {
