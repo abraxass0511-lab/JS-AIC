@@ -32,7 +32,7 @@ import {
   inferSafetyDomain,
   SafeGuidelineMemory,
   parseInterviewOpinions
-} from './text-normalizer.js?v=20261122_v68';
+} from './text-normalizer.js?v=20261206_v96';
 
 function cropCanvas(sourceCanvas, rect) {
   const c = document.createElement('canvas');
@@ -1413,7 +1413,7 @@ export function parseStructuredTextFromSheet(rawText, defaultMgmtCauses = ['계�
     inspectUser = sanitizeInspectorValue(mUser[1]);
   }
 
-  let inspectRound = "'26년上 2차";
+  let inspectRound = '26년上2차';
   const mRound = txt.match(/점검차수\s*[:;：]?\s*([^\n|]+)/i);
   if (mRound && mRound[1]) {
     inspectRound = normalizeRoundText(mRound[1].trim());
@@ -2156,7 +2156,7 @@ export function parseCellTextsIntoFields(cellTexts, canvas, layout, mgmtCauses, 
   } else {
     const mRound = tMeta.match(/점검차수\s*[:;：]?\s*([^\n|]+)/i);
     if (mRound && mRound[1].trim()) inspectRound = normalizeRoundText(mRound[1].trim());
-    else if (tMeta.trim()) inspectRound = "'26년上 2차";
+    else if (tMeta.trim()) inspectRound = '26년上2차';
   }
 
   // [v62] 발생원인 의견·점검단 제안 분류 하드코딩 완전 제거: 원본 PDF/입력에 내용이 없으면 공란 유지!
@@ -2614,7 +2614,7 @@ export async function parseSheetCanvas(canvas, options = {}) {
     workName: '설치해체작업',
     location: '',
     inspectUser: '',
-    inspectRound: "'26년上 2차",
+    inspectRound: '26년上2차',
     content: '',
     condition: mgmtCauses.includes('불안전 상태') ? '물(物) 자체의 결함 (자재·부재 손상)' : '해당없음',
     action: mgmtCauses.includes('불안전 행동') ? '불안전한 동작·자세' : '해당없음',
