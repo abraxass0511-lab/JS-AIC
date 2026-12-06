@@ -2,7 +2,7 @@ import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEma
 import { store } from './store.js?v=20261122_v68';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261206_v94';
+import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261206_v96';
 import {
   WORK_GROUP_TREE,
   WORK_GROUP_MID_LIST,
@@ -11,8 +11,9 @@ import {
   inferLocationCategory,
   WORK_METHODS_9X9_IMPROVED,
   normalizeWorkMethod9x9,
+  normalizeRoundText,
   SafeGuidelineMemory
-} from './text-normalizer.js?v=20261206_v94';
+} from './text-normalizer.js?v=20261206_v96';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 
@@ -573,10 +574,13 @@ function saveSiteMetaCache(siteName, progressRate, productType, inspectRound) {
   try {
     const cache = getSiteMetaCache();
     const prev = cache[siteName.trim()] || {};
+    const normRoundVal = (inspectRound !== undefined && String(inspectRound).trim())
+      ? normalizeRoundText(String(inspectRound).trim())
+      : (prev.inspectRound ? normalizeRoundText(prev.inspectRound) : '');
     cache[siteName.trim()] = {
       progressRate: progressRate !== undefined && progressRate !== null && progressRate !== '' ? Number(progressRate) : (prev.progressRate ?? 35),
       productType: normalizeProductType5(productType || prev.productType || '아파트'),
-      inspectRound: (inspectRound !== undefined && String(inspectRound).trim()) ? String(inspectRound).trim() : (prev.inspectRound || ''),
+      inspectRound: normRoundVal,
       updatedAt: new Date().toISOString()
     };
     localStorage.setItem(SITE_META_CACHE_KEY, JSON.stringify(cache));
@@ -610,7 +614,8 @@ function resolveLatestSiteMeta(siteName) {
   const progressRate = (rawProg !== '' && !Number.isNaN(rawProg)) ? rawProg : '';
   const rawProd = cached.productType || latestRec?.productType || siteObj?.productType || '';
   const productType = rawProd ? normalizeProductType5(rawProd) : '';
-  const inspectRound = String(cached.inspectRound || latestRec?.inspectRound || siteObj?.inspectRound || '').trim();
+  const rawRoundMeta = String(cached.inspectRound || latestRec?.inspectRound || siteObj?.inspectRound || '').trim();
+  const inspectRound = rawRoundMeta ? normalizeRoundText(rawRoundMeta) : '';
   const hasHistory = Boolean(productType || progressRate !== '' || inspectRound);
   return { hasHistory, progressRate, productType, inspectRound };
 }
@@ -744,12 +749,13 @@ function selectSiteAndStart(siteName, progressRate, productType, inspectRound) {
     document.getElementById('modalTxtProgressRate')?.focus();
     return;
   }
-  const round = String(inspectRound || '').trim();
-  if (!round) {
-    toast('점검차수를 선택하거나 입력해 주세요. (예: 26년下 1차)', 'warning');
+  const rawRoundInput = String(inspectRound || '').trim();
+  if (!rawRoundInput) {
+    toast('점검차수를 선택하거나 입력해 주세요. (예: 26년下1차)', 'warning');
     document.getElementById('modalTxtInspectRound')?.focus();
     return;
   }
+  const round = normalizeRoundText(rawRoundInput);
   const prog = Number(progressRate);
   const normProd = normalizeProductType5(prod);
 
@@ -2745,7 +2751,7 @@ function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, total
       stage: stageObj.name,
       severity: currentManualSeverity || '중부적합',
       subcontractor: $('#txtSubcontractor')?.value.trim() || '',
-      inspectRound: $('#txtInspectRound')?.value.trim() || '1차',
+      inspectRound: $('#txtInspectRound')?.value.trim() ? normalizeRoundText($('#txtInspectRound').value.trim()) : '26년下1차',
       siteInfo: {
         progress: progressVal + '%',
         scale: siteObj.scale || '',

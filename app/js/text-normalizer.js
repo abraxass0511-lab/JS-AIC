@@ -92,15 +92,16 @@ export function snapToStandardTaxonomy(rawInput, candidates = [], threshold = 0.
 }
 
 /**
- * 점검차수('26년上 2차 / '26년下 1차 등) 전용 정규화
+ * 점검차수 R1 템플릿 표준 정규화 (예: 26년下4차 / 26년上2차 — 앞 따옴표·띄어쓰기 없음)
  * - 한글 OCR 사전 미포함 한자(上/下) 및 우측 테두리 근접 글자('차') 복원
  */
 export function normalizeRoundText(raw = '') {
   let s = String(raw || '')
-    .replace(/^(?:[\s|Iㅣl\[\]]|['’‘](?!\s*\d{2}\s*[년年]))+|[\s|Iㅣl\[\]-]+$/g, '')
+    .replace(/^(?:[\s|Iㅣl\[\]'’‘])+|[\s|Iㅣl\[\]-]+$/g, '')
     .replace(/^(?:점검|섬검|섭십|첨검)?\s*(?:차수|자수|사수|자주)\s*[:：.]?\s*/g, '')
+    .replace(/^['’‘]+/, '')
     .trim();
-  if (!s) return "'26년上 2차";
+  if (!s) return '26년上2차';
 
   // 연도 추출 (예: '26년, 26년, 25년)
   const yrMatch = s.match(/(['’‘]?)\s*(\d{2})\s*[년年]/);
@@ -135,13 +136,13 @@ export function normalizeRoundText(raw = '') {
     roundSuffix = `${roundNum}차`;
   }
 
-  // 따옴표(') 없이 1차인 경우는 하반기(26년下 1차) 표기 양식
+  // 따옴표(') 없이 1차인 경우는 하반기(26년下1차) 표기 양식
   if (!hasQuote && /^1(?:\/|차)/.test(roundSuffix) && !/[上상]/.test(afterYear)) {
     half = '下';
   }
 
-  const prefix = (hasQuote || half === '上') ? `'${yr}년${half}` : `${yr}년${half}`;
-  return `${prefix} ${roundSuffix}`;
+  // [v96] R1 템플릿 표준 표기(26년下4차 / 26년上2차): 앞 따옴표 제거 + 반기·차수 붙여쓰기 통일
+  return `${yr}년${half}${roundSuffix}`;
 }
 
 /**

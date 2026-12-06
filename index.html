@@ -22,9 +22,9 @@
   <script src="js/classifier.js?v=20261206_v93"></script>
   <script src="js/excel-builder.js?v=20261206_v91"></script>
   <script src="js/onepage-generator.js?v=20261004_9"></script>
-  <script src="js/ppt-template-engine.js?v=20261206_v94"></script>
+  <script src="js/ppt-template-engine.js?v=20261206_v96"></script>
   <script src="js/html-report-builder.js?v=20261122_v68"></script>
-  <script src="js/ppt-generator.js?v=20261206_v92"></script>
+  <script src="js/ppt-generator.js?v=20261206_v96"></script>
   <script src="js/lmstudio-client.js?v=20261206_v92"></script>
 </head>
 
@@ -74,18 +74,25 @@
               📑 PPT 불러오기
             </button>
           </div>
-          <span id="saveStatus" style="font-size: 0.72rem; font-weight: 600; color: var(--gray-400); white-space: nowrap; flex-shrink: 0;">임시저장</span>
+          <span id="saveStatus"
+            style="font-size: 0.72rem; font-weight: 600; color: var(--gray-400); white-space: nowrap; flex-shrink: 0;">임시저장</span>
         </div>
 
         <!-- ── 🚦 오늘의 AI 무료 한도 신호등 (초록: 괜찮음 / 주황: 위험 / 빨간: 불가 · 상세 기본 접힘) ── -->
         <details id="aiQuotaWidget"
           style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; transition: background 0.2s, border-color 0.2s;">
-          <summary style="list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <summary
+            style="list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <span style="display: inline-flex; align-items: center; gap: 4px; background: #1e293b; padding: 3px 7px; border-radius: 999px;" title="AI 무료 한도 신호등">
-                <span id="aiTrafficRed" style="width: 10px; height: 10px; border-radius: 50%; background: #475569; display: inline-block; transition: all 0.2s;"></span>
-                <span id="aiTrafficOrange" style="width: 10px; height: 10px; border-radius: 50%; background: #475569; display: inline-block; transition: all 0.2s;"></span>
-                <span id="aiTrafficGreen" style="width: 10px; height: 10px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; display: inline-block; transition: all 0.2s;"></span>
+              <span
+                style="display: inline-flex; align-items: center; gap: 4px; background: #1e293b; padding: 3px 7px; border-radius: 999px;"
+                title="AI 무료 한도 신호등">
+                <span id="aiTrafficRed"
+                  style="width: 10px; height: 10px; border-radius: 50%; background: #475569; display: inline-block; transition: all 0.2s;"></span>
+                <span id="aiTrafficOrange"
+                  style="width: 10px; height: 10px; border-radius: 50%; background: #475569; display: inline-block; transition: all 0.2s;"></span>
+                <span id="aiTrafficGreen"
+                  style="width: 10px; height: 10px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; display: inline-block; transition: all 0.2s;"></span>
               </span>
               <span style="font-size: 0.82rem; font-weight: 800; color: #0f172a;">AI 무료 한도</span>
               <span id="aiQuotaTrafficLabel"
@@ -98,17 +105,21 @@
           </summary>
 
           <div style="margin-top: 10px; padding-top: 9px; border-top: 1px dashed #cbd5e1;">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px;">
-              <span id="aiQuotaNumbers" style="font-size: 0.78rem; font-weight: 800; color: #1e293b;">-- / 10,000 N</span>
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px;">
+              <span id="aiQuotaNumbers" style="font-size: 0.78rem; font-weight: 800; color: #1e293b;">-- / 10,000
+                N</span>
               <button type="button" id="btnRefreshAiQuota"
                 style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; color: #334155; cursor: pointer;"
                 title="AI 무료 한도 최신 상태 새로고침">🔄 새로고침</button>
             </div>
 
             <!-- 현재 연결된 무료 AI 모델 표시 바 -->
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; background: rgba(255,255,255,0.85); border: 1px solid #e2e8f0; border-radius: 7px; padding: 5px 9px; margin-bottom: 7px; font-size: 0.73rem;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; background: rgba(255,255,255,0.85); border: 1px solid #e2e8f0; border-radius: 7px; padding: 5px 9px; margin-bottom: 7px; font-size: 0.73rem;">
               <span style="font-weight: 800; color: #0f172a;">
-                🤖 연결 AI: <span id="aiQuotaModelBadge" style="color: #1d4ed8;">Gemma-4-26B (Google · Cloudflare 24h 무료 클라우드)</span>
+                🤖 연결 AI: <span id="aiQuotaModelBadge" style="color: #1d4ed8;">Gemma-4-26B (Google · Cloudflare 24h 무료
+                  클라우드)</span>
               </span>
               <span id="aiQuotaFallbackChain" style="font-size: 0.68rem; color: #64748b;">
                 자동 폴백: Llama-3.3-70B → GLM-4.7-Flash → GPT-OSS-20B → Qwen-3.8-27B
@@ -116,7 +127,8 @@
             </div>
 
             <!-- 잔여율 게이지 바 -->
-            <div style="width: 100%; height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 8px;">
+            <div
+              style="width: 100%; height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 8px;">
               <div id="aiQuotaBarFill"
                 style="width: 0%; height: 100%; background: linear-gradient(90deg, #16a34a, #22c55e); border-radius: 999px; transition: width 0.35s ease, background 0.25s ease;">
               </div>
@@ -147,7 +159,8 @@
             </div>
 
             <!-- 초기화 시각 및 출력물 뉴런 0 안내 -->
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.70rem; color: #475569; line-height: 1.4;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.70rem; color: #475569; line-height: 1.4;">
               <span id="aiQuotaResetInfo">🕒 초기화: 매일 오전 09:00 (UTC 00:00)</span>
               <span style="color: #0369a1; font-weight: 600;">✅ 엑셀·점검표PPT·관리자/근로자PPT·HTML 생성은 뉴런 0 (무제한)</span>
             </div>
@@ -337,165 +350,182 @@
                카드 1 : 📸 사진 등록 & 📝 부적합 내용 · 초고속 AI
                ══════════════════════════════════════════════ -->
           <div class="reg-card-step active-step" data-step="1">
-          <!-- ── 0-B. 맨 처음: 📸 사진 등록 & 📝 부적합 내용 입력 ── -->
-          <!-- 1) 사진 등록 -->
-          <div class="form-group">
-            <label class="form-label">부적합 사진 (갤러리 / 촬영)<span class="required">*</span></label>
-            <label for="filePhotos" id="photoDropArea" class="photo-uploader" style="cursor: pointer; display: block;">
-              <span style="font-size: 1.8rem; display: block; margin-bottom: 4px;">📷</span>
-              <span style="font-weight: 600; font-size: 0.95rem; color: var(--primary);">사진 불러오기</span>
-              <span style="display: block; font-size: 0.8rem; color: var(--gray-400); margin-top: 4px;">대표 1장 + 추가 사진
-                (촬영일자 자동 인식)</span>
-              <input type="file" id="filePhotos" accept="image/*" multiple style="display: none;">
-            </label>
-            <div id="photoPreviews" class="photo-preview-grid"></div>
-            <!-- 사진 1·2 배치 비율 선택기 (사진 2장 이상 첨부 시 자동 표시) -->
-            <div id="boxPhotoRatioSelector"
-              style="display: none; margin-top: 8px; padding: 8px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
-              <div
-                style="font-size: 0.78rem; font-weight: 700; color: #1e293b; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;">
-                <span>📐 사진 1 · 사진 2 배치 비율 선택 (사진 등록 시 사전 지정)</span>
-                <span id="lblSelectedPhotoRatio" style="color: #1d4ed8;">자동 (사진 면적·비율 비례)</span>
-              </div>
-              <div style="font-size: 0.71rem; color: #64748b; margin-bottom: 6px;">
-                ※ 사진 2장 등록 시 선택한 비율로 점검장표가 생성됩니다. (PDF 일괄 등록 시에는 원본 사진 면적 비율대로 자동 배치)
-              </div>
-              <div id="photoRatioChips" style="display: flex; flex-wrap: wrap; gap: 5px;">
-                <button type="button" class="chip selected" data-ratio="auto"
-                  style="padding: 4px 9px; font-size: 0.74rem;">자동(비율비례)</button>
-                <button type="button" class="chip" data-ratio="50:50" style="padding: 4px 9px; font-size: 0.74rem;">50 :
-                  50</button>
-                <button type="button" class="chip" data-ratio="60:40" style="padding: 4px 9px; font-size: 0.74rem;">60 :
-                  40</button>
-                <button type="button" class="chip" data-ratio="70:30" style="padding: 4px 9px; font-size: 0.74rem;">70 :
-                  30</button>
-                <button type="button" class="chip" data-ratio="40:60" style="padding: 4px 9px; font-size: 0.74rem;">40 :
-                  60</button>
-                <button type="button" class="chip" data-ratio="30:70" style="padding: 4px 9px; font-size: 0.74rem;">30 :
-                  70</button>
-              </div>
-              <div id="photoRatioLiveBar" style="display: none; gap: 6px; margin-top: 7px;"></div>
-            </div>
-          </div>
-
-          <!-- 2) 부적합 내용 입력 & AI 분석 바 -->
-          <div class="form-group">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-              <label class="form-label" style="margin-bottom: 0;">부적합 내용<span class="required">*</span></label>
-              <button type="button" id="btnVoiceRecord" class="btn btn-outline"
-                style="padding: 3px 10px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px; border-color: #3b82f6; color: #2563eb; font-weight: 600;"
-                title="음성으로 말하여 자동 텍스트 입력">
-                <span id="voiceIcon">🎙️</span> <span id="voiceText">음성 입력</span>
-              </button>
-            </div>
-            <textarea id="txtContent" class="form-control"
-              placeholder="예: 비계시설 작업발판 수평재 미설치, 안전난간대 미설치 등 직접 입력 또는 🎙️음성으로 말씀하세요"></textarea>
-            <div id="voiceStatusMsg"
-              style="display: none; font-size: 0.8rem; color: #2563eb; margin-top: 5px; font-weight: 600; padding: 6px 10px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px;">
-              🔴 음성을 듣고 있습니다... 말씀이 끝나면 텍스트로 자동 입력됩니다.
-            </div>
-
-            <!-- 사진 상단 붉은색 요약 문구 (Qwen AI 자동 생성 / 직접 편집) -->
-            <div
-              style="margin-top: 8px; padding: 8px 12px; background: #fff5f5; border: 1.5px solid #fecaca; border-radius: 8px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                <label class="form-label"
-                  style="font-size: 0.82rem; font-weight: 700; color: #991b1b; margin-bottom: 0;">
-                  🚩 사진 상단 붉은색 요약 박스 (무엇을 안했는지 직시)
-                </label>
-                <span style="font-size: 0.72rem; color: #dc2626; font-weight: 600;">(Qwen AI 자동 작성 연동)</span>
-              </div>
-              <input type="text" id="txtPhotoBanner" class="form-control"
-                style="border-color: #f87171; font-weight: 700; color: #991b1b; background: #ffffff;"
-                placeholder="예) 양중작업 시 화물의 수평양중 미실시 (Qwen AI 자동 도출)">
-            </div>
-
-            <!-- [v91] AI 자동 분석 옵션 체크박스 (다음 단계 누르면 체크된 AI 자동 백그라운드 실행) -->
-            <div
-              style="margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
-              <div
-                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
-                <span
-                  style="font-size: 0.82rem; font-weight: 700; color: #1e293b; display: inline-flex; align-items: center; gap: 5px;">
-                  <span>🤖</span> <span>다음 단계 이동 시 자동 실행 AI</span>
-                </span>
-                <span id="lmStudioInlineStatus" style="font-size: 0.72rem; color: #16a34a; font-weight: 600;">
-                  (Gemma/Qwen AI 연동)
-                </span>
-              </div>
-
-              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                <label class="ai-opt-check" title="0초 로컬 규칙 분류 (기인물·공종·위험상황 즉시 매핑)">
-                  <input type="checkbox" id="chkAutoSmartAi" checked>
-                  <span>💡 스마트 AI</span>
-                </label>
-                <label class="ai-opt-check" title="로컬 Qwen / Gemma-4 클라우드 AI 법령·등급·표준분류·사진요약 자동 분석">
-                  <input type="checkbox" id="chkAutoCloudAi" checked>
-                  <span>✨ 로컬 Qwen AI</span>
-                </label>
-                <label class="ai-opt-check" title="텍스트가 부족할 때 첨부 사진을 Vision AI로 직접 판독합니다">
-                  <input type="checkbox" id="chkAutoVisionAi">
-                  <span>👁️ 사진 판독</span>
-                </label>
-              </div>
-              <!-- 기존 이벤트 호환용 숨김 트리거 버튼 -->
-              <div style="display: none;">
-                <button type="button" id="btnRunSmartClassifier">스마트 AI</button>
-                <button type="button" id="btnLmStudioAnalyze"><span id="lmStudioBtnIcon">✨</span><span id="lmStudioBtnText">로컬 Qwen AI</span></button>
-                <button type="button" id="btnLmStudioVisionAnalyze">사진 판독</button>
-              </div>
-              <div id="aiAutoRunStatusBanner" style="display: none; margin-top: 7px; padding: 6px 9px; border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 0.75rem; font-weight: 700; color: #1d4ed8;"></div>
-              <div style="margin-top: 6px; font-size: 0.71rem; color: #64748b;">
-                ⚡ 사진·내용 입력 후 <strong>[다음 단계 ▶]</strong>를 누르면 2단계로 즉시 이동하며 체크된 AI가 백그라운드에서 자동 입력합니다.
-              </div>
-            </div>
-
-            <!-- 스마트 AI 결과 박스 (기본 접힘) -->
-            <div id="smartClassifyBox" class="smart-classify-box" style="margin-top: 10px;">
-              <details id="smartClassifyDetails">
-                <summary style="list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px;">
-                  <span id="smartClassifySummaryText"
-                    style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 700; color: #1d4ed8;">
-                    <span>💡</span> <span>[기존 스마트 AI] 내용 기반 자동분류 추천 ▾</span>
-                  </span>
-                  <div style="display: flex; align-items: center; gap: 6px;">
-                    <span
-                      style="font-size: 0.70rem; color: #15803d; font-weight: 600; background: #dcfce7; padding: 2px 6px; border-radius: 4px;">
-                      ⚡ 적용됨
-                    </span>
-                    <button type="button" id="btnCloseSmartClassify"
-                      style="background: none; border: none; cursor: pointer; color: #64748b; font-weight: bold; font-size: 0.9rem;"
-                      title="닫기">✕</button>
-                  </div>
-                </summary>
-                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #cbd5e1;">
-                  <div id="smartDesc" class="smart-desc" style="font-size: 0.86rem; line-height: 1.5; margin-bottom: 6px;"></div>
-                  <div id="smartTags" class="smart-tags" style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;"></div>
-                  <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                    <button type="button" id="btnApplySmart" class="btn btn-primary"
-                      style="padding: 6px 14px; font-size: 0.84rem; font-weight: 700;">추천 분류 적용하기</button>
-                    <span id="smartApplyStatus"
-                      style="font-size: 0.8rem; color: #15803d; font-weight: 700; display: none;">✅ 아래 입력폼에 적용되었습니다</span>
-                  </div>
+            <!-- ── 0-B. 맨 처음: 📸 사진 등록 & 📝 부적합 내용 입력 ── -->
+            <!-- 1) 사진 등록 -->
+            <div class="form-group">
+              <label class="form-label">부적합 사진 (갤러리 / 촬영)<span class="required">*</span></label>
+              <label for="filePhotos" id="photoDropArea" class="photo-uploader"
+                style="cursor: pointer; display: block;">
+                <span style="font-size: 1.8rem; display: block; margin-bottom: 4px;">📷</span>
+                <span style="font-weight: 600; font-size: 0.95rem; color: var(--primary);">사진 불러오기</span>
+                <span style="display: block; font-size: 0.8rem; color: var(--gray-400); margin-top: 4px;">대표 1장 + 추가 사진
+                  (촬영일자 자동 인식)</span>
+                <input type="file" id="filePhotos" accept="image/*" multiple style="display: none;">
+              </label>
+              <div id="photoPreviews" class="photo-preview-grid"></div>
+              <!-- 사진 1·2 배치 비율 선택기 (사진 2장 이상 첨부 시 자동 표시) -->
+              <div id="boxPhotoRatioSelector"
+                style="display: none; margin-top: 8px; padding: 8px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
+                <div
+                  style="font-size: 0.78rem; font-weight: 700; color: #1e293b; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;">
+                  <span>📐 사진 1 · 사진 2 배치 비율 선택 (사진 등록 시 사전 지정)</span>
+                  <span id="lblSelectedPhotoRatio" style="color: #1d4ed8;">자동 (사진 면적·비율 비례)</span>
                 </div>
-              </details>
+                <div style="font-size: 0.71rem; color: #64748b; margin-bottom: 6px;">
+                  ※ 사진 2장 등록 시 선택한 비율로 점검장표가 생성됩니다. (PDF 일괄 등록 시에는 원본 사진 면적 비율대로 자동 배치)
+                </div>
+                <div id="photoRatioChips" style="display: flex; flex-wrap: wrap; gap: 5px;">
+                  <button type="button" class="chip selected" data-ratio="auto"
+                    style="padding: 4px 9px; font-size: 0.74rem;">자동(비율비례)</button>
+                  <button type="button" class="chip" data-ratio="50:50" style="padding: 4px 9px; font-size: 0.74rem;">50
+                    :
+                    50</button>
+                  <button type="button" class="chip" data-ratio="60:40" style="padding: 4px 9px; font-size: 0.74rem;">60
+                    :
+                    40</button>
+                  <button type="button" class="chip" data-ratio="70:30" style="padding: 4px 9px; font-size: 0.74rem;">70
+                    :
+                    30</button>
+                  <button type="button" class="chip" data-ratio="40:60" style="padding: 4px 9px; font-size: 0.74rem;">40
+                    :
+                    60</button>
+                  <button type="button" class="chip" data-ratio="30:70" style="padding: 4px 9px; font-size: 0.74rem;">30
+                    :
+                    70</button>
+                </div>
+                <div id="photoRatioLiveBar" style="display: none; gap: 6px; margin-top: 7px;"></div>
+              </div>
             </div>
 
-            <!-- 로컬 Qwen AI 결과 카드 (기본 접힘) -->
-            <div id="lmStudioResultCard"
-              style="display: none; margin-top: 10px; background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 9px 12px; font-size: 0.82rem; color: #166534; animation: fadeIn 0.3s ease;">
-              <details id="lmStudioResultDetails">
-                <summary style="list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px;">
-                  <strong id="lmStudioResultSummaryText" style="color: #15803d; font-size: 0.84rem; display: flex; align-items: center; gap: 5px;">
-                    <span>🤖</span> <span>Qwen AI 법적 분석 완료 ▾</span>
-                  </strong>
-                  <button type="button" id="btnCloseLmStudioResult"
-                    style="background: none; border: none; cursor: pointer; color: #15803d; font-weight: bold; font-size: 0.95rem;">✕</button>
-                </summary>
-                <div id="lmStudioResultBody" style="line-height: 1.5; color: #1e293b; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #86efac;"></div>
-              </details>
-            </div>
-          </div><!-- /.form-group (부적합 내용) 끝 -->
+            <!-- 2) 부적합 내용 입력 & AI 분석 바 -->
+            <div class="form-group">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <label class="form-label" style="margin-bottom: 0;">부적합 내용<span class="required">*</span></label>
+                <button type="button" id="btnVoiceRecord" class="btn btn-outline"
+                  style="padding: 3px 10px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px; border-color: #3b82f6; color: #2563eb; font-weight: 600;"
+                  title="음성으로 말하여 자동 텍스트 입력">
+                  <span id="voiceIcon">🎙️</span> <span id="voiceText">음성 입력</span>
+                </button>
+              </div>
+              <textarea id="txtContent" class="form-control"
+                placeholder="예: 비계시설 작업발판 수평재 미설치, 안전난간대 미설치 등 직접 입력 또는 🎙️음성으로 말씀하세요"></textarea>
+              <div id="voiceStatusMsg"
+                style="display: none; font-size: 0.8rem; color: #2563eb; margin-top: 5px; font-weight: 600; padding: 6px 10px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px;">
+                🔴 음성을 듣고 있습니다... 말씀이 끝나면 텍스트로 자동 입력됩니다.
+              </div>
+
+              <!-- 사진 상단 붉은색 요약 문구 (Qwen AI 자동 생성 / 직접 편집) -->
+              <div
+                style="margin-top: 8px; padding: 8px 12px; background: #fff5f5; border: 1.5px solid #fecaca; border-radius: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                  <label class="form-label"
+                    style="font-size: 0.82rem; font-weight: 700; color: #991b1b; margin-bottom: 0;">
+                    🚩 사진 상단 붉은색 요약 박스 (무엇을 안했는지 직시)
+                  </label>
+                  <span style="font-size: 0.72rem; color: #dc2626; font-weight: 600;">(Qwen AI 자동 작성 연동)</span>
+                </div>
+                <input type="text" id="txtPhotoBanner" class="form-control"
+                  style="border-color: #f87171; font-weight: 700; color: #991b1b; background: #ffffff;"
+                  placeholder="예) 양중작업 시 화물의 수평양중 미실시 (Qwen AI 자동 도출)">
+              </div>
+
+              <!-- [v91] AI 자동 분석 옵션 체크박스 (다음 단계 누르면 체크된 AI 자동 백그라운드 실행) -->
+              <div
+                style="margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
+                <div
+                  style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+                  <span
+                    style="font-size: 0.82rem; font-weight: 700; color: #1e293b; display: inline-flex; align-items: center; gap: 5px;">
+                    <span>🤖</span> <span>다음 단계 이동 시 자동 실행 AI</span>
+                  </span>
+                  <span id="lmStudioInlineStatus" style="font-size: 0.72rem; color: #16a34a; font-weight: 600;">
+                    (Gemma/Qwen AI 연동)
+                  </span>
+                </div>
+
+                <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                  <label class="ai-opt-check" title="0초 로컬 규칙 분류 (기인물·공종·위험상황 즉시 매핑)">
+                    <input type="checkbox" id="chkAutoSmartAi" checked>
+                    <span>💡 스마트 AI</span>
+                  </label>
+                  <label class="ai-opt-check" title="로컬 Qwen / Gemma-4 클라우드 AI 법령·등급·표준분류·사진요약 자동 분석">
+                    <input type="checkbox" id="chkAutoCloudAi" checked>
+                    <span>✨ 로컬 Qwen AI</span>
+                  </label>
+                  <label class="ai-opt-check" title="텍스트가 부족할 때 첨부 사진을 Vision AI로 직접 판독합니다">
+                    <input type="checkbox" id="chkAutoVisionAi">
+                    <span>👁️ 사진 판독</span>
+                  </label>
+                </div>
+                <!-- 기존 이벤트 호환용 숨김 트리거 버튼 -->
+                <div style="display: none;">
+                  <button type="button" id="btnRunSmartClassifier">스마트 AI</button>
+                  <button type="button" id="btnLmStudioAnalyze"><span id="lmStudioBtnIcon">✨</span><span
+                      id="lmStudioBtnText">로컬 Qwen AI</span></button>
+                  <button type="button" id="btnLmStudioVisionAnalyze">사진 판독</button>
+                </div>
+                <div id="aiAutoRunStatusBanner"
+                  style="display: none; margin-top: 7px; padding: 6px 9px; border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 0.75rem; font-weight: 700; color: #1d4ed8;">
+                </div>
+                <div style="margin-top: 6px; font-size: 0.71rem; color: #64748b;">
+                  ⚡ 사진·내용 입력 후 <strong>[다음 단계 ▶]</strong>를 누르면 2단계로 즉시 이동하며 체크된 AI가 백그라운드에서 자동 입력합니다.
+                </div>
+              </div>
+
+              <!-- 스마트 AI 결과 박스 (기본 접힘) -->
+              <div id="smartClassifyBox" class="smart-classify-box" style="margin-top: 10px;">
+                <details id="smartClassifyDetails">
+                  <summary
+                    style="list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                    <span id="smartClassifySummaryText"
+                      style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 700; color: #1d4ed8;">
+                      <span>💡</span> <span>[기존 스마트 AI] 내용 기반 자동분류 추천 ▾</span>
+                    </span>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                      <span
+                        style="font-size: 0.70rem; color: #15803d; font-weight: 600; background: #dcfce7; padding: 2px 6px; border-radius: 4px;">
+                        ⚡ 적용됨
+                      </span>
+                      <button type="button" id="btnCloseSmartClassify"
+                        style="background: none; border: none; cursor: pointer; color: #64748b; font-weight: bold; font-size: 0.9rem;"
+                        title="닫기">✕</button>
+                    </div>
+                  </summary>
+                  <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #cbd5e1;">
+                    <div id="smartDesc" class="smart-desc"
+                      style="font-size: 0.86rem; line-height: 1.5; margin-bottom: 6px;"></div>
+                    <div id="smartTags" class="smart-tags"
+                      style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;"></div>
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                      <button type="button" id="btnApplySmart" class="btn btn-primary"
+                        style="padding: 6px 14px; font-size: 0.84rem; font-weight: 700;">추천 분류 적용하기</button>
+                      <span id="smartApplyStatus"
+                        style="font-size: 0.8rem; color: #15803d; font-weight: 700; display: none;">✅ 아래 입력폼에
+                        적용되었습니다</span>
+                    </div>
+                  </div>
+                </details>
+              </div>
+
+              <!-- 로컬 Qwen AI 결과 카드 (기본 접힘) -->
+              <div id="lmStudioResultCard"
+                style="display: none; margin-top: 10px; background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 9px 12px; font-size: 0.82rem; color: #166534; animation: fadeIn 0.3s ease;">
+                <details id="lmStudioResultDetails">
+                  <summary
+                    style="list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                    <strong id="lmStudioResultSummaryText"
+                      style="color: #15803d; font-size: 0.84rem; display: flex; align-items: center; gap: 5px;">
+                      <span>🤖</span> <span>Qwen AI 법적 분석 완료 ▾</span>
+                    </strong>
+                    <button type="button" id="btnCloseLmStudioResult"
+                      style="background: none; border: none; cursor: pointer; color: #15803d; font-weight: bold; font-size: 0.95rem;">✕</button>
+                  </summary>
+                  <div id="lmStudioResultBody"
+                    style="line-height: 1.5; color: #1e293b; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #86efac;">
+                  </div>
+                </details>
+              </div>
+            </div><!-- /.form-group (부적합 내용) 끝 -->
           </div><!-- /카드 1 (.reg-card-step[data-step="1"]) 끝 -->
 
           <!-- ══════════════════════════════════════════════
@@ -529,8 +559,10 @@
               <div class="reg-field-head">
                 <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">재해발생 유형<span
                     class="required">*</span></label>
-                <button type="button" class="btn-open-picker" data-target="txtType" data-list="listTypes" data-title="사고유형 선택"
-                  style="background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋 선택</button>
+                <button type="button" class="btn-open-picker" data-target="txtType" data-list="listTypes"
+                  data-title="사고유형 선택"
+                  style="background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋
+                  선택</button>
               </div>
               <input type="text" id="txtType" class="form-control" list="listTypes"
                 placeholder="터치하여 선택 (추락, 낙하, 붕괴, 협착 등)">
@@ -541,9 +573,12 @@
             <div class="form-group" style="margin-bottom: 10px;">
               <div class="reg-field-head">
                 <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">장소/위치<span
-                    class="required">*</span> <span style="font-size: 0.7rem; color: #2563eb; font-weight: 600;">(장소분류 자동적용)</span></label>
-                <button type="button" class="btn-open-picker" data-target="txtLocation" data-list="listLocations" data-title="장소/위치 선택 (직접 입력 가능)"
-                  style="background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋 선택</button>
+                    class="required">*</span> <span style="font-size: 0.7rem; color: #2563eb; font-weight: 600;">(장소분류
+                    자동적용)</span></label>
+                <button type="button" class="btn-open-picker" data-target="txtLocation" data-list="listLocations"
+                  data-title="장소/위치 선택 (직접 입력 가능)"
+                  style="background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋
+                  선택</button>
               </div>
               <input type="text" id="txtLocation" class="form-control" list="listLocations"
                 placeholder="직접 입력 (예: 104동 14층 슬래브 단부)">
@@ -554,10 +589,13 @@
             <div class="form-group" style="margin-bottom: 10px;">
               <div class="reg-field-head">
                 <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">협력사명</label>
-                <button type="button" class="btn-open-picker" data-target="txtSubcontractor" data-list="listSubcontractors" data-title="협력사명 선택 (직접 입력 가능)"
-                  style="background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋 선택</button>
+                <button type="button" class="btn-open-picker" data-target="txtSubcontractor"
+                  data-list="listSubcontractors" data-title="협력사명 선택 (직접 입력 가능)"
+                  style="background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋
+                  선택</button>
               </div>
-              <input type="text" id="txtSubcontractor" class="form-control" list="listSubcontractors" placeholder="직접 입력 (예: OO건설(주), 가설이엔지)">
+              <input type="text" id="txtSubcontractor" class="form-control" list="listSubcontractors"
+                placeholder="직접 입력 (예: OO건설(주), 가설이엔지)">
               <datalist id="listSubcontractors"></datalist>
             </div>
 
@@ -576,8 +614,11 @@
                   </button>
                 </div>
               </div>
-              <input type="text" id="txtLaw" class="form-control" placeholder="터치하여 산안법 조문·안전작업지침 선택 또는 검색" style="cursor: pointer;">
-              <div id="guidelineRecommendBar" style="display: none; margin-top: 6px; padding: 7px 9px; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 7px;"></div>
+              <input type="text" id="txtLaw" class="form-control" placeholder="터치하여 산안법 조문·안전작업지침 선택 또는 검색"
+                style="cursor: pointer;">
+              <div id="guidelineRecommendBar"
+                style="display: none; margin-top: 6px; padding: 7px 9px; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 7px;">
+              </div>
             </div>
           </div>
 
@@ -586,7 +627,8 @@
                ══════════════════════════════════════════════ -->
           <div class="card reg-card-step" data-step="3"
             style="padding: 14px; background: #f0fdf4; border: 1.5px solid #86efac; margin-bottom: 12px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; flex-wrap: wrap;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; flex-wrap: wrap;">
               <div
                 style="font-weight: 800; font-size: 0.94rem; color: #166534; display: flex; align-items: center; gap: 6px;">
                 <span>3단계</span> <span>🎯 기인물 (9×9단 패키지 선택)</span>
@@ -601,7 +643,8 @@
             <div id="boxPackageSummary"
               style="background: #ffffff; border: 1.5px solid #22c55e; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
               <div style="font-size: 0.83rem; font-weight: 700; color: #15803d;">
-                선택 패키지: <span id="lblSelectedPackage" style="color: #047857; text-decoration: underline;">미선택 (대분류 선택 또는 AI 자동분류)</span>
+                선택 패키지: <span id="lblSelectedPackage" style="color: #047857; text-decoration: underline;">미선택 (대분류 선택 또는
+                  AI 자동분류)</span>
               </div>
               <button type="button" id="btnResetPackage"
                 style="background: none; border: none; font-size: 0.75rem; color: #64748b; cursor: pointer; text-decoration: underline;">
@@ -680,7 +723,8 @@
                ══════════════════════════════════════════════ -->
           <div class="card reg-card-step" data-step="4"
             style="padding: 14px; background: #ecfdf5; border: 1.5px solid #6ee7b7; margin-bottom: 12px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; flex-wrap: wrap;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; flex-wrap: wrap;">
               <div
                 style="font-weight: 800; font-size: 0.94rem; color: #065f46; display: flex; align-items: center; gap: 6px;">
                 <span>4단계</span> <span>🏗️ 공종 · 작업방법 선택</span>
@@ -694,7 +738,8 @@
             <div style="background: #ffffff; border: 1.5px solid #6ee7b7; border-radius: 8px; padding: 10px;">
               <!-- ① 공종(중) 원클릭 칩 -->
               <div style="margin-bottom: 10px;">
-                <div style="font-size: 0.78rem; font-weight: 700; color: #065f46; margin-bottom: 5px;">① 공종(중) 선택<span class="required">*</span></div>
+                <div style="font-size: 0.78rem; font-weight: 700; color: #065f46; margin-bottom: 5px;">① 공종(중) 선택<span
+                    class="required">*</span></div>
                 <div id="workGroupMidChips" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
                 <select id="selWorkGroupMid" class="form-control" style="display: none;">
                   <option value="">자동 선택</option>
@@ -719,9 +764,12 @@
               <div class="reg-grid-2">
                 <div>
                   <div class="reg-field-head">
-                    <label class="form-label" style="font-size: 0.8rem; font-weight: 700;">선택된 공종(소)<span class="required">*</span></label>
-                    <button type="button" class="btn-open-picker" data-target="txtWorkGroup" data-list="listWorkGroups" data-title="공종(소) 선택"
-                      style="background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 4px; padding: 2px 7px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">📋 선택</button>
+                    <label class="form-label" style="font-size: 0.8rem; font-weight: 700;">선택된 공종(소)<span
+                        class="required">*</span></label>
+                    <button type="button" class="btn-open-picker" data-target="txtWorkGroup" data-list="listWorkGroups"
+                      data-title="공종(소) 선택"
+                      style="background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 4px; padding: 2px 7px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">📋
+                      선택</button>
                   </div>
                   <input type="text" id="txtWorkGroup" class="form-control" list="listWorkGroups"
                     placeholder="위 칩 또는 터치하여 선택">
@@ -729,9 +777,12 @@
                 </div>
                 <div>
                   <div class="reg-field-head">
-                    <label class="form-label" style="font-size: 0.8rem; font-weight: 700;">작업방법 (9×9)<span class="required">*</span></label>
-                    <button type="button" class="btn-open-picker" data-target="txtWorkName" data-list="listWorkNames" data-title="작업방법 (9×9) 선택"
-                      style="background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 4px; padding: 2px 7px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">📋 선택</button>
+                    <label class="form-label" style="font-size: 0.8rem; font-weight: 700;">작업방법 (9×9)<span
+                        class="required">*</span></label>
+                    <button type="button" class="btn-open-picker" data-target="txtWorkName" data-list="listWorkNames"
+                      data-title="작업방법 (9×9) 선택"
+                      style="background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 4px; padding: 2px 7px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">📋
+                      선택</button>
                   </div>
                   <input type="text" id="txtWorkName" class="form-control" list="listWorkNames"
                     placeholder="터치하여 선택 (설치해체작업 등)">
@@ -754,9 +805,12 @@
             <div class="reg-grid-2">
               <div>
                 <div class="reg-field-head">
-                  <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #1e3a8a;">불안전 상태 (설비/물적 결함)</label>
-                  <button type="button" class="btn-open-picker" data-target="txtCondition" data-list="listConditions" data-title="불안전 상태 선택"
-                    style="background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋 선택</button>
+                  <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #1e3a8a;">불안전 상태 (설비/물적
+                    결함)</label>
+                  <button type="button" class="btn-open-picker" data-target="txtCondition" data-list="listConditions"
+                    data-title="불안전 상태 선택"
+                    style="background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋
+                    선택</button>
                 </div>
                 <input type="text" id="txtCondition" class="form-control" list="listConditions"
                   placeholder="터치하여 선택 (난간 미설치 등)">
@@ -764,9 +818,12 @@
               </div>
               <div>
                 <div class="reg-field-head">
-                  <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #1e3a8a;">불안전 행동 (인적 결함)</label>
-                  <button type="button" class="btn-open-picker" data-target="txtAction" data-list="listActions" data-title="불안전 행동 선택"
-                    style="background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋 선택</button>
+                  <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #1e3a8a;">불안전 행동 (인적
+                    결함)</label>
+                  <button type="button" class="btn-open-picker" data-target="txtAction" data-list="listActions"
+                    data-title="불안전 행동 선택"
+                    style="background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋
+                    선택</button>
                 </div>
                 <input type="text" id="txtAction" class="form-control" list="listActions"
                   placeholder="터치하여 선택 (보호구 미착용 등)">
@@ -803,9 +860,12 @@
             <div class="reg-grid-2" style="margin-bottom: 0;">
               <div>
                 <div class="reg-field-head">
-                  <label class="form-label" style="font-size: 0.8rem; color: #581c87; font-weight: 700;">근본원인 (법적 관리감독 결여)</label>
-                  <button type="button" class="btn-open-picker" data-target="txtRootCauseMgmt" data-list="listRootCausesMgmt" data-title="근본원인 (법적 관리감독 결여) 선택"
-                    style="background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋 선택</button>
+                  <label class="form-label" style="font-size: 0.8rem; color: #581c87; font-weight: 700;">근본원인 (법적 관리감독
+                    결여)</label>
+                  <button type="button" class="btn-open-picker" data-target="txtRootCauseMgmt"
+                    data-list="listRootCausesMgmt" data-title="근본원인 (법적 관리감독 결여) 선택"
+                    style="background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋
+                    선택</button>
                 </div>
                 <input type="text" id="txtRootCauseMgmt" class="form-control" list="listRootCausesMgmt"
                   placeholder="터치하여 선택 (안전시설 미설치 등)">
@@ -813,9 +873,12 @@
               </div>
               <div>
                 <div class="reg-field-head">
-                  <label class="form-label" style="font-size: 0.8rem; color: #581c87; font-weight: 700;">근본원인 (안전관리시스템 결여)</label>
-                  <button type="button" class="btn-open-picker" data-target="txtRootCauseSystem" data-list="listRootCausesSystem" data-title="근본원인 (안전관리시스템 결여) 선택"
-                    style="background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋 선택</button>
+                  <label class="form-label" style="font-size: 0.8rem; color: #581c87; font-weight: 700;">근본원인 (안전관리시스템
+                    결여)</label>
+                  <button type="button" class="btn-open-picker" data-target="txtRootCauseSystem"
+                    data-list="listRootCausesSystem" data-title="근본원인 (안전관리시스템 결여) 선택"
+                    style="background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe; border-radius: 5px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">📋
+                    선택</button>
                 </div>
                 <input type="text" id="txtRootCauseSystem" class="form-control" list="listRootCausesSystem"
                   placeholder="터치하여 선택 (일일점검 미실시 등)">
@@ -830,12 +893,14 @@
                ══════════════════════════════════════════════ -->
           <div class="card reg-card-step" data-step="7"
             style="padding: 14px; background: #fffbeb; border: 1.5px solid #fcd34d; margin-bottom: 12px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; flex-wrap: wrap;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; flex-wrap: wrap;">
               <span
                 style="font-weight: 800; font-size: 0.94rem; color: #92400e; display: inline-flex; align-items: center; gap: 6px;">
                 <span>7단계</span> <span>💬 인터뷰 결과 · 점검자 의견 · 등록</span>
               </span>
-              <span style="font-size: 0.7rem; color: #b45309; font-weight: 700; background: #fef3c7; padding: 2px 8px; border-radius: 4px; white-space: nowrap;">
+              <span
+                style="font-size: 0.7rem; color: #b45309; font-weight: 700; background: #fef3c7; padding: 2px 8px; border-radius: 4px; white-space: nowrap;">
                 PM 판정은 조치등록 시 입력
               </span>
             </div>
@@ -843,20 +908,31 @@
             <!-- 1) 의견 대상자 복수 선택 (엑셀에 '~ 및 ~'로 자동 저장) -->
             <div class="form-group" style="margin-bottom: 10px;">
               <div class="reg-field-head" style="margin-bottom: 5px;">
-                <label class="form-label" style="font-size: 0.8rem; font-weight: 700; color: #78350f;">의견 대상자 선택 (복수 선택 가능)</label>
-                <span id="lblInterviewAuthorPreview" style="font-size: 0.74rem; font-weight: 800; color: #1d4ed8;">시공관리자</span>
+                <label class="form-label" style="font-size: 0.8rem; font-weight: 700; color: #78350f;">의견 대상자 선택 (복수 선택
+                  가능)</label>
+                <span id="lblInterviewAuthorPreview"
+                  style="font-size: 0.74rem; font-weight: 800; color: #1d4ed8;">시공관리자</span>
               </div>
               <div id="interviewAuthorChips" style="display: flex; flex-wrap: wrap; gap: 5px;">
-                <button type="button" class="chip selected" data-author="시공관리자" style="padding: 4px 9px; font-size: 0.76rem;">시공관리자</button>
-                <button type="button" class="chip" data-author="협력사 관리감독자" style="padding: 4px 9px; font-size: 0.76rem;">협력사 관리감독자</button>
-                <button type="button" class="chip" data-author="협력사 시공관리자" style="padding: 4px 9px; font-size: 0.76rem;">협력사 시공관리자</button>
-                <button type="button" class="chip" data-author="안전관리자" style="padding: 4px 9px; font-size: 0.76rem;">안전관리자</button>
-                <button type="button" class="chip" data-author="현장소장" style="padding: 4px 9px; font-size: 0.76rem;">현장소장</button>
-                <button type="button" class="chip" data-author="협력사 작업팀장" style="padding: 4px 9px; font-size: 0.76rem;">협력사 작업팀장</button>
-                <button type="button" class="chip" data-author="근로자" style="padding: 4px 9px; font-size: 0.76rem;">근로자</button>
-                <button type="button" class="chip" data-author="__custom__" style="padding: 4px 9px; font-size: 0.76rem;">+ 직접 입력</button>
+                <button type="button" class="chip selected" data-author="시공관리자"
+                  style="padding: 4px 9px; font-size: 0.76rem;">시공관리자</button>
+                <button type="button" class="chip" data-author="협력사 관리감독자"
+                  style="padding: 4px 9px; font-size: 0.76rem;">협력사 관리감독자</button>
+                <button type="button" class="chip" data-author="협력사 시공관리자"
+                  style="padding: 4px 9px; font-size: 0.76rem;">협력사 시공관리자</button>
+                <button type="button" class="chip" data-author="안전관리자"
+                  style="padding: 4px 9px; font-size: 0.76rem;">안전관리자</button>
+                <button type="button" class="chip" data-author="현장소장"
+                  style="padding: 4px 9px; font-size: 0.76rem;">현장소장</button>
+                <button type="button" class="chip" data-author="협력사 작업팀장"
+                  style="padding: 4px 9px; font-size: 0.76rem;">협력사 작업팀장</button>
+                <button type="button" class="chip" data-author="근로자"
+                  style="padding: 4px 9px; font-size: 0.76rem;">근로자</button>
+                <button type="button" class="chip" data-author="__custom__"
+                  style="padding: 4px 9px; font-size: 0.76rem;">+ 직접 입력</button>
               </div>
-              <input type="text" id="txtInterviewAuthorCustom" class="form-control" placeholder="추가 대상자 직책/이름 입력 (예: 삼성 관리자)"
+              <input type="text" id="txtInterviewAuthorCustom" class="form-control"
+                placeholder="추가 대상자 직책/이름 입력 (예: 삼성 관리자)"
                 style="display: none; margin-top: 6px; font-size: 0.8rem; padding: 6px 8px;">
               <input type="hidden" id="selInterviewAuthor" value="시공관리자">
             </div>
@@ -869,40 +945,56 @@
             </div>
 
             <!-- 3) 점검자 의견 구분 (2단계 연쇄 칩: 구분 선택 → 해당 개선방안만 표시) -->
-            <div style="background: #ffffff; border: 1.5px solid #fde68a; border-radius: 8px; padding: 10px; margin-bottom: 10px;">
+            <div
+              style="background: #ffffff; border: 1.5px solid #fde68a; border-radius: 8px; padding: 10px; margin-bottom: 10px;">
               <div class="reg-field-head" style="margin-bottom: 6px;">
                 <span style="font-size: 0.8rem; font-weight: 800; color: #1e3a8a;">📌 점검자 의견 구분 (구분 → 관련 개선방안 선택)</span>
-                <button type="button" id="btnToggleProp2" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 5px; padding: 2px 8px; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap;">+ 2번째 추가</button>
+                <button type="button" id="btnToggleProp2"
+                  style="background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 5px; padding: 2px 8px; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap;">+
+                  2번째 추가</button>
               </div>
 
               <!-- 1순위 구분 & 개선방안 연쇄 칩 -->
               <div style="margin-bottom: 7px;">
-                <div style="font-size: 0.74rem; font-weight: 700; color: #334155; margin-bottom: 4px;">① 구분 선택 (큰 글씨)</div>
+                <div style="font-size: 0.74rem; font-weight: 700; color: #334155; margin-bottom: 4px;">① 구분 선택 (큰 글씨)
+                </div>
                 <div id="opinionType1Chips" style="display: flex; flex-wrap: wrap; gap: 5px;">
-                  <button type="button" class="chip selected" data-op-type="" style="padding: 4px 10px; font-size: 0.76rem;">선택 안함</button>
-                  <button type="button" class="chip" data-op-type="페널티" style="padding: 4px 10px; font-size: 0.76rem;">페널티</button>
-                  <button type="button" class="chip" data-op-type="시스템 개선" style="padding: 4px 10px; font-size: 0.76rem;">시스템 개선</button>
-                  <button type="button" class="chip" data-op-type="교육" style="padding: 4px 10px; font-size: 0.76rem;">교육</button>
+                  <button type="button" class="chip selected" data-op-type=""
+                    style="padding: 4px 10px; font-size: 0.76rem;">선택 안함</button>
+                  <button type="button" class="chip" data-op-type="페널티"
+                    style="padding: 4px 10px; font-size: 0.76rem;">페널티</button>
+                  <button type="button" class="chip" data-op-type="시스템 개선"
+                    style="padding: 4px 10px; font-size: 0.76rem;">시스템 개선</button>
+                  <button type="button" class="chip" data-op-type="교육"
+                    style="padding: 4px 10px; font-size: 0.76rem;">교육</button>
                 </div>
               </div>
               <div id="boxOpinionSub1Chips" style="display: none; margin-bottom: 4px;">
-                <div style="font-size: 0.74rem; font-weight: 700; color: #1d4ed8; margin-bottom: 4px;">② 개선방안 선택 (<span id="lblOpinionType1Name"></span> 한정)</div>
+                <div style="font-size: 0.74rem; font-weight: 700; color: #1d4ed8; margin-bottom: 4px;">② 개선방안 선택 (<span
+                    id="lblOpinionType1Name"></span> 한정)</div>
                 <div id="opinionSub1Chips" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
               </div>
 
               <!-- 2순위 구분 & 개선방안 연쇄 칩 (선택 시 펼침) -->
-              <div id="boxInspectorOpinion2" style="display: none; margin-top: 9px; padding-top: 9px; border-top: 1px dashed #cbd5e1;">
+              <div id="boxInspectorOpinion2"
+                style="display: none; margin-top: 9px; padding-top: 9px; border-top: 1px dashed #cbd5e1;">
                 <div style="margin-bottom: 7px;">
-                  <div style="font-size: 0.74rem; font-weight: 700; color: #334155; margin-bottom: 4px;">① 2번째 구분 선택</div>
+                  <div style="font-size: 0.74rem; font-weight: 700; color: #334155; margin-bottom: 4px;">① 2번째 구분 선택
+                  </div>
                   <div id="opinionType2Chips" style="display: flex; flex-wrap: wrap; gap: 5px;">
-                    <button type="button" class="chip selected" data-op-type="" style="padding: 4px 10px; font-size: 0.76rem;">선택 안함</button>
-                    <button type="button" class="chip" data-op-type="페널티" style="padding: 4px 10px; font-size: 0.76rem;">페널티</button>
-                    <button type="button" class="chip" data-op-type="시스템 개선" style="padding: 4px 10px; font-size: 0.76rem;">시스템 개선</button>
-                    <button type="button" class="chip" data-op-type="교육" style="padding: 4px 10px; font-size: 0.76rem;">교육</button>
+                    <button type="button" class="chip selected" data-op-type=""
+                      style="padding: 4px 10px; font-size: 0.76rem;">선택 안함</button>
+                    <button type="button" class="chip" data-op-type="페널티"
+                      style="padding: 4px 10px; font-size: 0.76rem;">페널티</button>
+                    <button type="button" class="chip" data-op-type="시스템 개선"
+                      style="padding: 4px 10px; font-size: 0.76rem;">시스템 개선</button>
+                    <button type="button" class="chip" data-op-type="교육"
+                      style="padding: 4px 10px; font-size: 0.76rem;">교육</button>
                   </div>
                 </div>
                 <div id="boxOpinionSub2Chips" style="display: none;">
-                  <div style="font-size: 0.74rem; font-weight: 700; color: #1d4ed8; margin-bottom: 4px;">② 2번째 개선방안 (<span id="lblOpinionType2Name"></span> 한정)</div>
+                  <div style="font-size: 0.74rem; font-weight: 700; color: #1d4ed8; margin-bottom: 4px;">② 2번째 개선방안
+                    (<span id="lblOpinionType2Name"></span> 한정)</div>
                   <div id="opinionSub2Chips" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
                 </div>
               </div>
@@ -915,22 +1007,26 @@
                   <option value="시스템 개선">시스템 개선</option>
                   <option value="교육">교육</option>
                 </select>
-                <select id="selInspectorOpinionSub"><option value=""></option></select>
+                <select id="selInspectorOpinionSub">
+                  <option value=""></option>
+                </select>
                 <select id="selInspectorOpinionType2">
                   <option value="" selected></option>
                   <option value="페널티">페널티</option>
                   <option value="시스템 개선">시스템 개선</option>
                   <option value="교육">교육</option>
                 </select>
-                <select id="selInspectorOpinionSub2"><option value=""></option></select>
+                <select id="selInspectorOpinionSub2">
+                  <option value=""></option>
+                </select>
               </div>
             </div>
 
             <!-- 4) 점검단 제안 상세 내용 -->
             <div class="form-group" style="margin-bottom: 10px;">
-              <label class="form-label" style="font-size: 0.8rem; font-weight: 700; color: #78350f;">점검단 제안 상세 내용</label>
-              <input type="text" id="txtAuditProposal" class="form-control"
-                placeholder="예: 안전난간 즉시 복구 및 임의 해체 방지 교육">
+              <label class="form-label" style="font-size: 0.8rem; font-weight: 700; color: #78350f;">점검단 제안 상세
+                내용</label>
+              <input type="text" id="txtAuditProposal" class="form-control" placeholder="예: 안전난간 즉시 복구 및 임의 해체 방지 교육">
             </div>
 
             <!-- 5) 점검일자 -->
@@ -1061,7 +1157,8 @@
         <div id="recordTableScrollToolbar"
           style="display: none; flex-direction: column; gap: 6px; background: #f8fafc; border: 1px solid var(--gray-300); border-bottom: none; border-radius: 8px 8px 0 0; padding: 8px 10px; margin-top: 6px;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;">
-            <span style="font-size: 0.82rem; font-weight: 800; color: var(--gray-800); white-space: nowrap;">📊 엑셀 대장 전체 표</span>
+            <span style="font-size: 0.82rem; font-weight: 800; color: var(--gray-800); white-space: nowrap;">📊 엑셀 대장 전체
+              표</span>
             <span style="font-size: 0.72rem; color: var(--gray-500);">좌·우 스크롤로 전체 항목 확인</span>
           </div>
           <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
@@ -1072,9 +1169,11 @@
               style="padding: 5px 10px; font-size: 0.76rem; background: #1e40af; border-color: #1d4ed8; white-space: nowrap;"
               title="선택 항목 점검장표 PPT 다운로드">📑 점검장표 PPT</button>
             <button type="button" id="btnScrollTableLeft" class="btn btn-outline"
-              style="padding: 5px 10px; font-size: 0.76rem; background: #ffffff; white-space: nowrap;" title="왼쪽으로 스크롤">◀ 좌로</button>
+              style="padding: 5px 10px; font-size: 0.76rem; background: #ffffff; white-space: nowrap;"
+              title="왼쪽으로 스크롤">◀ 좌로</button>
             <button type="button" id="btnScrollTableRight" class="btn btn-outline"
-              style="padding: 5px 10px; font-size: 0.76rem; background: #ffffff; white-space: nowrap;" title="오른쪽으로 스크롤">▶ 우로</button>
+              style="padding: 5px 10px; font-size: 0.76rem; background: #ffffff; white-space: nowrap;"
+              title="오른쪽으로 스크롤">▶ 우로</button>
           </div>
         </div>
 
@@ -1354,7 +1453,8 @@
           선택한 기간의 모든 부적합 데이터를 원본 서식(2단 병합 헤더, 노란색 헤더, 사진 셀 삽입) 그대로 .xlsx로 생성합니다.
         </p>
         <div style="display: flex; gap: 8px; margin-bottom: 6px;">
-          <button type="button" id="btnDownloadExcel" class="btn btn-primary" style="flex: 2; padding: 12px 10px; font-size: 0.85rem; white-space: nowrap;">
+          <button type="button" id="btnDownloadExcel" class="btn btn-primary"
+            style="flex: 2; padding: 12px 10px; font-size: 0.85rem; white-space: nowrap;">
             📥 엑셀(.xlsx) 다운로드
           </button>
           <button type="button" id="btnEmailExcel" class="btn btn-outline"
@@ -1397,7 +1497,8 @@
           주요 위험유형 Top 3, 기인물, 안전Point, 현장 사례를 근로자 TBM 레터(.pptx)로 제작합니다.
         </p>
         <div style="display: flex; gap: 8px; margin-bottom: 6px;">
-          <button type="button" id="btnDownloadWorkerPPT" class="btn btn-primary" style="flex: 2; padding: 12px 10px; font-size: 0.85rem; white-space: nowrap;">
+          <button type="button" id="btnDownloadWorkerPPT" class="btn btn-primary"
+            style="flex: 2; padding: 12px 10px; font-size: 0.85rem; white-space: nowrap;">
             👷 근로자용 PPT 다운로드
           </button>
           <button type="button" id="btnEmailWorkerPPT" class="btn btn-outline"
@@ -1489,7 +1590,8 @@
         <div style="display: grid; grid-template-columns: 1fr 0.75fr 1fr; gap: 8px;">
           <div>
             <label class="form-label"
-              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">상품 유형<span class="required">*</span></label>
+              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">상품 유형<span
+                class="required">*</span></label>
             <select id="modalSelProductType" class="form-control" style="font-size: 0.82rem; padding: 6px 8px;">
               <option value="">-- 선택 --</option>
               <option value="아파트">아파트</option>
@@ -1501,22 +1603,26 @@
           </div>
           <div>
             <label class="form-label"
-              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">공정률 (%)<span class="required">*</span></label>
+              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">공정률 (%)<span
+                class="required">*</span></label>
             <input type="number" id="modalTxtProgressRate" class="form-control" placeholder="입력" min="0" max="100"
               value="" style="font-size: 0.82rem; padding: 6px 8px;">
           </div>
           <div>
             <label class="form-label"
-              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">점검차수<span class="required">*</span></label>
-            <input type="text" id="modalTxtInspectRound" class="form-control" list="listModalRounds" placeholder="차수 선택/입력"
-              value="" style="font-size: 0.82rem; padding: 6px 8px;">
+              style="font-size: 0.74rem; margin-bottom: 2px; color: #166534; font-weight: 700;">점검차수<span
+                class="required">*</span></label>
+            <input type="text" id="modalTxtInspectRound" class="form-control" list="listModalRounds"
+              placeholder="차수 선택/입력" value="" style="font-size: 0.82rem; padding: 6px 8px;">
             <datalist id="listModalRounds">
-              <option value="'26년上 1차"></option>
-              <option value="'26년上 2차"></option>
-              <option value="26년下 1차"></option>
-              <option value="26년下 2차"></option>
-              <option value="26년下 3차"></option>
-              <option value="26년下 4차"></option>
+              <option value="26년上1차"></option>
+              <option value="26년上2차"></option>
+              <option value="26년上3차"></option>
+              <option value="26년上4차"></option>
+              <option value="26년下1차"></option>
+              <option value="26년下2차"></option>
+              <option value="26년下3차"></option>
+              <option value="26년下4차"></option>
             </datalist>
           </div>
         </div>
@@ -1596,21 +1702,27 @@
       </div>
 
       <!-- [v91] PM 판정결과 구분 & 개선방안 (조치 등록 시 2단계 연쇄 칩 선택) -->
-      <div class="form-group" style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 10px;">
+      <div class="form-group"
+        style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 10px;">
         <div style="font-size: 0.8rem; font-weight: 800; color: #1e3a8a; margin-bottom: 6px;">
           ⚖️ PM 판정결과 및 개선방안 (조치 시 선택)
         </div>
         <div style="margin-bottom: 7px;">
           <div style="font-size: 0.74rem; font-weight: 700; color: #334155; margin-bottom: 4px;">① PM 판정 구분 (큰 글씨)</div>
           <div id="fixPmTypeChips" style="display: flex; flex-wrap: wrap; gap: 5px;">
-            <button type="button" class="chip selected" data-pm-type="" style="padding: 4px 10px; font-size: 0.76rem;">선택 안함</button>
-            <button type="button" class="chip" data-pm-type="페널티" style="padding: 4px 10px; font-size: 0.76rem;">페널티</button>
-            <button type="button" class="chip" data-pm-type="시스템 개선" style="padding: 4px 10px; font-size: 0.76rem;">시스템 개선</button>
-            <button type="button" class="chip" data-pm-type="교육" style="padding: 4px 10px; font-size: 0.76rem;">교육</button>
+            <button type="button" class="chip selected" data-pm-type=""
+              style="padding: 4px 10px; font-size: 0.76rem;">선택 안함</button>
+            <button type="button" class="chip" data-pm-type="페널티"
+              style="padding: 4px 10px; font-size: 0.76rem;">페널티</button>
+            <button type="button" class="chip" data-pm-type="시스템 개선" style="padding: 4px 10px; font-size: 0.76rem;">시스템
+              개선</button>
+            <button type="button" class="chip" data-pm-type="교육"
+              style="padding: 4px 10px; font-size: 0.76rem;">교육</button>
           </div>
         </div>
         <div id="boxFixPmSubChips" style="display: none;">
-          <div style="font-size: 0.74rem; font-weight: 700; color: #1d4ed8; margin-bottom: 4px;">② PM 판정 개선방안 (<span id="lblFixPmTypeName"></span> 한정)</div>
+          <div style="font-size: 0.74rem; font-weight: 700; color: #1d4ed8; margin-bottom: 4px;">② PM 판정 개선방안 (<span
+              id="lblFixPmTypeName"></span> 한정)</div>
           <div id="fixPmSubChips" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
         </div>
         <div style="display: none;">
@@ -1620,7 +1732,9 @@
             <option value="시스템 개선">시스템 개선</option>
             <option value="교육">교육</option>
           </select>
-          <select id="selFixPmVerdictSub"><option value=""></option></select>
+          <select id="selFixPmVerdictSub">
+            <option value=""></option>
+          </select>
         </div>
       </div>
 
@@ -1875,43 +1989,58 @@
 
   <!-- [v74] 원클릭 항목 선택 팝업 모달 (3·4단계 / 공종 / 작업방법 등 삭제 없이 즉시 선택) -->
   <div id="optionPickerModal" class="modal-overlay" style="display: none; z-index: 100001;">
-    <div class="pin-card" style="max-width: 500px; width: 94%; max-height: 82vh; display: flex; flex-direction: column; text-align: left; padding: 18px 20px; background: #ffffff; border-radius: 14px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 8px;">
+    <div class="pin-card"
+      style="max-width: 500px; width: 94%; max-height: 82vh; display: flex; flex-direction: column; text-align: left; padding: 18px 20px; background: #ffffff; border-radius: 14px;">
+      <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 8px;">
         <h3 id="optionPickerTitle" style="margin: 0; font-size: 1.02rem; font-weight: 800; color: #0f172a;">항목 선택</h3>
-        <button type="button" id="btnCloseOptionPicker" style="background: #f1f5f9; border: none; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-weight: 700; color: #475569;">✕</button>
+        <button type="button" id="btnCloseOptionPicker"
+          style="background: #f1f5f9; border: none; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-weight: 700; color: #475569;">✕</button>
       </div>
       <div style="display: flex; gap: 6px; margin-bottom: 10px;">
-        <input type="text" id="txtOptionPickerSearch" class="form-control" placeholder="키워드 검색 또는 아래에서 바로 클릭..." style="flex: 1; font-size: 0.85rem; padding: 7px 10px;">
-        <button type="button" id="btnClearOptionPickerVal" class="btn btn-outline" style="padding: 6px 10px; font-size: 0.76rem; color: #dc2626; border-color: #fca5a5;">비우기</button>
+        <input type="text" id="txtOptionPickerSearch" class="form-control" placeholder="키워드 검색 또는 아래에서 바로 클릭..."
+          style="flex: 1; font-size: 0.85rem; padding: 7px 10px;">
+        <button type="button" id="btnClearOptionPickerVal" class="btn btn-outline"
+          style="padding: 6px 10px; font-size: 0.76rem; color: #dc2626; border-color: #fca5a5;">비우기</button>
       </div>
-      <div id="optionPickerList" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px;"></div>
+      <div id="optionPickerList"
+        style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px;"></div>
     </div>
   </div>
 
   <!-- [v86] 산업안전보건법 조문 / 안전작업지침 클릭 선택 팝업 모달 -->
   <div id="lawPickerModal" class="modal-overlay" style="display: none; z-index: 100002;">
-    <div class="pin-card" style="max-width: 540px; width: 94%; max-height: 84vh; display: flex; flex-direction: column; text-align: left; padding: 18px; background: #ffffff; border-radius: 14px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 8px;">
+    <div class="pin-card"
+      style="max-width: 540px; width: 94%; max-height: 84vh; display: flex; flex-direction: column; text-align: left; padding: 18px; background: #ffffff; border-radius: 14px;">
+      <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 8px;">
         <h3 style="margin: 0; font-size: 1rem; font-weight: 800; color: #0f172a;">⚖️ 산안법 조문 / 안전작업지침 선택</h3>
-        <button type="button" id="btnCloseLawPicker" style="background: #f1f5f9; border: none; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-weight: 700; color: #475569;">✕</button>
+        <button type="button" id="btnCloseLawPicker"
+          style="background: #f1f5f9; border: none; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-weight: 700; color: #475569;">✕</button>
       </div>
       <div style="display: flex; gap: 5px; margin-bottom: 8px;">
-        <button type="button" class="chip selected law-tab-btn" data-law-tab="all" style="padding: 4px 10px; font-size: 0.76rem; font-weight: 700;">전체</button>
-        <button type="button" class="chip law-tab-btn" data-law-tab="guideline" style="padding: 4px 10px; font-size: 0.76rem; font-weight: 700;">📚 학습 지침</button>
-        <button type="button" class="chip law-tab-btn" data-law-tab="law" style="padding: 4px 10px; font-size: 0.76rem; font-weight: 700;">⚖️ 산안법 규칙</button>
+        <button type="button" class="chip selected law-tab-btn" data-law-tab="all"
+          style="padding: 4px 10px; font-size: 0.76rem; font-weight: 700;">전체</button>
+        <button type="button" class="chip law-tab-btn" data-law-tab="guideline"
+          style="padding: 4px 10px; font-size: 0.76rem; font-weight: 700;">📚 학습 지침</button>
+        <button type="button" class="chip law-tab-btn" data-law-tab="law"
+          style="padding: 4px 10px; font-size: 0.76rem; font-weight: 700;">⚖️ 산안법 규칙</button>
       </div>
       <div style="display: flex; gap: 6px; margin-bottom: 10px;">
-        <input type="text" id="txtLawPickerSearch" class="form-control" placeholder="키워드 검색 (예: 안전대, 제42조, 비계, 개구부, 크레인)..." style="flex: 1; font-size: 0.84rem; padding: 7px 10px;">
-        <button type="button" id="btnClearLawPickerVal" class="btn btn-outline" style="padding: 6px 10px; font-size: 0.74rem; color: #dc2626; border-color: #fca5a5; white-space: nowrap;">비우기</button>
+        <input type="text" id="txtLawPickerSearch" class="form-control"
+          placeholder="키워드 검색 (예: 안전대, 제42조, 비계, 개구부, 크레인)..." style="flex: 1; font-size: 0.84rem; padding: 7px 10px;">
+        <button type="button" id="btnClearLawPickerVal" class="btn btn-outline"
+          style="padding: 6px 10px; font-size: 0.74rem; color: #dc2626; border-color: #fca5a5; white-space: nowrap;">비우기</button>
       </div>
-      <div id="lawPickerList" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px;"></div>
+      <div id="lawPickerList"
+        style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px;"></div>
     </div>
   </div>
 
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261206_v95"></script>
+  <script type="module" src="js/app.js?v=20261206_v96"></script>
 </body>
 
 </html>

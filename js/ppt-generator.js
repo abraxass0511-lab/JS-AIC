@@ -1465,7 +1465,7 @@
     }
 
     const _roundNorm = _getNorm();
-    const rawInspectRound = r.inspectRound || (r.round ? `${r.round}차` : "'26년下 3차");
+    const rawInspectRound = r.inspectRound || (r.round ? `${r.round}차` : '26년下3차');
     let inspectRound = (_roundNorm && typeof _roundNorm.normalizeRoundText === 'function')
       ? _roundNorm.normalizeRoundText(rawInspectRound)
       : rawInspectRound;
