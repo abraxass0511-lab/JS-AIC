@@ -2515,22 +2515,58 @@
   }
 
   /**
-   * [v98] Windows 맑은 고딕(malgun.ttf) 실측 폭 계수 (한글=1.00, 영문/숫자=0.52, 공백=0.35, 줄높이=1.3333×pt)
+   * [v100] PowerPoint DirectWrite 맑은 고딕(Malgun Gothic) 실측 폭 계수
+   * - 한글/한자=0.96, 좁은 기호(().,:-'/)=0.34, 공백=0.28, 영문/숫자=0.51
    */
   function measureMalgunUnits(text) {
     let units = 0;
     for (const ch of String(text || '')) {
-      if (/[가-힣ㄱ-ㅎㅏ-ㅣ\u3000-\u9FFF]/.test(ch)) units += 1.00;
-      else if (ch === ' ') units += 0.35;
-      else units += 0.52;
+      if (/[가-힣ㄱ-ㅎㅏ-ㅣ\u3000-\u9FFF]/.test(ch)) units += 0.96;
+      else if (ch === ' ') units += 0.28;
+      else if (/[()\[\],.:;!'`\-/·]/.test(ch)) units += 0.34;
+      else units += 0.51;
     }
     return units;
   }
 
   /**
-   * [v98] 원문 100% 무절단 + 템플릿 기준 0.5pt 최소 축소 피팅 (발생원인·점검단 제안·개선대책 전용)
-   * - 칸에 들어가면 템플릿 원래 크기(12pt)를 그대로 유지하고 절대 불필요하게 축소하지 않음
-   * - 칸을 넘어갈 때만 0.5pt씩 낮추다가 칸에 들어오는 즉시 멈춤
+   * [v100] PowerPoint 실제 한글 글자 단위 줄바꿈(eaWrap) + 영문/숫자 토큰 단위 줄바꿈 시뮬레이터
+   * - 한글/한자/기호는 PowerPoint와 동일하게 글자 단위로 줄바꿈(어절 통째 넘김 금지 -> 불필요한 폰트 축소 원천 제거)
+   * - 영문/숫자 연속 문자열만 단어 단위 유지, 공백은 새 줄 첫머리에서 무시
+   */
+  function countPowerPointWrappedLines(text, pt, firstLw, contLw) {
+    const s = String(text || '').trim();
+    if (!s) return 1;
+    // 토큰화: 공백 | 연속 영문·숫자·소수점 | 한글/기타 단일 문자
+    const tokens = s.match(/\s+|[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*|[\s\S]/g) || [];
+    let curPt = 0;
+    let wrapped = 1;
+    for (const tok of tokens) {
+      const lw = wrapped === 1 ? firstLw : contLw;
+      if (/^\s+$/.test(tok)) {
+        if (curPt > 0) curPt += 0.28 * pt;
+        continue;
+      }
+      const wPt = measureMalgunUnits(tok) * pt;
+      if (curPt > 0 && curPt + wPt > lw + 0.5) {
+        wrapped++;
+        curPt = wPt;
+      } else {
+        curPt += wPt;
+      }
+      while (curPt > (wrapped === 1 ? firstLw : contLw) + 0.5) {
+        const curLw = wrapped === 1 ? firstLw : contLw;
+        wrapped++;
+        curPt -= curLw;
+      }
+    }
+    return wrapped;
+  }
+
+  /**
+   * [v100] 원문 100% 무절단 + 템플릿 기준 0.5pt 최소 축소 피팅 (발생원인·점검단 제안·개선대책 전용)
+   * - PowerPoint 실제 한글 글자 단위 줄바꿈(countPowerPointWrappedLines) + malgun.ttf 실측 줄높이(1.3333×pt) 적용
+   * - 12pt로 칸에 들어가면 무조건 12pt 유지, 칸을 넘을 때만 0.5pt씩 낮추다가 칸에 들어오는 즉시 멈춤
    */
   function fitMultilinePreserveAll(lines, widthIn, heightIn, baseFontPt = 12, baseLnSpc = 1.0, baseSpcAft = 3, minFontPt = 7.5, insets = {}) {
     const cleanLines = (Array.isArray(lines) ? lines : [lines])
@@ -2542,41 +2578,19 @@
     const rInsPt = (insets.rIns !== undefined ? insets.rIns : 45000) / 12700;
     const tInsPt = (insets.tIns !== undefined ? insets.tIns : 45000) / 12700;
     const bInsPt = (insets.bIns !== undefined ? insets.bIns : 35000) / 12700;
-    const availH = Math.max(minFontPt * 1.35, heightIn * 72 - tInsPt - bInsPt - 1.5);
-    const baseBoxW = Math.max(36, widthIn * 72 - lInsPt - rInsPt - 1.0);
+    const availH = Math.max(minFontPt * 1.35, heightIn * 72 - tInsPt - bInsPt - 1.0);
+    const baseBoxW = Math.max(36, widthIn * 72 - lInsPt - rInsPt);
 
     const countWrappedAt = (str, pt) => {
       const s = String(str || '').trim();
       if (!s) return 1;
       const hasDash = /^[-•▪]\s+/.test(s);
       const hangPt = hasDash ? (9.1 * (pt / 12)) : 0;
-      // 1번째 줄은 indent=-hangPt로 전체 폭(baseBoxW) 사용, 2번째 줄부터는 hangPt 차감
-      const firstLw = baseBoxW;
-      const contLw = Math.max(36, baseBoxW - hangPt);
-      const words = s.split(/\s+/).filter(Boolean);
-      const spPt = 0.35 * pt;
-      let curPt = 0;
-      let wrapped = 1;
-      for (const w of words) {
-        const wPt = measureMalgunUnits(w) * pt;
-        const lw = wrapped === 1 ? firstLw : contLw;
-        if (curPt > 0 && curPt + spPt + wPt > lw) {
-          wrapped++;
-          curPt = wPt;
-        } else {
-          curPt = curPt > 0 ? (curPt + spPt + wPt) : wPt;
-        }
-        while (curPt > (wrapped === 1 ? firstLw : contLw)) {
-          const curLw = wrapped === 1 ? firstLw : contLw;
-          wrapped++;
-          curPt -= curLw;
-        }
-      }
-      return wrapped;
+      return countPowerPointWrappedLines(s, pt, baseBoxW, Math.max(36, baseBoxW - hangPt));
     };
     const calcH = (pt, lnR, spcA) => {
-      // malgun.ttf 실측 lineH = (asc 131 + desc 29) / 120 = 1.3333
-      const lineH = pt * lnR * 1.3333;
+      // PowerPoint 맑은 고딕 100% 줄간격(typoAscent+typoDescent) 실측 비율 = 1.29
+      const lineH = pt * lnR * 1.29;
       return cleanLines.reduce((sum, l, i) => sum + countWrappedAt(l, pt) * lineH + (i < cleanLines.length - 1 ? spcA : 0), 0);
     };
 
@@ -2886,21 +2900,40 @@
     src.split('\n').forEach((line) => {
       const cleaned = line.trim();
       if (!cleaned) return;
-      // '1. ... 2. ...' / '1) ... 2) ...' / '(1) ... (2) ...' / '① ... ② ...' / ' - ...' 인라인 항목 분리
+      // [v100] 문장 중간 하이픈('- ')으로 강제 분리 금지! 실제 번호 마커('2)', '(2)', '②' 등)만 인라인 분리
       const parts = cleaned
-        .split(/\s+(?=(?:\(\d{1,2}\)\s*|[2-9]\d?[\.)]\s+|[②③④⑤⑥⑦⑧⑨⑩]\s*|-\s+))/)
+        .split(/\s+(?=(?:\(\d{1,2}\)\s*|[2-9]\d?[\.)]\s+|[②③④⑤⑥⑦⑧⑨⑩]\s*))/)
         .map((s) => s.trim())
         .filter(Boolean);
       parts.forEach((p) => out.push(p));
     });
-    // [v70/v98] ①/②, 1)/2), (1)/(2), -, OCR 화살표 노이즈(← ↔) 등 정리 후 원본 R1 표준('1. ', '2. ')으로 100% 통일
-    return out
-      .map((l) => l
+    // [v100] 항상 1. 번호를 붙이되, ※(참고) 줄과 ↔/→/←(이어진 보충 설명) 줄은 번호 없이 원본 기호 유지
+    let itemNum = 0;
+    const result = [];
+    for (const rawLine of out) {
+      let l = rawLine.trim();
+      if (!l) continue;
+      // OCR 이중 화살표 노이즈('← ↔' -> '↔') 정규화
+      l = l.replace(/^←\s*↔\s*/, '↔ ');
+      // 1) ※ 참고 줄 또는 ↔/→/← 보충 설명 줄: 번호를 붙이지 않고 원본 기호 그대로 유지
+      if (/^(?:※|[↔→←])/.test(l)) {
+        const normalizedSym = l.replace(/^(※|[↔→←])\s*/, '$1 ');
+        result.push(normalizedSym);
+        continue;
+      }
+      // 2) 일반 부적합 항목: 기존 앞번호(1), ①, -, • 등 제거 후 '1. ', '2. ' 순번 부여
+      let body = l
         .replace(/^(?:\(\d{1,2}\)|\d{1,2}[\.)]|[①②③④⑤⑥⑦⑧⑨⑩]|[-•▪])\s*/, '')
-        .replace(/^(?:[←↔→]\s*)+/, '')
-        .trim())
-      .filter(Boolean)
-      .map((body, idx) => `${idx + 1}. ${body}`);
+        .trim();
+      // '알폼 운반차량 1) 고박...'처럼 첫 항목 문장 안에 '1)'이 섞인 이중 번호 제거
+      if (itemNum === 0) {
+        body = body.replace(/\s+1[\.)]\s+/, ' ');
+      }
+      if (!body) continue;
+      itemNum++;
+      result.push(`${itemNum}. ${body}`);
+    }
+    return result;
   }
 
   function defaultVerdictSub(type, contextText = '') {
@@ -3028,15 +3061,24 @@
     sXml = widenMajorRoundGridCol(sXml, 240000);
 
     const rawContentLines = splitNumberedContentLines(data.mainContent || data.content || '');
-    // [v82/v96] 부적합 내용이 3~4개 이상일 때도 잘리지 않고 Row 3 높이와 하단 컴포넌트를 조절 (하단 개선대책 박스 과도 축소 방지)
-    const allowContentHIn = rawContentLines.length >= 3
-      ? Math.min(1.25, 0.62 + (rawContentLines.length - 2) * 0.22)
-      : 0.62;
-    const contentLines = fitMultilineByAbbr(rawContentLines, 10.65, allowContentHIn, 14, 1.10, 0);
-    const contentVisualLines = contentLines.reduce((acc, ln) => {
-      const units = estimateVisualWidthUnits(ln);
-      return acc + Math.max(1, Math.ceil((units * 14) / (10.65 * 72)));
+    // [v100] 부적합 내용 원문 100% 무절단 보존 (긴 1줄도 끝 단어 잘림 금지; 필요 시 14pt→13.5→13pt 0.5pt 최소 축소 + 행 높이 확장)
+    const contentLines = rawContentLines;
+    const contentAreaWIn = 11.02;
+    let contentFontPt = 14;
+    const calcContentVisualLines = (pt) => contentLines.reduce((acc, ln) => {
+      return acc + countPowerPointWrappedLines(ln, pt, contentAreaWIn * 72, contentAreaWIn * 72);
     }, 0);
+    // 2개 항목이 14pt에서 3줄로 넘치면 0.5pt씩(13.5→13pt) 낮춰 2줄에 깔끔히 수용(원본 PDF처럼)
+    if (contentLines.length <= 2 && calcContentVisualLines(14) > 2) {
+      for (const tryPt of [13.5, 13.0, 12.5]) {
+        if (calcContentVisualLines(tryPt) <= 2) {
+          contentFontPt = tryPt;
+          break;
+        }
+      }
+    }
+    const contentSzXml = Math.round(contentFontPt * 100);
+    const contentVisualLines = calcContentVisualLines(contentFontPt);
     const extraContentLines = Math.max(0, Math.min(3, contentVisualLines - 2));
     const contentShiftIn = Math.min(0.60, extraContentLines * 0.21);
     const contentShiftEmu = Math.round(contentShiftIn * 914400);
@@ -3045,7 +3087,7 @@
     }
     // malgunbd.ttf 실측: 14pt '부적합 내용 : ' = 1,122,680 EMU, '1. ' = 212,090 EMU
     const labelHangEmu = 1122680;
-    const numHangEmu = 212090;
+    const numHangEmu = Math.round(212090 * (contentFontPt / 14));
     const totalContentHangEmu = labelHangEmu + numHangEmu;
     const contentParas = contentLines.length
       ? contentLines.map((line, idx) => (idx === 0
@@ -3054,13 +3096,13 @@
           marL: totalContentHangEmu, indent: -totalContentHangEmu, buNone: true,
           runs: [
             { text: '부적합 내용 ', sz: 1400, bold: true, color: BLUE },
-            { text: `: ${line}`, sz: 1400, bold: true, color: BLACK },
+            { text: `: ${line}`, sz: contentSzXml, bold: true, color: BLACK },
           ],
         }
         : {
           algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 110000,
           marL: totalContentHangEmu, indent: -numHangEmu, buNone: true,
-          runs: [{ text: line, sz: 1400, bold: true, color: BLACK }],
+          runs: [{ text: line, sz: contentSzXml, bold: true, color: BLACK }],
         }))
       : [{
         algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 110000, marL: 0, indent: 0, buNone: true,
@@ -3259,29 +3301,14 @@
     const allIvBodyLines = sections.flatMap((s) => s.lines || []);
     const ivBoxW = 4.9213;
     const ivBoxH = 1.5748;
-    const ivBaseW = ivBoxW * 72 - (55000 + 45000) / 12700 - 1.0;
-    const ivAvailHPt = ivBoxH * 72 - (45000 + 35000) / 12700 - 1.5;
+    const ivBaseW = ivBoxW * 72 - (55000 + 45000) / 12700;
+    const ivAvailHPt = ivBoxH * 72 - (45000 + 35000) / 12700 - 1.0;
     const countIvWrap = (str, pt) => {
       const s = String(str || '').trim();
       if (!s) return 1;
       const hasDash = /^[-•▪]\s+/.test(s);
       const hangPt = hasDash ? (9.1 * (pt / 12)) : 0;
-      const firstLw = ivBaseW;
-      const contLw = Math.max(36, ivBaseW - hangPt);
-      const words = s.split(/\s+/).filter(Boolean);
-      const spPt = 0.35 * pt;
-      let curPt = 0, wrapped = 1;
-      for (const w of words) {
-        const wPt = measureMalgunUnits(w) * pt;
-        const lw = wrapped === 1 ? firstLw : contLw;
-        if (curPt > 0 && curPt + spPt + wPt > lw) { wrapped++; curPt = wPt; }
-        else curPt = curPt > 0 ? (curPt + spPt + wPt) : wPt;
-        while (curPt > (wrapped === 1 ? firstLw : contLw)) {
-          const curLw = wrapped === 1 ? firstLw : contLw;
-          wrapped++; curPt -= curLw;
-        }
-      }
-      return wrapped;
+      return countPowerPointWrappedLines(s, pt, ivBaseW, Math.max(36, ivBaseW - hangPt));
     };
     const calcIvTotalH = (hdrPt, bodyPt, lnR, headerSpcA, bodySpcA) => {
       let h = 0;
@@ -3289,11 +3316,11 @@
       let pIdx = 0;
       sections.forEach((sec) => {
         if (sec.title) {
-          h += countIvWrap(sec.title, hdrPt) * (hdrPt * lnR * 1.3333);
+          h += countIvWrap(sec.title, hdrPt) * (hdrPt * lnR * 1.29);
           if (++pIdx < totalParas) h += headerSpcA;
         }
         (sec.lines || []).forEach((ln) => {
-          h += countIvWrap(ln, bodyPt) * (bodyPt * lnR * 1.3333);
+          h += countIvWrap(ln, bodyPt) * (bodyPt * lnR * 1.29);
           if (++pIdx < totalParas) h += bodySpcA;
         });
       });
