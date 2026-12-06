@@ -672,8 +672,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       .replace(/2단\s*HED\]?/gi, '2단 버팀대')
       .replace(/HE\s*위치가/g, '버팀대 위치가')
       .replace(/충렬선상\s*미실지\s*[중등25]?\s*\)?/g, '동일선상 미설치 등)')
-      .replace(/동일선상\s*미설치\s*[25중등]?\s*\)?/g, '동일선상 미설치 등)')
-      .replace(/미설치\s*[25중등]\s*\)?/g, '미설치 등)')
+      .replace(/동일선상\s*미설치[ \t]*[25중등]?[ \t]*\)?/g, '동일선상 미설치 등)')
       .replace(/HEL\s*설치\s*불량/g, '버팀대 설치 불량')
       // 12. Tesseract OCR ㅠ 불릿 기호 및 줄바꿈 복원
       .replace(/(?:^|\r?\n)\s*ㅠ\s*/g, '\n- ')
@@ -998,7 +997,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       .replace(/6\/\s*코어/gi, 'E/V 코어')
       .replace(/6\/\\/g, 'E/V')
       .replace(/4%\s*11일/g, '4월 11일')
-      .replace(/미설치\s*[52등중]\)?/g, '미설치 등)')
+      .replace(/동일선상\s*미설치[ \t]*[52중]\)/g, '동일선상 미설치 등)')
       .replace(/(?:—|->|-)\s*4월\s*11일/g, '→ 4월 11일')
       .replace(/(?<=[^\n])\s*(?=[2-9]\)\s*[가-힣])/g, '\n')
       .replace(/^[|ㅣ¦_!~\-\s]+/, '')
