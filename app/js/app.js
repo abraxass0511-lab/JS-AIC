@@ -5567,6 +5567,7 @@ function clearForm() {
   selectedPhotoLayoutRatio = 'auto';
   currentManualSeverity = '중부적합';
   selectedCauses.clear();
+  smartResult = null;
   smartRecommendationApplied = false;
   appliedSmartResult = null;
   aiAnalyzedLawBody = '';
@@ -5637,7 +5638,23 @@ function clearForm() {
     $('#aiAutoRunStatusBanner').textContent = '';
   }
   if ($('#lblSelectedPhotoRatio')) $('#lblSelectedPhotoRatio').textContent = '자동 (사진 면적·비율 비례)';
-  $('#smartClassifyBox')?.classList.remove('active');
+  // [v101] 기존 스마트 AI & AI 법적 분석 결과 카드까지 완전히 숨기고 내용 초기화
+  const smartBoxEl = $('#smartClassifyBox');
+  if (smartBoxEl) {
+    smartBoxEl.classList.remove('active');
+    smartBoxEl.style.display = 'none';
+  }
+  if ($('#smartClassifyDetails')) $('#smartClassifyDetails').open = false;
+  if ($('#smartDesc')) $('#smartDesc').innerHTML = '';
+  if ($('#smartTags')) $('#smartTags').innerHTML = '';
+  if ($('#smartApplyStatus')) $('#smartApplyStatus').style.display = 'none';
+  const lmCardEl = $('#lmStudioResultCard');
+  if (lmCardEl) lmCardEl.style.display = 'none';
+  if ($('#lmStudioResultDetails')) $('#lmStudioResultDetails').open = false;
+  if ($('#lmStudioResultBody')) $('#lmStudioResultBody').innerHTML = '';
+  if ($('#lmStudioResultSummaryText')) {
+    $('#lmStudioResultSummaryText').innerHTML = '<span>🤖</span> <span>Qwen AI 법적 분석 완료 ▾</span>';
+  }
   document.querySelectorAll('.quick-chip-btn').forEach(b => b.classList.remove('active'));
   window._resetV91Card7Inputs?.();
   window._resetWizardAutoAiSig?.();
