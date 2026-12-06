@@ -2515,9 +2515,22 @@
   }
 
   /**
-   * [v96] 원문 100% 무절단 폰트 자동 피팅 (발생원인·점검단 제안·개선대책 전용)
-   * - 단 한 글자·단 한 줄도 자르거나 삭제하지 않고, 맑은 고딕 실제 줄높이(1.36×pt) + 박스 여백 + 행잉 들여쓰기(marL)를
-   *   정확히 반영해 실제 박스 높이(contentShiftIn 축소분 포함) 안에 100% 수용되도록 폰트(12→7.5pt)를 미세 축소
+   * [v98] Windows 맑은 고딕(malgun.ttf) 실측 폭 계수 (한글=1.00, 영문/숫자=0.52, 공백=0.35, 줄높이=1.3333×pt)
+   */
+  function measureMalgunUnits(text) {
+    let units = 0;
+    for (const ch of String(text || '')) {
+      if (/[가-힣ㄱ-ㅎㅏ-ㅣ\u3000-\u9FFF]/.test(ch)) units += 1.00;
+      else if (ch === ' ') units += 0.35;
+      else units += 0.52;
+    }
+    return units;
+  }
+
+  /**
+   * [v98] 원문 100% 무절단 + 템플릿 기준 0.5pt 최소 축소 피팅 (발생원인·점검단 제안·개선대책 전용)
+   * - 칸에 들어가면 템플릿 원래 크기(12pt)를 그대로 유지하고 절대 불필요하게 축소하지 않음
+   * - 칸을 넘어갈 때만 0.5pt씩 낮추다가 칸에 들어오는 즉시 멈춤
    */
   function fitMultilinePreserveAll(lines, widthIn, heightIn, baseFontPt = 12, baseLnSpc = 1.0, baseSpcAft = 3, minFontPt = 7.5, insets = {}) {
     const cleanLines = (Array.isArray(lines) ? lines : [lines])
@@ -2529,60 +2542,130 @@
     const rInsPt = (insets.rIns !== undefined ? insets.rIns : 45000) / 12700;
     const tInsPt = (insets.tIns !== undefined ? insets.tIns : 45000) / 12700;
     const bInsPt = (insets.bIns !== undefined ? insets.bIns : 35000) / 12700;
-    const availH = Math.max(minFontPt * 1.4, heightIn * 72 - tInsPt - bInsPt - 3.5);
-    const baseBoxW = Math.max(36, widthIn * 72 - lInsPt - rInsPt);
+    const availH = Math.max(minFontPt * 1.35, heightIn * 72 - tInsPt - bInsPt - 1.5);
+    const baseBoxW = Math.max(36, widthIn * 72 - lInsPt - rInsPt - 1.0);
 
     const countWrappedAt = (str, pt) => {
       const s = String(str || '').trim();
       if (!s) return 1;
       const hasDash = /^[-•▪]\s+/.test(s);
-      const hangPt = hasDash ? (9.2 * (pt / 12)) : 0;
-      // PowerPoint 맑은 고딕 실제 단어 줄바꿈 여유(0.94) + 불릿 행잉 들여쓰기 차감
-      const lw = Math.max(36, (baseBoxW - hangPt) * 0.94);
+      const hangPt = hasDash ? (9.1 * (pt / 12)) : 0;
+      // 1번째 줄은 indent=-hangPt로 전체 폭(baseBoxW) 사용, 2번째 줄부터는 hangPt 차감
+      const firstLw = baseBoxW;
+      const contLw = Math.max(36, baseBoxW - hangPt);
       const words = s.split(/\s+/).filter(Boolean);
-      const spPt = 0.34 * pt;
+      const spPt = 0.35 * pt;
       let curPt = 0;
       let wrapped = 1;
       for (const w of words) {
-        const wPt = estimateVisualWidthUnits(w) * pt * 1.03;
+        const wPt = measureMalgunUnits(w) * pt;
+        const lw = wrapped === 1 ? firstLw : contLw;
         if (curPt > 0 && curPt + spPt + wPt > lw) {
           wrapped++;
           curPt = wPt;
         } else {
           curPt = curPt > 0 ? (curPt + spPt + wPt) : wPt;
         }
-        while (curPt > lw) {
+        while (curPt > (wrapped === 1 ? firstLw : contLw)) {
+          const curLw = wrapped === 1 ? firstLw : contLw;
           wrapped++;
-          curPt -= lw;
+          curPt -= curLw;
         }
       }
       return wrapped;
     };
     const calcH = (pt, lnR, spcA) => {
-      // Malgun Gothic winAscent(2148)+winDescent(575)/UPM(2048) = 1.33 + PPT 렌더링 여유 = 1.36
-      const lineH = pt * lnR * 1.36;
+      // malgun.ttf 실측 lineH = (asc 131 + desc 29) / 120 = 1.3333
+      const lineH = pt * lnR * 1.3333;
       return cleanLines.reduce((sum, l, i) => sum + countWrappedAt(l, pt) * lineH + (i < cleanLines.length - 1 ? spcA : 0), 0);
     };
 
-    // 1) 기본 폰트 크기 유지 + 단락 간격 미세 조정 먼저 시도
-    const spcTiers = [baseSpcAft, Math.min(baseSpcAft, Math.round(baseSpcAft / 2)), 2, 1];
+    // 1) 템플릿 기본 폰트 크기(12pt) 유지 우선 — 단락 간격만 미세 조정해 들어가면 12pt 그대로 유지!
+    const spcTiers = [baseSpcAft, Math.min(baseSpcAft, Math.round(baseSpcAft / 2)), 2, 1, 0];
     for (const spc of spcTiers) {
       if (calcH(baseFontPt, baseLnSpc, spc) <= availH) {
         return { lines: cleanLines, fontPt: baseFontPt, lnSpcRatio: baseLnSpc, spcAftPt: spc };
       }
     }
-    // 2) 원문 100% 보존하면서 폰트 크기만 0.5pt 단위로 자동 축소 (11.5 → 7.5pt)
+    // 2) 칸을 넘어갈 때만 0.5pt씩 낮추다가 칸에 들어오는 즉시 멈춤 (11.5 → 11.0 → 10.5 → ... → 7.5pt)
     for (let pt = baseFontPt - 0.5; pt >= minFontPt - 0.01; pt -= 0.5) {
       const roundedPt = Math.round(pt * 2) / 2;
-      const trySpc = roundedPt >= 10.5 ? Math.min(baseSpcAft, 3) : (roundedPt >= 9 ? Math.min(baseSpcAft, 2) : 1);
-      if (calcH(roundedPt, baseLnSpc, trySpc) <= availH) {
-        return { lines: cleanLines, fontPt: roundedPt, lnSpcRatio: baseLnSpc, spcAftPt: trySpc };
-      }
-      if (calcH(roundedPt, Math.min(baseLnSpc, 0.95), 1) <= availH) {
-        return { lines: cleanLines, fontPt: roundedPt, lnSpcRatio: Math.min(baseLnSpc, 0.95), spcAftPt: 1 };
+      const stepSpcs = [Math.min(baseSpcAft, 3), 2, 1, 0];
+      for (const trySpc of stepSpcs) {
+        if (calcH(roundedPt, baseLnSpc, trySpc) <= availH) {
+          return { lines: cleanLines, fontPt: roundedPt, lnSpcRatio: baseLnSpc, spcAftPt: trySpc };
+        }
       }
     }
-    return { lines: cleanLines, fontPt: minFontPt, lnSpcRatio: Math.min(baseLnSpc, 0.94), spcAftPt: 1 };
+    return { lines: cleanLines, fontPt: minFontPt, lnSpcRatio: Math.min(baseLnSpc, 0.95), spcAftPt: 0 };
+  }
+
+  /**
+   * [v98] 점검단 제안 분류(id=55) / PM 판정 분류(id=29) 0.5pt 최소 축소 피팅
+   * - 1건일 때는 템플릿 원본(14pt / 11pt) 100% 유지, 2건(4줄) 등으로 칸을 넘을 때만 0.5pt씩 낮춰 칸에 딱 맞춤
+   */
+  function buildFittedVerdictParas(items, widthIn, heightIn, baseTypePt = 14, baseSubPt = 11, minTypePt = 8.5, lInsEmu = 0, rInsEmu = 0) {
+    const BLUE_HEX = '0000FF';
+    const BLACK_HEX = '000000';
+    if (!items || !items.length) {
+      return [{ text: '', sz: baseTypePt * 100, bold: true, color: BLUE_HEX, algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true }];
+    }
+    const availW = Math.max(40, widthIn * 72 - (lInsEmu + rInsEmu) / 12700 - 2.0);
+    const availH = Math.max(24, heightIn * 72 - 2.0);
+    const wrapCount = (str, pt, boldFactor = 1.0) => {
+      const wPt = measureMalgunUnits(String(str || '').trim()) * pt * boldFactor;
+      return Math.max(1, Math.ceil(wPt / availW));
+    };
+    const calcBoxH = (tPt, sPt, spcAft) => {
+      let total = 0;
+      items.forEach((it, idx) => {
+        total += wrapCount(it.type, tPt, 1.04) * (tPt * 1.3333);
+        if (it.sub) {
+          total += spcAft;
+          total += wrapCount(it.sub, sPt, 1.0) * (sPt * 1.3333);
+        }
+        if (idx < items.length - 1) total += spcAft;
+      });
+      return total;
+    };
+
+    let chosenTypePt = minTypePt;
+    let chosenSubPt = Math.max(7.0, minTypePt - 2.0);
+    let chosenSpcAft = 0;
+    outer:
+    for (let tPt = baseTypePt; tPt >= minTypePt - 0.01; tPt -= 0.5) {
+      const rt = Math.round(tPt * 2) / 2;
+      const rs = Math.max(7.0, Math.round((baseSubPt - (baseTypePt - rt) * 0.85) * 2) / 2);
+      const spcCandidates = (rt === baseTypePt && items.length === 1) ? [3, 2, 1, 0] : [2, 1, 0];
+      for (const spc of spcCandidates) {
+        if (calcBoxH(rt, rs, spc) <= availH) {
+          chosenTypePt = rt;
+          chosenSubPt = rs;
+          chosenSpcAft = spc;
+          break outer;
+        }
+      }
+    }
+
+    const typeSzXml = Math.round(chosenTypePt * 100);
+    const subSzXml = Math.round(chosenSubPt * 100);
+    const spcAftXml = Math.round(chosenSpcAft * 100);
+    const paras = [];
+    items.forEach((it, idx) => {
+      paras.push({
+        text: it.type, sz: typeSzXml, bold: true, color: BLUE_HEX, algn: 'ctr',
+        spcBef: 0, spcAft: it.sub ? spcAftXml : (idx < items.length - 1 ? spcAftXml : 0),
+        lnSpc: 100000, marL: 0, indent: 0, buNone: true,
+      });
+      if (it.sub) {
+        paras.push({
+          text: it.sub, sz: subSzXml, bold: false, color: BLACK_HEX, algn: 'ctr',
+          spcBef: 0, spcAft: idx < items.length - 1 ? spcAftXml : 0,
+          lnSpc: 100000, marL: 0, indent: 0, buNone: true,
+        });
+      }
+    });
+    return paras;
   }
 
   /**
@@ -2810,9 +2893,12 @@
         .filter(Boolean);
       parts.forEach((p) => out.push(p));
     });
-    // [v70] ①/②, 1)/2), (1)/(2), - 등 모든 다중/단일 항목 번호를 원본 R1 표준('1. ', '2. ')으로 100% 통일
+    // [v70/v98] ①/②, 1)/2), (1)/(2), -, OCR 화살표 노이즈(← ↔) 등 정리 후 원본 R1 표준('1. ', '2. ')으로 100% 통일
     return out
-      .map((l) => l.replace(/^(?:\(\d{1,2}\)|\d{1,2}[\.)]|[①②③④⑤⑥⑦⑧⑨⑩]|[-•▪])\s*/, '').trim())
+      .map((l) => l
+        .replace(/^(?:\(\d{1,2}\)|\d{1,2}[\.)]|[①②③④⑤⑥⑦⑧⑨⑩]|[-•▪])\s*/, '')
+        .replace(/^(?:[←↔→]\s*)+/, '')
+        .trim())
       .filter(Boolean)
       .map((body, idx) => `${idx + 1}. ${body}`);
   }
@@ -3173,22 +3259,27 @@
     const allIvBodyLines = sections.flatMap((s) => s.lines || []);
     const ivBoxW = 4.9213;
     const ivBoxH = 1.5748;
-    const ivBaseW = ivBoxW * 72 - (55000 + 45000) / 12700;
-    const ivAvailHPt = ivBoxH * 72 - (45000 + 35000) / 12700 - 3.5;
+    const ivBaseW = ivBoxW * 72 - (55000 + 45000) / 12700 - 1.0;
+    const ivAvailHPt = ivBoxH * 72 - (45000 + 35000) / 12700 - 1.5;
     const countIvWrap = (str, pt) => {
       const s = String(str || '').trim();
       if (!s) return 1;
       const hasDash = /^[-•▪]\s+/.test(s);
-      const hangPt = hasDash ? (9.2 * (pt / 12)) : 0;
-      const lw = Math.max(36, (ivBaseW - hangPt) * 0.94);
+      const hangPt = hasDash ? (9.1 * (pt / 12)) : 0;
+      const firstLw = ivBaseW;
+      const contLw = Math.max(36, ivBaseW - hangPt);
       const words = s.split(/\s+/).filter(Boolean);
-      const spPt = 0.34 * pt;
+      const spPt = 0.35 * pt;
       let curPt = 0, wrapped = 1;
       for (const w of words) {
-        const wPt = estimateVisualWidthUnits(w) * pt * 1.03;
+        const wPt = measureMalgunUnits(w) * pt;
+        const lw = wrapped === 1 ? firstLw : contLw;
         if (curPt > 0 && curPt + spPt + wPt > lw) { wrapped++; curPt = wPt; }
         else curPt = curPt > 0 ? (curPt + spPt + wPt) : wPt;
-        while (curPt > lw) { wrapped++; curPt -= lw; }
+        while (curPt > (wrapped === 1 ? firstLw : contLw)) {
+          const curLw = wrapped === 1 ? firstLw : contLw;
+          wrapped++; curPt -= curLw;
+        }
       }
       return wrapped;
     };
@@ -3198,31 +3289,35 @@
       let pIdx = 0;
       sections.forEach((sec) => {
         if (sec.title) {
-          h += countIvWrap(sec.title, hdrPt) * (hdrPt * lnR * 1.36);
+          h += countIvWrap(sec.title, hdrPt) * (hdrPt * lnR * 1.3333);
           if (++pIdx < totalParas) h += headerSpcA;
         }
         (sec.lines || []).forEach((ln) => {
-          h += countIvWrap(ln, bodyPt) * (bodyPt * lnR * 1.36);
+          h += countIvWrap(ln, bodyPt) * (bodyPt * lnR * 1.3333);
           if (++pIdx < totalParas) h += bodySpcA;
         });
       });
       return h;
     };
-    // [v94/v96] 원문 100% 무절단 보존! R1 표준(14pt 헤더/12pt 본문) 우선 적용 후,
-    //           맑은 고딕 실측 줄높이(1.36×pt) 기준 박스 초과 시 폰트만 미세 축소(최소 7.5pt) + normAutofit 이중 보호
+    // [v98] R1 표준(14pt 헤더/12pt 본문) 최대한 유지 → 칸을 넘을 때만 0.5pt씩 낮춰 칸에 들어오면 즉시 멈춤
     const ivTiers = [
       { hdrPt: 14, bodyPt: 12, lnR: 1.0, headerSpcA: 9, bodySpcA: 9 },
-      { hdrPt: 14, bodyPt: 12, lnR: 1.0, headerSpcA: 9, bodySpcA: 6 },
-      { hdrPt: 14, bodyPt: 12, lnR: 1.0, headerSpcA: 9, bodySpcA: 3 },
-      { hdrPt: 13.5, bodyPt: 11.5, lnR: 1.0, headerSpcA: 7, bodySpcA: 3 },
-      { hdrPt: 13, bodyPt: 11, lnR: 1.0, headerSpcA: 6, bodySpcA: 3 },
-      { hdrPt: 12.5, bodyPt: 10.5, lnR: 1.0, headerSpcA: 6, bodySpcA: 2 },
-      { hdrPt: 12, bodyPt: 10, lnR: 1.0, headerSpcA: 5, bodySpcA: 2 },
-      { hdrPt: 11.5, bodyPt: 9.5, lnR: 1.0, headerSpcA: 4, bodySpcA: 1.5 },
-      { hdrPt: 11, bodyPt: 9, lnR: 1.0, headerSpcA: 4, bodySpcA: 1.5 },
-      { hdrPt: 10.5, bodyPt: 8.5, lnR: 0.96, headerSpcA: 3, bodySpcA: 1 },
-      { hdrPt: 10, bodyPt: 8, lnR: 0.95, headerSpcA: 2, bodySpcA: 1 },
-      { hdrPt: 9.5, bodyPt: 7.5, lnR: 0.94, headerSpcA: 2, bodySpcA: 1 },
+      { hdrPt: 14, bodyPt: 12, lnR: 1.0, headerSpcA: 6, bodySpcA: 6 },
+      { hdrPt: 14, bodyPt: 12, lnR: 1.0, headerSpcA: 4, bodySpcA: 3 },
+      { hdrPt: 14, bodyPt: 12, lnR: 1.0, headerSpcA: 3, bodySpcA: 1 },
+      { hdrPt: 13.5, bodyPt: 11.5, lnR: 1.0, headerSpcA: 5, bodySpcA: 2 },
+      { hdrPt: 13.5, bodyPt: 11.5, lnR: 1.0, headerSpcA: 3, bodySpcA: 1 },
+      { hdrPt: 13, bodyPt: 11, lnR: 1.0, headerSpcA: 5, bodySpcA: 2 },
+      { hdrPt: 13, bodyPt: 11, lnR: 1.0, headerSpcA: 3, bodySpcA: 1 },
+      { hdrPt: 12.5, bodyPt: 10.5, lnR: 1.0, headerSpcA: 4, bodySpcA: 2 },
+      { hdrPt: 12.5, bodyPt: 10.5, lnR: 1.0, headerSpcA: 2, bodySpcA: 1 },
+      { hdrPt: 12, bodyPt: 10, lnR: 1.0, headerSpcA: 4, bodySpcA: 1.5 },
+      { hdrPt: 12, bodyPt: 10, lnR: 1.0, headerSpcA: 2, bodySpcA: 0.5 },
+      { hdrPt: 11.5, bodyPt: 9.5, lnR: 1.0, headerSpcA: 3, bodySpcA: 1 },
+      { hdrPt: 11, bodyPt: 9, lnR: 1.0, headerSpcA: 3, bodySpcA: 1 },
+      { hdrPt: 10.5, bodyPt: 8.5, lnR: 1.0, headerSpcA: 2, bodySpcA: 0.5 },
+      { hdrPt: 10, bodyPt: 8, lnR: 0.98, headerSpcA: 2, bodySpcA: 0.5 },
+      { hdrPt: 9.5, bodyPt: 7.5, lnR: 0.96, headerSpcA: 1, bodySpcA: 0 },
     ];
     let chosenIvTier = ivTiers[ivTiers.length - 1];
     for (const t of ivTiers) {
@@ -3279,27 +3374,12 @@
       algn: 'l', lIns: 55000, rIns: 45000, tIns: 45000, bIns: 35000, anchor: 't', normAutofit: true,
     });
 
-    // 6. 점검단 제안 분류 (id=55) 및 내용 (id=53)
-    //    - [v94] 원문 100% 무절단 보존 (12pt 초과 시 폰트만 미세 축소, 임의 절단·항목 삭제 금지)
+    // 6. 점검단 제안 분류 (id=55, W=1.5342", H=0.6790") 및 내용 (id=53)
+    //    - [v98] 1건은 템플릿 원본(14pt/11pt) 유지, 2건(4줄) 등 칸 초과 시만 0.5pt 최소 축소 + normAutofit
     const propItems = resolveVerdictItems(data.proposalItems, data.proposalType, data.proposalSub, [], data.proposalContent || '');
-    const propTypeParas = [];
-    propItems.forEach((it) => {
-      propTypeParas.push({
-        text: it.type, sz: 1400, bold: true, color: BLUE, algn: 'ctr',
-        spcBef: 0, spcAft: 300, lnSpc: 100000, marL: 0, indent: 0, buNone: true,
-      });
-      if (it.sub) {
-        propTypeParas.push({
-          text: it.sub, sz: 1100, bold: false, color: BLACK, algn: 'ctr',
-          spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true,
-        });
-      }
-    });
-    if (!propTypeParas.length) {
-      propTypeParas.push({ text: '', sz: 1400, bold: true, color: BLUE, algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true });
-    }
+    const propTypeParas = buildFittedVerdictParas(propItems, 1.5342, 0.6790, 14, 11, 8.5, 0, 0);
     sXml = setShapeParagraphs(sXml, 55, propTypeParas, {
-      algn: 'ctr', lIns: 0, rIns: 0, tIns: 0, bIns: 0, anchor: 'ctr', noAutofit: true,
+      algn: 'ctr', lIns: 0, rIns: 0, tIns: 0, bIns: 0, anchor: 'ctr', normAutofit: true,
     });
 
     const rawPropLines = splitBulletLines(data.proposalContent || '');
@@ -3352,26 +3432,7 @@
 
     const pmItems = resolveVerdictItems(data.pmVerdictItems, data.pmVerdictType, data.pmVerdictSub, [], data.countermeasureContent || '');
     const actualPmBoxHIn = Math.max(0.45, 1.0630 - contentShiftIn);
-    const pmCompact = (pmItems.length > 1 && actualPmBoxHIn < 0.85) || actualPmBoxHIn < 0.55;
-    const pmTypeSz = pmCompact ? 1150 : 1400;
-    const pmSubSz = pmCompact ? 950 : 1100;
-    const pmSpcAft = pmCompact ? 100 : 300;
-    const pmParas = [];
-    pmItems.forEach((it) => {
-      pmParas.push({
-        text: it.type, sz: pmTypeSz, bold: true, color: BLUE, algn: 'ctr',
-        spcBef: 0, spcAft: pmSpcAft, lnSpc: 100000, marL: 0, indent: 0, buNone: true,
-      });
-      if (it.sub) {
-        pmParas.push({
-          text: it.sub, sz: pmSubSz, bold: false, color: BLACK, algn: 'ctr',
-          spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true,
-        });
-      }
-    });
-    if (!pmParas.length) {
-      pmParas.push({ text: '', sz: 1400, bold: true, color: BLUE, algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, marL: 0, indent: 0, buNone: true });
-    }
+    const pmParas = buildFittedVerdictParas(pmItems, 1.5354, actualPmBoxHIn, 14, 11, 8.5, 36000, 0);
     sXml = setShapeParagraphs(sXml, 29, pmParas, {
       algn: 'ctr', lIns: 36000, rIns: 0, tIns: 0, bIns: 0, anchor: 'ctr', normAutofit: true,
     });

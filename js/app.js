@@ -13,7 +13,7 @@ import {
   normalizeWorkMethod9x9,
   normalizeRoundText,
   SafeGuidelineMemory
-} from './text-normalizer.js?v=20261206_v96';
+} from './text-normalizer.js?v=20261206_v98';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 
