@@ -3617,6 +3617,62 @@ function bindEvents() {
     }
   });
 
+  // [v109] 점검 리스트(엑셀) (.xlsx) 다운로드 · 메일 발송
+  async function buildCheckupExcelBundle() {
+    if (!window.SafeCheckupExcel || typeof window.SafeCheckupExcel.build !== 'function') {
+      throw new Error('점검 리스트(엑셀) 모듈이 로드되지 않았습니다. 새로고침 후 다시 시도해주세요.');
+    }
+    const { records, periodLabel, filterSite, roundFileSuffix } = await collectExportFilteredRecords();
+    if (!records.length) {
+      throw new Error('선택한 조건(기간·점검차수·현장)에 해당하는 부적합 데이터가 없습니다.');
+    }
+    const wb = await window.SafeCheckupExcel.build(window.ExcelJS, { records });
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+    const siteLabel = filterSite === 'all' ? '전체 현장' : filterSite;
+    const filename = `점검리스트_엑셀_${periodLabel}${roundFileSuffix ? '_' + roundFileSuffix : ''}${filterSite !== 'all' ? '_' + filterSite : ''}.xlsx`;
+    return { blob, filename, siteLabel, periodLabel, count: records.length };
+  }
+
+  $('#btnDownloadCheckupExcel')?.addEventListener('click', async () => {
+    const btn = $('#btnDownloadCheckupExcel');
+    const origLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '점검 리스트(엑셀) 생성 중...';
+    try {
+      const { blob, filename } = await buildCheckupExcelBundle();
+      downloadBlob(blob, filename);
+      toast('📋 점검 리스트(엑셀) 파일이 다운로드되었습니다.', 'success');
+    } catch (e) {
+      console.error(e);
+      toast(`점검 리스트(엑셀) 생성 오류: ${e.message}`, 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origLabel;
+    }
+  });
+
+  $('#btnEmailCheckupExcel')?.addEventListener('click', async () => {
+    const btn = $('#btnEmailCheckupExcel');
+    const origLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '생성 중...';
+    try {
+      const { blob, filename, siteLabel, periodLabel, count } = await buildCheckupExcelBundle();
+      const subject = `[SafePatrol] ${siteLabel} Safety Checkup 부적합사항 취합 List (${periodLabel})`;
+      const body = `안녕하세요,\n\nSafePatrol Safety Checkup 부적합사항 취합 List(점검 리스트 엑셀)를 송부드립니다.\n\n- 대상 현장: ${siteLabel}\n- 대상 기간: ${periodLabel} (${count}건)\n\n※ 첨부된 엑셀(.xlsx) 파일을 확인해 주시기 바랍니다.`;
+      await shareOrEmailFile({ blob, filename, subject, body, mimeType: blob.type });
+    } catch (e) {
+      console.error(e);
+      toast(`점검 리스트(엑셀) 메일 발송 실패: ${e.message}`, 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origLabel;
+    }
+  });
+
   // [v108] 주택현장, 안전관리 자료 (.html) 바로 보기 · 다운로드 · 메일 발송
   async function buildHousingEduBundle() {
     if (!window.SafeHousingEdu || typeof window.SafeHousingEdu.buildHtml !== 'function') {

@@ -32,7 +32,8 @@
   <!-- App logic & Modules -->
   <script src="js/classifier.js?v=20261206_v93"></script>
   <script src="js/word-builder.js?v=20261212_v107"></script>
-  <script src="js/excel-builder.js?v=20261212_v107"></script>
+  <script src="js/excel-builder.js?v=20261212_v109"></script>
+  <script src="js/checkup-excel-builder.js?v=20261212_v109"></script>
   <script src="js/onepage-generator.js?v=20261004_9"></script>
   <script src="js/ppt-template-engine.js?v=20261206_v104"></script>
   <script src="js/html-report-builder.js?v=20261122_v68"></script>
@@ -1453,6 +1454,22 @@
             </div>
           </div>
 
+          <!-- 3. 점검 리스트(엑셀) (.xlsx) -->
+          <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px 12px; background: #ffffff;">
+            <div style="font-size: 0.86rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">📋 점검 리스트(엑셀) (.xlsx)
+            </div>
+            <div style="display: flex; gap: 7px;">
+              <button type="button" id="btnDownloadCheckupExcel" class="btn btn-primary"
+                style="flex: 2; padding: 10px 10px; font-size: 0.84rem; background: #0f766e; border-color: #0f766e; white-space: nowrap;">
+                📋 점검 리스트(엑셀) 다운로드 (.xlsx)
+              </button>
+              <button type="button" id="btnEmailCheckupExcel" class="btn btn-outline"
+                style="flex: 1; padding: 10px 8px; font-size: 0.82rem; border-color: #0f766e; color: #0f766e; font-weight: 700; white-space: nowrap;">
+                📧 메일
+              </button>
+            </div>
+          </div>
+
           <!-- 2. 관리자 보고서 (PPT / HTML) -->
           <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px 12px; background: #ffffff;">
             <div style="font-size: 0.86rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">📊 관리자 보고서</div>
@@ -2082,7 +2099,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261212_v108"></script>
+  <script type="module" src="js/app.js?v=20261212_v109"></script>
 </body>
 
 </html>
