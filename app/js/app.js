@@ -3617,6 +3617,84 @@ function bindEvents() {
     }
   });
 
+  // [v108] 주택현장, 안전관리 자료 (.html) 바로 보기 · 다운로드 · 메일 발송
+  async function buildHousingEduBundle() {
+    if (!window.SafeHousingEdu || typeof window.SafeHousingEdu.buildHtml !== 'function') {
+      throw new Error('주택현장 안전관리 교육자료 모듈이 로드되지 않았습니다. 새로고침 후 다시 시도해주세요.');
+    }
+    const { records, periodLabel, filterSite, roundFileSuffix } = await collectExportFilteredRecords();
+    const siteLabel = filterSite === 'all' ? '전체 현장' : filterSite;
+    const htmlStr = window.SafeHousingEdu.buildHtml({
+      records,
+      siteLabel,
+      periodLabel
+    });
+    const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+    const filename = `주택현장_안전관리_교육자료_${periodLabel}${roundFileSuffix ? '_' + roundFileSuffix : ''}${filterSite !== 'all' ? '_' + filterSite : ''}.html`;
+    return { htmlStr, blob, filename, siteLabel, periodLabel, count: records.length };
+  }
+
+  $('#btnPreviewHousingEdu')?.addEventListener('click', async () => {
+    const btn = $('#btnPreviewHousingEdu');
+    const origLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '열는 중...';
+    try {
+      const { blob } = await buildHousingEduBundle();
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, '_blank');
+      if (!win) {
+        downloadBlob(blob, '주택현장_안전관리_교육자료.html');
+        toast('팝업이 차단되어 HTML 파일로 다운로드되었습니다.', 'info');
+      } else {
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+    } catch (e) {
+      console.error(e);
+      toast(`교육자료 열기 오류: ${e.message}`, 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origLabel;
+    }
+  });
+
+  $('#btnDownloadHousingEdu')?.addEventListener('click', async () => {
+    const btn = $('#btnDownloadHousingEdu');
+    const origLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '생성 중...';
+    try {
+      const { blob, filename } = await buildHousingEduBundle();
+      downloadBlob(blob, filename);
+      toast('🎓 주택현장, 안전관리 자료(.html)가 다운로드되었습니다.', 'success');
+    } catch (e) {
+      console.error(e);
+      toast(`교육자료 다운로드 오류: ${e.message}`, 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origLabel;
+    }
+  });
+
+  $('#btnEmailHousingEdu')?.addEventListener('click', async () => {
+    const btn = $('#btnEmailHousingEdu');
+    const origLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '생성 중...';
+    try {
+      const { blob, filename, siteLabel, periodLabel, count } = await buildHousingEduBundle();
+      const subject = `[SafePatrol] 주택현장, 안전관리 관리자 교육자료 (${siteLabel})`;
+      const body = `안녕하세요,\n\n신규·현업 관리자 대상 [주택현장, 안전관리] 안전점검 교육자료(HTML)를 송부드립니다.\n\n- 대상 현장: ${siteLabel}\n- 기준 기간: ${periodLabel} (반영 L/L ${count}건)\n- 구성: 1.주택현장 특성 → 2.사고 → 3.안전관리(L/L·점검 POINT 카드) → 4.안전보건제도\n\n※ 첨부된 .html 파일을 PC 또는 모바일 브라우저로 열어 교안/발표 슬라이드 모드로 활용하세요.`;
+      await shareOrEmailFile({ blob, filename, subject, body, mimeType: 'text/html' });
+    } catch (e) {
+      console.error(e);
+      toast(`교육자료 메일 발송 실패: ${e.message}`, 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origLabel;
+    }
+  });
+
   // ── 현장 패트롤 점검장표 PPT 자동 생성 및 다운로드 핸들러 ──
   $('#btnPreviewEdu')?.addEventListener('click', () => updateEduPreview());
 
