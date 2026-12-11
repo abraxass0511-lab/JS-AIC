@@ -1497,15 +1497,38 @@
     }
   }
 
-  // ── [1] 관리자용 PPTX 생성 (manager_report.pptx) ───────────────────────
+  // ── [1] 관리자용 PPTX 생성 (v116: SafeManagerPpt 차세대 7장 보고서 + 내장 OLE 체크리스트 우선) ──
   async function buildManagerPptxBlob(options = {}) {
     const JSZipLib = options.JSZip || (typeof window !== 'undefined' && window.JSZip) || (typeof JSZip !== 'undefined' ? JSZip : null);
     const ExcelJSLib = options.ExcelJS || (typeof window !== 'undefined' && window.ExcelJS) || (typeof ExcelJS !== 'undefined' ? ExcelJS : null);
+    const PptxGenLib = options.PptxGenJS || (typeof window !== 'undefined' && window.PptxGenJS) || (typeof globalThis !== 'undefined' && globalThis.PptxGenJS);
+    const mgrGen = (typeof window !== 'undefined' && window.SafeManagerPpt) || (typeof globalThis !== 'undefined' && globalThis.SafeManagerPpt);
+    const stats = computeReportStats(options);
+    const siteLabel = stats.siteName === '전체 현장' ? '전 현장 종합' : stats.siteName;
+
+    if (mgrGen && typeof mgrGen.buildManagerPptx === 'function' && PptxGenLib) {
+      const periodLabel = stats.periodInfo?.label || stats.periodSuffix || "'26. 전체";
+      const res = await mgrGen.buildManagerPptx({
+        PptxGenJS: PptxGenLib,
+        JSZip: JSZipLib,
+        ExcelJS: ExcelJSLib,
+        records: stats.records || options.records || [],
+        siteName: siteLabel,
+        periodLabel,
+        authorName: options.authorName || '관리자',
+        svgToPngDataUri: options.svgToPngDataUri
+      });
+      const mimeBlob = new Blob([res.blob], {
+        type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      });
+      triggerDownloadIfRequested(mimeBlob, res.filename, options.download);
+      return { blob: mimeBlob, filename: res.filename, stats, checklistCount: res.checklistCount };
+    }
+
     if (!JSZipLib) throw new Error('JSZip 라이브러리가 로드되지 않았습니다.');
 
     const rawTemplate = await loadTemplateBytes('manager_report.pptx', options.templateLoader);
     const zip = await JSZipLib.loadAsync(rawTemplate);
-    const stats = computeReportStats(options);
 
     const todayStr = (() => {
       const d = new Date();
@@ -1514,7 +1537,6 @@
       const dd = String(d.getDate()).padStart(2, '0');
       return `${yy}. ${mm}. ${dd}.`;
     })();
-    const siteLabel = stats.siteName === '전체 현장' ? '전 현장 종합' : stats.siteName;
 
     // ── Slide 1: 표지 ──
     let s1 = await zip.file('ppt/slides/slide1.xml').async('string');
