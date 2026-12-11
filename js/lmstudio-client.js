@@ -341,6 +341,7 @@
           const resolvedWm = sanitizeWorkMethod(data.workMethod || '', resolvedWg, content, extraContext.location || '');
           return {
             severity: data.severity?.includes('중부적합') ? '중부적합' : '경부적합',
+            fieldCategory: data.fieldCategory || '',
             law: lawTitle,
             lawBody,
             usedVision: Boolean(imageBase64),
@@ -397,11 +398,13 @@
 3. 공종(중)(workGroupMid): ["공통공사","건축공사","전기공사","설비공사","플랜트공사","토목공사","조경공사","기타"] 중 1개, 공종(소)(workGroup): 작업분류표 공식 세부공종 1개.
 4. 작업방법(workMethod): ["굴착작업","하역운반작업","양중작업","중량물취급작업","설치해체작업","가공조립작업","운전조정작업","고소작업","기타"] 중 1개.
 5. 기인물 대/중/소(agentMajor/agentMid/agentMinor): 건설안전 9×9 개선(1)(2) 기준(가시설, 건설장비, 작업공도구, 작업발판, 작업장소(환경), 전기시설, 소방시설, 개인보호구)으로 선택 (예: 건설장비 > 굴착장비 > 굴착기, 건설장비 > 하역운반장비 > 지게차).
-6. photoBanner: 구체적 위반 사실 12~22자 명사구.
+6. 분야(fieldCategory): ["가시설", "건설장비", "전기안전", "일반안전"] 4대 표준 분야 중 가장 적합한 1개 선택 (비계·동바리·거푸집·갱폼·알폼·흙막이·작업발판 → "가시설", 굴착기·지게차·크레인·고소작업대·항타기·펌프카·화물차·리프트 → "건설장비", 분전반·전선·접지·누전·충전부·전등·감전 → "전기안전", 추락방지망·개구부·안전대·말비계·사다리·화기/소화기·통로·양중작업방법 등 그 외 → "일반안전").
+7. photoBanner: 구체적 위반 사실 12~22자 명사구.
 ${guidelineBlock}${oshPdfBlock}
 반드시 아래 JSON 형식으로만 답을 출력하라:
 {
   "severity": "중부적합" 또는 "경부적합",
+  "fieldCategory": "가시설" 또는 "건설장비" 또는 "전기안전" 또는 "일반안전",
   "law": "1순위 적합 학습지침 제목 또는 2순위 2027 PDF 원문 후보의 '산업안전보건기준에 관한 규칙 제OO조(조항명)'",
   "lawBody": "선택한 2027 PDF 원문 조항의 핵심 안전기준 1~2문장 (65~100자, '-', '1)' 없이 '~하여야 한다.' 종결)",
   "guidelineApplied": true 또는 false,
@@ -546,6 +549,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         const resolvedWm = sanitizeWorkMethod(parsed.workMethod || '', resolvedWg, content, extraContext.location || '');
         return {
           severity: parsed.severity?.includes('중부적합') ? '중부적합' : '경부적합',
+          fieldCategory: parsed.fieldCategory || '',
           law: String(parsed.law || '').trim(),
           lawBody: cleanedLawBody,
           guidelineApplied: Boolean(parsed.guidelineApplied),
@@ -1802,6 +1806,10 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           for (const f of taxFields) {
             if (aiItem[f]) rec[f] = aiItem[f];
           }
+          // [v107] PDF 간지에서 이미 확정된 분야(_fieldFromDivider)는 보존, 없을 때만 Qwen AI 분류 반영
+          if (!rec._fieldFromDivider && aiItem.fieldCategory && /^(?:가시설|건설장비|전기안전|일반안전)$/.test(String(aiItem.fieldCategory).trim())) {
+            rec.fieldCategory = String(aiItem.fieldCategory).trim();
+          }
           // 장표 원문 공종명을 표준 분류표(작업분류표.jpg: 공종(중) + 공종(소)) 기준으로 정규화
           const rawWorkFromSheet = String(rec._rawCellTexts?.work || '').replace(/^.*?공종명?\s*[:：.]?\s*/, '').trim();
           if (rawWorkFromSheet && rawWorkFromSheet.length >= 2) {
@@ -2260,6 +2268,10 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                 const corr = (aiRes.corrections && typeof aiRes.corrections === 'object') ? aiRes.corrections : {};
                 const candLocCat = corr.locationCategory || aiRes.locationCategory;
                 if (candLocCat && typeof candLocCat === 'string') rec.locationCategory = candLocCat.trim();
+                const candFieldCat = corr.fieldCategory || aiRes.fieldCategory;
+                if (!rec._fieldFromDivider && candFieldCat && typeof candFieldCat === 'string' && /^(?:가시설|건설장비|전기안전|일반안전)$/.test(candFieldCat.trim())) {
+                  rec.fieldCategory = candFieldCat.trim();
+                }
                 const candWgMid = corr.workGroupMid || aiRes.workGroupMid;
                 if (candWgMid && typeof candWgMid === 'string') rec.workGroupMid = candWgMid.trim();
                 const candAgMaj = corr.agentMajor || aiRes.agentMajor;

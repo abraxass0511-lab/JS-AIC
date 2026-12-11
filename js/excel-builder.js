@@ -1080,16 +1080,44 @@
     return { major, mid, minor };
   }
 
+  // [v107] 워드 점검 리스트 및 엑셀 '부적합 사항 > 분야' 4대 표준 분류 (가시설 / 건설장비 / 전기안전 / 일반안전)
+  const FIELD_CATEGORIES = ['가시설', '건설장비', '전기안전', '일반안전'];
+  function resolveFieldCategory(r) {
+    if (!r || typeof r !== 'object') return '일반안전';
+    if (typeof globalThis !== 'undefined' && globalThis.SafeWord && typeof globalThis.SafeWord.resolveFieldCategory === 'function') {
+      return globalThis.SafeWord.resolveFieldCategory(r);
+    }
+    const raw = String(r.fieldCategory || r.field || r.sectionField || '').replace(/[\[\]()]/g, '').trim();
+    if (/전기|감전/.test(raw)) return '전기안전';
+    if (/건설장비|장비/.test(raw)) return '건설장비';
+    if (/비계|가시설|동바리|거푸집/.test(raw)) return '가시설';
+    if (/일반안전|일반/.test(raw)) return '일반안전';
+
+    const content = String(r.content || '');
+    const ctx = `${r.workGroup || ''} ${r.agentMajor || ''} ${r.agentMid || ''} ${r.agentMinor || ''} ${content} ${r.type || ''}`;
+    if (/전기|분전반|분전함|누전|차단기|접지|충전부|전등|소켓|감전|가설전선|이동전선|멀티콘센트/.test(ctx) && !/지게차|굴착기|고소작업대/.test(content)) {
+      return '전기안전';
+    }
+    if (/건설장비|지게차|굴착기|크레인|타워크레인|이동식크레인|카고크레인|항타기|펌프카|믹서트럭|덤프트럭|화물자동차|집게차|고소작업대|고소작업차|건설용\s*리프트/.test(ctx)) {
+      return '건설장비';
+    }
+    if (/비계|동바리|거푸집|서포트|유로폼|알폼|al\s*form|갱폼|gang\s*form|벽이음|가새|밑둥잡이|작업발판|흙막이|합벽지지대/i.test(ctx) && !/낙하물방지망\s*설치작업\s*시|생명줄\s*매듭/.test(content)) {
+      return '가시설';
+    }
+    return '일반안전';
+  }
+
   // ── 2. 개정 대장 열 정의 (장소 분류 + 공종(중)/(소) + 건설안전 9×9 개선 반영) ──
   // [그룹, 항목명, 너비, 드롭다운 목록키, 값 추출 함수]
   const COLS = [
     ['No', 'No', 5, null, (r, i) => i + 1],
 
-    // [부적합 사항] 사진 1 & 사진 2, 사진 요약(배너), 등급, 내용, 협력사, 장소/위치 + 장소 분류(표준분류/장소.png 20종)
+    // [부적합 사항] 사진 1 & 사진 2, 사진 요약(배너), 등급, 분야, 내용, 협력사, 장소/위치 + 장소 분류(표준분류/장소.png 20종)
     ['부적합 사항', '사진 1', 18, null, () => ''],
     ['부적합 사항', '사진 2', 18, null, () => ''],
     ['부적합 사항', '사진 요약(배너)', 22, null, r => resolvePhotoBanner(r)],
     ['부적합 사항', '부적합 등급', 12, 'severities', r => r.severity || '중부적합'],
+    ['부적합 사항', '분야', 12, 'fieldCategories', r => resolveFieldCategory(r)],
     ['부적합 사항', '내용', 28, null, r => cleanContent(r.content || '')],
     ['부적합 사항', '협력사', 14, null, r => cleanSubcontractor(r.subcontractor)],
     ['부적합 사항', '장소/위치', 16, null, r => cleanLocation(r.location, r.content)],
@@ -1330,6 +1358,7 @@
     return {
       lists: {
         severities: ['중부적합', '경부적합'],
+        fieldCategories: FIELD_CATEGORIES,
         productTypes: ['아파트', '반도체', '데이터센터', '일반빌딩', '발전'],
         stages: ['착공 및 토공사 단계', '지하 골조 공사 단계', '지상 골조 및 외부 가설 단계', '마감 및 기계전기 설비 단계', '준공 및 부대토목 단계'],
         locations: ACCIDENT_LOCATIONS,
@@ -1357,6 +1386,7 @@
 
   const LIST_TITLES = {
     severities: '부적합 등급',
+    fieldCategories: '분야',
     productTypes: '상품유형',
     stages: '표준공정단계',
     locations: '사고장소',
@@ -1644,6 +1674,8 @@
     WORK_GROUPS,
     WORK_GROUPS_9X9: WORK_GROUPS,
     INSPECTOR_OPINION_TYPES,
+    FIELD_CATEGORIES,
+    resolveFieldCategory,
     resolveAgentHierarchy,
     resolveWorkMethod,
     resolveLocationCategory,
