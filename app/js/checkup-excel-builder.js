@@ -155,7 +155,7 @@
     wb.created = new Date();
 
     const ws = wb.addWorksheet('Safety Checkup 취합 List', {
-      views: [{ state: 'frozen', xSplit: 2, ySplit: 2 }],
+      views: [{ showGridLines: true, zoomScale: 55 }],
       pageSetup: {
         paperSize: 8, // A3
         orientation: 'landscape',
