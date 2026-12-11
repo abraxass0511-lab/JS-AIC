@@ -1080,36 +1080,27 @@
     return { major, mid, minor };
   }
 
-  // [v109] 페널티 / 시스템 개선 / 교육/코칭 세부 개선방안 3열 추출
-  function extractJustCultureCols(r) {
-    if (typeof globalThis !== 'undefined' && globalThis.SafeCheckupExcel && typeof globalThis.SafeCheckupExcel.extractJustCultureDetails === 'function') {
-      return globalThis.SafeCheckupExcel.extractJustCultureDetails(r);
+  // [v113] 점검자 의견 세부사항 / PM 판정 세부사항 추출 (괄호 제거, 복수 항목은 ', ' 연결, 미입력 시 공란)
+  function _cleanSubDetail(raw) {
+    return String(raw || '').replace(/^\s*\(([^)]+)\)\s*$/, '$1').replace(/\s+/g, ' ').trim();
+  }
+
+  function getInspectorOpinionSub(r) {
+    if (!r || typeof r !== 'object') return '';
+    if (Array.isArray(r.proposalItems) && r.proposalItems.length > 0) {
+      const subs = r.proposalItems.map(p => _cleanSubDetail(p && p.sub)).filter(Boolean);
+      if (subs.length > 0) return [...new Set(subs)].join(', ');
     }
-    const out = { penalty: [], system: [], edu: [] };
-    if (!r || typeof r !== 'object') return { penalty: '', system: '', edu: '' };
-    const cleanSub = (v) => String(v || '').replace(/^\s*\(([^)]+)\)\s*$/, '$1').replace(/\s+/g, ' ').trim();
-    const pushItem = (rawT, rawS) => {
-      const t = String(rawT || '').trim();
-      const s = cleanSub(rawS);
-      const combo = `${t} ${s}`.trim();
-      if (!combo) return;
-      let bucket = '';
-      if (/페널티|패널티|제재|징계|1-?out|2-?strike|q-?fix|경고|작업대기|평가\s*반영/i.test(t) || (!t && /1-?out|2-?strike|q-?fix|경고|작업대기|평가\s*반영/i.test(s))) bucket = 'penalty';
-      else if (/교육|코칭/i.test(t) || (!t && /교육|코칭|정기교육/i.test(s))) bucket = 'edu';
-      else if (/시스템|개선|시설|모니터링|점검|계획|이행|ptw|규정/i.test(combo)) bucket = 'system';
-      if (!bucket) return;
-      const lbl = s || t;
-      if (lbl && !out[bucket].includes(lbl)) out[bucket].push(lbl);
-    };
-    const pmItems = Array.isArray(r.pmVerdictItems) ? r.pmVerdictItems : [];
-    const propItems = Array.isArray(r.proposalItems) ? r.proposalItems : [];
-    if (pmItems.length) pmItems.forEach(it => pushItem(it?.type, it?.sub));
-    else if (r.pmVerdictType || r.pmVerdict || r.pmVerdictSub) pushItem(r.pmVerdictType || r.pmVerdict, r.pmVerdictSub);
-    if (out.penalty.length + out.system.length + out.edu.length === 0) {
-      if (propItems.length) propItems.forEach(it => pushItem(it?.type, it?.sub));
-      else if (r.proposalType || r.inspectorOpinionType || r.proposalSub || r.inspectorOpinionSub) pushItem(r.proposalType || r.inspectorOpinionType, r.proposalSub || r.inspectorOpinionSub);
+    return _cleanSubDetail(r.inspectorOpinionSub || r.proposalSub || '');
+  }
+
+  function getPmVerdictSub(r) {
+    if (!r || typeof r !== 'object') return '';
+    if (Array.isArray(r.pmVerdictItems) && r.pmVerdictItems.length > 0) {
+      const subs = r.pmVerdictItems.map(p => _cleanSubDetail(p && p.sub)).filter(Boolean);
+      if (subs.length > 0) return [...new Set(subs)].join(', ');
     }
-    return { penalty: out.penalty.join('\n'), system: out.system.join('\n'), edu: out.edu.join('\n') };
+    return _cleanSubDetail(r.pmVerdictSub || '');
   }
 
   // [v107] 워드 점검 리스트 및 엑셀 '부적합 사항 > 분야' 4대 표준 분류 (가시설 / 건설장비 / 전기안전 / 일반안전)
@@ -1185,16 +1176,12 @@
     ['발생원인', '불안전 행동', 8, 'mark', r => markCause(r, '불안전 행동')],
     ['발생원인', '불안전 상태', 8, 'mark', r => markCause(r, '불안전 상태')],
 
-    // [관계자·점검자 의견] 관계자 구분(작성자), 관계자 의견, 점검자 의견 구분, 점검자 의견
+    // [관계자·점검자 의견] 관계자 구분(작성자), 관계자 의견, 점검자 의견 구분, 점검자 의견 세부, 점검자 의견
     ['관계자·점검자 의견', '관계자 구분', 14, null, r => resolveInterviewAuthor(r)],
     ['관계자·점검자 의견', '관계자 의견', 20, null, r => cleanOpinionText(r.interviewOpinion || r.workerOpinion || '')],
     ['관계자·점검자 의견', '점검자 의견 구분', 14, 'inspectorOpinionTypes', r => getInspectorOpinionType(r)],
+    ['관계자·점검자 의견', '점검자 의견 세부', 18, null, r => getInspectorOpinionSub(r)],
     ['관계자·점검자 의견', '점검자 의견', 24, null, r => cleanProposalText(r.auditProposal || r.inspectorOpinion || '')],
-
-    // [개선방안(세부)] PM 판정/점검단 제안 세부 개선방안 3열 (페널티 · 시스템 개선 · 교육/코칭)
-    ['개선방안(세부)', '페널티', 18, null, r => extractJustCultureCols(r).penalty],
-    ['개선방안(세부)', '시스템 개선', 20, null, r => extractJustCultureCols(r).system],
-    ['개선방안(세부)', '교육/코칭', 20, null, r => extractJustCultureCols(r).edu],
 
     // [현장/컨설팅]
     ['현장/컨설팅', '현장명', 16, 'sites', r => r.site || ''],
@@ -1202,9 +1189,10 @@
     ['현장/컨설팅', '공정률(%)', 8, null, r => r.progressRate !== undefined && r.progressRate !== null ? (r.progressRate + '%') : (r.siteInfo && r.siteInfo.progress ? r.siteInfo.progress + '%' : '')],
     ['현장/컨설팅', '표준공정단계', 16, 'stages', r => r.stage || '지상 골조 단계'],
 
-    // [조치사항] (개선대책 및 PM 판정결과 포함)
+    // [조치사항] (개선대책 및 PM 판정결과·세부 포함)
     ['조치사항', '조치내용', 28, null, r => resolveActionPlanText(r)],
     ['조치사항', 'PM 판정결과', 14, 'inspectorOpinionTypes', r => getPmVerdictType(r)],
+    ['조치사항', 'PM 판정 세부', 18, null, r => getPmVerdictSub(r)],
     ['조치사항', '조치사진', 18, null, () => ''],
 
     // [관리정보(자동)]
@@ -1242,7 +1230,6 @@
     '근본원인 분석': 'FFFEE2E2',
     '발생원인': 'FFFBCFE8',
     '관계자·점검자 의견': 'FFDDD6FE',
-    '개선방안(세부)': 'FFD9D9D9',
     '관련근거': 'FFE2E8F0',
     '불안전 상황': 'FFFFF3C4'
   };
@@ -1560,14 +1547,6 @@
           if (v.includes('중부적합')) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
           else if (v.includes('경부적합')) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
         }
-        if (rec && COLS[i - 1][0] === '개선방안(세부)') {
-          if (v.trim()) {
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF7E043' } };
-            cell.font = { name: '맑은 고딕', size: 9, bold: true, color: { argb: 'FF000000' } };
-          } else {
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF595959' } };
-          }
-        }
         cell.alignment = { horizontal: LEFT_COLS.includes(COLS[i - 1][1]) ? 'left' : 'center', vertical: 'middle', wrapText: true };
       }
     }
@@ -1729,6 +1708,7 @@
     mapAccidentType,
     markCause,
     getInspectorOpinionType,
+    getInspectorOpinionSub,
     cleanWorkGroup,
     cleanOpinionText,
     cleanProposalText,
@@ -1738,6 +1718,7 @@
     resolveActionPlanText,
     resolvePhotoBanner,
     resolveInterviewAuthor,
-    getPmVerdictType
+    getPmVerdictType,
+    getPmVerdictSub
   };
 });
