@@ -145,7 +145,9 @@
       const raw = String(r?.inspectUser || r?.inspector || '').trim();
       if (!raw) continue;
       for (const part of raw.split(/[,/·\n]+/)) {
-        const nm = part.trim();
+        const nm = part.trim()
+          .replace(/([가-힣]{2,4})(프로|차장|과장|대리|부장|팀장|소장|수석|선임|책임|매니저|기사|주임|사원)(?=$|[\s,.)\]])/g, '$1 $2')
+          .replace(/\s+/g, ' ');
         if (!nm || /^(?:미기재|미입력|없음|-)$/.test(nm)) continue;
         if (seen.has(nm)) continue;
         seen.add(nm);
@@ -313,8 +315,12 @@
 
       list.forEach((rec, idx) => {
         const lines = formatDefectContentLines(rec.content || '');
-        const numLabel = `${idx + 1})`;
-        // 첫 줄: 탭 스톱(580 dxa) + left=580, hanging=580으로 1)이든 11)이든 첫 글자와 줄바꿈 둘째 줄이 100% 수직 일치!
+        const num = idx + 1;
+        const numLabel = `${num})`;
+        // 원본 템플릿([가시설]의 '시' 아래 = 420 dxa)과 동일한 콤팩트 간격 적용:
+        // - 1자리(1)~9)): 420 dxa (1) 폭 ~280 + 140 여백 -> '[가시설]'의 '시' 바로 아래 정렬)
+        // - 2자리(10)~99)): 540 dxa (10) 폭 ~420 + 120 여백 -> 탭 넘침 없이 깔끔한 1칸 간격)
+        const baseLeft = num < 10 ? 420 : (num < 100 ? 540 : 680);
         bodyParas.push(
           makeParagraph(
             makeRun(numLabel, { pt: 14 }) + makeTabRun(14) + makeRun(lines[0], { pt: 14 }),
@@ -322,24 +328,22 @@
               before: 20,
               after: lines.length > 1 ? 20 : 60,
               line: 340,
-              left: 580,
-              hanging: 580,
-              tabPos: 580,
+              left: baseLeft,
+              hanging: baseLeft,
+              tabPos: baseLeft,
               keepLines: true
             }
           )
         );
-        // 보조 줄(있을 경우):
-        // - 반각 '-' 기호: 580 dxa에 배치, hanging=280 / left=860 / tabPos=860
-        // - 전각 '→', '↔', '←', '※' 기호: 폭(~280 dxa)이 넓어 860 탭을 넘어가므로 hanging=380 / left=960 / tabPos=960 적용
+        // 보조 줄(있을 경우): 부모 첫 글자(baseLeft) 아래에 기호 배치, 콤팩트 탭 스톱으로 줄바꿈 100% 수직 일치
         for (let j = 1; j < lines.length; j++) {
           const mSub = lines[j].match(/^([-→↔←※])\s*(.+)$/);
           if (mSub) {
             const sym = mSub[1];
             const subText = mSub[2].trim();
             const isHalfWidth = sym === '-';
-            const subHang = isHalfWidth ? 280 : 380;
-            const subLeft = 580 + subHang;
+            const subHang = isHalfWidth ? 220 : 360;
+            const subLeft = baseLeft + subHang;
             bodyParas.push(
               makeParagraph(
                 makeRun(sym, { pt: 14 }) + makeTabRun(14) + makeRun(subText, { pt: 14 }),
@@ -360,7 +364,7 @@
                 before: 0,
                 after: j === lines.length - 1 ? 60 : 20,
                 line: 340,
-                left: 580,
+                left: baseLeft,
                 keepLines: true
               })
             );
