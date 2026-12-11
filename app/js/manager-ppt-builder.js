@@ -988,10 +988,11 @@
 
     // 원형 그래프 (계획 미수립 vs 계획 미이행)
     const pTot = Math.max(1, cs.planMissing + cs.planFail);
+    const pVals = (cs.planFail === 0 && cs.planMissing === 0) ? [1, 0] : [cs.planFail, cs.planMissing];
     s5.addChart(pptx.ChartType.doughnut, [{
       name: '계획 요인',
       labels: [`계획 미이행 (${cs.planFail}건)`, `계획 미수립 (${cs.planMissing}건)`],
-      values: [cs.planFail || 1, cs.planMissing]
+      values: pVals
     }], {
       x: 0.56, y: 1.84, w: 5.70, h: 2.28,
       chartColors: ['2563EB', 'DC2626'],
@@ -1032,38 +1033,82 @@
     });
     s5.addText([
       { text: '■ 점검단 제안 분포 및 핵심 방향\n', options: { fontFace: FONT, fontSize: 10.5, bold: true, color: C.NAVY } },
-      { text: `• 시스템 개선 ${st.propTypes.system}건  |  교육/코칭 ${st.propTypes.edu}건  |  제재/징계 ${st.propTypes.penalty}건\n`, options: { fontFace: FONT, fontSize: 10, bold: true, color: C.BLUE } },
+      { text: `• 시스템 개선 ${st.propTypes.system}건  |  교육 ${st.propTypes.edu}건  |  페널티 ${st.propTypes.penalty}건\n`, options: { fontFace: FONT, fontSize: 10, bold: true, color: C.BLUE } },
       { text: '• [시스템] 타설·비계·장비 진입 전 Hold Point 합동검측 및 승인 후 모니터링 강화\n', options: { fontFace: FONT, fontSize: 9.5, color: C.DARK } },
-      { text: '• [이행/교육] 반복 위반 팀 특별교육·1-Out 적용 및 작업구체화 현장 일치화', options: { fontFace: FONT, fontSize: 9.5, color: C.DARK } }
+      { text: '• [교육/페널티] 반복 위반 팀 특별교육·1-Out 적용 및 작업구체화 현장 일치화', options: { fontFace: FONT, fontSize: 9.5, color: C.DARK } }
     ], { x: 0.70, y: 5.66, w: 5.42, h: 1.24, valign: 'top', margin: 0, lineSpacingMultiple: 1.25 });
 
-    // 우측: 불안전 상태 / 행동 분석
+    // 우측: 불안전 상태 / 행동 분석 (좌측과 대칭 원형 그래프 + 2행 요약 표 + 핵심 사례/대책 박스!)
     s5.addShape(pptx.ShapeType.roundRect, { x: 6.68, y: 1.24, w: 6.37, h: 6.02, rectRadius: 0.025, fill: { color: C.PANEL_BG }, line: { color: C.BLUE, width: 1 } });
     s5.addText('• 불안전 상태 / 행동 분석', { x: 6.82, y: 1.34, w: 5.8, h: 0.34, fontFace: FONT, fontSize: 14, bold: true, color: C.NAVY, margin: 0 });
     s5.addShape(pptx.ShapeType.roundRect, { x: 6.82, y: 1.74, w: 6.09, h: 5.36, rectRadius: 0.03, fill: { color: C.WHITE }, line: { color: C.BORDER, width: 0.9 } });
 
-    // 불안전 상태 vs 행동 2단 카드
-    const drawFactorBox = (bx, by, bw, bh, title, color, tint, items, samples, tip) => {
-      s5.addShape(pptx.ShapeType.roundRect, { x: bx, y: by, w: bw, h: bh, rectRadius: 0.04, fill: { color: tint }, line: { color, width: 1 } });
-      s5.addText(title, { x: bx + 0.14, y: by + 0.08, w: bw - 0.28, h: 0.30, fontFace: FONT, fontSize: 11.5, bold: true, color, margin: 0 });
-      const shortLbl = (s) => String(s || '').replace(/\s*\([^)]{5,}\)/g, '').trim();
-      const lines = (items.length ? items : [['방호장치 결함/부적절 작업', 0]]).map(([k, v], i) => ({
-        text: `${i + 1}. ${shortLbl(k)} : ${v}건 (${Math.round((v * 100) / Math.max(1, st.total))}%)\n`,
-        options: { fontFace: FONT, fontSize: 9.6, bold: i === 0, color: C.DARK }
-      }));
-      s5.addText(lines, { x: bx + 0.16, y: by + 0.44, w: bw * 0.46, h: 1.72, valign: 'top', margin: 0, lineSpacingMultiple: 1.32 });
-      const smpLines = [
-        { text: '대표 현장 사례\n', options: { fontFace: FONT, fontSize: 9.5, bold: true, color: C.NAVY } },
-        ...(samples.length ? samples : ['현장 안전시설 및 작업절차 미준수']).slice(0, 2).map(s => ({
-          text: `· ${s.slice(0, 34)}${s.length > 34 ? '…' : ''}\n`, options: { fontFace: FONT, fontSize: 8.8, color: C.SLATE }
-        })),
-        { text: `▶ 대책: ${tip}`, options: { fontFace: FONT, fontSize: 9, bold: true, color } }
-      ];
-      s5.addText(smpLines, { x: bx + bw * 0.50, y: by + 0.44, w: bw * 0.47, h: 1.82, valign: 'top', margin: 0, lineSpacingMultiple: 1.24 });
-    };
+    // 원형 그래프 (불안전 상태 vs 불안전 행동)
+    const uTot = Math.max(1, cs.unsafeCond + cs.unsafeAct);
+    const uVals = (cs.unsafeCond === 0 && cs.unsafeAct === 0) ? [1, 0] : [cs.unsafeCond, cs.unsafeAct];
+    s5.addChart(pptx.ChartType.doughnut, [{
+      name: '불안전 요인',
+      labels: [`불안전 상태 (${cs.unsafeCond}건)`, `불안전 행동 (${cs.unsafeAct}건)`],
+      values: uVals
+    }], {
+      x: 6.96, y: 1.84, w: 5.81, h: 2.28,
+      chartColors: ['DC2626', '2563EB'],
+      showLegend: true, legendPos: 'r', legendFontFace: FONT, legendFontSize: 10.5,
+      showPercent: true, dataLabelFontSize: 10, dataLabelColor: C.WHITE, holeSize: 45
+    });
 
-    drawFactorBox(6.98, 1.90, 5.77, 2.42, `물적 · 시설 요인 — 불안전 상태 (${cs.unsafeCond}건, ${cs.pctUnsafeCond}%)`, C.RED, 'FEF2F2', st.condTop, st.condSamples, '가시설·방호장치 완료 후 작업 승인(PTW)');
-    drawFactorBox(6.98, 4.48, 5.77, 2.46, `인적 · 행동 요인 — 불안전 행동 (${cs.unsafeAct}건, ${cs.pctUnsafeAct}%)`, C.BLUE, 'EFF6FF', st.actTop, st.actSamples, '10분 TBM·작업구체화 및 보호구 맞점검');
+    // 불안전 상태 / 행동 2행 요약 표
+    const shortFactorLbl = (s) => String(s || '').replace(/\s*\([^)]{4,}\)/g, '').trim();
+    const fmtTop2Factors = (arr, fallback) => {
+      if (!arr || !arr.length) return fallback;
+      return arr.slice(0, 2).map(([k, v]) => `${shortFactorLbl(k)}(${v}건)`).join(', ');
+    };
+    s5.addTable([
+      [
+        { text: '구분', options: { fill: C.HDR_GRAY, bold: true } },
+        { text: '건수', options: { fill: C.HDR_GRAY, bold: true } },
+        { text: '비중', options: { fill: C.HDR_GRAY, bold: true } },
+        { text: '주요 세부요인 (TOP 2)', options: { fill: C.HDR_GRAY, bold: true } }
+      ],
+      [
+        { text: '불안전 상태', options: { bold: true, color: C.RED } },
+        String(cs.unsafeCond),
+        `${Math.round((cs.unsafeCond * 100) / uTot)}%`,
+        { text: fmtTop2Factors(st.condTop, '방호장치 결함, 자재·부재 결함'), options: { align: 'left' } }
+      ],
+      [
+        { text: '불안전 행동', options: { bold: true, color: C.BLUE } },
+        String(cs.unsafeAct),
+        `${Math.round((cs.unsafeAct * 100) / uTot)}%`,
+        { text: fmtTop2Factors(st.actTop, '위험구역 접근, 부적절한 작업방법'), options: { align: 'left' } }
+      ]
+    ], {
+      x: 6.98, y: 4.24, w: 5.77, colW: [1.18, 0.62, 0.68, 3.29],
+      rowH: [0.32, 0.44, 0.44], fontFace: FONT, fontSize: 9.5, align: 'center', valign: 'middle',
+      border: { pt: 0.7, color: C.TBL_BORDER }, fill: C.WHITE
+    });
+
+    // 대표 현장 사례 및 핵심 개선 대책 요약 박스
+    const cleanSample = (arr, fallback) => {
+      const raw = String((arr && arr[0]) || fallback).replace(/^\s*\d+\)\s*/, '').replace(/\s+/g, ' ').trim();
+      return raw.length > 18 ? raw.slice(0, 18) + '…' : raw;
+    };
+    const topCondStr = st.condTop[0] ? `${shortFactorLbl(st.condTop[0][0])}(${st.condTop[0][1]}건)` : '방호장치 결함';
+    const topActStr = st.actTop[0] ? `${shortFactorLbl(st.actTop[0][0])}(${st.actTop[0][1]}건)` : '위험구역 접근';
+
+    s5.addShape(pptx.ShapeType.roundRect, {
+      x: 6.98, y: 5.58, w: 5.77, h: 1.38, rectRadius: 0.04,
+      fill: { color: 'EFF6FF' }, line: { color: C.BLUE, width: 1.1 }
+    });
+    s5.addText([
+      { text: '■ 대표 현장 사례 및 핵심 개선 대책\n', options: { fontFace: FONT, fontSize: 10.5, bold: true, color: C.NAVY } },
+      { text: '• [상태] ', options: { fontFace: FONT, fontSize: 9.5, bold: true, color: C.RED } },
+      { text: `${cleanSample(st.condSamples, '가시설·방호장치 미설치')} → 방호 완료 후 작업승인(PTW)\n`, options: { fontFace: FONT, fontSize: 9.5, color: C.DARK } },
+      { text: '• [행동] ', options: { fontFace: FONT, fontSize: 9.5, bold: true, color: C.BLUE } },
+      { text: `${cleanSample(st.actSamples, '위험구역 무단 접근')} → 10분 TBM·작업구체화·보호구 점검\n`, options: { fontFace: FONT, fontSize: 9.5, color: C.DARK } },
+      { text: '• [중점] ', options: { fontFace: FONT, fontSize: 9.5, bold: true, color: C.NAVY } },
+      { text: `최다 요인(${topCondStr} · ${topActStr}) 작업 전 합동검측`, options: { fontFace: FONT, fontSize: 9.5, color: C.DARK } }
+    ], { x: 7.10, y: 5.66, w: 5.53, h: 1.24, valign: 'top', margin: 0, lineSpacingMultiple: 1.25 });
 
     // ───────────────────────── SLIDE 6: 4. 부적합 감소대책(안전점검) + 내장 체크리스트 OLE ─────────────────────────
     const s6 = pptx.addSlide();
