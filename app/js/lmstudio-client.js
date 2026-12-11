@@ -264,11 +264,37 @@
         }).map(c => ({ code: c.code, title: c.title, body: c.body, domain: c.domain }))
       : [];
 
+    // [v106] 2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용).pdf 668개 전 조항 원문 후보 RAG 추출
+    const oshDb = (typeof window !== 'undefined') ? window.SafeOshRules2027 : null;
+    if (oshDb && typeof oshDb.load === 'function' && !oshDb.isLoaded()) {
+      await oshDb.load().catch(() => {});
+    }
+    const oshReferenceRules = (oshDb && typeof oshDb.findCandidates === 'function')
+      ? oshDb.findCandidates({
+          content,
+          workGroup: extraContext.workGroup || '',
+          workMethod: extraContext.workMethod || '',
+          location: extraContext.location || '',
+          type: extraContext.type || '',
+          agentMajor: extraContext.agentMajor || '',
+          agentMid: extraContext.agentMid || '',
+          agentMinor: extraContext.agentMinor || '',
+          limit: 6,
+          maxBodyChars: 480
+        }).map(r => ({
+          article: r.article,
+          title: r.title,
+          fullTitle: r.fullTitle,
+          page: r.page,
+          excerpt: r.excerpt
+        }))
+      : [];
+
     // ── [1단계-A] 클라우드 모드: Cloudflare 24시간 LLM (+ 모호 시 자동 Vision) 통합 분석 ──
     const workerUrl = (typeof window !== 'undefined' ? window.SAFEPATROL_CONFIG?.workerUrl : null) || CLOUDFLARE_AI_URL;
     let lastCloudFailReason = '';
     if (isCloudMode && workerUrl) {
-      onProgress({ phase: 'connecting', message: imageBase64 ? '☁️ 텍스트가 모호하여 Vision + Cloud AI가 사진·산안법·학습지침을 자동 판독 중...' : '☁️ Cloud AI가 부적합 내용·산안법·표준분류를 분석 중...' });
+      onProgress({ phase: 'connecting', message: imageBase64 ? '☁️ 텍스트가 모호하여 Vision + Cloud AI가 사진·2027 산안규칙·학습지침을 자동 판독 중...' : '☁️ Cloud AI가 2027 산안규칙 PDF·학습지침·표준분류를 분석 중...' });
       try {
         const pin = storage.getItem('sp_pin') || '111111';
         const cfRes = await fetch(`${workerUrl}/api/ai-analyze`, {
@@ -286,7 +312,8 @@
             location: extraContext.location || '',
             productType: extraContext.productType || '',
             progressRate: extraContext.progressRate || 35,
-            learnedGuidelines: learnedGuidelines.length ? learnedGuidelines : undefined
+            learnedGuidelines: learnedGuidelines.length ? learnedGuidelines : undefined,
+            oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined
           })
         });
 
@@ -353,26 +380,32 @@
       }
     }
 
-    // ── [1단계-B] 로컬 LM Studio 스트리밍 추론 (사진 Vision + 부적합 내용 + 학습지침 적합성 통합 분석) ──
+    // ── [1단계-B] 로컬 LM Studio 스트리밍 추론 (사진 Vision + 부적합 내용 + 학습지침 + 2027 산안규칙 PDF 원문 기반 분석) ──
     const guidelineBlock = learnedGuidelines.length
-      ? `\n[학습된 안전작업지침 후보 목록 (부적합 내용·사진과 100% 적합한 경우에만 채택, 조금이라도 맞지 않으면 반드시 기각하고 산안규칙 조문을 직접 작성)]\n${JSON.stringify(learnedGuidelines)}\n`
+      ? `\n[1순위 — 학습된 안전작업지침 후보 목록 (부적합 내용·사진과 100% 정확히 일치하고 오타가 없을 때만 채택, 조금이라도 맞지 않으면 반드시 기각하고 아래 2순위 2027 산안규칙 PDF 원문에서 선택)]\n${JSON.stringify(learnedGuidelines)}\n`
       : '';
-    const systemPrompt = `너는 대한민국 건설현장 최고 안전감사관이자 고용노동부 산업안전보건기준에 관한 규칙(제1조~제670조 전 조항) 및 건설안전 9×9 표준분류 전문 AI이다.
+    const oshPdfBlock = oshReferenceRules.length
+      ? `\n[2순위 — 공식 기준 자료: 2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용).pdf 원문 후보]\n${oshReferenceRules.map((r, i) => `(${i + 1}) ${r.fullTitle} [p.${r.page}]\n${r.excerpt}`).join('\n\n')}\n`
+      : '';
+    const systemPrompt = `너는 대한민국 건설현장 최고 안전감사관이자 「2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용)」(2026.3.2 시행) 및 건설안전 9×9 표준분류 전문 AI이다.
 주어진 현장 부적합 지적사항과 첨부된 사진을 정밀 분석하여 아래를 도출하라:
-1. 관련 근거(law, lawBody): 학습된 안전작업지침 후보가 있으면 부적합 내용·사진과 정확히 부합하는지 검토해 적합 시 해당 지침을 채택(guidelineApplied: true)하고, 적합하지 않거나 후보가 없으면 '산업안전보건기준에 관한 규칙 제OO조(조항명)'과 핵심 기준 1~2문장(guidelineApplied: false)을 직접 도출하라.
+1. 관련 근거(law, lawBody) — [반드시 아래 2단계 우선순위 및 2027 PDF 원문 근거 엄수]:
+   - [1순위] 학습된 안전작업지침 후보가 부적합 내용·사진과 100% 정확히 일치하면 해당 지침을 채택(guidelineApplied: true)하라.
+   - [2순위] 학습 지침이 없거나 100% 일치하지 않으면(guidelineApplied: false), 웹 검색이나 임의 기억으로 조문번호를 추측하지 말고 **반드시 아래 제공된 [2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용).pdf 원문 후보] 중에서 실제 위반 내용과 가장 정확히 일치하는 조항 1개를 선택**하라!
+   - law에는 선택한 원문 후보의 정확한 조항명('산업안전보건기준에 관한 규칙 제OO조(조항명)')을 그대로 기재하고, lawBody에는 그 원문 후보의 해당 항·호 내용을 바탕으로 핵심 법적 의무기준 1~2문장(공백 포함 65~100자, '-', '1)' 없이 순수 평서문 '~하여야 한다.')을 작성하라.
 2. 장소 분류(locationCategory): ["건축물","본구조물","가설물","기계·기구","설비·장치","적재물","옥상·지붕","계단·복도","엘리베이터홀","천장 내부","탱크 내부","실내 작업장","지하실","실외 작업장","외부","도로","야적장","수상","수중","공중"] 중 1개 선택.
 3. 공종(중)(workGroupMid): ["공통공사","건축공사","전기공사","설비공사","플랜트공사","토목공사","조경공사","기타"] 중 1개, 공종(소)(workGroup): 작업분류표 공식 세부공종 1개.
 4. 작업방법(workMethod): ["굴착작업","하역운반작업","양중작업","중량물취급작업","설치해체작업","가공조립작업","운전조정작업","고소작업","기타"] 중 1개.
 5. 기인물 대/중/소(agentMajor/agentMid/agentMinor): 건설안전 9×9 개선(1)(2) 기준(가시설, 건설장비, 작업공도구, 작업발판, 작업장소(환경), 전기시설, 소방시설, 개인보호구)으로 선택 (예: 건설장비 > 굴착장비 > 굴착기, 건설장비 > 하역운반장비 > 지게차).
 6. photoBanner: 구체적 위반 사실 12~22자 명사구.
-${guidelineBlock}
+${guidelineBlock}${oshPdfBlock}
 반드시 아래 JSON 형식으로만 답을 출력하라:
 {
   "severity": "중부적합" 또는 "경부적합",
-  "law": "적합한 학습 지침 제목 또는 산업안전보건기준에 관한 규칙 제OO조(조항명)",
-  "lawBody": "핵심 안전기준 1~2문장 ('~다.' 종결)",
+  "law": "1순위 적합 학습지침 제목 또는 2순위 2027 PDF 원문 후보의 '산업안전보건기준에 관한 규칙 제OO조(조항명)'",
+  "lawBody": "선택한 2027 PDF 원문 조항의 핵심 안전기준 1~2문장 (65~100자, '-', '1)' 없이 '~하여야 한다.' 종결)",
   "guidelineApplied": true 또는 false,
-  "guidelineReason": "학습 지침 채택/기각 판단 이유 한 줄",
+  "guidelineReason": "학습 지침 채택/기각 또는 2027 산안규칙 PDF 조항 선택 이유 한 줄",
   "locationCategory": "장소 분류 20종 중 1개",
   "workGroupMid": "공종(중) 8종 중 1개",
   "workGroup": "공종(소) 공식 명칭",
@@ -386,7 +419,7 @@ ${guidelineBlock}
   "photo2Banner": "사진 2 상단 배너용 문구 (단일 지적이면 '')",
   "mgmtCauses": ["계획 미수립", "계획 미이행", "불안전 행동", "불안전 상태" 중 1~2개],
   "holdPoint": true 또는 false,
-  "analysis": "법적 위반 판단 이유 1~2문장"
+  "analysis": "2027 산안규칙 PDF 조항 기준 법적 위반 판단 이유 1~2문장"
 }`;
 
     const userPrompt = `지적사항: "${content.trim()}"
@@ -395,7 +428,7 @@ ${extraContext.location ? `작업장소: ${extraContext.location}` : ''}
 ${extraContext.productType ? `건물용도: ${extraContext.productType}` : ''}
 ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
 
-위 지적사항과 첨부 사진을 종합 분석하여 표준분류(장소분류·공종중/소·작업방법·기인물대/중/소), 학습지침 적합 여부 및 정확한 관련근거(law, lawBody)를 JSON으로 도출하라.
+위 지적사항과 첨부 사진을 종합 분석하여 표준분류(장소분류·공종중/소·작업방법·기인물대/중/소)와 함께, 학습지침 100% 일치 시 지침을 적용하고 그 외에는 반드시 제공된 [2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용).pdf 원문 후보]를 바탕으로 정확한 관련근거(law, lawBody)를 JSON으로 도출하라.
 /no_think`;
 
     let messages = [
@@ -498,12 +531,34 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
 
       const parsed = extractJSON(fullContent) || extractJSON(fullReasoning);
       if (parsed) {
+        const normLoc = getNormHelper();
+        let cleanedLawBody = String(parsed.lawBody || '').trim();
+        if (cleanedLawBody && normLoc && typeof normLoc.stripGuidelinePrefixes === 'function') {
+          cleanedLawBody = normLoc.stripGuidelinePrefixes(cleanedLawBody);
+        }
+        const resolvedWg = parsed.workGroup ? cleanWorkGroup(parsed.workGroup, content) : '';
+        const resolvedWgMid = (normLoc && normLoc.resolveWorkGroupMid)
+          ? normLoc.resolveWorkGroupMid(resolvedWg, parsed.workGroupMid || '', content)
+          : (parsed.workGroupMid || '');
+        const resolvedLocCat = (normLoc && normLoc.inferLocationCategory)
+          ? normLoc.inferLocationCategory(parsed.locationCategory || '', extraContext.location || '', content)
+          : (parsed.locationCategory || '');
+        const resolvedWm = sanitizeWorkMethod(parsed.workMethod || '', resolvedWg, content, extraContext.location || '');
         return {
           severity: parsed.severity?.includes('중부적합') ? '중부적합' : '경부적합',
-          law: parsed.law || '',
-          lawBody: parsed.lawBody || '',
+          law: String(parsed.law || '').trim(),
+          lawBody: cleanedLawBody,
+          guidelineApplied: Boolean(parsed.guidelineApplied),
+          guidelineReason: String(parsed.guidelineReason || '').trim(),
+          locationCategory: resolvedLocCat,
+          workGroupMid: resolvedWgMid,
+          workGroup: resolvedWg,
+          workMethod: resolvedWm,
+          agentMajor: parsed.agentMajor || '',
+          agentMid: parsed.agentMid || '',
+          agentMinor: parsed.agentMinor || '',
           hazardType: parsed.hazardType || '',
-          item: parsed.item || '',
+          item: parsed.item || parsed.agentMid || '',
           mgmtCauses: Array.isArray(parsed.mgmtCauses) && parsed.mgmtCauses.length ? parsed.mgmtCauses : [],
           holdPoint: Boolean(parsed.holdPoint),
           analysis: parsed.analysis || '',
@@ -551,7 +606,9 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
               workGroup: extraContext.workGroup || '',
               location: extraContext.location || '',
               productType: extraContext.productType || '',
-              progressRate: extraContext.progressRate || 35
+              progressRate: extraContext.progressRate || 35,
+              learnedGuidelines: learnedGuidelines.length ? learnedGuidelines : undefined,
+              oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined
             })
           });
           if (cfRes.ok) {
@@ -1611,6 +1668,10 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     }
 
     const normHelperForBatch = getNormHelper();
+    const oshDbBatch = (typeof window !== 'undefined') ? window.SafeOshRules2027 : null;
+    if (oshDbBatch && typeof oshDbBatch.load === 'function' && !oshDbBatch.isLoaded()) {
+      await oshDbBatch.load().catch(() => {});
+    }
     let consecutiveFailures = 0;
 
     // [v63] 7자 이상 붙여쓰기 한글 어절이 포함된 필드를 자동 탐지해 AI에게 명시적 교정 요청 (발생원인·제안·대책 띄어쓰기 누락 원천 방지)
@@ -1654,6 +1715,16 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           lawPriorityTier: ts.priorityTier || 'needs_ai_law',
           learnedGuidelines: (ts.needAi && Array.isArray(ts.learnedCandidates) && ts.learnedCandidates.length > 0)
             ? ts.learnedCandidates
+            : undefined,
+          oshReferenceRules: ((ts.needAi || !String(rec.law || rec.rawLaw || '').trim() || !String(rec.lawBody || '').trim()) && oshDbBatch && typeof oshDbBatch.findCandidates === 'function')
+            ? oshDbBatch.findCandidates({
+                content: rec.content || '',
+                workGroup: rec.workGroup || '',
+                location: rec.location || '',
+                type: rec.type || '',
+                limit: 4,
+                maxBodyChars: 320
+              }).map(r => ({ article: r.article, fullTitle: r.fullTitle, page: r.page, excerpt: r.excerpt }))
             : undefined,
           lockedCheckboxes: {
             planMissing: Array.isArray(rec.mgmtCauses) && rec.mgmtCauses.includes('계획 미수립'),
@@ -1981,10 +2052,25 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
    */
   async function completeGuidedRecord({ memo = '', workGroup = '거푸집동바리공사', workMethod = '설치해체작업', severity = '중부적합' } = {}) {
     try {
+      const oshDbG = (typeof window !== 'undefined') ? window.SafeOshRules2027 : null;
+      if (oshDbG && typeof oshDbG.load === 'function' && !oshDbG.isLoaded()) {
+        await oshDbG.load().catch(() => {});
+      }
+      const oshReferenceRules = (oshDbG && typeof oshDbG.findCandidates === 'function')
+        ? oshDbG.findCandidates({ content: memo, workGroup, workMethod, limit: 5, maxBodyChars: 380 })
+            .map(r => ({ article: r.article, fullTitle: r.fullTitle, page: r.page, excerpt: r.excerpt }))
+        : [];
       const res = await fetch(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'guided_complete', memo, workGroup, workMethod, severity })
+        body: JSON.stringify({
+          mode: 'guided_complete',
+          memo,
+          workGroup,
+          workMethod,
+          severity,
+          oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined
+        })
       });
       if (res.ok) {
         const gData = await res.json();
@@ -2004,6 +2090,10 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       return { ok: true, records: [], modifiedCount: 0, source: 'empty', quotaExceeded: false };
     }
     const norm = typeof window !== 'undefined' ? window.SafeTextNormalizer : null;
+    const oshDbVerify = (typeof window !== 'undefined') ? window.SafeOshRules2027 : null;
+    if (oshDbVerify && typeof oshDbVerify.load === 'function' && !oshDbVerify.isLoaded()) {
+      await oshDbVerify.load().catch(() => {});
+    }
     const applySurfacePolish = (rec) => {
       if (!rec || typeof rec !== 'object') return false;
       const beforeSnap = JSON.stringify([
@@ -2108,6 +2198,16 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
               hasGarbledLaw: Boolean(st.garbled),
               guidelineCode: st.spec?.code || '',
               lawPriorityTier: st.priorityTier || 'needs_ai_law',
+              oshReferenceRules: ((st.needAi || !String(rec.law || rec.rawLaw || '').trim() || !String(rec.lawBody || '').trim()) && oshDbVerify && typeof oshDbVerify.findCandidates === 'function')
+                ? oshDbVerify.findCandidates({
+                    content: rec.content || '',
+                    workGroup: rec.workGroup || '',
+                    location: rec.location || '',
+                    type: rec.type || '',
+                    limit: 4,
+                    maxBodyChars: 320
+                  }).map(r => ({ article: r.article, fullTitle: r.fullTitle, page: r.page, excerpt: r.excerpt }))
+                : undefined,
               interviewOpinion: rec.interviewOpinion || '',
               auditProposal: rec.auditProposal || '',
               actionPlan: rec.actionPlan || rec.countermeasure || '',
