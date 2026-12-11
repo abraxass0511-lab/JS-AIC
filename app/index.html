@@ -31,13 +31,14 @@
   <script src="js/config.js?v=20261004_2"></script>
   <!-- App logic & Modules -->
   <script src="js/classifier.js?v=20261206_v93"></script>
-  <script src="js/excel-builder.js?v=20261206_v102"></script>
+  <script src="js/word-builder.js?v=20261212_v107"></script>
+  <script src="js/excel-builder.js?v=20261212_v107"></script>
   <script src="js/onepage-generator.js?v=20261004_9"></script>
   <script src="js/ppt-template-engine.js?v=20261206_v104"></script>
   <script src="js/html-report-builder.js?v=20261122_v68"></script>
   <script src="js/ppt-generator.js?v=20261206_v104"></script>
   <script src="js/osh-rules-db.js?v=20261212_v106"></script>
-  <script src="js/lmstudio-client.js?v=20261212_v106"></script>
+  <script src="js/lmstudio-client.js?v=20261212_v107"></script>
 </head>
 
 <body>
@@ -1352,7 +1353,7 @@
       <div class="card">
         <div class="card-title"
           style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-          <span>📦 엑셀 / PPT 내보내기</span>
+          <span>📦 양식 모음집</span>
           <span id="exportMatchCountBadge"
             style="font-size: 0.78rem; font-weight: 800; color: #1d4ed8; background: #dbeafe; padding: 3px 10px; border-radius: 999px;">대상
             0건</span>
@@ -1435,6 +1436,22 @@
             </div>
           </div>
 
+          <!-- 2. 점검 리스트(워드) (.docx) -->
+          <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px 12px; background: #ffffff;">
+            <div style="font-size: 0.86rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">📝 점검 리스트(워드) (.docx)
+            </div>
+            <div style="display: flex; gap: 7px;">
+              <button type="button" id="btnDownloadWord" class="btn btn-primary"
+                style="flex: 2; padding: 10px 10px; font-size: 0.84rem; background: #1d4ed8; border-color: #1d4ed8; white-space: nowrap;">
+                📝 점검 리스트(워드) 다운로드 (.docx)
+              </button>
+              <button type="button" id="btnEmailWord" class="btn btn-outline"
+                style="flex: 1; padding: 10px 8px; font-size: 0.82rem; border-color: #2563eb; color: #1d4ed8; font-weight: 700; white-space: nowrap;">
+                📧 메일
+              </button>
+            </div>
+          </div>
+
           <!-- 2. 관리자 보고서 (PPT / HTML) -->
           <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px 12px; background: #ffffff;">
             <div style="font-size: 0.86rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">📊 관리자 보고서</div>
@@ -1491,7 +1508,7 @@
     </button>
     <button class="nav-item" data-view="viewExport">
       <span class="icon">📑</span>
-      <span>엑셀/PPT</span>
+      <span>양식 모음집</span>
     </button>
   </nav>
 
@@ -2045,7 +2062,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261212_v106"></script>
+  <script type="module" src="js/app.js?v=20261212_v107"></script>
 </body>
 
 </html>

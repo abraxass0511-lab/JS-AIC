@@ -53,6 +53,7 @@ let smartResult = null;
 let smartRecommendationApplied = false;
 let appliedSmartResult = null;
 let aiAnalyzedLawBody = '';
+let aiAnalyzedFieldCategory = '';
 let lastManualAiVerifiedSig = '';
 
 function buildManualAiSig({ content = '', location = '', workGroup = '', law = '', lawBody = '', photoBanner = '' } = {}) {
@@ -333,7 +334,7 @@ async function openRoundFilterModal(tabKey) {
     records = currentEduAllPeriodRecords || [];
     targetSet = eduSelectedRounds;
   } else if (tabKey === 'export') {
-    tabLabel = '엑셀/PPT';
+    tabLabel = '양식 모음집';
     if (!currentExportAllPeriodRecords || !currentExportAllPeriodRecords.length) {
       await refreshExportFilterPreview();
     }
@@ -3213,6 +3214,14 @@ function bindEvents() {
       workPlan: '해당없음',
       rawLaw: $('#txtLaw').value.trim(),
       lawBody: aiAnalyzedLawBody || '',
+      fieldCategory: aiAnalyzedFieldCategory || (window.SafeWord?.resolveFieldCategory ? window.SafeWord.resolveFieldCategory({
+        content: $('#txtContent')?.value || '',
+        workGroup: $('#txtWorkGroup')?.value || '',
+        agentMajor: matrixArea,
+        agentMid: matrixTarget,
+        agentMinor: matrixSpec,
+        type: $('#txtType')?.value || ''
+      }) : '일반안전'),
       basis: {
         ra: '반영',
         cp: '해당없음',
@@ -3515,6 +3524,96 @@ function bindEvents() {
     } finally {
       btn.disabled = false;
       btn.textContent = '📥 부적합 리스트 다운로드 (.xlsx)';
+    }
+  });
+
+  // [v107] 점검 리스트(워드) (.docx) 생성 공통 헬퍼 + 다운로드/메일 핸들러
+  async function collectExportFilteredRecords() {
+    const filterSite = $('#selExportSite').value;
+    let records = [];
+    let periodLabel = '';
+    if (exportPeriodMode === 'all') {
+      records = await store.listAll();
+      periodLabel = '전체누적';
+    } else if (exportPeriodMode === 'month') {
+      const bucket = $('#selExportMonth').value;
+      if (!bucket) throw new Error('대상 월을 선택해주세요.');
+      records = await store.listMonth(bucket);
+      periodLabel = bucket;
+    } else {
+      const start = $('#txtExportStartDate').value;
+      const end = $('#txtExportEndDate').value;
+      if (!start || !end) throw new Error('시작일과 종료일을 모두 입력해주세요.');
+      records = await store.listPeriod(start, end);
+      periodLabel = `${start}_${end}`;
+    }
+    if (filterSite !== 'all') {
+      records = records.filter(r => matchesSiteFilter(r.site, filterSite));
+    }
+    records = filterRecordsByRounds(records, exportSelectedRounds);
+    const roundFileSuffix = formatSelectedRoundsFilename(exportSelectedRounds);
+    return { records, periodLabel, filterSite, roundFileSuffix };
+  }
+
+  $('#btnDownloadWord')?.addEventListener('click', async () => {
+    const btn = $('#btnDownloadWord');
+    const origLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '점검 리스트(워드) 생성 중...';
+    try {
+      const { records, periodLabel, filterSite, roundFileSuffix } = await collectExportFilteredRecords();
+      if (!records.length) {
+        toast('선택한 조건(기간·점검차수·현장)에 해당하는 부적합 데이터가 없습니다.', 'danger');
+        return;
+      }
+      if (!window.SafeWord || typeof window.SafeWord.buildDocx !== 'function') {
+        throw new Error('워드 생성 모듈(SafeWord)이 로드되지 않았습니다. 새로고침 후 다시 시도해주세요.');
+      }
+      const blob = await window.SafeWord.buildDocx(window.JSZip, {
+        records,
+        siteHint: filterSite !== 'all' ? filterSite : ''
+      });
+      const filename = `점검리스트_${periodLabel}${roundFileSuffix ? '_' + roundFileSuffix : ''}${filterSite !== 'all' ? '_' + filterSite : ''}.docx`;
+      downloadBlob(blob, filename);
+      toast('📝 점검 리스트(워드) 파일이 다운로드되었습니다.', 'success');
+    } catch (e) {
+      console.error(e);
+      toast(`점검 리스트(워드) 생성 오류: ${e.message}`, 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origLabel;
+    }
+  });
+
+  $('#btnEmailWord')?.addEventListener('click', async () => {
+    const btn = $('#btnEmailWord');
+    const origLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '생성 중...';
+    try {
+      const { records, periodLabel, filterSite, roundFileSuffix } = await collectExportFilteredRecords();
+      if (!records.length) {
+        toast('선택한 조건(기간·점검차수·현장)에 해당하는 부적합 데이터가 없습니다.', 'danger');
+        return;
+      }
+      if (!window.SafeWord || typeof window.SafeWord.buildDocx !== 'function') {
+        throw new Error('워드 생성 모듈(SafeWord)이 로드되지 않았습니다.');
+      }
+      const blob = await window.SafeWord.buildDocx(window.JSZip, {
+        records,
+        siteHint: filterSite !== 'all' ? filterSite : ''
+      });
+      const siteLabel = filterSite === 'all' ? '전체 현장' : filterSite;
+      const filename = `점검리스트_${periodLabel}${roundFileSuffix ? '_' + roundFileSuffix : ''}${filterSite !== 'all' ? '_' + filterSite : ''}.docx`;
+      const subject = `[SafePatrol] ${siteLabel} 주요 점검 내용 (${periodLabel})`;
+      const body = `안녕하세요,\n\nSafePatrol 점검 리스트(워드)를 송부드립니다.\n\n- 대상 현장: ${siteLabel}\n- 대상 기간: ${periodLabel}\n- 중부적합 건수: ${records.filter(r => !String(r.severity || '').includes('경부적합')).length}건\n\n※ 첨부된 워드(.docx) 파일을 확인해 주시기 바랍니다.`;
+      await shareOrEmailFile({ blob, filename, subject, body, mimeType: blob.type });
+    } catch (e) {
+      console.error(e);
+      toast(`점검 리스트(워드) 메일 발송 실패: ${e.message}`, 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origLabel;
     }
   });
 
@@ -5285,6 +5384,9 @@ function initLmStudio() {
       else if (res.severity === '경부적합') $('#btnSeverityMinor')?.click();
       if (res.law && $('#txtLaw')) $('#txtLaw').value = res.law;
       aiAnalyzedLawBody = res.lawBody || '';
+      if (res.fieldCategory && /^(?:가시설|건설장비|전기안전|일반안전)$/.test(String(res.fieldCategory).trim())) {
+        aiAnalyzedFieldCategory = String(res.fieldCategory).trim();
+      }
       if (res.locationCategory && $('#txtLocationCategory')) {
         $('#txtLocationCategory').value = res.locationCategory;
       }
@@ -6013,6 +6115,7 @@ function clearForm() {
   smartRecommendationApplied = false;
   appliedSmartResult = null;
   aiAnalyzedLawBody = '';
+  aiAnalyzedFieldCategory = '';
   lastManualAiVerifiedSig = '';
   if ($('#filePhotos')) $('#filePhotos').value = '';
   if ($('#filePhoto')) $('#filePhoto').value = '';
@@ -7523,6 +7626,7 @@ async function handleSaveImportedRecords() {
         progressRate,
         stage,
         severity: rec.severity || '중부적합',
+        fieldCategory: rec.fieldCategory || (window.SafeWord?.resolveFieldCategory ? window.SafeWord.resolveFieldCategory(rec) : '일반안전'),
         subcontractor: rec.subcontractor !== undefined ? rec.subcontractor : '',
         inspectRound: (window.SafeTextNormalizer?.normalizeRoundText && rec.inspectRound)
           ? window.SafeTextNormalizer.normalizeRoundText(rec.inspectRound)

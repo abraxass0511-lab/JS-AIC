@@ -2845,11 +2845,49 @@ function extractJpegPagesFromPdfBinary(arrayBuffer) {
  * @param {Function} [onProgress] - 진행 상태 콜백 ({ currentPage, totalPages, extractedCount, skippedCount })
  * @returns {Promise<{ records: Array<object>, totalPages: number, skippedCount: number }>}
  */
+/**
+ * [v107] PDF 간지 페이지('[비계 및 가시설 분야]', '[건설장비 분야]', '[전기안전(감전) 분야]', '[일반안전 분야]')에서 4대 표준 분야 감지
+ */
+function parseDividerFieldFromText(text = '') {
+  const s = String(text || '').replace(/\s+/g, '');
+  if (!s || s.length > 80) return '';
+  if (!/분야|가시설|건설장비|전기안전|일반안전/.test(s)) return '';
+  if (/전기안전|감전분야|전기분야/.test(s)) return '전기안전';
+  if (/건설장비|장비분야/.test(s)) return '건설장비';
+  if (/비계|가시설/.test(s)) return '가시설';
+  if (/일반안전/.test(s)) return '일반안전';
+  return '';
+}
+
+async function detectDividerFieldFromCanvas(canvas, digitalText = '') {
+  const fromDigital = parseDividerFieldFromText(digitalText);
+  if (fromDigital) return fromDigital;
+  if (!canvas || !canvas.width || !canvas.height) return '';
+  try {
+    // 간지 페이지 중앙 가로 띠 영역(y: 25%~75%, x: 10%~90%)만 빠르게 OCR 판독
+    const crop = document.createElement('canvas');
+    const sx = Math.floor(canvas.width * 0.1);
+    const sy = Math.floor(canvas.height * 0.25);
+    const sw = Math.floor(canvas.width * 0.8);
+    const sh = Math.floor(canvas.height * 0.5);
+    crop.width = Math.min(900, sw);
+    crop.height = Math.round(crop.width * (sh / sw));
+    crop.getContext('2d').drawImage(canvas, sx, sy, sw, sh, 0, 0, crop.width, crop.height);
+    if (typeof window !== 'undefined' && window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+      const res = await window.Tesseract.recognize(crop, 'kor');
+      const txt = res?.data?.text || '';
+      return parseDividerFieldFromText(txt);
+    }
+  } catch (e) {}
+  return '';
+}
+
 export async function parsePDF(file, onProgress = () => { }) {
   const arrayBuffer = await file.arrayBuffer();
   const records = [];
   let totalPages = 0;
   let skippedCount = 0;
+  let currentDividerField = '';
 
   // 1단계: PDF.js가 로드되어 있는 경우 디지털 텍스트 + 렌더링 병행, 아니면 내장 바이너리 추출기 사용
   const binaryResult = extractJpegPagesFromPdfBinary(arrayBuffer);
@@ -2882,7 +2920,13 @@ export async function parsePDF(file, onProgress = () => { }) {
         const sig = measureHeaderSignature(canvas);
 
         if (!sig.isSheet) {
-          console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 생략 (일반 텍스트/간지 페이지, score=${sig.score})`);
+          const detectedField = await detectDividerFieldFromCanvas(canvas, '');
+          if (detectedField) {
+            currentDividerField = detectedField;
+            console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 간지 분야 감지 → [${currentDividerField}]`);
+          } else {
+            console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 생략 (일반 텍스트/간지 페이지, score=${sig.score})`);
+          }
           batchResults.push({ _skipped: true, pageNumber: pg.pageNumber });
           processedCount++;
           skippedCount++;
@@ -2922,6 +2966,10 @@ export async function parsePDF(file, onProgress = () => { }) {
             skippedCount
           });
         } else if (rec) {
+          if (currentDividerField) {
+            rec.fieldCategory = currentDividerField;
+            rec._fieldFromDivider = true;
+          }
           batchResults.push(rec);
           records.push(rec);
           onProgress({
@@ -3105,8 +3153,14 @@ export async function parsePDF(file, onProgress = () => { }) {
       const hasSheetKeywords = digitalText.includes('부적합') && (digitalText.includes('관련') || digitalText.includes('공종') || digitalText.includes('발생원인'));
 
       if (!sig.isSheet && !hasSheetKeywords) {
+        const detectedField = await detectDividerFieldFromCanvas(pageCanvas, digitalText);
+        if (detectedField) {
+          currentDividerField = detectedField;
+          console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 간지 분야 감지 → [${currentDividerField}]`);
+        } else {
+          console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 생략 (일반 텍스트/간지 페이지)`);
+        }
         skippedCount++;
-        console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 생략 (일반 텍스트/간지 페이지)`);
         onProgress({
           phase: 'skip',
           current: pNum,
@@ -3147,6 +3201,10 @@ export async function parsePDF(file, onProgress = () => { }) {
           skippedCount
         });
         continue;
+      }
+      if (rec && currentDividerField) {
+        rec.fieldCategory = currentDividerField;
+        rec._fieldFromDivider = true;
       }
       orderedResults[pNum - 1] = rec;
       onProgress({
