@@ -1977,17 +1977,35 @@
     return { blob: mimeBlob, filename, stats };
   }
 
-  // ── [2] 근로자용 PPTX 생성 (worker_tbm.pptx - Today's TBM Letter) ──────
+  // ── [2] 근로자용 PPTX 생성 (v115: SafeWorkerTbm 신규 16:9 포스터 우선 사용) ──────
   async function buildWorkerPptxBlob(options = {}) {
+    const stats = computeReportStats(options);
+    const siteLabel = stats.siteName === '전체 현장' ? '전 현장' : stats.siteName;
+    const workerGen = (typeof window !== 'undefined' && window.SafeWorkerTbm) || (typeof globalThis !== 'undefined' && globalThis.SafeWorkerTbm);
+    const PptxGenLib = options.PptxGenJS || (typeof window !== 'undefined' && window.PptxGenJS) || (typeof globalThis !== 'undefined' && globalThis.PptxGenJS);
+    if (workerGen && typeof workerGen.buildWorkerPptx === 'function' && PptxGenLib) {
+      const periodLabel = stats.periodInfo?.label || stats.periodSuffix || "'26년 전체";
+      const res = await workerGen.buildWorkerPptx({
+        PptxGenJS: PptxGenLib,
+        records: stats.records || options.records || [],
+        siteName: siteLabel,
+        periodLabel,
+        svgToPngDataUri: options.svgToPngDataUri
+      });
+      const mimeBlob = new Blob([res.blob], {
+        type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      });
+      triggerDownloadIfRequested(mimeBlob, res.filename, options.download);
+      return { blob: mimeBlob, filename: res.filename, stats, info: res.info };
+    }
+
     const JSZipLib = options.JSZip || (typeof window !== 'undefined' && window.JSZip) || (typeof JSZip !== 'undefined' ? JSZip : null);
     const ExcelJSLib = options.ExcelJS || (typeof window !== 'undefined' && window.ExcelJS) || (typeof ExcelJS !== 'undefined' ? ExcelJS : null);
     if (!JSZipLib) throw new Error('JSZip 라이브러리가 로드되지 않았습니다.');
 
     const rawTemplate = await loadTemplateBytes('worker_tbm.pptx', options.templateLoader);
     const zip = await JSZipLib.loadAsync(rawTemplate);
-    const stats = computeReportStats(options);
     const wContent = buildWorkerTbmContent(stats);
-    const siteLabel = stats.siteName === '전체 현장' ? '전 현장' : stats.siteName;
 
     let s1 = await zip.file('ppt/slides/slide1.xml').async('string');
     let rels1 = await zip.file('ppt/slides/_rels/slide1.xml.rels').async('string');
