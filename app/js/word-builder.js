@@ -208,7 +208,15 @@
   }
 
   /**
-   * 공통 OOXML Paragraph 생성
+   * 탭 Run 생성 (번호·불릿 뒤 첫 줄과 줄바꿈 둘째 줄을 정확히 동일 X좌표로 정렬)
+   */
+  function makeTabRun(pt = 14) {
+    const szHalfPt = Math.round(pt * 2);
+    return `<w:r><w:rPr><w:rFonts w:ascii="바탕체" w:eastAsia="바탕체" w:hAnsi="바탕체" w:cs="바탕체"/><w:sz w:val="${szHalfPt}"/><w:szCs w:val="${szHalfPt}"/></w:rPr><w:tab/></w:r>`;
+  }
+
+  /**
+   * 공통 OOXML Paragraph 생성 (명시적 탭 스톱 + 내어쓰기 완벽 정렬 지원)
    */
   function makeParagraph(runsXml, opts = {}) {
     const jcXml = opts.align ? `<w:jc w:val="${opts.align}"/>` : '';
@@ -222,10 +230,18 @@
       const h = opts.hanging ? ` w:hanging="${opts.hanging}"` : '';
       indXml = `<w:ind${l}${h}/>`;
     }
+    const tabsXml = opts.tabPos ? `<w:tabs><w:tab w:val="left" w:pos="${opts.tabPos}"/></w:tabs>` : '';
     const keepNextXml = opts.keepNext ? '<w:keepNext/>' : '';
     const keepLinesXml = opts.keepLines ? '<w:keepLines/>' : '';
-    const pPr = `<w:pPr>${keepNextXml}${keepLinesXml}<w:widowControl/>${spacingXml}${indXml}${jcXml}</w:pPr>`;
+    const pPr = `<w:pPr>${keepNextXml}${keepLinesXml}<w:widowControl/>${tabsXml}${spacingXml}${indXml}${jcXml}</w:pPr>`;
     return `<w:p>${pPr}${runsXml}</w:p>`;
+  }
+
+  /**
+   * 분류 간격용 실제 빈 줄 문단 (14pt 바탕체)
+   */
+  function makeBlankLineParagraph() {
+    return makeParagraph(makeRun('', { pt: 14 }), { before: 0, after: 0, line: 280 });
   }
 
   /**
@@ -261,15 +277,17 @@
       makeParagraph(makeRun(weekLabel, { pt: 16, bold: true }), { before: 0, after: 80, line: 280 }),
       // 2줄: [점검2팀] 주요 점검 내용 (20pt, 바탕체)
       makeParagraph(makeRun(titleLabel, { pt: 20, bold: true }), { before: 0, after: 80, line: 280 }),
-      // 3줄: [S1 현장] (16pt, 바탕체, RGB(0,112,192)=0070C0, 밑줄)
-      makeParagraph(makeRun(siteLabel, { pt: 16, bold: true, color: '0070C0', underline: true }), { before: 0, after: 140, line: 280 })
+      // 3줄: [S1 현장] (16pt, 바탕체, RGB(0,112,192)=0070C0, 밑줄 없음)
+      makeParagraph(makeRun(siteLabel, { pt: 16, bold: true, color: '0070C0', underline: false }), { before: 0, after: 140, line: 280 })
     ].join('');
 
     // 4. 표 2행 우측 셀 내용 구성 (14pt, 바탕체)
     const bodyParas = [];
     bodyParas.push(
-      makeParagraph(makeRun('중부적합 주요 내용', { pt: 14 }), { before: 40, after: 180, line: 340, keepNext: true })
+      makeParagraph(makeRun('중부적합 주요 내용', { pt: 14 }), { before: 40, after: 0, line: 340, keepNext: true })
     );
+    // '중부적합 주요 내용' 아래 한 줄 띄우기
+    bodyParas.push(makeBlankLineParagraph());
 
     let totalRendered = 0;
     let firstSection = true;
@@ -277,44 +295,76 @@
       const list = grouped.get(cat) || [];
       if (list.length === 0) continue;
 
+      // 분류가 바뀔 때 실제 빈 줄 한 줄 띄우기 (원본 템플릿 동일)
+      if (!firstSection) {
+        bodyParas.push(makeBlankLineParagraph());
+      }
+      firstSection = false;
+
       // 섹션 헤더: [가시설], [건설장비], [전기안전], [일반안전]
       bodyParas.push(
         makeParagraph(makeRun(`[${cat}]`, { pt: 14 }), {
-          before: firstSection ? 40 : 200,
-          after: 60,
+          before: 0,
+          after: 40,
           line: 340,
           keepNext: true
         })
       );
-      firstSection = false;
 
       list.forEach((rec, idx) => {
         const lines = formatDefectContentLines(rec.content || '');
-        const numPrefix = `${idx + 1}) `;
-        // 첫 줄: 내어쓰기(hanging indent 460 dxa) + keepLines로 항목 내 어색한 1글자 페이지 잘림 방지
+        const numLabel = `${idx + 1})`;
+        // 첫 줄: 탭 스톱(580 dxa) + left=580, hanging=580으로 1)이든 11)이든 첫 글자와 줄바꿈 둘째 줄이 100% 수직 일치!
         bodyParas.push(
-          makeParagraph(makeRun(`${numPrefix}${lines[0]}`, { pt: 14 }), {
-            before: 20,
-            after: lines.length > 1 ? 20 : 60,
-            line: 340,
-            left: 460,
-            hanging: 460,
-            keepLines: true
-          })
-        );
-        // 보조 줄(있을 경우): '- ' / '→ ' 뒤 텍스트 시작선에 내어쓰기 정렬
-        for (let j = 1; j < lines.length; j++) {
-          const isSubBullet = /^(?:-\s|→\s|↔\s|←\s|※\s)/.test(lines[j]);
-          bodyParas.push(
-            makeParagraph(makeRun(lines[j], { pt: 14 }), {
-              before: 0,
-              after: j === lines.length - 1 ? 60 : 20,
+          makeParagraph(
+            makeRun(numLabel, { pt: 14 }) + makeTabRun(14) + makeRun(lines[0], { pt: 14 }),
+            {
+              before: 20,
+              after: lines.length > 1 ? 20 : 60,
               line: 340,
-              left: isSubBullet ? 680 : 460,
-              hanging: isSubBullet ? 220 : 0,
+              left: 580,
+              hanging: 580,
+              tabPos: 580,
               keepLines: true
-            })
-          );
+            }
+          )
+        );
+        // 보조 줄(있을 경우):
+        // - 반각 '-' 기호: 580 dxa에 배치, hanging=280 / left=860 / tabPos=860
+        // - 전각 '→', '↔', '←', '※' 기호: 폭(~280 dxa)이 넓어 860 탭을 넘어가므로 hanging=380 / left=960 / tabPos=960 적용
+        for (let j = 1; j < lines.length; j++) {
+          const mSub = lines[j].match(/^([-→↔←※])\s*(.+)$/);
+          if (mSub) {
+            const sym = mSub[1];
+            const subText = mSub[2].trim();
+            const isHalfWidth = sym === '-';
+            const subHang = isHalfWidth ? 280 : 380;
+            const subLeft = 580 + subHang;
+            bodyParas.push(
+              makeParagraph(
+                makeRun(sym, { pt: 14 }) + makeTabRun(14) + makeRun(subText, { pt: 14 }),
+                {
+                  before: 0,
+                  after: j === lines.length - 1 ? 60 : 20,
+                  line: 340,
+                  left: subLeft,
+                  hanging: subHang,
+                  tabPos: subLeft,
+                  keepLines: true
+                }
+              )
+            );
+          } else {
+            bodyParas.push(
+              makeParagraph(makeRun(lines[j], { pt: 14 }), {
+                before: 0,
+                after: j === lines.length - 1 ? 60 : 20,
+                line: 340,
+                left: 580,
+                keepLines: true
+              })
+            );
+          }
         }
         totalRendered++;
       });
