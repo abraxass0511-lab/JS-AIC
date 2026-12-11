@@ -1062,10 +1062,49 @@
   .hud-sub { font-size: 11.5px; opacity: 0.85; margin-top: 2px; }
 
   .three-wrap {
-    flex: 1; min-height: 0; width: 100%; position: relative; cursor: grab;
+    flex: 1; min-height: 0; width: 100%; position: relative; cursor: grab; overflow: hidden;
   }
   .three-wrap:active { cursor: grabbing; }
   .three-wrap canvas { display: block; width: 100% !important; height: 100% !important; }
+  .pin-layer { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+  .pin-3d {
+    position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    background: rgba(7, 15, 34, 0.86); backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(56, 189, 248, 0.75); color: #f8fafc;
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 14px rgba(56, 189, 248, 0.35);
+    transition: transform 0.15s, border-color 0.15s;
+  }
+  .pin-3d:hover { transform: translate(-50%, -108%) scale(1.06); border-color: #fde047; }
+  .pin-3d .pin-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #f43f5e;
+    box-shadow: 0 0 8px #f43f5e; animation: pulseDot 1.6s infinite;
+  }
+  @keyframes pulseDot { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.65; } }
+  [data-theme="light"] .pin-3d { background: rgba(255, 255, 255, 0.94); color: #0f172a; border-color: #1d4ed8; }
+  .cam-bar {
+    position: absolute; top: 14px; right: 14px; z-index: 5;
+    display: flex; gap: 5px; align-items: center; flex-wrap: wrap;
+  }
+  .cam-btn {
+    border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(5, 10, 24, 0.78);
+    backdrop-filter: blur(8px); color: #e2e8f0; padding: 5px 9px; border-radius: 8px;
+    font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.15s;
+  }
+  .cam-btn:hover, .cam-btn.active { background: #2563eb; color: #fff; border-color: #60a5fa; }
+  [data-theme="light"] .cam-btn { background: rgba(255,255,255,0.9); color: #1e293b; border-color: #cbd5e1; }
+  [data-theme="light"] .cam-btn.active { background: #1d4ed8; color: #fff; }
+  .sp-print-mini {
+    border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.14);
+    color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 800;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .sp-print-mini:hover { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+  .pd-item-btn {
+    cursor: pointer; padding: 2px 4px; border-radius: 5px; transition: background 0.14s;
+  }
+  .pd-item-btn:hover { background: rgba(56, 189, 248, 0.15); color: var(--accent); }
 
   .scene-scrubber {
     position: absolute; bottom: 14px; left: 14px; right: 14px; z-index: 4;
@@ -1415,14 +1454,20 @@
         <div class="g-card canvas-card">
           <div class="canvas-hud-top">
             <div class="hud-pill">
-              <div class="hud-kicker">3D INTERACTIVE HOUSING SAFETY SIMULATOR</div>
+              <div class="hud-kicker">DIGITAL TWIN · 3D BIM SAFETY SIMULATOR</div>
               <div class="hud-h1">주택현장, 안전관리</div>
-              <div class="hud-sub">드래그로 3D 회전 · 하단 공정을 클릭해 단계별 위험을 확인하세요</div>
+              <div class="hud-sub">드래그 360° 회전 · 휠 줌 · 3D 위험 핀 클릭으로 안전수칙 바로 확인</div>
             </div>
-            <div class="hud-pill" id="engineBadge" style="font-size:11px;font-weight:800;">⚡ 3D 엔진 초기화 중…</div>
+          </div>
+          <div class="cam-bar">
+            <span class="cam-btn" id="engineBadge" style="cursor:default;">⚡ 3D BIM 로딩…</span>
+            <button class="cam-btn active" id="btnAutoRot" onclick="toggleAutoRotate()" title="자동 회전">🔄 회전</button>
+            <button class="cam-btn" onclick="setCameraPreset('hero')" title="대표 각도">🎯 대표뷰</button>
+            <button class="cam-btn" onclick="setCameraPreset('aerial')" title="조감도">🦅 조감뷰</button>
+            <button class="cam-btn" id="btnAutoSeq" onclick="togglePhaseSequence()" title="공정 자동 재생">▶ 공정재생</button>
           </div>
 
-          <div class="three-wrap" id="home3dWrap"></div>
+          <div class="three-wrap" id="home3dWrap"><div class="pin-layer" id="homePinLayer"></div></div>
 
           <div class="scene-scrubber">
             <div class="scrub-row" id="homeScrubRow"></div>
@@ -1508,24 +1553,22 @@
     </section>
 
     <!-- ────────────────────────────────────────────────────────────────── -->
-    <!-- VIEW 1: 1. 주택현장 특성 (4개 정확 소주제 서브탭)                   -->
+    <!-- VIEW 1: 1. 주택현장 특성 (통합 공정진행 Process 단일 뷰 · 중복 제거) -->
     <!-- ────────────────────────────────────────────────────────────────── -->
     <section class="view" id="view-ch1">
       <div class="ch-bar">
         <div class="ch-title-wrap">
           <span class="ch-num">CHAPTER 01</span>
-          <h2 class="ch-title">주택현장 특성</h2>
-          <span class="ch-badge">웹 조사 표준 · 추후 실데이터 교체</span>
+          <h2 class="ch-title">주택현장 특성 — 공정진행 Process</h2>
+          <span class="ch-badge">공정 클릭 → 3D 시뮬레이션 + 공법 · 기계 · 작업행동 통합 조회</span>
         </div>
-        <div class="sub-tabs" id="ch1Tabs">
-          <button class="sub-tab active" data-sub="ch1-proc" onclick="switchSub('ch1','ch1-proc')">① 공정진행 Process</button>
-          <button class="sub-tab" data-sub="ch1-method" onclick="switchSub('ch1','ch1-method')">② 공정별 주요 공법·작업</button>
-          <button class="sub-tab" data-sub="ch1-equip" onclick="switchSub('ch1','ch1-equip')">③ 공법별 주요 사용 기계·기구</button>
-          <button class="sub-tab" data-sub="ch1-behav" onclick="switchSub('ch1','ch1-behav')">④ 작업별 주요 작업행동</button>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="icon-btn" id="btnCh1Seq" onclick="togglePhaseSequence()">▶ 6단계 공정 자동재생</button>
+          <button class="icon-btn" onclick="openProcessModal(currentPhaseIdx)">🔍 현재 공정 전체 상세</button>
         </div>
       </div>
 
-      <!-- 1-1: 공정진행 Process (한눈에 Process + 실시간 3D/상세 카드) -->
+      <!-- 통합 공정진행 Process (한눈에 Process + 실시간 3D BIM + 공법/기계/작업행동 상세 카드) -->
       <div class="sub-panel active" id="ch1-proc">
         <div class="proc-stage">
           <div class="proc-flow-row" id="procFlowRow"></div>
@@ -1533,30 +1576,15 @@
             <div class="g-card proc-3d-box">
               <div class="canvas-hud-top">
                 <div class="hud-pill" style="padding:5px 10px;">
-                  <div class="hud-kicker">3D PHASE VIEW</div>
+                  <div class="hud-kicker">3D DIGITAL TWIN PHASE</div>
                   <div id="ch1Phase3dTitle" style="font-size:13.5px;font-weight:900;">STEP 04 · 지상 기준층 골조공사</div>
                 </div>
               </div>
-              <div class="three-wrap" id="ch13dWrap"></div>
+              <div class="three-wrap" id="ch13dWrap"><div class="pin-layer" id="ch1PinLayer"></div></div>
             </div>
             <div class="g-card proc-detail-box" id="procDetailBox"></div>
           </div>
         </div>
-      </div>
-
-      <!-- 1-2: 공정별 주요 공법·작업 (3x2 카드 그리드) -->
-      <div class="sub-panel" id="ch1-method">
-        <div class="grid-3x2" id="ch1MethodGrid"></div>
-      </div>
-
-      <!-- 1-3: 공법별 주요 사용 기계·기구 (4x2 카드 그리드) -->
-      <div class="sub-panel" id="ch1-equip">
-        <div class="grid-4x2" id="ch1EquipGrid"></div>
-      </div>
-
-      <!-- 1-4: 작업별 주요 작업행동 (3x2 카드 그리드) -->
-      <div class="sub-panel" id="ch1-behav">
-        <div class="grid-3x2" id="ch1BehavGrid"></div>
       </div>
     </section>
 
@@ -1644,8 +1672,14 @@
         <div class="pager" id="llPager"></div>
       </div>
 
-      <!-- 3-2: 안전보건조치 방안 ('점검 point.png' 스타일 안전 수칙 카드 6종) -->
+      <!-- 3-2: 안전보건조치 방안 ('점검 point.png' 스타일 안전 수칙 카드 6종 + 출력 지원) -->
       <div class="sub-panel" id="ch3-point">
+        <div class="ll-toolbar" style="padding:6px 12px;">
+          <div style="font-size:12.5px;font-weight:800;color:var(--text-sub);">🛡️ 카드를 클릭하면 확대 보기 · 현장 게시용 <strong>A4 인쇄</strong> 및 <strong>PNG 저장</strong>이 가능합니다.</div>
+          <div style="display:flex;gap:6px;">
+            <button class="icon-btn" style="background:linear-gradient(135deg,#2563eb,#0284c7);color:#fff;border:none;" onclick="printSafetyCards([0,1,2,3,4,5])">🖨️ 전체 안전수칙 6종 일괄 출력 (A4)</button>
+          </div>
+        </div>
         <div class="grid-3x2" id="safetyPointGrid"></div>
       </div>
     </section>
@@ -1775,53 +1809,6 @@ function renderCh1() {
   }).join('');
 
   renderPhaseInspector();
-
-  // 1-2. 공정별 주요 공법·작업 (3x2)
-  $('#ch1MethodGrid').innerHTML = DATA.ch1.process.map(p => \`
-    <div class="g-card clickable info-card" style="border-top:3px solid \${p.accent};" onclick="openProcessModal(\${p.idx})">
-      <div class="ic-head">
-        <div class="ic-ico">\${p.icon}</div>
-        <div>
-          <div class="ic-title">STEP \${p.step} · \${escH(p.phase)}</div>
-          <div class="ic-sub">공정률 \${escH(p.rate)} · 소요 \${escH(p.duration)}</div>
-        </div>
-      </div>
-      <ul class="ic-list">\${p.methods.map(m => \`<li>\${escH(m)}</li>\`).join('')}</ul>
-      <div class="ic-foot">⚠️ 핵심 위험: \${escH(p.keyRisk)}</div>
-    </div>
-  \`).join('');
-
-  // 1-3. 공법별 주요 사용 기계·기구 (4x2)
-  $('#ch1EquipGrid').innerHTML = DATA.ch1.equipment.map((eq, i) => {
-    const fm = DATA.fieldMeta[eq.field] || { color: '#38bdf8' };
-    return \`<div class="g-card clickable info-card" style="border-top:3px solid \${fm.color};" onclick="openEquipModal(\${i})">
-      <div class="ic-head">
-        <div class="ic-ico">\${eq.icon}</div>
-        <div>
-          <div class="ic-title">\${escH(eq.name)}</div>
-          <div class="ic-sub">\${escH(eq.processes)}</div>
-        </div>
-      </div>
-      <div style="font-size:11.8px;color:var(--text-sub);line-height:1.45;"><strong>적용 공법:</strong> \${escH(eq.methods)}</div>
-      <div class="ic-foot">⚠️ \${escH(eq.risk)}</div>
-    </div>\`;
-  }).join('');
-
-  // 1-4. 작업별 주요 작업행동 (3x2)
-  $('#ch1BehavGrid').innerHTML = DATA.ch1.behaviors.map((b, i) => {
-    const fm = DATA.fieldMeta[b.field] || { color: '#38bdf8' };
-    return \`<div class="g-card clickable info-card" style="border-top:3px solid \${fm.color};" onclick="openBehaviorModal(\${i})">
-      <div class="ic-head">
-        <div class="ic-ico">\${b.icon}</div>
-        <div>
-          <div class="ic-title">\${escH(b.work)}</div>
-          <div class="ic-sub">연계 분야: \${escH(b.field)}</div>
-        </div>
-      </div>
-      <div style="font-size:11.8px;color:var(--ok);line-height:1.45;">✅ <strong>정상:</strong> \${escH(b.normal)}</div>
-      <div class="ic-foot" style="color:var(--danger);">❌ 불안전 행동: \${escH(b.unsafe)}</div>
-    </div>\`;
-  }).join('');
 }
 
 function selectPhase(idx, fromCh1) {
@@ -1835,20 +1822,29 @@ function selectPhase(idx, fromCh1) {
   set3DPhase(idx);
 }
 
+function openEquipByName(name) {
+  const idx = DATA.ch1.equipment.findIndex(e => {
+    const key = String(name || '').replace(/\(.*\)/g, '').split(/[·,]/)[0].trim();
+    return key && (e.name.includes(key) || key.includes(e.name.split(/[·(]/)[0].trim()));
+  });
+  if (idx >= 0) openEquipModal(idx);
+  else openProcessModal(currentPhaseIdx);
+}
+
 function renderPhaseInspector() {
   const p = DATA.ch1.process[currentPhaseIdx];
   $('#procDetailBox').innerHTML = \`
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
       <div>
-        <span style="font-size:11px;font-weight:900;color:\${p.accent};">STEP \${p.step} · 공정률 \${escH(p.rate)} · \${escH(p.duration)}</span>
+        <span style="font-size:11px;font-weight:900;color:\${p.accent};">STEP \${p.step} · 공정률 \${escH(p.rate)} · 소요 \${escH(p.duration)}</span>
         <h3 style="font-size:18px;font-weight:900;margin-top:2px;">\${p.icon} \${escH(p.phase)}</h3>
       </div>
       <button class="icon-btn" onclick="openProcessModal(\${p.idx})">🔍 전체 상세 팝업</button>
     </div>
     <div class="pd-grid">
-      <div class="pd-col"><h5>🧱 주요 공법·작업</h5><ul>\${p.methods.map(x => \`<li>\${escH(x)}</li>\`).join('')}</ul></div>
-      <div class="pd-col"><h5>🚜 사용 기계·기구</h5><ul>\${p.equipment.map(x => \`<li>\${escH(x)}</li>\`).join('')}</ul></div>
-      <div class="pd-col"><h5>👷 주요 작업행동</h5><ul>\${p.behaviors.map(x => \`<li>\${escH(x)}</li>\`).join('')}</ul></div>
+      <div class="pd-col"><h5>🧱 주요 공법·작업</h5><ul>\${p.methods.map(x => \`<li class="pd-item-btn" onclick="openProcessModal(\${p.idx})">\${escH(x)}</li>\`).join('')}</ul></div>
+      <div class="pd-col"><h5>🚜 사용 기계·기구 <small style="opacity:.65;font-weight:700;">(클릭)</small></h5><ul>\${p.equipment.map(x => \`<li class="pd-item-btn" onclick="openEquipByName('\${escH(x)}')">\${escH(x)} ↗</li>\`).join('')}</ul></div>
+      <div class="pd-col"><h5>👷 주요 작업행동</h5><ul>\${p.behaviors.map(x => \`<li class="pd-item-btn" onclick="openProcessModal(\${p.idx})">\${escH(x)}</li>\`).join('')}</ul></div>
     </div>
     <div class="pd-risk">
       <div><strong>⚠️ 관리자 핵심 주시 포인트:</strong> \${escH(p.keyRisk)}</div>
@@ -2054,12 +2050,15 @@ function renderCh3() {
 
   renderLLGrid();
 
-  // 3-2 Safety Point Cards (6 cards in 3x2)
+  // 3-2 Safety Point Cards (6 cards in 3x2 + 개별 A4 출력 버튼)
   $('#safetyPointGrid').innerHTML = DATA.ch3.safetyPoints.map((sp, i) => \`
     <div class="sp-frame" onclick="openSafetyPointModal(\${i})">
       <div class="sp-head">
         <span class="sp-tab">안전 수칙 카드</span>
-        <span class="sp-title">\${escH(sp.title)}</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="sp-title">\${escH(sp.title)}</span>
+          <button class="sp-print-mini" onclick="event.stopPropagation();printSafetyCards([\${i}])" title="A4 출력">🖨️ 출력</button>
+        </div>
       </div>
       <div class="sp-body">\${sp.svg}</div>
     </div>
@@ -2147,6 +2146,81 @@ function openLLModal(no) {
   \`);
 }
 
+function printSafetyCards(indices) {
+  const cards = (Array.isArray(indices) ? indices : [0]).map(i => DATA.ch3.safetyPoints[i]).filter(Boolean);
+  if (!cards.length) return;
+  const pagesHtml = cards.map(sp => \`
+    <div class="a4-page">
+      <div class="poster-frame">
+        <div class="poster-top">
+          <div class="poster-tab">안전 수칙 카드</div>
+          <div class="poster-title">\${escH(sp.title)}</div>
+        </div>
+        <div class="poster-inner">
+          <div class="poster-art">\${sp.svg}</div>
+          <div class="poster-rules">
+            <div class="rules-hdr">✅ 현장 관리자 · 근로자 핵심 점검 Point</div>
+            <ul>\${sp.keyRules.map((r, idx) => \`<li><span class="r-num">\${idx+1}</span>\${escH(r)}</li>\`).join('')}</ul>
+          </div>
+          <div class="poster-foot">주택현장 안전관리 교육자료 · \${escH(DATA.meta.siteLabel)} · \${escH(sp.field)} 안전수칙</div>
+        </div>
+      </div>
+    </div>
+  \`).join('');
+
+  const win = window.open('', '_blank', 'width=900,height=1100');
+  if (!win) { alert('팝업이 차단되었습니다. 브라우저 팝업 허용 후 다시 시도해주세요.'); return; }
+  win.document.write(\`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>안전 수칙 카드 출력</title><style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Malgun Gothic', sans-serif; background: #e2e8f0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .no-print { position: sticky; top: 0; background: #0f172a; color: #fff; padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; z-index: 10; }
+    .no-print button { background: #2563eb; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
+    .a4-page { width: 190mm; min-height: 274mm; margin: 12px auto; page-break-after: always; display: flex; }
+    .a4-page:last-child { page-break-after: auto; }
+    .poster-frame { flex: 1; background: #1b316e; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .poster-top { display: flex; justify-content: space-between; align-items: center; padding: 2px 6px; }
+    .poster-tab { background: #fff; color: #1b316e; font-size: 18px; font-weight: 900; padding: 7px 22px; border-radius: 12px 22px 6px 6px; }
+    .poster-title { color: #fff; font-size: 22px; font-weight: 900; letter-spacing: -0.02em; }
+    .poster-inner { flex: 1; background: #fff; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+    .poster-art { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 12px; overflow: hidden; padding: 6px; background: #fff; }
+    .poster-art svg { width: 100%; height: auto; display: block; }
+    .poster-rules { background: #f8fafc; border: 2px solid #1e3a8a; border-radius: 12px; padding: 16px 18px; }
+    .rules-hdr { font-size: 16px; font-weight: 900; color: #1b316e; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #cbd5e1; }
+    .poster-rules ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .poster-rules li { font-size: 14.5px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 10px; }
+    .r-num { width: 24px; height: 24px; border-radius: 50%; background: #dc2626; color: #fff; font-size: 12.5px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .poster-foot { text-align: center; font-size: 11.5px; font-weight: 700; color: #64748b; padding-top: 4px; }
+    @media print { body { background: #fff; } .no-print { display: none !important; } .a4-page { margin: 0; width: 100%; height: 277mm; } }
+  </style></head><body>
+    <div class="no-print"><span>📋 안전 수칙 카드 A4 인쇄 미리보기 (\${cards.length}장)</span><button onclick="window.print()">🖨️ 지금 인쇄 / PDF 저장</button></div>
+    \${pagesHtml}
+    <script>setTimeout(function(){ window.print(); }, 450);<\\/script>
+  </body></html>\`);
+  win.document.close();
+}
+
+function downloadSafetyCardPng(i) {
+  const sp = DATA.ch3.safetyPoints[i];
+  if (!sp) return;
+  const blob = new Blob([sp.svg], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas');
+    cv.width = 1120; cv.height = 700;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    URL.revokeObjectURL(url);
+    const a = document.createElement('a');
+    a.href = cv.toDataURL('image/png');
+    a.download = \`안전수칙카드_\${sp.title.replace(/[\\s·/]+/g, '_')}.png\`;
+    a.click();
+  };
+  img.src = url;
+}
+
 function openSafetyPointModal(i) {
   const sp = DATA.ch3.safetyPoints[i];
   const relCount = DATA.ch3.ll.filter(x => x.field === sp.field).length;
@@ -2162,7 +2236,11 @@ function openSafetyPointModal(i) {
       <h5>✅ 신규 관리자 핵심 점검 Point 4가지</h5>
       <ul>\${sp.keyRules.map(r => \`<li>\${escH(r)}</li>\`).join('')}</ul>
     </div>
-    <div style="text-align:right;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div style="display:flex;gap:8px;">
+        <button class="icon-btn" style="background:#059669;color:#fff;border:none;padding:9px 14px;" onclick="printSafetyCards([\${i}])">🖨️ 이 안전수칙 A4 출력</button>
+        <button class="icon-btn" style="padding:9px 14px;" onclick="downloadSafetyCardPng(\${i})">📥 PNG 이미지 저장</button>
+      </div>
       <button class="icon-btn" style="background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;border:none;padding:9px 16px;" onclick="closeModal();jumpToLLByField('\${sp.field}')">연계 분야 [\${escH(sp.field)}] 실제 L/L \${relCount}건 확인 →</button>
     </div>
   \`);
@@ -2210,229 +2288,495 @@ function openSystemModal(i) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// THREE.JS 3D INTERACTIVE APARTMENT CONSTRUCTION SIMULATOR (+ 2.5D FALLBACK)
+// DIGITAL-TWIN ARCHITECTURAL BIM THREE.JS 3D SIMULATOR (+ 2.5D FALLBACK)
 // ═══════════════════════════════════════════════════════════════════════════
 const scenes3D = [];
 let usingThree = false;
+let autoRotate3D = true;
+let phaseSeqTimer = null;
 
-function createThreeScene(containerEl) {
+function toggleAutoRotate() {
+  autoRotate3D = !autoRotate3D;
+  const b = $('#btnAutoRot');
+  if (b) b.classList.toggle('active', autoRotate3D);
+}
+function setCameraPreset(preset) {
+  scenes3D.forEach(s => s.setPreset && s.setPreset(preset));
+}
+function togglePhaseSequence() {
+  if (phaseSeqTimer) {
+    clearInterval(phaseSeqTimer);
+    phaseSeqTimer = null;
+    if ($('#btnAutoSeq')) { $('#btnAutoSeq').classList.remove('active'); $('#btnAutoSeq').textContent = '▶ 공정재생'; }
+    if ($('#btnCh1Seq')) { $('#btnCh1Seq').textContent = '▶ 6단계 공정 자동재생'; }
+    return;
+  }
+  if ($('#btnAutoSeq')) { $('#btnAutoSeq').classList.add('active'); $('#btnAutoSeq').textContent = '⏸ 정지'; }
+  if ($('#btnCh1Seq')) { $('#btnCh1Seq').textContent = '⏸ 자동재생 정지'; }
+  selectPhase(0);
+  phaseSeqTimer = setInterval(() => {
+    selectPhase((currentPhaseIdx + 1) % DATA.ch1.process.length);
+  }, 3200);
+}
+
+// 3D Phase-Specific Floating Hologram Pins (Click -> Open Linked Safety Point Card!)
+const PHASE_PINS = [
+  [{ pos: [6.8, 1.8, 4.4], label: '⚡ 가설분전반 접지·시건', spIdx: 5 }, { pos: [-7.2, 2.0, 4.6], label: '🚧 진입로·보행통로 구획', spIdx: 4 }],
+  [{ pos: [-1.5, 2.2, 0.5], label: '⛏️ 흙막이 스트럿·사면 붕괴주의', spIdx: 2 }, { pos: [4.8, 2.4, 2.6], label: '🚜 굴착기 작업반경 출입금지', spIdx: 4 }],
+  [{ pos: [-1.6, 3.0, 1.2], label: '🧱 시스템동바리 U-head·선해체 금지', spIdx: 2 }, { pos: [5.4, 3.2, 3.8], label: '🚛 펌프카 아웃트리거·고임목', spIdx: 0 }],
+  [{ pos: [-1.6, 9.2, 2.5], label: '🏗️ 갱폼 선해체방지커버·Hold Point', spIdx: 1 }, { pos: [5.4, 11.8, -2.5], label: '🪝 T/C 2줄걸이·하부 출입통제', spIdx: 1 }, { pos: [-1.6, 5.2, 3.2], label: '🛗 L/C 방호선반 틈새 차단', spIdx: 3 }],
+  [{ pos: [-1.6, 7.6, 3.0], label: '🪜 외부 시스템비계 벽이음·60°↓', spIdx: 3 }, { pos: [4.6, 4.2, 3.4], label: '⚡ 고소작업대·가설전기 방호', spIdx: 5 }],
+  [{ pos: [2.2, 2.0, 5.2], label: '🚜 준공기 다공종·장비 사각지대', spIdx: 4 }, { pos: [-5.5, 6.0, 1.0], label: '✅ 101·102동 준공 안전점검', spIdx: 3 }]
+];
+
+function makeSiteGroundTexture(THREE, isDark) {
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 1024;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = isDark ? '#0f172a' : '#cbd5e1';
+  ctx.fillRect(0, 0, 1024, 1024);
+  // Blueprint grid
+  ctx.strokeStyle = isDark ? 'rgba(56,189,248,0.14)' : 'rgba(30,58,138,0.12)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 1024; i += 32) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
+  }
+  // Site concrete apron
+  ctx.fillStyle = isDark ? '#1e293b' : '#e2e8f0';
+  ctx.fillRect(110, 140, 804, 650);
+  // Asphalt access road at bottom
+  ctx.fillStyle = isDark ? '#111827' : '#475569';
+  ctx.fillRect(0, 815, 1024, 130);
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 5; ctx.setLineDash([28, 18]);
+  ctx.beginPath(); ctx.moveTo(0, 880); ctx.lineTo(1024, 880); ctx.stroke();
+  ctx.setLineDash([]);
+  // Crosswalk stripes
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (let y = 828; y <= 924; y += 18) ctx.fillRect(475, y, 74, 9);
+  // Red/white safety hazard zone box around crane
+  ctx.strokeStyle = 'rgba(244,63,94,0.65)'; ctx.lineWidth = 4;
+  ctx.strokeRect(128, 158, 768, 614);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makeFacadeTexture(THREE, finished, isDark) {
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = finished ? (isDark ? '#cbd5e1' : '#f1f5f9') : (isDark ? '#64748b' : '#94a3b8');
+  ctx.fillRect(0, 0, 512, 128);
+  // Structural columns & slab joints
+  ctx.fillStyle = finished ? '#94a3b8' : '#475569';
+  ctx.fillRect(0, 0, 512, 12);
+  ctx.fillRect(0, 114, 512, 14);
+  // Architectural apartment windows / recessed balconies
+  for (let x = 22; x < 490; x += 62) {
+    if (finished) {
+      const lit = ((x * 7) % 3 !== 0);
+      const grad = ctx.createLinearGradient(x, 22, x, 96);
+      grad.addColorStop(0, lit && isDark ? '#38bdf8' : '#0284c7');
+      grad.addColorStop(1, lit && isDark ? '#fef08a' : '#7dd3fc');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, 22, 44, 72);
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3;
+      ctx.strokeRect(x, 22, 44, 72);
+      ctx.beginPath(); ctx.moveTo(x + 22, 22); ctx.lineTo(x + 22, 94); ctx.stroke();
+      // Balcony glass railing
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.fillRect(x - 2, 70, 48, 26);
+    } else {
+      // Raw concrete formwork openings
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x + 4, 24, 36, 68);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+      ctx.strokeRect(x + 4, 24, 36, 68);
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createThreeScene(containerEl, pinLayerEl) {
   const THREE = window.THREE;
   const w = containerEl.clientWidth || 640;
   const h = containerEl.clientHeight || 420;
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 200);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  scene.fog = new THREE.FogExp2(0x060d1f, 0.011);
+
+  const camera = new THREE.PerspectiveCamera(38, w / h, 0.2, 220);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(w, h);
-  containerEl.innerHTML = '';
-  containerEl.appendChild(renderer.domElement);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
 
-  // Lights
-  const amb = new THREE.AmbientLight(0xdbeafe, 0.9);
-  scene.add(amb);
-  const dir = new THREE.DirectionalLight(0xffffff, 1.15);
-  dir.position.set(16, 28, 18);
-  scene.add(dir);
-  const rim = new THREE.DirectionalLight(0x38bdf8, 0.65);
-  rim.position.set(-18, 14, -14);
+  // Preserve pinLayerEl inside containerEl
+  const oldCanvas = containerEl.querySelector('canvas');
+  if (oldCanvas) oldCanvas.remove();
+  containerEl.insertBefore(renderer.domElement, containerEl.firstChild);
+
+  // Studio Architectural Lighting
+  const hemi = new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.85);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff7ed, 1.35);
+  sun.position.set(18, 32, 20);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
+  sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
+  sun.shadow.bias = -0.0005;
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x38bdf8, 0.85);
+  rim.position.set(-20, 14, -18);
   scene.add(rim);
 
   const root = new THREE.Group();
   scene.add(root);
 
-  // Site Base Grid & Pad
-  const grid = new THREE.GridHelper(28, 28, 0x38bdf8, 0x1e3a8a);
-  grid.position.y = -0.02;
-  grid.material.opacity = 0.35;
-  grid.material.transparent = true;
-  root.add(grid);
+  // Textured Ground Platform + Road
+  const groundMat = new THREE.MeshStandardMaterial({ map: makeSiteGroundTexture(THREE, true), roughness: 0.85, metalness: 0.08 });
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(26, 0.4, 20), groundMat);
+  ground.position.y = -0.22;
+  ground.receiveShadow = true;
+  root.add(ground);
 
-  const pad = new THREE.Mesh(
-    new THREE.BoxGeometry(20, 0.3, 14),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+  // Glowing Architectural Site Frame
+  const baseGlow = new THREE.Mesh(
+    new THREE.BoxGeometry(26.3, 0.12, 20.3),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25 })
   );
-  pad.position.y = -0.18;
-  root.add(pad);
+  baseGlow.position.y = -0.38;
+  root.add(baseGlow);
 
-  // Safety Perimeter Fence
+  // ── 1. EGI Perimeter Safety Fence + Site Office Containers (STEP 01+) ──
   const fenceGroup = new THREE.Group();
-  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.38 });
-  [[0, 0.45, 6.8, 19.6, 0.9, 0.12], [0, 0.45, -6.8, 19.6, 0.9, 0.12], [-9.8, 0.45, 0, 0.12, 0.9, 13.6], [9.8, 0.45, 0, 0.12, 0.9, 13.6]].forEach(b => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(b[3], b[4], b[5]), fenceMat);
-    m.position.set(b[0], b[1], b[2]);
-    fenceGroup.add(m);
+  const fPanelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35, roughness: 0.5, transparent: true, opacity: 0.65 });
+  const fPostMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35 });
+  [[0, 0.45, 5.4, 20.4, 0.9, 0.1], [0, 0.45, -7.2, 20.4, 0.9, 0.1], [-10.2, 0.45, -0.9, 0.1, 0.9, 12.6], [10.2, 0.45, -0.9, 0.1, 0.9, 12.6]].forEach(b => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(b[3], b[4], b[5]), fPanelMat);
+    p.position.set(b[0], b[1], b[2]);
+    fenceGroup.add(p);
   });
+  // Site office 2-story container + electrical panel
+  const office = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.8, 1.6), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
+  office.position.set(-7.6, 0.9, 3.6); office.castShadow = true; office.receiveShadow = true;
+  const officeRoof = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.18, 1.75), new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }));
+  officeRoof.position.set(-7.6, 1.86, 3.6);
+  const elecBox = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.3, 0.55), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.4 }));
+  elecBox.position.set(7.0, 0.65, 3.8);
+  const elecLed = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+  elecLed.position.set(7.0, 1.42, 3.8);
+  fenceGroup.add(office, officeRoof, elecBox, elecLed);
   root.add(fenceGroup);
 
-  // Excavation Pit (STEP 02)
-  const pit = new THREE.Mesh(
-    new THREE.BoxGeometry(10.8, 0.55, 6.4),
-    new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
-  );
-  pit.position.set(-1, 0.12, 0);
-  root.add(pit);
+  // ── 2. Excavation Pit + H-Pile Shoring + Strut Grid + Articulated 3D Excavator (STEP 02) ──
+  const excavGroup = new THREE.Group();
+  const pitFloor = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.45, 7.0), new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.95 }));
+  pitFloor.position.set(-1.5, 0.08, -0.5); pitFloor.receiveShadow = true;
+  excavGroup.add(pitFloor);
+  // Steel H-Piles & Struts
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.55, roughness: 0.4 });
+  for (let x = -6.8; x <= 3.8; x += 1.75) {
+    const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.4, 0.18), steelMat); p1.position.set(x, 0.65, -3.9);
+    const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.4, 0.18), steelMat); p2.position.set(x, 0.65, 2.9);
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 6.8), steelMat); strut.position.set(x, 0.85, -0.5);
+    excavGroup.add(p1, p2, strut);
+  }
+  // Articulated 3D Excavator
+  const excBase = new THREE.Group();
+  excBase.position.set(4.8, 0.3, 2.0);
+  const trackL = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.45, 0.42), new THREE.MeshStandardMaterial({ color: 0x1e293b })); trackL.position.z = -0.55;
+  const trackR = trackL.clone(); trackR.position.z = 0.55;
+  const cabGroup = new THREE.Group();
+  const cabBody = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.95, 1.35), new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.3, roughness: 0.4 }));
+  cabBody.position.set(0.1, 0.72, 0); cabBody.castShadow = true;
+  const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.65, 0.85), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.2 }));
+  cabGlass.position.set(-0.25, 0.92, 0.28);
+  const excBoom = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.26, 0.26), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+  excBoom.position.set(-1.5, 1.45, 0); excBoom.rotation.z = -0.45;
+  const excArm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.22, 0.22), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+  excArm.position.set(-2.7, 1.1, 0); excArm.rotation.z = 1.1;
+  cabGroup.add(cabBody, cabGlass, excBoom, excArm);
+  excBase.add(trackL, trackR, cabGroup);
+  excavGroup.add(excBase);
+  root.add(excavGroup);
 
-  // Apartment Floors (10 Floors rising dynamically by phase!)
-  const floors = [];
-  const floorMatConcrete = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6, metalness: 0.12 });
-  const floorMatFinished = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.1 });
-  const winMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.2 });
+  // ── 3. 3D Concrete Pump Car with Outriggers & Pouring Boom (STEP 03) ──
+  const pumpGroup = new THREE.Group();
+  pumpGroup.position.set(5.4, 0.2, 3.2);
+  const truckBody = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.95, 1.25), new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.25, roughness: 0.4 }));
+  truckBody.position.y = 0.7; truckBody.castShadow = true;
+  const truckCab = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.2, 1.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+  truckCab.position.set(1.4, 0.85, 0);
+  // 4 Deployed Outriggers
+  [[-1.1, 1.1], [-1.1, -1.1], [0.8, 1.1], [0.8, -1.1]].forEach(([ox, oz]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 1.15), new THREE.MeshStandardMaterial({ color: 0xc2410c }));
+    leg.position.set(ox, 0.35, oz * 0.72);
+    const padO = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.42), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+    padO.position.set(ox, 0.06, oz * 1.15);
+    pumpGroup.add(leg, padO);
+  });
+  const pumpBoom1 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.22, 0.22), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+  pumpBoom1.position.set(-2.3, 2.7, -1.1); pumpBoom1.rotation.z = -0.52; pumpBoom1.rotation.y = 0.4;
+  pumpGroup.add(truckBody, truckCab, pumpBoom1);
+  root.add(pumpGroup);
 
-  for (let i = 0; i < 10; i++) {
-    const fg = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.92, 4.4), floorMatConcrete.clone());
-    fg.add(body);
-    // Window strips
-    const winFront = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.44, 4.48), winMat);
-    winFront.visible = false;
-    fg.add(winFront);
-    fg.position.set(-1, 0.55 + i * 0.98, 0);
-    fg.userData = { body, winFront };
-    root.add(fg);
-    floors.push(fg);
+  // ── 4. Multi-Wing Architectural Apartment Towers (101동 + 102동 + Core + Roof) ──
+  const rawTex = makeFacadeTexture(THREE, false, true);
+  const finTex = makeFacadeTexture(THREE, true, true);
+  const wing1Floors = [], wing2Floors = [];
+  const slabEdgeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.1 });
+
+  function buildFloorUnit(wX, dZ, posX, posZ, floorIdx) {
+    const g = new THREE.Group();
+    const coreMat = new THREE.MeshStandardMaterial({ map: rawTex, roughness: 0.55, metalness: 0.15 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(wX, 0.86, dZ), coreMat);
+    body.castShadow = true; body.receiveShadow = true;
+    // Projecting architectural slab cornice / balcony deck
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(wX + 0.34, 0.12, dZ + 0.34), slabEdgeMat);
+    slab.position.y = 0.46; slab.castShadow = true;
+    // Elevator core bump on back
+    const evCore = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.96, 1.1), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 }));
+    evCore.position.set(0, 0, -dZ * 0.5 - 0.32);
+    g.add(body, slab, evCore);
+    g.position.set(posX, 0.50 + floorIdx * 0.98, posZ);
+    g.userData = { body, coreMat };
+    return g;
   }
 
-  // Gang Form Ring (Blue glowing perimeter around active top floor in STEP 04)
-  const gangForm = new THREE.Mesh(
-    new THREE.BoxGeometry(9.35, 1.35, 4.95),
-    new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x1d4ed8, emissiveIntensity: 0.45, transparent: true, opacity: 0.65, wireframe: false })
-  );
-  root.add(gangForm);
+  for (let i = 0; i < 10; i++) {
+    const f1 = buildFloorUnit(7.8, 3.6, -2.2, -1.2, i);
+    root.add(f1); wing1Floors.push(f1);
+    if (i < 8) {
+      const f2 = buildFloorUnit(4.6, 3.2, -6.2, 2.2, i);
+      f2.rotation.y = Math.PI / 2;
+      root.add(f2); wing2Floors.push(f2);
+    }
+  }
 
-  // External Scaffolding Wireframe (STEP 05)
-  const scaffold = new THREE.Mesh(
-    new THREE.BoxGeometry(9.5, 9.8, 5.1),
-    new THREE.MeshBasicMaterial({ color: 0xa855f7, wireframe: true, transparent: true, opacity: 0.55 })
-  );
-  scaffold.position.set(-1, 5.1, 0);
-  root.add(scaffold);
+  // Rooftop Parapet & Penthouse Mechanical Room (STEP 05~06)
+  const roofGroup = new THREE.Group();
+  const rPent1 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.95, 1.8), new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.4 }));
+  rPent1.position.set(-2.2, 10.6, -1.5);
+  const rGlow = new THREE.Mesh(new THREE.BoxGeometry(7.9, 0.14, 3.7), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+  rGlow.position.set(-2.2, 10.12, -1.2);
+  roofGroup.add(rPent1, rGlow);
+  root.add(roofGroup);
 
-  // Tower Crane (Animated rotating jib! Positioned back-right for clean framing)
+  // ── 5. Glowing Blue Gang Form Cage + Dual L/C Hoists (STEP 04) ──
+  const gangFormGroup = new THREE.Group();
+  const gfShell = new THREE.Mesh(
+    new THREE.BoxGeometry(8.5, 1.65, 4.35),
+    new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x1d4ed8, emissiveIntensity: 0.5, transparent: true, opacity: 0.62 })
+  );
+  const gfWire = new THREE.Mesh(
+    new THREE.BoxGeometry(8.58, 1.72, 4.42),
+    new THREE.MeshBasicMaterial({ color: 0x93c5fd, wireframe: true })
+  );
+  gangFormGroup.add(gfShell, gfWire);
+  root.add(gangFormGroup);
+
+  // External System Scaffolding Truss (STEP 05)
+  const scaffoldGroup = new THREE.Group();
+  const scafMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(8.6, 9.8, 4.5),
+    new THREE.MeshBasicMaterial({ color: 0xa855f7, wireframe: true, transparent: true, opacity: 0.5 })
+  );
+  scafMesh.position.set(-2.2, 5.1, -1.2);
+  const netMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(8.7, 0.14, 5.6),
+    new THREE.MeshStandardMaterial({ color: 0x10b981, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+  );
+  netMesh.position.set(-2.2, 3.1, -1.2);
+  scaffoldGroup.add(scafMesh, netMesh);
+  root.add(scaffoldGroup);
+
+  // ── 6. Full Lattice-Truss Tower Crane (T/C) with Cat-Head, Pendants & Moving Trolley ──
   const craneGroup = new THREE.Group();
-  craneGroup.position.set(6.2, 0, -3.2);
-  const mast = new THREE.Mesh(new THREE.BoxGeometry(0.68, 12.2, 0.68), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 }));
-  mast.position.y = 6.1;
-  craneGroup.add(mast);
-  const mastWire = new THREE.Mesh(new THREE.BoxGeometry(0.76, 12.2, 0.76), new THREE.MeshBasicMaterial({ color: 0xfef08a, wireframe: true, transparent: true, opacity: 0.35 }));
-  mastWire.position.y = 6.1;
-  craneGroup.add(mastWire);
+  craneGroup.position.set(5.4, 0, -2.6);
+  const yellowMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.4, roughness: 0.35 });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
+  // 4-Corner Open Lattice Mast
+  [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]].forEach(([mx, mz]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 13.0, 0.11), yellowMat);
+    leg.position.set(mx, 6.5, mz); leg.castShadow = true;
+    craneGroup.add(leg);
+  });
+  const mastBrace = new THREE.Mesh(new THREE.BoxGeometry(0.68, 13.0, 0.68), new THREE.MeshBasicMaterial({ color: 0xfde047, wireframe: true, transparent: true, opacity: 0.55 }));
+  mastBrace.position.y = 6.5;
+  craneGroup.add(mastBrace);
 
   const jibGroup = new THREE.Group();
-  jibGroup.position.y = 12.0;
-  const jib = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.48, 0.54), new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.35 }));
-  jib.position.x = -3.4;
-  jibGroup.add(jib);
-  const counterWeight = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 1.0), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 }));
-  counterWeight.position.set(2.4, 0.1, 0);
-  jibGroup.add(counterWeight);
-  const hookLine = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.8, 6), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
-  hookLine.position.set(-6.0, -1.9, 0);
-  jibGroup.add(hookLine);
-  const loadBox = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.62, 0.82), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.35 }));
-  loadBox.position.set(-6.0, -3.9, 0);
-  jibGroup.add(loadBox);
+  jibGroup.position.y = 12.6;
+  // Operator Cabin
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.95), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45 }));
+  cabin.position.set(-0.5, -0.4, 0.65);
+  // Cat-head Peak + Pendant Cables
+  const peak = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.2, 4), yellowMat);
+  peak.position.y = 1.3; peak.rotation.y = Math.PI / 4;
+  const jibBeam = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.55, 0.58), yellowMat);
+  jibBeam.position.x = -3.8; jibBeam.castShadow = true;
+  const jibWire = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.62, 0.64), new THREE.MeshBasicMaterial({ color: 0xfef08a, wireframe: true, transparent: true, opacity: 0.55 }));
+  jibWire.position.x = -3.8;
+  const cw = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.95, 1.05), darkMetal);
+  cw.position.set(2.9, 0.15, 0);
+  // Moving Trolley + Hanging Load
+  const trolley = new THREE.Group();
+  const tBox = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.25, 0.72), darkMetal);
+  tBox.position.y = -0.35;
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 4.2, 6), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+  cable.position.y = -2.45;
+  const load = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.55, 0.85), new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xbe123c, emissiveIntensity: 0.35 }));
+  load.position.y = -4.65; load.castShadow = true;
+  trolley.add(tBox, cable, load);
+  jibGroup.add(cabin, peak, jibBeam, jibWire, cw, trolley);
   craneGroup.add(jibGroup);
   root.add(craneGroup);
 
-  // Construction Lift (L/C) moving up/down
-  const liftRail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 10.2, 0.28), new THREE.MeshStandardMaterial({ color: 0x64748b }));
-  liftRail.position.set(-1, 5.1, 2.55);
-  root.add(liftRail);
-  const liftCage = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 0.7), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.3 }));
-  liftCage.position.set(-1, 2.0, 2.8);
-  root.add(liftCage);
+  // Dual Construction Lift (L/C)
+  const liftGroup = new THREE.Group();
+  const lMast = new THREE.Mesh(new THREE.BoxGeometry(0.32, 10.2, 0.32), darkMetal);
+  lMast.position.set(-2.2, 5.1, 1.0);
+  const lCage = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.95, 0.82), new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x9f1239, emissiveIntensity: 0.35 }));
+  lCage.position.set(-2.2, 2.4, 1.45);
+  liftGroup.add(lMast, lCage);
+  root.add(liftGroup);
 
-  // Trees (STEP 06 Landscaping)
-  const trees = new THREE.Group();
-  [[-7.2, 3.8], [-5.2, 4.4], [5.8, 3.8], [7.4, 2.5], [6.5, -4.2], [-7.5, -4.2]].forEach(([tx, tz]) => {
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 10), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.7 }));
-    crown.position.set(tx, 1.2, tz);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
-    trunk.position.set(tx, 0.45, tz);
-    trees.add(crown, trunk);
+  // ── 7. Completed Complex Landscaping & Streetlamps (STEP 06) ──
+  const parkGroup = new THREE.Group();
+  [[-9.2, 4.2], [-7.5, 5.0], [3.5, 4.4], [5.8, 4.8], [8.2, 3.6], [8.6, -4.8], [-9.2, -5.2], [2.2, -5.5]].forEach(([tx, tz], k) => {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.17, 1.0, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+    trunk.position.set(tx, 0.5, tz);
+    const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.6, 8), new THREE.MeshStandardMaterial({ color: k % 2 ? 0x10b981 : 0x059669, roughness: 0.7 }));
+    c1.position.set(tx, 1.55, tz); c1.castShadow = true;
+    const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0x34d399, roughness: 0.65 }));
+    c2.position.set(tx, 2.35, tz);
+    parkGroup.add(trunk, c1, c2);
   });
-  root.add(trees);
+  // Glowing Park Streetlamps
+  [[-4.5, 6.2], [0.5, 6.2], [5.5, 6.2]].forEach(([lx, lz]) => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.6, 6), darkMetal);
+    pole.position.set(lx, 1.3, lz);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    lamp.position.set(lx, 2.65, lz);
+    parkGroup.add(pole, lamp);
+  });
+  root.add(parkGroup);
 
-  // Pulsing Safety Hotspot Beacons
-  const beaconMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.85 });
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), beaconMat);
-  const beaconRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
-  beaconRing.rotation.x = -Math.PI / 2;
-  const beaconGroup = new THREE.Group();
-  beaconGroup.add(beacon, beaconRing);
-  root.add(beaconGroup);
-
-  // Orbit drag state (wide architectural hero framing: entire tower + crane + jib visible)
-  let yaw = -0.52, pitch = 0.46, dist = 28.5, dragging = false, lx = 0, ly = 0;
+  // Orbit Camera State
+  let yaw = -0.58, pitch = 0.44, dist = 29.5, targetYaw = -0.58, targetPitch = 0.44, targetDist = 29.5;
+  let dragging = false, lx = 0, ly = 0;
   renderer.domElement.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
   window.addEventListener('pointerup', () => { dragging = false; });
   window.addEventListener('pointermove', e => {
     if (!dragging) return;
-    yaw -= (e.clientX - lx) * 0.008;
-    pitch = Math.max(0.18, Math.min(1.15, pitch + (e.clientY - ly) * 0.006));
+    targetYaw -= (e.clientX - lx) * 0.008;
+    targetPitch = Math.max(0.16, Math.min(1.18, targetPitch + (e.clientY - ly) * 0.006));
     lx = e.clientX; ly = e.clientY;
   });
   renderer.domElement.addEventListener('wheel', e => {
     e.preventDefault();
-    dist = Math.max(14, Math.min(34, dist + e.deltaY * 0.015));
+    targetDist = Math.max(15, Math.min(40, targetDist + e.deltaY * 0.016));
   }, { passive: false });
 
-  const state = { phase: currentPhaseIdx };
-  function applyPhase(pIdx) {
-    state.phase = pIdx;
-    const targetFloors = [0, 0, 2, 7, 10, 10][pIdx] || 0;
-    floors.forEach((fg, i) => {
-      fg.visible = i < targetFloors;
-      const finished = pIdx >= 4;
-      fg.userData.body.material.color.setHex(finished ? 0xe2e8f0 : 0x94a3b8);
-      fg.userData.winFront.visible = finished;
-    });
-    pit.visible = pIdx === 1 || pIdx === 2;
-    gangForm.visible = pIdx === 3;
-    gangForm.position.set(-1, 0.55 + (targetFloors - 1) * 0.98 + 0.1, 0);
-    scaffold.visible = pIdx === 4;
-    craneGroup.visible = pIdx >= 2 && pIdx <= 4;
-    liftRail.visible = pIdx >= 3 && pIdx <= 4;
-    liftCage.visible = pIdx >= 3 && pIdx <= 4;
-    trees.visible = pIdx === 5;
-    fenceGroup.visible = pIdx < 5;
+  // Floating 3D-Projected Telemetry Pins
+  let activePinSpecs = [];
+  function rebuildPins(pIdx) {
+    activePinSpecs = PHASE_PINS[pIdx] || [];
+    if (!pinLayerEl) return;
+    pinLayerEl.innerHTML = activePinSpecs.map((p, idx) =>
+      \`<div class="pin-3d" data-pidx="\${idx}" onclick="openSafetyPointModal(\${p.spIdx})"><span class="pin-dot"></span>\${escH(p.label)}</div>\`
+    ).join('');
+  }
 
-    const beaconPositions = [
-      [5.5, 1.2, 4.5],    // STEP 01 가설·분전반
-      [-1.0, 1.3, 0.0],   // STEP 02 굴착·흙막이
-      [-1.0, 2.8, 1.2],   // STEP 03 지하 골조·동바리
-      [-1.0, 7.6, 2.3],   // STEP 04 지상 골조·갱폼
-      [3.6, 5.8, 2.6],    // STEP 05 외장 비계·마감
-      [4.2, 1.4, 3.6]     // STEP 06 부대토목·장비
-    ];
-    const bp = beaconPositions[pIdx] || beaconPositions[3];
-    beaconGroup.position.set(bp[0], bp[1], bp[2]);
+  let currentP = currentPhaseIdx;
+  function applyPhase(pIdx) {
+    currentP = pIdx;
+    const f1Cnt = [0, 0, 2, 8, 10, 10][pIdx] || 0;
+    const f2Cnt = [0, 0, 1, 6, 8, 8][pIdx] || 0;
+    const isFin = pIdx >= 4;
+    wing1Floors.forEach((fg, i) => {
+      fg.visible = i < f1Cnt;
+      fg.userData.coreMat.map = isFin ? finTex : rawTex;
+      fg.userData.coreMat.needsUpdate = true;
+    });
+    wing2Floors.forEach((fg, i) => {
+      fg.visible = i < f2Cnt;
+      fg.userData.coreMat.map = isFin ? finTex : rawTex;
+      fg.userData.coreMat.needsUpdate = true;
+    });
+    fenceGroup.visible = pIdx < 5;
+    excavGroup.visible = pIdx === 1;
+    pumpGroup.visible = pIdx === 2;
+    gangFormGroup.visible = pIdx === 3;
+    gangFormGroup.position.set(-2.2, 0.50 + Math.max(0, f1Cnt - 1) * 0.98 + 0.1, -1.2);
+    scaffoldGroup.visible = pIdx === 4;
+    roofGroup.visible = pIdx >= 4;
+    craneGroup.visible = pIdx >= 2 && pIdx <= 4;
+    liftGroup.visible = pIdx >= 3 && pIdx <= 4;
+    parkGroup.visible = pIdx === 5;
+    rebuildPins(pIdx);
   }
   applyPhase(currentPhaseIdx);
 
+  const projVec = new THREE.Vector3();
   let t = 0;
   function animate() {
     requestAnimationFrame(animate);
-    t += 0.014;
-    if (!dragging) yaw += 0.0028;
+    t += 0.015;
+    if (!dragging && autoRotate3D) targetYaw += 0.0024;
+    yaw += (targetYaw - yaw) * 0.1;
+    pitch += (targetPitch - pitch) * 0.1;
+    dist += (targetDist - dist) * 0.1;
+
     camera.position.set(
       Math.sin(yaw) * Math.cos(pitch) * dist,
-      Math.sin(pitch) * dist + 2.2,
+      Math.sin(pitch) * dist + 2.4,
       Math.cos(yaw) * Math.cos(pitch) * dist
     );
-    camera.lookAt(0.5, 4.8, -0.5);
+    camera.lookAt(-0.4, 4.4, -0.4);
 
-    jibGroup.rotation.y = Math.sin(t * 0.55) * 0.75;
-    liftCage.position.y = 1.6 + (Math.sin(t * 0.9) * 0.5 + 0.5) * 7.2;
-    const pulse = 1 + Math.sin(t * 4) * 0.25;
-    beaconRing.scale.set(pulse, pulse, pulse);
+    // Real-time Construction Animations
+    jibGroup.rotation.y = Math.sin(t * 0.48) * 0.72;
+    trolley.position.x = -5.5 + Math.sin(t * 0.7) * 2.2;
+    lCage.position.y = 1.6 + (Math.sin(t * 0.85) * 0.5 + 0.5) * 7.0;
+    cabGroup.rotation.y = Math.sin(t * 1.1) * 0.42;
 
     renderer.render(scene, camera);
+
+    // Project 3D Floating Telemetry Pins -> 2D Viewport Coordinates
+    if (pinLayerEl && activePinSpecs.length) {
+      const cw = containerEl.clientWidth, ch = containerEl.clientHeight;
+      const pinEls = pinLayerEl.children;
+      for (let i = 0; i < activePinSpecs.length; i++) {
+        const el = pinEls[i];
+        if (!el) continue;
+        const p = activePinSpecs[i].pos;
+        projVec.set(p[0], p[1] + Math.sin(t * 2.5 + i) * 0.16, p[2]);
+        projVec.project(camera);
+        if (projVec.z > 1) { el.style.display = 'none'; continue; }
+        const sx = (projVec.x * 0.5 + 0.5) * cw;
+        const sy = (-projVec.y * 0.5 + 0.5) * ch;
+        el.style.display = 'inline-flex';
+        el.style.left = Math.max(75, Math.min(cw - 75, sx)) + 'px';
+        el.style.top = Math.max(70, Math.min(ch - 75, sy)) + 'px';
+      }
+    }
   }
   animate();
 
   return {
     applyPhase,
+    setPreset(preset) {
+      if (preset === 'aerial') { targetYaw = -0.72; targetPitch = 0.92; targetDist = 33; }
+      else { targetYaw = -0.58; targetPitch = 0.44; targetDist = 29.5; }
+    },
     resize() {
       const nw = containerEl.clientWidth, nh = containerEl.clientHeight;
       if (nw > 10 && nh > 10) {
@@ -2442,8 +2786,9 @@ function createThreeScene(containerEl) {
       }
     },
     setTheme(isDark) {
-      grid.material.color.setHex(isDark ? 0x38bdf8 : 0x1d4ed8);
-      pad.material.color.setHex(isDark ? 0x1e293b : 0xcbd5e1);
+      scene.fog = new THREE.FogExp2(isDark ? 0x060d1f : 0xe2e8f0, isDark ? 0.011 : 0.006);
+      groundMat.map = makeSiteGroundTexture(THREE, isDark);
+      groundMat.needsUpdate = true;
     }
   };
 }
@@ -2509,15 +2854,18 @@ function createFallback25D(containerEl) {
 }
 
 function init3DEngines() {
-  const containers = [$('#home3dWrap'), $('#ch13dWrap')].filter(Boolean);
+  const pairs = [
+    { wrap: $('#home3dWrap'), pins: $('#homePinLayer') },
+    { wrap: $('#ch13dWrap'), pins: $('#ch1PinLayer') }
+  ].filter(p => p.wrap);
   const startAll = (hasThree) => {
     usingThree = hasThree;
-    $('#engineBadge').textContent = hasThree ? '✨ Three.js WebGL 3D 활성' : '📐 2.5D 하이퍼그래픽 오프라인 모드';
-    containers.forEach(el => {
+    $('#engineBadge').textContent = hasThree ? '✨ Three.js BIM 3D 활성' : '📐 2.5D 오프라인 모드';
+    pairs.forEach(({ wrap, pins }) => {
       try {
-        scenes3D.push(hasThree ? createThreeScene(el) : createFallback25D(el));
+        scenes3D.push(hasThree ? createThreeScene(wrap, pins) : createFallback25D(wrap));
       } catch (e) {
-        scenes3D.push(createFallback25D(el));
+        scenes3D.push(createFallback25D(wrap));
       }
     });
   };
