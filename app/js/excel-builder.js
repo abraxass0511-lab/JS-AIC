@@ -97,8 +97,89 @@
     '플랜트공사', '토목공사', '조경공사', '기타'
   ];
 
-  // 점검자 의견 / PM 판정 분류 (표준분류/개선방안.jpg Just Culture 3대 구분)
+  // 점검자 의견 / PM 판정 분류 (표준분류/개선방안.jpg Just Culture 3대 구분 + 세부 17종 표준명칭)
   const INSPECTOR_OPINION_TYPES = ['페널티', '시스템 개선', '교육'];
+  const JUST_CULTURE_SUBS = [
+    // 페널티 (행동 5 + 상태 5 통합 7종)
+    '1-OUT Penalty 부여',
+    '당사/협력사 평가 반영',
+    '협력회사 경고',
+    '해당팀 작업대기',
+    '2-Strike Out',
+    'Q-FIX 처리',
+    '관리감독자 경고',
+    // 시스템 개선 (5종)
+    '계획 재수립',
+    'PTW·자체 운영안 등 규정 개정',
+    '현장 시설 개선',
+    '이행 강화방안 수립',
+    '해당 작업 점검·모니터링 강화',
+    // 교육 (행동 4 + 상태 4 통합 5종)
+    '해당 협력사 전체 교육',
+    '중부적합 사례 월 정기교육 교안 반영',
+    '해당 작업팀 교육',
+    '해당 근로자 교육',
+    '해당 관리감독자 교육'
+  ];
+
+  // [v118] 표준분류/개선방안.jpg 기반 구분(대분류 3종) 정규화
+  function normalizeJustCultureType(rawType, rawSub = '') {
+    const t = String(rawType || '').trim();
+    const s = String(rawSub || '').trim();
+    const combo = `${t} ${s}`.trim();
+    if (!combo) return '';
+    const out = [];
+    // 페널티 판정 (제재/징계, 패널티, 벌점, 1-out, 작업대기, 경고, Q-FIX, 2-Strike 등 모두 '페널티' 통일)
+    if (/페널티|패널티|제재|징계|벌점|박탈|1-?\s*out|2-?\s*strike|q-?\s*fix|작업\s*대기|관리\s*감독자\s*경고|관리자\s*경고|협력\s*회?사\s*경고|평가\s*반영/i.test(t)
+      || (!t && /1-?\s*out|2-?\s*strike|q-?\s*fix|작업\s*대기|관리\s*감독자\s*경고|관리자\s*경고|협력\s*회?사\s*경고|평가\s*반영/i.test(s))) {
+      out.push('페널티');
+    }
+    // 시스템 개선 판정
+    if (/시스템\s*개선|시스템|계획\s*재수립|ptw|규정\s*개정|현장\s*시설\s*개선|시설\s*개선|이행\s*강화|모니터링|점검\s*강화/i.test(t)
+      || (!t && /계획\s*재수립|ptw|규정\s*개정|시설\s*개선|이행\s*강화|모니터링|점검\s*강화/i.test(s))) {
+      out.push('시스템 개선');
+    }
+    // 교육 판정 (교육/코칭 -> '교육' 통일)
+    if (/교육|코칭|정기교육|tbm/i.test(t) || (!t && /교육|코칭|정기교육/i.test(s))) {
+      out.push('교육');
+    }
+    return [...new Set(out)].join(', ');
+  }
+
+  // [v118] 표준분류/개선방안.jpg 기반 세부사항(간결 핵심명칭 17종) 정규화
+  function normalizeJustCultureSub(rawSub) {
+    const cleaned = String(rawSub || '').replace(/^\s*\(([^)]+)\)\s*$/, '$1').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return '';
+    const parts = cleaned.split(/\s*[,;\n]+\s*/).map(p => p.replace(/^\s*\(([^)]+)\)\s*$/, '$1').trim()).filter(Boolean);
+    const mapped = [];
+    for (const seg of parts) {
+      const compact = seg.replace(/\s+/g, '');
+      let std = '';
+      // 1) 페널티 세부
+      if (/1-?out/i.test(compact)) std = '1-OUT Penalty 부여';
+      else if (/2-?strike/i.test(compact)) std = '2-Strike Out';
+      else if (/q-?fix/i.test(compact)) std = 'Q-FIX 처리';
+      else if (/평가반영/.test(compact)) std = '당사/협력사 평가 반영';
+      else if (/협력회?사경고/.test(compact)) std = '협력회사 경고';
+      else if (/작업대기|팀대기/.test(compact)) std = '해당팀 작업대기';
+      else if (/관리감독자경고|관리자경고/.test(compact)) std = '관리감독자 경고';
+      // 2) 시스템 개선 세부
+      else if (/계획재수립|수시위험성평가/.test(compact)) std = '계획 재수립';
+      else if (/ptw|자체운영안|규정개정/i.test(compact)) std = 'PTW·자체 운영안 등 규정 개정';
+      else if (/시설개선/.test(compact)) std = '현장 시설 개선';
+      else if (/이행강화/.test(compact)) std = '이행 강화방안 수립';
+      else if (/모니터링|점검강화/.test(compact)) std = '해당 작업 점검·모니터링 강화';
+      // 3) 교육 세부
+      else if (/정기교육|교안반영|전체공지/.test(compact)) std = '중부적합 사례 월 정기교육 교안 반영';
+      else if (/관리감독자교육|교육_관리자|관리자교육/.test(compact)) std = '해당 관리감독자 교육';
+      else if (/협력사전체교육|협력사교육/.test(compact)) std = '해당 협력사 전체 교육';
+      else if (/작업팀교육/.test(compact)) std = '해당 작업팀 교육';
+      else if (/근로자교육/.test(compact)) std = '해당 근로자 교육';
+      else std = seg;
+      if (std && !mapped.includes(std)) mapped.push(std);
+    }
+    return mapped.join(', ');
+  }
 
   // 유형 표준 22대 분류 매핑 함수 (과거 단문형 및 서술형 데이터 호환 + 문맥 교차 검증)
   function mapAccidentType(raw, content = '') {
@@ -323,41 +404,31 @@
     return '';
   }
 
-  // 점검자 의견 분류 판정 (원본/입력에 명시된 경우만 반환 — 공란 시 '시스템 개선' 하드코딩 주입 전면 금지!)
+  // 점검자 의견 분류 판정 (표준분류/개선방안.jpg 3대 구분: 페널티 / 시스템 개선 / 교육 통일, 공란 자동주입 금지!)
   function getInspectorOpinionType(r) {
     if (!r) return '';
     const auditText = String(r.auditProposal || r.inspectorOpinion || '').trim();
     const hasExplicit = Boolean(r._hasExplicitPropType || (Array.isArray(r.proposalItems) && r.proposalItems.length > 0));
     if (Array.isArray(r.proposalItems) && r.proposalItems.length > 0) {
-      return r.proposalItems.map(p => p.type).join(', ');
+      const types = [];
+      for (const p of r.proposalItems) {
+        const normT = normalizeJustCultureType(p && p.type, p && p.sub);
+        if (normT) normT.split(', ').forEach(t => { if (t && !types.includes(t)) types.push(t); });
+      }
+      if (types.length > 0) return types.join(', ');
     }
-    const rawType = String(r.inspectorOpinionType || r.auditType || '').trim();
+    const rawType = String(r.inspectorOpinionType || r.proposalType || r.auditType || '').trim();
+    const rawSub = String(r.inspectorOpinionSub || r.proposalSub || '').trim();
     // 구버전 레코드에서 제안 본문이 완전히 비어있는데 '시스템 개선'만 자동 오염된 경우는 공란으로 처리
-    if (rawType === '시스템 개선' && !hasExplicit && !auditText && !String(r.inspectorOpinionSub || '').trim()) {
+    if (rawType === '시스템 개선' && !hasExplicit && !auditText && !rawSub) {
       return '';
     }
-    if (rawType) {
-      const parts = [];
-      if (rawType.includes('시스템')) parts.push('시스템 개선');
-      if (rawType.includes('교육') || rawType.includes('코칭')) parts.push('교육');
-      if (rawType.includes('페널티') || rawType.includes('패널티') || rawType.includes('벌점') || rawType.includes('시정명령') || rawType.includes('제재') || rawType.includes('징계')) parts.push('페널티');
-      if (parts.length > 0) return [...new Set(parts)].join(', ');
-      return rawType;
+    if (rawType || rawSub) {
+      const normT = normalizeJustCultureType(rawType, rawSub);
+      if (normT) return normT;
     }
     if (!auditText) return '';
-
-    const parts = [];
-    if (/시스템|개선|기준|절차|규정|수립|검토|설치|체결|여장|간격|적재|보강|방안/.test(auditText)) {
-      parts.push('시스템 개선');
-    }
-    if (/교육\s*[\/·]\s*코칭|(?:근로자|협력사|작업팀|안전|관리감독자)\s*교육|코칭|TBM/.test(auditText)) {
-      parts.push('교육');
-    }
-    if (/벌점|페널티|패널티|과태료|고발|퇴출|자격\s*박탈|제재|징계|작업\s*대기|Q-?FIX|1-?OUT|2-?Strike/i.test(auditText)) {
-      parts.push('페널티');
-    }
-
-    return parts.length > 0 ? [...new Set(parts)].join(', ') : '';
+    return normalizeJustCultureType('', auditText);
   }
 
   // 공종명 노이즈('_ |', 'HA 공사', 'HEY: 비계' 등) 정제 및 표준 분류표(작업분류표.jpg) 매핑 함수
@@ -886,11 +957,16 @@
     return items.length > 0 ? items.map(l => `${l.hasDash ? '- ' : ''}${_normSpacing(healSafetyKoreanLexicon(l.text))}`).join('\n') : '(미조치)';
   }
 
-  // PM 판정결과 분류 반환 (PDF/사용자 입력에 명시된 경우만 표시 — 미입력 시 공란 유지, 시스템 개선 자동 주입 금지)
+  // PM 판정결과 분류 반환 (표준분류/개선방안.jpg 3대 구분: 페널티 / 시스템 개선 / 교육 통일, 미입력 시 공란 유지)
   function getPmVerdictType(r) {
     if (!r) return '';
     if (Array.isArray(r.pmVerdictItems) && r.pmVerdictItems.length > 0) {
-      return r.pmVerdictItems.map(p => p.type).join(', ');
+      const types = [];
+      for (const p of r.pmVerdictItems) {
+        const normT = normalizeJustCultureType(p && p.type, p && p.sub);
+        if (normT) normT.split(', ').forEach(t => { if (t && !types.includes(t)) types.push(t); });
+      }
+      if (types.length > 0) return types.join(', ');
     }
     const raw = String(r.pmVerdictType || r.pmVerdict || '').trim();
     const rawSub = String(r.pmVerdictSub || '').trim();
@@ -899,15 +975,9 @@
     if (!r._hasExplicitPmVerdict && !rawSub && !hasActionPlan && raw && raw === String(r.inspectorOpinionType || '시스템 개선').trim()) {
       return '';
     }
-    const combined = `${raw} ${rawSub}`.trim();
-    if (combined) {
-      const types = [];
-      if (combined.includes('제재') || combined.includes('징계') || /해당\s*작업팀\s*대기|작업\s*중지|작업\s*대기/.test(combined)) types.push('제재/징계');
-      if (combined.includes('시스템')) types.push('시스템 개선');
-      if (combined.includes('교육') || combined.includes('코칭')) types.push('교육/코칭');
-      if (combined.includes('페널티') || combined.includes('패널티') || combined.includes('벌점') || combined.includes('박탈')) types.push('페널티');
-      if (types.length > 0) return types.join(', ');
-      if (r._hasExplicitPmVerdict && raw) return raw;
+    if (raw || rawSub) {
+      const normT = normalizeJustCultureType(raw, rawSub);
+      if (normT) return normT;
     }
     return '';
   }
@@ -1080,27 +1150,31 @@
     return { major, mid, minor };
   }
 
-  // [v113] 점검자 의견 세부사항 / PM 판정 세부사항 추출 (괄호 제거, 복수 항목은 ', ' 연결, 미입력 시 공란)
-  function _cleanSubDetail(raw) {
-    return String(raw || '').replace(/^\s*\(([^)]+)\)\s*$/, '$1').replace(/\s+/g, ' ').trim();
-  }
-
+  // [v118] 점검자 의견 세부사항 / PM 판정 세부사항 표준분류 정규화 추출 (표준분류/개선방안.jpg 간결 핵심명칭 통일)
   function getInspectorOpinionSub(r) {
     if (!r || typeof r !== 'object') return '';
     if (Array.isArray(r.proposalItems) && r.proposalItems.length > 0) {
-      const subs = r.proposalItems.map(p => _cleanSubDetail(p && p.sub)).filter(Boolean);
-      if (subs.length > 0) return [...new Set(subs)].join(', ');
+      const subs = [];
+      for (const p of r.proposalItems) {
+        const normS = normalizeJustCultureSub(p && p.sub);
+        if (normS) normS.split(', ').forEach(s => { if (s && !subs.includes(s)) subs.push(s); });
+      }
+      if (subs.length > 0) return subs.join(', ');
     }
-    return _cleanSubDetail(r.inspectorOpinionSub || r.proposalSub || '');
+    return normalizeJustCultureSub(r.inspectorOpinionSub || r.proposalSub || '');
   }
 
   function getPmVerdictSub(r) {
     if (!r || typeof r !== 'object') return '';
     if (Array.isArray(r.pmVerdictItems) && r.pmVerdictItems.length > 0) {
-      const subs = r.pmVerdictItems.map(p => _cleanSubDetail(p && p.sub)).filter(Boolean);
-      if (subs.length > 0) return [...new Set(subs)].join(', ');
+      const subs = [];
+      for (const p of r.pmVerdictItems) {
+        const normS = normalizeJustCultureSub(p && p.sub);
+        if (normS) normS.split(', ').forEach(s => { if (s && !subs.includes(s)) subs.push(s); });
+      }
+      if (subs.length > 0) return subs.join(', ');
     }
-    return _cleanSubDetail(r.pmVerdictSub || '');
+    return normalizeJustCultureSub(r.pmVerdictSub || '');
   }
 
   // [v107] 워드 점검 리스트 및 엑셀 '부적합 사항 > 분야' 4대 표준 분류 (가시설 / 건설장비 / 전기안전 / 일반안전)
@@ -1180,7 +1254,7 @@
     ['관계자·점검자 의견', '관계자 구분', 14, null, r => resolveInterviewAuthor(r)],
     ['관계자·점검자 의견', '관계자 의견', 20, null, r => cleanOpinionText(r.interviewOpinion || r.workerOpinion || '')],
     ['관계자·점검자 의견', '점검자 의견 구분', 14, 'inspectorOpinionTypes', r => getInspectorOpinionType(r)],
-    ['관계자·점검자 의견', '점검자 의견 세부', 18, null, r => getInspectorOpinionSub(r)],
+    ['관계자·점검자 의견', '점검자 의견 세부', 24, 'justCultureSubs', r => getInspectorOpinionSub(r)],
     ['관계자·점검자 의견', '점검자 의견', 24, null, r => cleanProposalText(r.auditProposal || r.inspectorOpinion || '')],
 
     // [현장/컨설팅]
@@ -1192,7 +1266,7 @@
     // [조치사항] (개선대책 및 PM 판정결과·세부 포함)
     ['조치사항', '조치내용', 28, null, r => resolveActionPlanText(r)],
     ['조치사항', 'PM 판정결과', 14, 'inspectorOpinionTypes', r => getPmVerdictType(r)],
-    ['조치사항', 'PM 판정 세부', 18, null, r => getPmVerdictSub(r)],
+    ['조치사항', 'PM 판정 세부', 24, 'justCultureSubs', r => getPmVerdictSub(r)],
     ['조치사항', '조치사진', 18, null, () => ''],
 
     // [관리정보(자동)]
@@ -1402,6 +1476,7 @@
         rootCausesMgmt: DEFAULT_ROOT_MGMT,
         rootCausesSystem: DEFAULT_ROOT_SYSTEM,
         inspectorOpinionTypes: INSPECTOR_OPINION_TYPES,
+        justCultureSubs: JUST_CULTURE_SUBS,
         mark: ['●'],
         sites: uniq((sites || []).map(s => s.name)),
       },
@@ -1429,7 +1504,8 @@
     laws: '관련 조문',
     rootCausesMgmt: '근본원인(관리감독)',
     rootCausesSystem: '근본원인(시스템)',
-    inspectorOpinionTypes: '점검자 의견 구분',
+    inspectorOpinionTypes: '점검자 의견·PM 구분',
+    justCultureSubs: '개선방안 세부사항',
     mark: '발생원인 표시',
     sites: '현장명',
   };
@@ -1699,6 +1775,9 @@
     WORK_GROUPS,
     WORK_GROUPS_9X9: WORK_GROUPS,
     INSPECTOR_OPINION_TYPES,
+    JUST_CULTURE_SUBS,
+    normalizeJustCultureType,
+    normalizeJustCultureSub,
     FIELD_CATEGORIES,
     resolveFieldCategory,
     resolveAgentHierarchy,

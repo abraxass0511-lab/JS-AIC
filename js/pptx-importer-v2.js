@@ -1481,9 +1481,8 @@ export function parseStructuredTextFromSheet(rawText, defaultMgmtCauses = ['계�
   const extractOpinionTypes = (scanTxt) => {
     const types = [];
     if (/시스템\s*개선/i.test(scanTxt)) types.push('시스템 개선');
-    if (/교육\s*[\/·]\s*코칭|작업팀\s*교육|협력사\s*교육|근로자\s*교육|코칭/i.test(scanTxt)) types.push('교육/코칭');
-    if (/제재\s*[\/·]?\s*징계|해당\s*작업팀\s*대기/i.test(scanTxt)) types.push('제재/징계');
-    if (/페널티|패널티/i.test(scanTxt)) types.push('페널티');
+    if (/교육\s*[\/·]\s*코칭|작업팀\s*교육|협력사\s*교육|근로자\s*교육|관리감독자\s*교육|정기교육|코칭/i.test(scanTxt)) types.push('교육');
+    if (/제재\s*[\/·]?\s*징계|해당\s*작업팀\s*대기|페널티|패널티|1-?out|2-?strike|q-?fix|관리감독자\s*경고|협력회?사\s*경고/i.test(scanTxt)) types.push('페널티');
     return Array.from(new Set(types));
   };
   const opinionTypes = extractOpinionTypes(proposalScanTxt);
