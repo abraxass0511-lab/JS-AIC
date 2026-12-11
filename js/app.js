@@ -7993,14 +7993,24 @@ async function handleSaveImportedRecords() {
     { title: '산업안전보건법 제36조(위험성평가의 실시)', body: '작업 전 유해·위험요인을 파악하여 위험성평가를 실시하고 근로자 참여 및 안전대책 이행 여부를 확인하여야 한다.', kw: '위험성평가 TBM 사전점검 유해위험요인' }
   ];
 
+  // [v106] 2027 만화로 보는 산업안전보건기준에 관한 규칙(668개 조항) 백그라운드 선로딩
+  if (typeof window !== 'undefined' && window.SafeOshRules2027 && typeof window.SafeOshRules2027.load === 'function') {
+    window.SafeOshRules2027.load().catch(() => {});
+  }
+
   let currentLawTab = 'all';
 
-  const openLawPickerModal = () => {
+  const openLawPickerModal = async () => {
     const modal = document.getElementById('lawPickerModal');
     const listEl = document.getElementById('lawPickerList');
     const searchEl = document.getElementById('txtLawPickerSearch');
     const targetInput = document.getElementById('txtLaw');
     if (!modal || !listEl || !targetInput) return;
+
+    const oshDb = (typeof window !== 'undefined') ? window.SafeOshRules2027 : null;
+    if (oshDb && typeof oshDb.load === 'function' && !oshDb.isLoaded()) {
+      await oshDb.load().catch(() => {});
+    }
 
     const contentCtx = `${document.getElementById('txtContent')?.value || ''} ${document.getElementById('txtWorkGroup')?.value || ''} ${document.getElementById('txtType')?.value || ''} ${document.getElementById('txtAgentMid')?.value || ''} ${document.getElementById('txtAgentMinor')?.value || ''}`.trim();
     const tokens = contentCtx.split(/[\s,./()·:;\-]+/).filter(t => t.length >= 2);
@@ -8021,29 +8031,61 @@ async function handleSaveImportedRecords() {
       badge: '📚 학습지침',
       title: String(g.title || g.rawLaw || g.code || '').trim(),
       body: String(g.body || g.lawBody || '').trim(),
+      meta: g.domain || '',
       score: scoreItem(g.title || '', g.body || '', g.domain || '') + 2
     })).filter(x => x.title);
 
-    const lawItems = STANDARD_SAFETY_LAWS.map(l => ({
-      kind: 'law',
-      badge: '⚖️ 산안법',
-      title: l.title,
-      body: l.body,
-      score: scoreItem(l.title, l.body, l.kw)
-    }));
-
-    const allItems = [...learnedItems, ...lawItems].sort((a, b) => b.score - a.score);
     const curVal = targetInput.value.trim();
 
     if (searchEl) searchEl.value = '';
     const renderLawList = (query = '') => {
       const rawQ = String(query || '').trim();
       const q = rawQ.toLowerCase();
-      let filtered = allItems.filter(it => currentLawTab === 'all' || it.kind === currentLawTab);
+
+      // 1) 학습 지침 필터링
+      let gList = (currentLawTab === 'all' || currentLawTab === 'guideline') ? learnedItems.slice() : [];
       if (q) {
-        filtered = filtered.filter(it => `${it.title} ${it.body}`.toLowerCase().includes(q));
+        gList = gList.filter(it => `${it.title} ${it.body} ${it.meta || ''}`.toLowerCase().includes(q));
       }
-      const customHtml = (rawQ && !allItems.some(x => x.title === rawQ))
+      gList.sort((a, b) => b.score - a.score);
+
+      // 2) 2027 산안규칙 PDF 668개 조항 검색 (미로드 시 기존 STANDARD_SAFETY_LAWS 백업)
+      let lList = [];
+      if (currentLawTab === 'all' || currentLawTab === 'law') {
+        if (oshDb && oshDb.isLoaded()) {
+          const matched = oshDb.search(rawQ, { context: contentCtx, limit: 60 });
+          lList = matched.map(a => ({
+            kind: 'law',
+            badge: `⚖️ 2027 산안규칙 p.${a.p}`,
+            title: a.ft,
+            body: a.sum || (a.b || '').slice(0, 140),
+            meta: [a.ch, a.sec].filter(Boolean).join(' › '),
+            score: a._score || 0,
+            recommended: Boolean(a._recommended)
+          }));
+        } else {
+          lList = STANDARD_SAFETY_LAWS.map(l => ({
+            kind: 'law',
+            badge: '⚖️ 산안법',
+            title: l.title,
+            body: l.body,
+            meta: '',
+            score: scoreItem(l.title, l.body, l.kw),
+            recommended: scoreItem(l.title, l.body, l.kw) >= 10
+          }));
+          if (q) {
+            lList = lList.filter(it => `${it.title} ${it.body}`.toLowerCase().includes(q));
+          }
+          lList.sort((a, b) => b.score - a.score);
+        }
+      }
+
+      // '전체' 탭: 추천 학습지침 + 추천 2027 산안규칙을 점수순 병합
+      const filtered = (currentLawTab === 'all')
+        ? [...gList.filter(x => x.score >= 12), ...lList, ...gList.filter(x => x.score < 12)]
+        : (currentLawTab === 'guideline' ? gList : lList);
+
+      const customHtml = (rawQ && !filtered.some(x => x.title === rawQ))
         ? `<button type="button" data-custom-law="${rawQ.replace(/"/g, '&quot;')}" style="text-align:left;padding:9px 11px;border-radius:8px;cursor:pointer;font-size:0.84rem;font-weight:800;background:#ecfdf5;color:#047857;border:1.5px solid #10b981;">✏️ "${rawQ.replace(/</g, '&lt;')}" 직접 입력 적용</button>`
         : '';
 
@@ -8054,7 +8096,7 @@ async function handleSaveImportedRecords() {
 
       listEl.innerHTML = filtered.slice(0, 60).map((it, idx) => {
         const isAct = it.title === curVal;
-        const isRec = it.score >= 10;
+        const isRec = Boolean(it.recommended || (it.kind === 'guideline' && it.score >= 12));
         return `<button type="button" data-law-idx="${idx}" style="
           text-align:left; padding:9px 11px; border-radius:8px; cursor:pointer;
           background:${isAct ? '#eff6ff' : (isRec ? '#f5f3ff' : '#f8fafc')};
@@ -8066,7 +8108,8 @@ async function handleSaveImportedRecords() {
             ${isAct ? '<span style="font-size:0.68rem;font-weight:800;color:#1d4ed8;">✅ 선택됨</span>' : ''}
           </div>
           <div style="font-size:0.83rem;font-weight:800;color:#0f172a;line-height:1.35;">${it.title}</div>
-          ${it.body ? `<div style="font-size:0.73rem;color:#475569;margin-top:3px;line-height:1.4;">${it.body}</div>` : ''}
+          ${it.meta ? `<div style="font-size:0.68rem;color:#64748b;margin-top:2px;">${it.meta}</div>` : ''}
+          ${it.body ? `<div style="font-size:0.73rem;color:#475569;margin-top:3px;line-height:1.4;white-space:pre-line;">${it.body}</div>` : ''}
         </button>`;
       }).join('') + customHtml;
 
