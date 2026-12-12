@@ -1078,7 +1078,7 @@
   }
   .pin-3d:hover { transform: translate(-50%, -108%) scale(1.06); border-color: #fde047; }
   .pin-3d .pin-dot {
-    width: 8px; height: 8px; border-radius: 50%; background: #f43f5e;
+    width: 8px; height: 8px; border-radius: 50%; background: #f43f5e; flex-shrink: 0;
     box-shadow: 0 0 8px #f43f5e; animation: pulseDot 1.6s infinite;
   }
   @keyframes pulseDot { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.65; } }
@@ -1395,13 +1395,109 @@
   .m-ba-before { background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.35); }
   .m-ba-after { background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.4); }
 
-  /* ── Responsive Fallback for Narrow Screens ── */
+  /* ── Responsive Layout (Tablet & Mobile · Zero-Overlap) ── */
   @media (max-width: 1080px) {
-    html, body, .app-shell, .stage { height: auto; overflow: auto; }
+    html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
+    .app-shell { height: auto; min-height: 100vh; width: 100%; overflow: visible; }
+    .stage { height: auto; overflow: visible; padding: 12px 12px 28px; }
+    .topbar {
+      height: auto; flex-wrap: wrap; padding: 8px 12px; gap: 6px;
+      position: sticky; top: 0; z-index: 40;
+    }
+    .brand { flex: 1 1 auto; min-width: 0; }
+    .brand-txt strong { font-size: 14px; }
+    .brand-txt span { font-size: 10px; overflow: hidden; text-overflow: ellipsis; max-width: 175px; }
+    .top-actions { flex-shrink: 0; gap: 4px; }
+    .icon-btn { padding: 5px 8px; font-size: 11px; }
+    .main-nav {
+      order: 3; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none; padding: 3px; gap: 4px;
+    }
+    .main-nav::-webkit-scrollbar { display: none; }
+    .nav-sep { display: none; }
+    .nav-pill { padding: 6px 10px; font-size: 11.5px; flex-shrink: 0; }
+
     .home-grid, .proc-inspector, .acc10-grid, .matrix-layout { grid-template-columns: 1fr; }
     .proc-flow-row { grid-template-columns: repeat(3, 1fr); }
     .grid-3x2, .grid-4x2, .grid-2x2, .hub-cards { grid-template-columns: 1fr; grid-template-rows: auto; }
-    .three-wrap { min-height: 320px; }
+
+    /* 3D 카드: 모바일/태블릿에서는 헤더·컨트롤·3D뷰·스텝독을 세로 스택으로 분리해 겹침 원천 차단 */
+    .canvas-card .canvas-hud-top,
+    .proc-3d-box .canvas-hud-top {
+      position: static; padding: 12px 12px 8px; pointer-events: auto;
+    }
+    .canvas-card .hud-pill,
+    .proc-3d-box .hud-pill {
+      width: 100%; padding: 8px 11px;
+      background: var(--surface-inner); border-color: var(--border);
+    }
+    .hud-kicker { font-size: 9.5px; }
+    .hud-h1 { font-size: 15.5px; }
+    .hud-sub { font-size: 11px; line-height: 1.4; }
+    .cam-bar {
+      position: static; padding: 0 12px 10px; gap: 5px;
+      border-bottom: 1px solid var(--border); justify-content: flex-start;
+    }
+    .cam-btn { padding: 5px 8px; font-size: 11px; }
+    .three-wrap { flex: none; height: 290px; min-height: 290px; }
+    .proc-3d-box .three-wrap { height: 260px; min-height: 260px; }
+    .scene-scrubber {
+      position: static; border-radius: 0; border: none;
+      border-top: 1px solid var(--border); padding: 10px 12px 12px; gap: 8px;
+    }
+    .scrub-row { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .scrub-btn { padding: 7px 6px; font-size: 11px; line-height: 1.3; word-break: keep-all; }
+    .scrub-info {
+      flex-direction: column; align-items: stretch; gap: 8px;
+      font-size: 11.5px; line-height: 1.45; padding: 0;
+    }
+    .scrub-info .icon-btn { width: 100%; justify-content: center; padding: 8px 10px; font-size: 12px; }
+    .pin-3d { font-size: 10px; padding: 3px 8px; max-width: calc(100% - 16px); }
+
+    /* 플로우 배너·챕터 바·상세 카드 정리 */
+    .flow-banner { flex-direction: column; align-items: flex-start; gap: 6px; padding: 11px 12px; }
+    .flow-steps { font-size: 11px; gap: 4px; width: 100%; }
+    .flow-chip { padding: 3px 8px; font-size: 11px; }
+    .ch-bar { padding: 10px 12px; gap: 8px; }
+    .ch-title-wrap { flex-wrap: wrap; gap: 6px; }
+    .ch-title { font-size: 15px; }
+    .ch-badge { font-size: 10.5px; line-height: 1.35; }
+    .sub-tabs { width: 100%; gap: 5px; }
+    .sub-tab { padding: 6px 10px; font-size: 11.5px; flex: 1 1 auto; justify-content: center; }
+
+    .proc-detail-box { padding: 14px; }
+    .pd-grid { grid-template-columns: 1fr; }
+    .pd-risk { flex-direction: column; align-items: flex-start; gap: 8px; }
+
+    .chart-stack { grid-template-rows: auto auto; }
+    .chart-box { min-height: 185px; }
+    #heatTableWrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .heat-table { min-width: 440px; }
+    #ch2-5y > .g-card { flex-direction: column !important; align-items: flex-start !important; gap: 6px !important; }
+
+    .ll-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
+    .ll-search { width: 100%; }
+    .sp-frame { min-height: 235px; }
+    .sp-head { flex-wrap: wrap; }
+    #view-ch4 .ch-bar > div:last-child { flex-wrap: wrap; gap: 4px; font-size: 11px; }
+    .sys-card { padding: 14px; }
+    .sys-h3 { font-size: 17px; }
+
+    .modal-backdrop { padding: 10px; }
+    .modal-box { width: 100%; max-height: 92vh; padding: 16px 14px; border-radius: 16px; }
+    .m-ba { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .stage { padding: 10px 10px 24px; }
+    .proc-flow-row { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .hub-card { padding: 15px 14px; }
+    .hub-title { font-size: 16.5px; }
+    .hub-kpi strong { font-size: 18px; }
+    .brand-logo { width: 30px; height: 30px; font-size: 15px; }
+    .brand-txt span { max-width: 150px; }
+    .top-actions .icon-btn:nth-child(1),
+    .top-actions .icon-btn:nth-child(2) { display: none; }
+    #btnTheme { padding: 5px 7px; }
   }
   @media print {
     html, body, .app-shell, .stage { height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }
@@ -1745,7 +1841,14 @@ function escH(s) {
 function goView(v) {
   currentView = v;
   $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + v));
-  $$('.nav-pill').forEach(btn => btn.classList.toggle('active', btn.dataset.view === v));
+  $$('.nav-pill').forEach(btn => {
+    const on = btn.dataset.view === v;
+    btn.classList.toggle('active', on);
+    if (on && window.innerWidth <= 1080 && btn.scrollIntoView) {
+      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  });
+  if (window.innerWidth <= 1080) window.scrollTo({ top: 0, behavior: 'smooth' });
   setTimeout(() => { resize3DScenes(); }, 40);
 }
 function stepView(delta) {
@@ -2670,8 +2773,10 @@ function createThreeScene(containerEl, pinLayerEl) {
   root.add(parkGroup);
 
   // Orbit Camera State
-  let yaw = -0.58, pitch = 0.44, dist = 29.5, targetYaw = -0.58, targetPitch = 0.44, targetDist = 29.5;
+  const baseDist = (containerEl.clientWidth || 600) < 480 ? 34.5 : 29.5;
+  let yaw = -0.58, pitch = 0.44, dist = baseDist, targetYaw = -0.58, targetPitch = 0.44, targetDist = baseDist;
   let dragging = false, lx = 0, ly = 0;
+  renderer.domElement.style.touchAction = 'none';
   renderer.domElement.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
   window.addEventListener('pointerup', () => { dragging = false; });
   window.addEventListener('pointermove', e => {
@@ -2750,10 +2855,14 @@ function createThreeScene(containerEl, pinLayerEl) {
 
     renderer.render(scene, camera);
 
-    // Project 3D Floating Telemetry Pins -> 2D Viewport Coordinates
+    // Project 3D Floating Telemetry Pins -> 2D Viewport Coordinates (Zero-Overlap Clamp)
     if (pinLayerEl && activePinSpecs.length) {
       const cw = containerEl.clientWidth, ch = containerEl.clientHeight;
+      const isCompact = cw <= 520 || ch <= 340;
+      const topPad = isCompact ? 34 : 74;
+      const botPad = isCompact ? 12 : 84;
       const pinEls = pinLayerEl.children;
+      const placed = [];
       for (let i = 0; i < activePinSpecs.length; i++) {
         const el = pinEls[i];
         if (!el) continue;
@@ -2761,11 +2870,18 @@ function createThreeScene(containerEl, pinLayerEl) {
         projVec.set(p[0], p[1] + Math.sin(t * 2.5 + i) * 0.16, p[2]);
         projVec.project(camera);
         if (projVec.z > 1) { el.style.display = 'none'; continue; }
-        const sx = (projVec.x * 0.5 + 0.5) * cw;
-        const sy = (-projVec.y * 0.5 + 0.5) * ch;
         el.style.display = 'inline-flex';
-        el.style.left = Math.max(75, Math.min(cw - 75, sx)) + 'px';
-        el.style.top = Math.max(70, Math.min(ch - 75, sy)) + 'px';
+        const halfW = Math.min(cw * 0.46, (el.offsetWidth || 140) / 2 + 8);
+        let sx = Math.max(halfW, Math.min(cw - halfW, (projVec.x * 0.5 + 0.5) * cw));
+        let sy = Math.max(topPad, Math.min(ch - botPad, (-projVec.y * 0.5 + 0.5) * ch));
+        for (const prev of placed) {
+          if (Math.abs(sx - prev.x) < 130 && Math.abs(sy - prev.y) < 30) {
+            sy = prev.y + 32 <= ch - botPad ? prev.y + 32 : Math.max(topPad, prev.y - 32);
+          }
+        }
+        placed.push({ x: sx, y: sy });
+        el.style.left = sx + 'px';
+        el.style.top = sy + 'px';
       }
     }
   }
@@ -2774,8 +2890,10 @@ function createThreeScene(containerEl, pinLayerEl) {
   return {
     applyPhase,
     setPreset(preset) {
-      if (preset === 'aerial') { targetYaw = -0.72; targetPitch = 0.92; targetDist = 33; }
-      else { targetYaw = -0.58; targetPitch = 0.44; targetDist = 29.5; }
+      const dHero = (containerEl.clientWidth || 600) < 480 ? 34.5 : 29.5;
+      const dAir = (containerEl.clientWidth || 600) < 480 ? 38 : 33;
+      if (preset === 'aerial') { targetYaw = -0.72; targetPitch = 0.92; targetDist = dAir; }
+      else { targetYaw = -0.58; targetPitch = 0.44; targetDist = dHero; }
     },
     resize() {
       const nw = containerEl.clientWidth, nh = containerEl.clientHeight;
