@@ -1248,6 +1248,17 @@
       let s6Xml = await zip.file('ppt/slides/slide6.xml').async('string');
       const EMU = 914400;
 
+      // 1x1 완전 투명 PNG (OLE 히트박스 초기 이미지 — 더블클릭 후 Excel이 기본 EMF 아이콘으로 교체해도 alphaModFix=0 유지!)
+      const transparentPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQI12NgAAIAAAUAAeImBZsAAAAASUVORK5CYII=';
+      const transparentPngBytes = typeof Buffer !== 'undefined'
+        ? Buffer.from(transparentPngB64, 'base64')
+        : Uint8Array.from(atob(transparentPngB64), c => c.charCodeAt(0));
+      zip.file('ppt/media/checklist_ole_hit.png', transparentPngBytes);
+      rels6 = rels6.replace('</Relationships>',
+        '<Relationship Id="rIdChkOleHit" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/checklist_ole_hit.png"/>' +
+        '</Relationships>'
+      );
+
       for (let i = 0; i < oleSlots.length; i++) {
         const slot = oleSlots[i];
         const idx = i + 1;
@@ -1260,10 +1271,10 @@
         zip.file(`ppt/media/${imgName}`, iconBytes);
 
         const rIdOle = `rIdChkOle${idx}`;
-        const rIdImg = `rIdChkImg${idx}`;
+        const rIdVis = `rIdChkVis${idx}`;
         rels6 = rels6.replace('</Relationships>',
           `<Relationship Id="${rIdOle}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" Target="../embeddings/${embName}"/>` +
-          `<Relationship Id="${rIdImg}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${imgName}"/>` +
+          `<Relationship Id="${rIdVis}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${imgName}"/>` +
           '</Relationships>'
         );
 
@@ -1272,8 +1283,14 @@
         const cx = Math.round(slot.wIn * EMU);
         const cy = Math.round(slot.hIn * EMU);
         const oleName = `안전점검표_${idx}`;
-        const oleXml = `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${920 + idx}" name="${oleName}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:v="urn:schemas-microsoft-com:vml" Requires="v"><p:oleObj name="${oleName}" r:id="${rIdOle}" imgW="${cx}" imgH="${cy}" progId="Excel.Sheet.12" showAsIcon="1"><p:embed/></p:oleObj></mc:Choice><mc:Fallback><p:oleObj name="${oleName}" r:id="${rIdOle}" imgW="${cx}" imgH="${cy}" progId="Excel.Sheet.12" showAsIcon="1"><p:embed/><p:pic><p:nvPicPr><p:cNvPr id="0" name=""/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rIdImg}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:oleObj></mc:Fallback></mc:AlternateContent></a:graphicData></a:graphic></p:graphicFrame>`;
-        s6Xml = s6Xml.replace('</p:spTree>', oleXml + '</p:spTree>');
+
+        // 1) 영구 표시 배지 레이어 (일반 <p:pic>이므로 Excel 실행·종료 후에도 절대 사라지거나 교체되지 않음!)
+        const visPicXml = `<p:pic><p:nvPicPr><p:cNvPr id="${940 + idx}" name="안전점검표_배지_${idx}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rIdVis}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+
+        // 2) 상단 완전 투명 OLE 히트박스 (<a:alphaModFix amt="0"/>가 PowerPoint OLE 재렌더링 시에도 보존되어 기본 엑셀 아이콘이 노출되지 않음!)
+        const oleXml = `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${920 + idx}" name="${oleName}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:v="urn:schemas-microsoft-com:vml" Requires="v"><p:oleObj name="${oleName}" r:id="${rIdOle}" imgW="${cx}" imgH="${cy}" progId="Excel.Sheet.12" showAsIcon="1"><p:embed/></p:oleObj></mc:Choice><mc:Fallback><p:oleObj name="${oleName}" r:id="${rIdOle}" imgW="${cx}" imgH="${cy}" progId="Excel.Sheet.12" showAsIcon="1"><p:embed/><p:pic><p:nvPicPr><p:cNvPr id="0" name=""/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rIdChkOleHit"><a:alphaModFix amt="0"/></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:oleObj></mc:Fallback></mc:AlternateContent></a:graphicData></a:graphic></p:graphicFrame>`;
+
+        s6Xml = s6Xml.replace('</p:spTree>', visPicXml + oleXml + '</p:spTree>');
       }
 
       zip.file('ppt/slides/_rels/slide6.xml.rels', rels6);
