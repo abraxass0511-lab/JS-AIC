@@ -1525,18 +1525,22 @@
           <div style="border: 1.5px solid #93c5fd; border-radius: 10px; padding: 11px 12px; background: #f8fbff;">
             <div style="font-size: 0.86rem; font-weight: 800; color: #1e3a8a; margin-bottom: 8px;">🎓 주택현장, 안전관리 자료
               (.html)</div>
-            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;">
               <button type="button" id="btnPreviewHousingEdu" class="btn btn-primary"
-                style="flex: 1.4; padding: 10px 8px; font-size: 0.83rem; background: #1e3a8a; border-color: #1e3a8a; white-space: nowrap;">
+                style="padding: 10px 8px; font-size: 0.83rem; background: #1e3a8a; border-color: #1e3a8a; white-space: nowrap;">
                 👀 바로 보기
               </button>
               <button type="button" id="btnDownloadHousingEdu" class="btn btn-primary"
-                style="flex: 1.4; padding: 10px 8px; font-size: 0.83rem; background: #047857; border-color: #047857; white-space: nowrap;">
+                style="padding: 10px 8px; font-size: 0.83rem; background: #047857; border-color: #047857; white-space: nowrap;">
                 📥 HTML 다운로드
               </button>
               <button type="button" id="btnEmailHousingEdu" class="btn btn-outline"
-                style="flex: 0.9; padding: 10px 8px; font-size: 0.82rem; border-color: #1e40af; color: #1e40af; font-weight: 700; white-space: nowrap;">
+                style="padding: 10px 8px; font-size: 0.82rem; border-color: #1e40af; color: #1e40af; font-weight: 700; white-space: nowrap;">
                 📧 메일
+              </button>
+              <button type="button" id="btnCopyHousingEduLink" class="btn btn-outline"
+                style="padding: 10px 8px; font-size: 0.82rem; border-color: #0284c7; color: #0369a1; background: #f0f9ff; font-weight: 700; white-space: nowrap;">
+                🔗 링크 복사
               </button>
             </div>
           </div>
@@ -2117,7 +2121,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261212_v109"></script>
+  <script type="module" src="js/app.js?v=20261212_v122"></script>
 </body>
 
 </html>

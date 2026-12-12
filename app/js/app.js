@@ -3751,6 +3751,116 @@ function bindEvents() {
     }
   });
 
+  // [v122] 주택현장, 안전관리 자료 공유 링크 생성 & 클립보드 복사
+  async function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_) {
+        // Fallback below (모바일 Safari/WebView에서 비동기 후 clipboard 거부 대응)
+      }
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return !!ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  $('#btnCopyHousingEduLink')?.addEventListener('click', async () => {
+    const btn = $('#btnCopyHousingEduLink');
+    const origLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '링크 생성 중...';
+    try {
+      const { records, periodLabel, filterSite } = await collectExportFilteredRecords();
+      const siteLabel = filterSite === 'all' ? '전체 현장' : filterSite;
+
+      const host = (window.location && window.location.hostname) || '';
+      const isHostedWeb = /^https?:$/i.test((window.location && window.location.protocol) || '') && !/^(localhost|127\.0\.0\.1)$/i.test(host);
+      const viewerBaseUrl = isHostedWeb
+        ? new URL('housing-edu.html', window.location.href).href.split('#')[0].split('?')[0]
+        : 'https://abraxass0511-lab.github.io/JS-AIC/housing-edu.html';
+
+      let shareUrl = viewerBaseUrl;
+      if (store.mode === 'github' && store.backend && store.backend.url && store.backend.pin) {
+        const randBytes = new Uint8Array(6);
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+          window.crypto.getRandomValues(randBytes);
+        } else {
+          for (let i = 0; i < randBytes.length; i++) randBytes[i] = Math.floor(Math.random() * 256);
+        }
+        const randHex = Array.from(randBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+        const shareId = `edu_${Date.now().toString(36)}_${randHex}`;
+
+        // 사진 base64 등 대용량 필드는 제외하고 교육자료에 필요한 L/L 텍스트 항목만 경량 저장
+        const compactRecords = records.map(r => ({
+          site: r.site || '',
+          date: r.date || '',
+          category: r.category || '',
+          field: r.field || '',
+          work: r.work || '',
+          workType: r.workType || '',
+          location: r.location || '',
+          severity: r.severity || '',
+          type: r.type || '',
+          agentMid: r.agentMid || '',
+          agentMajor: r.agentMajor || '',
+          content: r.content || '',
+          interview: r.interview || '',
+          unsafeState: r.unsafeState || '',
+          unsafeAct: r.unsafeAct || '',
+          actionPlan: r.actionPlan || '',
+          teamProposal: r.teamProposal || '',
+          legalBasis: r.legalBasis || '',
+          pmResult: r.pmResult || '',
+          checkPlan: r.checkPlan || ''
+        }));
+
+        const sharePayload = {
+          version: 1,
+          kind: 'housing-edu',
+          siteLabel,
+          periodLabel,
+          generatedAt: new Date().toISOString().slice(0, 10),
+          records: compactRecords
+        };
+
+        await store.backend.writeJSON(`shares/${shareId}.json`, sharePayload, null, `share housing edu ${shareId}`);
+        shareUrl = `${viewerBaseUrl}?id=${encodeURIComponent(shareId)}`;
+      }
+
+      const copied = await copyTextToClipboard(shareUrl);
+      if (copied) {
+        btn.textContent = '✓ 링크 복사됨!';
+        toast(`🔗 교육자료 공유 링크가 복사되었습니다! (반영 L/L ${records.length}건 · 카톡/문자/메일에 붙여넣기)`, 'success');
+        setTimeout(() => { btn.textContent = origLabel; }, 2500);
+      } else {
+        window.prompt('자동 복사가 제한된 브라우저입니다. 아래 공유 링크를 복사해 전달하세요:', shareUrl);
+        btn.textContent = origLabel;
+      }
+    } catch (e) {
+      console.error(e);
+      toast(`교육자료 링크 생성 실패: ${e.message}`, 'danger');
+      btn.textContent = origLabel;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   // ── 현장 패트롤 점검장표 PPT 자동 생성 및 다운로드 핸들러 ──
   $('#btnPreviewEdu')?.addEventListener('click', () => updateEduPreview());
 
