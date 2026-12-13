@@ -660,9 +660,18 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
   // ── 정밀 OCR 텍스트 정제 및 노이즈 제거 헬퍼 함수군 ──
   function cleanSubcontractor(sub) {
     if (!sub) return '';
-    const cleaned = String(sub)
-      .replace(/^(?:협력사|공종명?)\s*[:;：]?\s*/i, '')
+    let cleaned = String(sub)
+      .replace(/^(?:협력사|협력업체|공종명?)\s*[:;：]?\s*/i, '')
+      .replace(/㈜/g, '(주)')
       .replace(/[^가-힣a-zA-Z0-9()주\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    cleaned = cleaned
+      .replace(/^(?:\(\s*주\s*\)|주\s*\))\s*/g, '(주)')
+      .replace(/\s*(?:\(\s*주\s*\)|주\s*\))$/g, '(주)')
+      .replace(/도시개빌/g, '도시개발')
+      .replace(/산업안진/g, '산업안전')
+      .replace(/건실(?=\(주\)|$)/g, '건설')
       .replace(/\s+/g, ' ')
       .trim();
     if (!cleaned || cleaned.length < 2) return '';
@@ -793,7 +802,9 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       .replace(/\b(?:EERE|ERE|EEE|ee|ere|MAK|261k|SEAT|CERNE|EEL|드로|리로)\b(?:\s*[:;=]?\s*[a-zA-Z0-9]+)*/gi, ' ')
       .replace(/(?:[점섬정겸]검\s*[자차]?|[점섬정겸]검차수|[집점]십[사차]수|\b차수\b|\b\d+\s*차\b)[\s\S]*$/i, '')
       .replace(/\b[a-z]\b/g, ' ')
-      .replace(/[\[\]{}()_ㅣ¦!~—:;]+/g, ' ')
+      .replace(/[\[\]{}()_ㅣ¦!—:;]+/g, ' ')
+      .replace(/^~+|~+$/g, '')
+      .replace(/(\d)\s*~\s*(\d)/g, '$1~$2')
       .replace(/\s+/g, ' ')
       .trim()
       .replace(/@@EV@@/g, 'E/V')
@@ -964,20 +975,26 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     }).join('\n');
   }
 
-  // [v104] 원본(PDF/사용자 입력)의 '-', '·', '→', '*' 기호 유무 그대로 보존 (AI가 임의 삭제하거나 단일줄에 임의 추가하는 현상 동시 방지)
+  // [v129] 원본(PDF/사용자 입력)의 '-', '·', '→', '*' 기호 유무 그대로 보존 (다중 항목 모두 불릿 유지 + AI 임의 삭제/추가 방지)
   function preserveOriginalDashPresence(origRaw, cleanedNew) {
     const o = String(origRaw || '').trim();
     const n = String(cleanedNew || '').trim();
     if (!o || !n) return n;
     const origBody = o.replace(/^\[[^\]]*(?:제안|의견)[^\]]*\]\s*/i, '').trim();
     const origHasAnyBullet = /(?:^|\n)\s*[-—•*·▪→↔]/.test(origBody);
-    const newHasAnyBullet = /(?:^|\n)\s*[-—•*·▪→↔]/.test(n);
-    // 1) 원본에 불릿이 있었는데 AI가 통째로 날리고 1줄로 뭉개버린 경우: 선두 불릿 복구
-    if (origHasAnyBullet && !newHasAnyBullet) {
-      const firstPrefixMatch = origBody.match(/^([-•▪·*→↔])\s*/);
+    const newLines = n.split('\n').map(l => l.trim()).filter(Boolean);
+    const newHasAnyBullet = newLines.some(l => /^[-—•*·▪→↔]/.test(l));
+    // 1) 원본에 불릿이 있었는데 AI가 통째로 날리거나 일부 줄에서 불릿을 제거한 경우: 선두 불릿 복구
+    if (origHasAnyBullet) {
+      const firstPrefixMatch = origBody.match(/(?:^|\n)\s*([-•▪·*→↔])\s*/);
       if (firstPrefixMatch) {
         const pfx = firstPrefixMatch[1] === '•' || firstPrefixMatch[1] === '▪' ? '- ' : `${firstPrefixMatch[1]} `;
-        return n.split('\n').map((ln, idx) => (idx === 0 && !/^[-•▪·*→↔]/.test(ln.trim()) ? `${pfx}${ln.trim()}` : ln)).join('\n');
+        if (!newHasAnyBullet) {
+          return newLines.map(ln => (!/^[-•▪·*→↔]/.test(ln) ? `${pfx}${ln}` : ln)).join('\n');
+        }
+        if (newLines.length >= 2 && newLines.some(ln => !/^[-•▪·*→↔]/.test(ln)) && origBody.split('\n').filter(l => /^\s*[-—•*·▪→↔]/.test(l)).length >= newLines.length) {
+          return newLines.map(ln => (!/^[-•▪·*→↔]/.test(ln) ? `${pfx}${ln}` : ln)).join('\n');
+        }
       }
     }
     // 2) 원본에 불릿이 전혀 없는데 AI가 단일 줄에 임의로 '- '만 덧붙인 경우 제거
@@ -1041,7 +1058,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     let cleanedStr = rawStr
       .replace(/^[-—_]{2,}\s*(?=[가-힣A-Za-z0-9(\[])/gm, '- ')
       .replace(/\[?\s*PM\s*판정\s*결과\s*\]?/gi, '')
-      .replace(/시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]?\s*징계|패널티|페널티/gi, '')
+      .replace(/시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]?\s*징계|(?:패널티|페널티)(?!\s*(?:적용|부과|조치|부여|강화|기준|시행))/gi, '')
       .replace(/\((?:현장\s*)?모니터링\s*강화\)|\(\s*모니터링\/점검강화\s*\)|\(이행강화안\s*수립\)|\(\s*(?:근로자|협력사)\s*교육\s*\)|\(관리감독자\s*경고\)|\(\s*해당\s*작업팀\s*대기\s*\)|\(\s*작업팀\s*교육\s*\)/g, '')
       .replace(/(?:EE\s*tee|ee\s*A\s*eA|바가\s*---|\btee\s*ee\b|ATER\s*TH|isdios|[—_]{6,}(?!\s*[가-힣]))[\s\S]*$/gi, '');
     cleanedStr = (typeof window !== 'undefined' && window.SafeTextNormalizer?.splitInlineBullets)
@@ -1224,7 +1241,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
               if (cfData.law && (!fallbackRecord.law || /안전보건기준\s*검토/.test(fallbackRecord.law))) {
                 fallbackRecord.law = cfData.law;
               }
-              if ((cfData.type || cfData.hazardType) && (!fallbackRecord.type || !fallbackRecord._hasDigitalText)) {
+              if ((cfData.type || cfData.hazardType) && !fallbackRecord.type) {
                 fallbackRecord.type = cfData.type || String(cfData.hazardType).split('·')[0];
               }
               if (cfData.photo2Banner) {
@@ -1263,13 +1280,19 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                   if (loc && !isFieldKeyLiteral(loc)) fallbackRecord.location = loc;
                 }
                 if (cf.workGroup) fallbackRecord.workGroup = cleanWorkGroup(cf.workGroup, fallbackRecord.content) || cf.workGroup;
-                if (cf.subcontractor !== undefined) fallbackRecord.subcontractor = cf.subcontractor;
+                if (cf.subcontractor !== undefined) fallbackRecord.subcontractor = cleanSubcontractor(cf.subcontractor) || cf.subcontractor;
                 if (cf.inspector !== undefined && cf.inspector) {
-                  const insCleaned = String(cf.inspector)
-                    .replace(/^.*?(?:[점적정서섬성선]\s*[검겸견]\s*[자사시차])\s*[:：.;]?\s*/g, '')
+                  let insCleaned = String(cf.inspector)
+                    .replace(/^.*?(?:[점적정서섬성선심]\s*[검겸견]\s*[자사시차])\s*[:：.;]?\s*/g, '')
                     .replace(/[^가-힣a-zA-Z0-9\s]/g, '')
+                    .replace(/\s+/g, ' ')
                     .trim();
-                  if (insCleaned.length >= 2 && !/^(?:[점적정서섬성선][검겸견][자사시차])$/i.test(insCleaned)) {
+                  if (insCleaned.length >= 2 && !/^(?:[점적정서섬성선심][검겸견][자사시차])$/i.test(insCleaned)) {
+                    insCleaned = insCleaned
+                      .replace(/프[토트르도모](?=$|[\s,.)\]])/g, '프로')
+                      .replace(/([가-힣]{2,4})\s*(프로|수석|책임|선임|부장|차장|과장|대리|사원|소장|팀장|실장|이사|상무|전무|반장|기사|주임|매니저)(?=$|[\s,.)\]])/g, '$1 $2')
+                      .replace(/\s+/g, ' ')
+                      .trim();
                     fallbackRecord.inspector = insCleaned;
                     fallbackRecord.inspectUser = insCleaned;
                   }
@@ -1282,16 +1305,19 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                   fallbackRecord.inspectRound = normR;
                 }
                 if (cf.interviewOpinion && !isFieldKeyLiteral(cf.interviewOpinion)) {
-                  const op = cleanOpinionText(normField(cf.interviewOpinion, 'interview')) || cf.interviewOpinion;
+                  const origIv = fallbackRecord._rawCellTexts?.interview || fallbackRecord.interviewOpinion || '';
+                  const op = preserveOriginalDashPresence(origIv, cleanOpinionText(normField(cf.interviewOpinion, 'interview')) || cf.interviewOpinion);
                   if (op && !isFieldKeyLiteral(op)) fallbackRecord.interviewOpinion = op;
                   syncParsedOpinionsOnRecord(fallbackRecord);
                 }
                 if (cf.auditProposal && !isFieldKeyLiteral(cf.auditProposal)) {
-                  const prop = cleanProposalText(normField(cf.auditProposal, 'auditProposal')) || cf.auditProposal;
+                  const origProp = fallbackRecord._rawCellTexts?.propText || fallbackRecord.auditProposal || '';
+                  const prop = preserveOriginalDashPresence(origProp, cleanProposalText(normField(cf.auditProposal, 'auditProposal')) || cf.auditProposal);
                   if (prop && !isFieldKeyLiteral(prop)) fallbackRecord.auditProposal = prop;
                 }
                 if (cf.actionPlan && !isFieldKeyLiteral(cf.actionPlan)) {
-                  const cleanedPlan = cleanActionPlan(normField(cf.actionPlan, 'actionPlan')) || cf.actionPlan;
+                  const origCm = fallbackRecord._rawCellTexts?.cm || fallbackRecord._rawCellTexts?.cmText || fallbackRecord.actionPlan || '';
+                  const cleanedPlan = preserveOriginalDashPresence(origCm, cleanActionPlan(normField(cf.actionPlan, 'actionPlan')) || cf.actionPlan);
                   if (cleanedPlan && !isFieldKeyLiteral(cleanedPlan)) {
                     fallbackRecord.actionPlan = cleanedPlan;
                     fallbackRecord.countermeasure = cleanedPlan;
@@ -1625,7 +1651,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         rec.matrixTarget = r.agentMid;
         rec.matrixSpec = r.agentMinor;
       }
-      if (!isAiAuthored && (!rec.type || (rec.type === '붕괴' && !/붕괴|도괴/.test(fullCtx))) && r.type) {
+      if (!isAiAuthored && !rec.type && r.type) {
         rec.type = r.type;
       }
       if (
@@ -1804,6 +1830,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             'rootCauseMgmt', 'rootCauseSystem', 'stakeholder'
           ];
           for (const f of taxFields) {
+            if (f === 'hazardType' && rec.type) continue;
             if (aiItem[f]) rec[f] = aiItem[f];
           }
           // [v107] PDF 간지에서 이미 확정된 분야(_fieldFromDivider)는 보존, 없을 때만 Qwen AI 분류 반영
@@ -1864,7 +1891,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             syncParsedOpinionsOnRecord(rec);
             const origPropRaw = rec._rawCellTexts?.propText || rec.auditProposal || '';
             applyFixedField('auditProposal', ff.proposalText || ff.auditProposal, (v) => preserveOriginalDashPresence(origPropRaw, cleanProposalText(v)));
-            const origCmRaw = rec._rawCellTexts?.cmText || rec.actionPlan || '';
+            const origCmRaw = rec._rawCellTexts?.cm || rec._rawCellTexts?.cmText || rec.actionPlan || '';
             applyFixedField('actionPlan', ff.countermeasure || ff.actionPlan, (v) => preserveOriginalDashPresence(origCmRaw, cleanActionPlan(v)), 'countermeasure');
             const recTierState = tierStates[idx] || {};
             const shouldCondenseBody = Boolean(normH?.isLawBodyOverflowing?.(rec.lawBody || ''));
@@ -1894,7 +1921,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           if (aiItem.agentMajor) { rec.kind = aiItem.agentMajor; rec.matrixArea = aiItem.agentMajor; rec.agentMajor = aiItem.agentMajor; }
           if (aiItem.agentMid) { rec.item = aiItem.agentMid; rec.matrixTarget = aiItem.agentMid; rec.agentMid = aiItem.agentMid; }
           if (aiItem.agentMinor) { rec.agent = aiItem.agentMinor; rec.matrixSpec = aiItem.agentMinor; rec.agentMinor = aiItem.agentMinor; }
-          if (aiItem.hazardType && (!rec.type || (rec.type === '붕괴' && !/붕괴|도괴/.test(`${rec._rawCellTexts?.type || ''} ${rec.content || ''}`)))) {
+          if (aiItem.hazardType && !rec.type) {
             rec.type = String(aiItem.hazardType).split('·')[0];
           }
           const normBannerFn = (typeof window !== 'undefined' && window.SafeTextNormalizer?.normalizeFieldText)
@@ -2292,7 +2319,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                   if (sanWm) { rec.workMethod = sanWm; rec.workName = sanWm; }
                 }
                 const candType = corr.hazardType || corr.type || aiRes.hazardType;
-                if (candType && typeof candType === 'string' && !/\uFFFD/.test(candType)) {
+                if (!rec.type && candType && typeof candType === 'string' && !/\uFFFD/.test(candType)) {
                   rec.type = candType.split('·')[0].trim();
                 }
                 const candBanner = corr.photoBanner || aiRes.photoBanner;
@@ -2356,12 +2383,12 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                     rec.auditProposal = preserveOriginalDashPresence(origPropRaw2, cleanProposalText(corr.auditProposal));
                   }
                   if (typeof corr.actionPlan === 'string' && corr.actionPlan.trim()) {
-                    const origCmRaw2 = rec._rawCellTexts?.cmText || rec.actionPlan || '';
+                    const origCmRaw2 = rec._rawCellTexts?.cm || rec._rawCellTexts?.cmText || rec.actionPlan || '';
                     rec.actionPlan = preserveOriginalDashPresence(origCmRaw2, cleanActionPlan(corr.actionPlan));
                     rec.countermeasure = rec.actionPlan;
                   }
                 }
-                if (typeof corr.subcontractor === 'string' && !/\uFFFD/.test(corr.subcontractor)) rec.subcontractor = corr.subcontractor.trim();
+                if (typeof corr.subcontractor === 'string' && !/\uFFFD/.test(corr.subcontractor)) rec.subcontractor = cleanSubcontractor(corr.subcontractor) || corr.subcontractor.trim();
                 if (typeof corr.inspectRound === 'string' && corr.inspectRound.trim()) {
                   rec.inspectRound = norm?.normalizeRoundText ? norm.normalizeRoundText(corr.inspectRound.trim()) : corr.inspectRound.trim();
                 }

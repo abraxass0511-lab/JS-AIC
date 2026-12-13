@@ -7,7 +7,7 @@
  * - 디지털 PDF 텍스트 레이어 + 영역별 클린 OCR + Qwen AI(LM Studio / 24h 클라우드) 연동으로 엑셀 대장 완벽 기록
  */
 
-import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, preprocessCellCanvas } from './sheet-layout.js?v=20261122_v68';
+import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, preprocessCellCanvas } from './sheet-layout.js?v=20261213_v129';
 import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261122_v68';
 import {
   normalizeRoundText,
@@ -466,9 +466,19 @@ function trimRedBannerFromBox(imgData, W, box) {
 
 export function cleanSubcontractor(mSubText) {
   if (!mSubText) return '';
-  const cleaned = String(mSubText)
-    .replace(/^(?:협력사|공종명?)\s*[:;：]?\s*/i, '')
+  let cleaned = String(mSubText)
+    .replace(/^(?:협력사|협력업체|공종명?)\s*[:;：]?\s*/i, '')
+    .replace(/㈜/g, '(주)')
     .replace(/[^가-힣a-zA-Z0-9()주\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // [v129] OCR 괄호 유실('주)백광도시개발' -> '(주)백광도시개발', '대서건영주)' -> '대서건영(주)') 및 오타 보정
+  cleaned = cleaned
+    .replace(/^(?:\(\s*주\s*\)|주\s*\))\s*/g, '(주)')
+    .replace(/\s*(?:\(\s*주\s*\)|주\s*\))$/g, '(주)')
+    .replace(/도시개빌/g, '도시개발')
+    .replace(/산업안진/g, '산업안전')
+    .replace(/건실(?=\(주\)|$)/g, '건설')
     .replace(/\s+/g, ' ')
     .trim();
   if (!cleaned || cleaned.length < 2) return '';
@@ -599,7 +609,9 @@ export function cleanLocation(rawLoc, fallbackLocText = '', contentText = '') {
     .replace(/(?:[점섬정겸]검\s*[자차]?|[점섬정겸]검차수|[집점]십[사차]수|\b차수\b|\b\d+\s*차\b)[\s\S]*$/i, '')
     .replace(/\s+\d{2,}(?:\s+\d+)*\s*$/g, '')
     .replace(/(?<![/A-Za-z0-9])\b[a-z]\b(?![/A-Za-z0-9])/g, ' ')
-    .replace(/[\[\]{}()_ㅣ¦!~—:;]+/g, ' ')
+    .replace(/[\[\]{}()_ㅣ¦!—:;]+/g, ' ')
+    .replace(/^~+|~+$/g, '')
+    .replace(/(\d)\s*~\s*(\d)/g, '$1~$2')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/@@EV@@/g, 'E/V')
@@ -862,7 +874,7 @@ export function cleanActionPlan(raw) {
   const rawStr = healSafetyKoreanLexicon(String(raw)).replace(/^[-—_]{2,}\s*(?=[가-힣A-Za-z0-9(\[])/gm, '- ');
   const preBulletStr = rawStr
     .replace(/\[?\s*PM\s*판정\s*결과\s*\]?/gi, '')
-    .replace(/시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]?\s*징계|패널티|페널티/gi, '')
+    .replace(/시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]?\s*징계|(?:패널티|페널티)(?!\s*(?:적용|부과|조치|부여|강화|기준|시행))/gi, '')
     .replace(/\((?:현장\s*)?모니터링\s*강화\)|\(\s*모니터링\/점검강화\s*\)|\(이행강화\s*방안\s*수립\)|\(이행강화안\s*수립\)|\(\s*(?:근로자|협력사)\s*교육\s*\)|\(관리감독자\s*경고\)|\(\s*해당\s*작업팀\s*대기\s*\)|\(\s*작업팀\s*교육\s*\)/gi, '')
     .replace(/(?:EE\s*tee|ee\s*A\s*eA|바가\s*---|\btee\s*ee|ATER\s*TH|isdios|[—_]{6,}(?!\s*[가-힣]))[\s\S]*$/gi, '')
     .replace(/위[험혐협형횸][성승송]?\s*평[가기ㅇ아어0-9]?/g, '위험성평가')
@@ -1690,13 +1702,19 @@ function preprocessBannerCanvas(sourceCanvas, rect) {
 
 export function sanitizeInspectorValue(raw) {
   let s = String(raw || '')
-    .replace(/^.*?(?:[점적정서섬성선]\s*[검겸견]\s*[자사시차])\s*[:：.;]?\s*/g, '')
+    .replace(/^.*?(?:[점적정서섬성선심]\s*[검겸견]\s*[자사시차])\s*[:：.;]?\s*/g, '')
     .replace(/[^가-힣a-zA-Z0-9\s]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!s || /^(?:[점적정서섬성선][검겸견][자사시차])$/i.test(s) || s.length <= 1) {
+  if (!s || /^(?:[점적정서섬성선심][검겸견][자사시차])$/i.test(s) || s.length <= 1) {
     return '';
   }
+  // [v129] 직급 OCR 오인식('프토'/'프르'/'프도' -> '프로') 치유 및 이름-직급 사이 띄어쓰기 통일('박춘하프토' -> '박춘하 프로')
+  s = s
+    .replace(/프[토트르도모](?=$|[\s,.)\]])/g, '프로')
+    .replace(/([가-힣]{2,4})\s*(프로|수석|책임|선임|부장|차장|과장|대리|사원|소장|팀장|실장|이사|상무|전무|반장|기사|주임|매니저)(?=$|[\s,.)\]])/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim();
   return s;
 }
 
@@ -2262,16 +2280,37 @@ export function parseCellTextsIntoFields(cellTexts, canvas, layout, mgmtCauses, 
 
   const detectedSev = detectSeverityFromTypeBox(canvas, layout?.typeCell, tType);
   const severity = detectedSev || (allowDefaults ? '중부적합' : '');
-  const typeCandidates = ['추락', '낙하', '비래', '붕괴', '도괴', '전복', '전도', '협착', '충돌', '추돌', '충격', '접촉', '익사', '질식', '중독', '흡인', '화재', '폭발', '화상', '감전', '감염', '질병'];
+  const typeCandidates = ['추락', '낙하', '비래', '붕괴', '도괴', '전복', '전도', '협착', '충돌', '추돌', '충격', '접촉', '익사', '질식', '중독', '흡인', '화재', '폭발', '화상', '감전', '감염', '질병', '베임', '절단', '끼임', '맞음', '넘어짐', '떨어짐', '부딪힘'];
   let type = '';
-  for (const cand of typeCandidates) {
-    if (tType.includes(cand)) { type = cand; break; }
-  }
-  if (!type && tType.trim()) {
-    const cleanedType = tType.replace(/중\s*부\s*적\s*합|경\s*부\s*적\s*합|[^가-힣]/g, '').trim();
-    if (cleanedType) type = snapToStandardTaxonomy(cleanedType, typeCandidates, 0.58, '');
+  let _typeFromSheet = false;
+  // [v129] PDF 상단 재해유형 셀 원문 100% 우선 추출 (복합 유형 '붕괴/도괴', '충돌/협착', '화재/감전', '베임/절단' 등 원문 그대로 보존!)
+  const rawTypeHead = String(tType || '')
+    .replace(/\[?\s*(?:중|경)\s*부\s*적\s*합\s*\]?/g, '')
+    .replace(/[()\[\]{}|ㅣ¦_!~—:;]+/g, ' ')
+    .replace(/[·,]+/g, '/')
+    .replace(/\s*\/\s*/g, '/')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (rawTypeHead) {
+    const rawParts = rawTypeHead.split(/[\s/]+/).map(p => p.replace(/[^가-힣]/g, '').trim()).filter(p => p.length >= 2);
+    const matchedParts = [];
+    for (const part of rawParts) {
+      let found = typeCandidates.find(c => part === c) || typeCandidates.find(c => part.includes(c));
+      if (!found && part.length >= 2 && part.length <= 5) {
+        found = snapToStandardTaxonomy(part, typeCandidates, 0.58, '');
+      }
+      if (!found && /^[가-힣]{2,4}$/.test(part) && !/^(?:시설물|법규|관련|기준|부적합|개요|점검)$/.test(part)) {
+        found = part;
+      }
+      if (found && !matchedParts.includes(found)) matchedParts.push(found);
+    }
+    if (matchedParts.length > 0) {
+      type = matchedParts.slice(0, 2).join('/');
+      _typeFromSheet = true;
+    }
   }
   if (!type) {
+    // PDF에서 유형을 전혀 읽지 못한 경우에만 내용/관련기준 문맥으로 추론
     const ctxForType = `${content} ${tLaw}`;
     if (/충돌|부딪|지게차에\s*근접|장비에\s*근접/.test(ctxForType)) type = '충돌';
     else if (/협착|끼임|감김/.test(ctxForType)) type = '협착';
@@ -2297,6 +2336,7 @@ export function parseCellTextsIntoFields(cellTexts, canvas, layout, mgmtCauses, 
   return {
     severity,
     type,
+    _typeFromSheet,
     workGroup,
     subcontractor,
     location,

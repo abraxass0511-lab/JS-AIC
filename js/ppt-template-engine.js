@@ -2925,22 +2925,43 @@
     return '[의견 : 현장 관계자]';
   }
 
-  function widenMajorRoundGridCol(slideXml, deltaEmu = 240000) {
-    // [v89] col 10(597323 EMU)에서 240000 EMU(0.26in)만 col 11(점검차수)로 이동:
-    //       - 관련기준 칸(col 7~9)과 TextBox 1(id=2): 100% 원본 치수 완벽 일치
-    //       - 점검자(col 9+10): 1.54in 확보 -> '점검자 : 관리자' / '점검자 : 홍길동' 잘림 없이 1줄 완전 수용!
-    //       - 점검차수(col 11): 2.33in 확보 -> '점검차수 : '26년上 4차' 무조건 1줄 완전 수용!
+  function adjustMajorMetaGridCols(slideXml) {
+    // [v129] Row 0 헤더/관련기준/체크박스 좌표를 0.0000"도 움직이지 않고 Row 2 메타 5칸 너비만 정밀 재배분:
+    //   - col 4(공종명) -> col 3(협력사): +360,000 EMU (+0.394in) => 협력사 2.333" -> 2.727", 공종명 2.969" -> 2.575" (Row 0 c3[3..4] 합계 불변!)
+    //   - col 8(작업장소) -> col 9(점검자): +500,000 EMU (+0.547in) => 작업장소 3.122" -> 2.575", Row 0 c7[7..9] 합계 불변!
+    //   - col 10(점검자) -> col 11(점검차수): +240,000 EMU (+0.262in) => 점검자 순증 +0.284"(1.806" -> 2.090"), 점검차수 2.065" -> 2.327" (Row 0 c10[10..11] 합계 불변!)
+    const dSub = 360000;
+    const dInsp = 500000;
+    const dRound = 240000;
     return slideXml.replace(/(<p:graphicFrame>[\s\S]*?<p:cNvPr\b[^>]*id="48"[\s\S]*?<a:tblGrid>)([\s\S]*?)(<\/a:tblGrid>)/, (m, pre, gridBody, post) => {
       let colIdx = 0;
       const updated = gridBody.replace(/<a:gridCol\b[^>]*w="(\d+)"[^>]*\/?>/g, (cm, wStr) => {
         const curIdx = colIdx++;
         let w = Number(wStr);
-        if (curIdx === 10 && w > deltaEmu + 150000) w -= deltaEmu;
-        else if (curIdx === 11) w += deltaEmu;
+        if (curIdx === 3) w += dSub;
+        else if (curIdx === 4 && w > dSub + 10000) w -= dSub;
+        else if (curIdx === 8 && w > dInsp + 1500000) w -= dInsp;
+        else if (curIdx === 9) w += dInsp;
+        else if (curIdx === 10 && w > dRound + 150000) w -= dRound;
+        else if (curIdx === 11) w += dRound;
         return cm.replace(`w="${wStr}"`, `w="${w}"`);
       });
       return pre + updated + post;
     });
+  }
+
+  function fitMetaSingleLine(text, widthIn, prefix = '', maxPt = 14, minPt = 10.5) {
+    const s = String(text || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!s) return { text: '', sz: Math.round(maxPt * 100) };
+    const availPt = Math.max(36, widthIn * 72 - 6);
+    const fullStr = `${prefix}${s}`;
+    for (let pt = maxPt; pt >= minPt - 0.01; pt -= 0.5) {
+      const p = Math.round(pt * 2) / 2;
+      if (estimateVisualWidthUnits(fullStr) * p <= availPt) {
+        return { text: s, sz: Math.round(p * 100) };
+      }
+    }
+    return { text: s, sz: Math.round(minPt * 100) };
   }
 
   function shiftElementYAndH(slideXml, elementId, dyEmu, dhEmu = 0) {
@@ -3129,22 +3150,20 @@
     const BLUE = '0000FF';
     const BLACK = '000000';
 
-    // 1. 표 47 (id=48): 모든 글자크기 원본 R1 100% 고정 (초과 시 글자크기 축소 금지, 내용 축약)
-    //    - 유형/등급: 20pt Bold / 20pt Bold
-    //    - 관련기준 제목: 16pt Bold
-    //    - 메타 5칸(협력사/공종명/작업장소/점검자/점검차수): 모두 14pt Bold
-    //    - 부적합 내용: 14pt Bold (1건도 '1. ' + 상단 정렬)
-    const typeMain = fitSingleLineByAbbr(String(data.typeMain || data.type || '안전').trim(), 1.48, 20);
+    // 1. 표 47 (id=48): 원본 R1 타이포그래피 유지 + [v129] 협력사/점검자 칸 확대(공종명/작업장소 축소) 및 잘림 없는 0.5pt 최소 축소
+    const typeFit = fitMetaSingleLine(String(data.typeMain || data.type || '안전').trim(), 1.48, '', 20, 14);
+    const typeMain = typeFit.text || '안전';
+    const typeSz = typeFit.sz;
     const sevText = `[${data.severity || '중부적합'}]`;
 
     const lawTitleText = fitSingleLineByAbbr(String(data.lawTitle || ''), 5.50, 16);
 
-    const subText = fitSingleLineByAbbr(polishInlineSpacing(data.subcontractor || ''), 2.30, 14, '협력사 : ');
-    const workText = fitSingleLineByAbbr(polishInlineSpacing(data.workGroup || ''), 2.94, 14, '공종명 : ');
-    const locText = fitSingleLineByAbbr(polishInlineSpacing(data.location || ''), 2.95, 14, '작업장소 : ');
-    const inspText = fitSingleLineByAbbr(polishInlineSpacing(data.inspector || ''), 1.54, 14, '점검자 : ');
-    const roundText = fitSingleLineByAbbr(formatInspectRoundR1(data.inspectRound || ''), 2.28, 14, '점검차수 : ');
-    sXml = widenMajorRoundGridCol(sXml, 240000);
+    const subFit = fitMetaSingleLine(polishInlineSpacing(data.subcontractor || ''), 2.71, '협력사 : ', 14, 10.5);
+    const workFit = fitMetaSingleLine(polishInlineSpacing(data.workGroup || ''), 2.56, '공종명 : ', 14, 10.5);
+    const locFit = fitMetaSingleLine(polishInlineSpacing(data.location || ''), 2.56, '작업장소 : ', 14, 10.5);
+    const inspFit = fitMetaSingleLine(polishInlineSpacing(data.inspector || ''), 2.07, '점검자 : ', 14, 10.5);
+    const roundFit = fitMetaSingleLine(formatInspectRoundR1(data.inspectRound || ''), 2.31, '점검차수 : ', 14, 10.5);
+    sXml = adjustMajorMetaGridCols(sXml);
 
     const rawContentLines = splitNumberedContentLines(data.mainContent || data.content || '');
     // [v100] 부적합 내용 원문 100% 무절단 보존 (긴 1줄도 끝 단어 잘림 금지; 필요 시 14pt→13.5→13pt 0.5pt 최소 축소 + 행 높이 확장)
@@ -3202,7 +3221,7 @@
       0: {
         3: {
           paragraphs: [
-            { algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, runs: [{ text: typeMain, sz: 2000, bold: true, color: BLACK }] },
+            { algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, runs: [{ text: typeMain, sz: typeSz, bold: true, color: BLACK }] },
             { algn: 'ctr', spcBef: 0, spcAft: 0, lnSpc: 100000, runs: [{ text: sevText, sz: 2000, bold: true, color: BLACK }] },
           ],
         },
@@ -3214,40 +3233,48 @@
       },
       2: {
         1: {
+          marL: 38000,
+          marR: 25000,
           paragraphs: [{
             algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 100000,
             runs: [
-              { text: '협력사 : ', sz: 1400, bold: true, color: BLUE },
-              { text: subText, sz: 1400, bold: true, color: BLACK },
+              { text: '협력사 : ', sz: subFit.sz, bold: true, color: BLUE },
+              { text: subFit.text, sz: subFit.sz, bold: true, color: BLACK },
             ],
           }],
         },
         4: {
+          marL: 38000,
+          marR: 25000,
           paragraphs: [{
             algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 100000,
             runs: [
-              { text: '공종명', sz: 1400, bold: true, color: BLUE },
-              { text: ` : ${workText}`, sz: 1400, bold: true, color: BLACK },
+              { text: '공종명', sz: workFit.sz, bold: true, color: BLUE },
+              { text: ` : ${workFit.text}`, sz: workFit.sz, bold: true, color: BLACK },
             ],
           }],
         },
         6: { clearMerged: true },
         7: { clearMerged: true },
         8: {
+          marL: 38000,
+          marR: 25000,
           paragraphs: [{
             algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 100000,
             runs: [
-              { text: '작업장소', sz: 1400, bold: true, color: BLUE },
-              { text: ` : ${locText}`, sz: 1400, bold: true, color: BLACK },
+              { text: '작업장소', sz: locFit.sz, bold: true, color: BLUE },
+              { text: ` : ${locFit.text}`, sz: locFit.sz, bold: true, color: BLACK },
             ],
           }],
         },
         9: {
+          marL: 38000,
+          marR: 25000,
           paragraphs: [{
             algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 100000,
             runs: [
-              { text: '점검자', sz: 1400, bold: true, color: BLUE },
-              { text: ` : ${inspText}`, sz: 1400, bold: true, color: BLACK },
+              { text: '점검자', sz: inspFit.sz, bold: true, color: BLUE },
+              { text: ` : ${inspFit.text}`, sz: inspFit.sz, bold: true, color: BLACK },
             ],
           }],
         },
@@ -3258,8 +3285,8 @@
           paragraphs: [{
             algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 100000,
             runs: [
-              { text: '점검차수', sz: 1400, bold: true, color: BLUE },
-              { text: ` : ${roundText}`, sz: 1400, bold: true, color: BLACK },
+              { text: '점검차수', sz: roundFit.sz, bold: true, color: BLUE },
+              { text: ` : ${roundFit.text}`, sz: roundFit.sz, bold: true, color: BLACK },
             ],
           }],
         },

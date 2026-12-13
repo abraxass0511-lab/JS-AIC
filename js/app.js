@@ -2,7 +2,7 @@ import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEma
 import { store } from './store.js?v=20261213_v125';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261213_v128';
+import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261213_v129';
 import {
   WORK_GROUP_TREE,
   WORK_GROUP_MID_LIST,
@@ -7907,7 +7907,9 @@ async function handleSaveImportedRecords() {
         stage,
         severity: rec.severity || '중부적합',
         fieldCategory: rec.fieldCategory || (window.SafeWord?.resolveFieldCategory ? window.SafeWord.resolveFieldCategory(rec) : '일반안전'),
-        subcontractor: rec.subcontractor !== undefined ? rec.subcontractor : '',
+        subcontractor: window.SafeExcel?.cleanSubcontractor
+          ? (window.SafeExcel.cleanSubcontractor(rec.subcontractor || '') || String(rec.subcontractor || '').trim())
+          : (rec.subcontractor !== undefined ? rec.subcontractor : ''),
         inspectRound: resolvedImportRound,
         inspectUser: resolvedImportInspector,
         inspector: resolvedImportInspector,
