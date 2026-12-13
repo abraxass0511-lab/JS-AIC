@@ -200,7 +200,16 @@
       .replace(/HE\s*위치가/g, '버팀대 위치가')
       .replace(/충렬선상\s*미실지\s*[중등25]?\s*\)?/g, '동일선상 미설치 등)')
       .replace(/동일선상\s*미설치[ \t]*[25중등]?[ \t]*\)?/g, '동일선상 미설치 등)')
-      .replace(/HEL\s*설치\s*불량/g, '버팀대 설치 불량');
+      .replace(/HEL\s*설치\s*불량/g, '버팀대 설치 불량')
+      .replace(/영를공사|형를공사/g, '형틀공사')
+      .replace(/연상세삭|현장세삭/g, '현장제작')
+      .replace(/거푸십/g, '거푸집')
+      .replace(/작업설자|작업절자/g, '작업절차')
+      .replace(/공노구/g, '공도구')
+      .replace(/생명출/g, '생명줄')
+      .replace(/1인온/g, '1인은')
+      .replace(/추락예방올/g, '추락예방을')
+      .replace(/을\s*극지하다(?:\s*['‘’]?를['‘’]?\s*금지한)?/g, '을 금지한다.');
   }
 
   function cleanLocation(raw, content = '', workGroup = '') {
@@ -301,11 +310,21 @@
         }
       }
     }
+    const normHdr = (t) => {
+      const n = _getNorm();
+      if (n && typeof n.normalizeInterviewHeader === 'function') return n.normalizeInterviewHeader(t);
+      const s = String(t || '').trim();
+      const m = s.match(/^\[([^\]]*?)의견\s*(?:[:：]\s*([^\]]*))?\]$/);
+      if (m) return (m[2] && m[2].trim()) ? `[의견 : ${m[2].trim()}]` : `[의견 : ${(m[1] || '현장 관계자').trim()}]`;
+      return s;
+    };
+    const splitSpeaker = (txt) => String(txt || '')
+      .replace(/([^\n])\s+(?=\[(?:관리자|운전원|근로자|유도원|작업자|신호수|협력사|시공담당|안전관리자|팀장|반장|소장|기사|당사|원청|[가-힣]{2,6})\](?!\s*$))/g, '$1\n');
     const validSections = sections.filter(s => s && (s.title || s.text || (Array.isArray(s.items) && s.items.length > 0)));
     if (validSections.length >= 2) {
       const normalized = validSections.map(s => ({
-        title: String(s.title || '[의견]').trim(),
-        bodyText: String(s.text || (Array.isArray(s.items) ? s.items.map(x => `- ${String(x || '').trim()}`).join('\n') : '')).trim()
+        title: normHdr(String(s.title || '[의견]').trim()),
+        bodyText: splitSpeaker(String(s.text || (Array.isArray(s.items) ? s.items.map(x => String(x || '').trim()).join('\n') : '')).trim())
       }));
       const combinedBodies = normalized.map(s => s.bodyText).filter(Boolean).join('\n');
       const totalChars = normalized.reduce((acc, s) => acc + s.title.length + s.bodyText.length, 0);
@@ -332,13 +351,13 @@
       };
     }
 
-    const singleBody = (data && data.interviewOpinion) || '';
+    const singleBody = splitSpeaker((data && data.interviewOpinion) || '');
     const lineSpacing = singleBody.length > 110 ? 1.08 : 1.14;
     const fontSize = calcFitMultilineFontSize(singleBody, 4.9213 - (8.5 / 72), 1.02, 12, 9.5, lineSpacing, [6, 8, 4, 6]);
     return {
       isMulti: false,
       sections: [{
-        title: (data && data.interviewAuthorTitle) || '[의견 : 시공관리자 및 근로자]',
+        title: normHdr((data && data.interviewAuthorTitle) || '[의견 : 시공관리자 및 근로자]'),
         bodyText: singleBody
       }],
       fontSize,
@@ -629,9 +648,11 @@
     s = typeof window !== 'undefined' && window.SafeTextNormalizer?.splitInlineBullets
       ? window.SafeTextNormalizer.splitInlineBullets(s)
       : s.replace(/(?:(?<=[.!?\]\)])\s*|(?<=[가-힣A-Za-z0-9])\s+)[-•*·▪]\s*(?=[가-힣A-Za-z0-9(\[])/g, '\n- ');
+    s = s.replace(/([^\n])\s+(?=\[(?:관리자|운전원|근로자|유도원|작업자|신호수|협력사|시공담당|안전관리자|팀장|반장|소장|기사|당사|원청|[가-힣]{2,6})\](?!\s*$))/g, '$1\n');
 
     const isCompleteLineEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄))$/.test(String(txt || '').trim());
     const extractPrefixAndBody = (line) => {
+      if (/^\[[가-힣a-zA-Z0-9\s]{1,12}\]/.test(line)) return { prefix: '', body: line.trim(), explicit: true };
       const mSub = line.match(/^([·*→↔])\s*(.*)$/);
       if (mSub) return { prefix: `${mSub[1]} `, body: mSub[2].trim(), explicit: true };
       const mDash = line.match(/^[-—•▪]+\s*(.*)$/);

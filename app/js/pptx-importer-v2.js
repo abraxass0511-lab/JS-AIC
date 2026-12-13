@@ -32,7 +32,7 @@ import {
   inferSafetyDomain,
   SafeGuidelineMemory,
   parseInterviewOpinions
-} from './text-normalizer.js?v=20261206_v96';
+} from './text-normalizer.js?v=20261213_v130';
 
 function cropCanvas(sourceCanvas, rect) {
   const c = document.createElement('canvas');
@@ -576,7 +576,16 @@ export function healSafetyKoreanLexicon(str) {
     .replace(/설치상소/g, '설치장소')
     .replace(/노단색\s*Mos|노란색\s*Mos|노단색/g, '노란색 마킹')
     .replace(/재교\s*육/g, '재교육')
-    .replace(/선\s*해체\s*방지/g, '선해체 방지');
+    .replace(/선\s*해체\s*방지/g, '선해체 방지')
+    .replace(/영를공사|형를공사/g, '형틀공사')
+    .replace(/연상세삭|현장세삭/g, '현장제작')
+    .replace(/거푸십/g, '거푸집')
+    .replace(/작업설자|작업절자/g, '작업절차')
+    .replace(/공노구/g, '공도구')
+    .replace(/생명출/g, '생명줄')
+    .replace(/1인온/g, '1인은')
+    .replace(/추락예방올/g, '추락예방을')
+    .replace(/을\s*극지하다(?:\s*['‘’]?를['‘’]?\s*금지한)?/g, '을 금지한다.');
 }
 
 export function cleanLocation(rawLoc, fallbackLocText = '', contentText = '') {
@@ -800,8 +809,9 @@ export function cleanOpinionText(raw, options = {}) {
     .replace(/\[\s*(?:[가-힣a-zA-Z\s]{0,15}?의견|의견|면담|인터뷰)[^\]]*\]/gi, '')
     .trim();
 
-  // 인라인 명시적 불릿(-)만 줄바꿈 처리 (영문/괄호 시작 불릿 포함)
-  s = splitInlineBullets(s);
+  // 인라인 명시적 불릿(-) 및 화자 태그('[관리자]', '[운전원]' 등) 줄바꿈 처리
+  s = splitInlineBullets(s)
+    .replace(/([^\n])\s+(?=\[(?:관리자|운전원|근로자|유도원|작업자|신호수|협력사|시공담당|안전관리자|팀장|반장|소장|기사|당사|원청|[가-힣]{2,6})\](?!\s*$))/g, '$1\n');
 
   const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
   const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -810,7 +820,7 @@ export function cleanOpinionText(raw, options = {}) {
     if (/^[-•*·▪\s]*\[?\s*(?:관리자|근로자|관계자|담당자|시공자|해당\s*근로자)?\s*의견\s*[:;：]/i.test(l)) continue;
     let prefix = '';
     let rawBody = l;
-    let isBulletStart = false;
+    let isBulletStart = /^\[[가-힣a-zA-Z0-9\s]{1,12}\]/.test(l);
     const mSub = l.match(/^([·*→↔])\s*(.*)$/);
     const mDash = !mSub && l.match(/^[-—•▪]+\s*(.*)$/);
     const mNum = !mSub && !mDash && l.match(/^\d+[\).]\s*(.*)$/);
@@ -1859,7 +1869,10 @@ function extractTextFromDigitalItems(digitalItems, box, padX = 1, padY = 1) {
  */
 async function isReferenceOrCaseStudyBox(canvas, box, digitalItems = [], allowBroadKeywords = true) {
   if (!canvas || !box || box.w < 24 || box.h < 24) return false;
-  const rx = allowBroadKeywords ? REFERENCE_IMAGE_TEXT_RE : STRICT_REF_ONLY_RE;
+  // [v130] 실제 현장 사진(순백 비율 < 16%)은 '설치기준 미준수' 등 지적 배너가 있더라도 절대 참고자료로 오판 금지!
+  const isRichSitePhoto = typeof box.whiteRatio === 'number' && box.whiteRatio < 0.16;
+  const rx = (allowBroadKeywords && !isRichSitePhoto) ? REFERENCE_IMAGE_TEXT_RE : STRICT_REF_ONLY_RE;
+  const isDefectPhotoText = (txt) => /(?:미준수|위반|불량|미설치|미흡|부족|누락|미착용|미체결|미확보|미고정|활용|받침목)/.test(String(txt || ''));
 
   if (Array.isArray(digitalItems) && digitalItems.length > 0) {
     const topDigital = extractTextFromDigitalItems(digitalItems, {
@@ -1868,7 +1881,7 @@ async function isReferenceOrCaseStudyBox(canvas, box, digitalItems = [], allowBr
       w: box.w,
       h: Math.round(box.h * 0.55)
     }, 4, 4);
-    if (topDigital && rx.test(topDigital)) return true;
+    if (topDigital && rx.test(topDigital) && !isDefectPhotoText(topDigital)) return true;
   }
 
   try {
@@ -1877,14 +1890,14 @@ async function isReferenceOrCaseStudyBox(canvas, box, digitalItems = [], allowBr
     const topHeaderRect = { x: box.x, y: box.y, w: box.w, h: headerH };
     const topCanvas = cropCanvas(canvas, topHeaderRect);
     const refOcr = await recognizeCellWithPaddle(topCanvas, 'refCheck');
-    if (refOcr?.text && rx.test(refOcr.text)) return true;
+    if (refOcr?.text && rx.test(refOcr.text) && !isDefectPhotoText(refOcr.text)) return true;
 
     // 올리브/청색/암색 배너 위의 백색 윤곽선 글씨('유사 사고사례') 반전 OCR 보조 판독
     const stripH = Math.min(95, Math.max(28, Math.round(box.h * 0.22)));
     const stripCanvas = cropCanvas(canvas, { x: box.x, y: box.y, w: box.w, h: stripH });
     const invCanvas = invertGrayscaleCanvas(stripCanvas.width < 420 ? upscaleCanvas(stripCanvas, 2) : stripCanvas);
     const invOcr = await recognizeCellWithPaddle(invCanvas, 'refCheck');
-    if (invOcr?.text && rx.test(invOcr.text)) return true;
+    if (invOcr?.text && rx.test(invOcr.text) && !isDefectPhotoText(invOcr.text)) return true;
   } catch (_) { /* ignore OCR reference check failure */ }
 
   return false;

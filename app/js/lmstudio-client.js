@@ -765,6 +765,15 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       .replace(/노단색\s*Mos|노란색\s*Mos|노단색/g, '노란색 마킹')
       .replace(/재교\s*육/g, '재교육')
       .replace(/선\s*해체\s*방지/g, '선해체 방지')
+      .replace(/영를공사|형를공사/g, '형틀공사')
+      .replace(/연상세삭|현장세삭/g, '현장제작')
+      .replace(/거푸십/g, '거푸집')
+      .replace(/작업설자|작업절자/g, '작업절차')
+      .replace(/공노구/g, '공도구')
+      .replace(/생명출/g, '생명줄')
+      .replace(/1인온/g, '1인은')
+      .replace(/추락예방올/g, '추락예방을')
+      .replace(/을\s*극지하다(?:\s*['‘’]?를['‘’]?\s*금지한)?/g, '을 금지한다.')
       .replace(/쓴아짐/g, '쏟아짐')
       .replace(/상태양중/g, '상태 양중')
       .replace(/(^|[\s(/·\-])미\s+(사용|설치|착용|체결|고박|준수|실시|비치|확보|연결|복구|작성|기재|조치|수립|이행|작동|구축|부착|시행|정비|수행|지정|배치|확인|점검|통제|결속|고정|유지|반영|이수|보수|차단|방호)(?=\s|$|[.,;:)/·\-])/g, '$1미$2');
@@ -936,10 +945,11 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
 
     s = s.replace(/\[\s*(?:[가-힣a-zA-Z\s]{0,15}?의견|의견|면담|인터뷰)[^\]]*\]/gi, '');
 
-    // 인라인 명시적 불릿(-)만 줄바꿈 처리 (영문/괄호 시작 불릿 포함)
+    // 인라인 명시적 불릿(-) 및 화자 태그('[관리자]', '[운전원]' 등) 줄바꿈 처리
     s = (norm && norm.splitInlineBullets)
       ? norm.splitInlineBullets(s)
       : s.replace(/(?:(?<=[.!?\]\)])\s*|(?<=[가-힣A-Za-z0-9])\s+)[-•*·▪]\s*(?=[가-힣A-Za-z0-9(\[])/g, '\n- ');
+    s = s.replace(/([^\n])\s+(?=\[(?:관리자|운전원|근로자|유도원|작업자|신호수|협력사|시공담당|안전관리자|팀장|반장|소장|기사|당사|원청|[가-힣]{2,6})\](?!\s*$))/g, '$1\n');
 
     const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -948,7 +958,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       if (/^[-•*·▪\s]*\[?\s*(?:관리자|근로자|관계자|담당자|시공자|해당\s*근로자)?\s*의견\s*[:;：]/i.test(l)) continue;
       let prefix = '';
       let rawBody = l;
-      let isBulletStart = false;
+      let isBulletStart = /^\[[가-힣a-zA-Z0-9\s]{1,12}\]/.test(l);
       const mSub = l.match(/^([·*→↔])\s*(.*)$/);
       const mDash = !mSub && l.match(/^[-—•▪]+\s*(.*)$/);
       const mNum = !mSub && !mDash && l.match(/^\d+[\).]\s*(.*)$/);
