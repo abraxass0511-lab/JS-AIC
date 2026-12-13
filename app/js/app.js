@@ -2,7 +2,7 @@ import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEma
 import { store } from './store.js?v=20261213_v125';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261213_v125';
+import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261213_v128';
 import {
   WORK_GROUP_TREE,
   WORK_GROUP_MID_LIST,
@@ -7757,7 +7757,8 @@ async function handleSaveImportedRecords() {
   btn.textContent = `🤖 AI 최종 검증 및 저장 준비 중 (${importedRecords.length}건)...`;
 
   try {
-    const unverifiedRecs = importedRecords.filter(r => !r._aiVerified);
+    // [v128] 1차 AI 배치 성공 건(_aiBatchSuccess)은 저장 시 중복 AI 검증 생략 → 저장 속도 2배 향상 + 불필요 뉴런 0!
+    const unverifiedRecs = importedRecords.filter(r => r && !r._aiVerified && !r._aiBatchSuccess);
     if (window.SafeLocalAI?.verifyRecordsBeforeSave && unverifiedRecs.length > 0) {
       await window.SafeLocalAI.verifyRecordsBeforeSave(unverifiedRecs, msg => { btn.textContent = msg; });
       renderImportedCards();

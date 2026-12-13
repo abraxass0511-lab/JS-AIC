@@ -2017,6 +2017,12 @@ async function ocrCellsSinglePass(canvas, cellSpecs, options = {}) {
             }
           }
           if (!s._cropCanvas) continue;
+          // [v128] 비어 있는 보조 셀(글씨 잉크 없음)은 불필요한 ONNX 추론을 생략해 품질 손실 없이 PDF 추출 속도 향상
+          if (!sheetUsesPositionedDigital && ['pm', 'propText', 'cm', 'interview'].includes(s.key) && !hasCellTextInk(s._cropCanvas)) {
+            result[s.key] = '';
+            cellConfidences[s.key] = { confidence: 1.0, minCharConfidence: 1.0, lowConfidence: false, needsVisionRetry: false };
+            continue;
+          }
           // 협력사/점검자 우측 값 영역이 완전 공백이면 ONNX 추론 자체를 건너뛰어 속도 향상 및 '적검자'/'로' 라벨 오인식 원천 차단
           if ((s.key === 'user' || s.key === 'sub') && !hasMetaValueInk(s._cropCanvas, s.key === 'user' ? 0.37 : 0.38)) {
             result[s.key] = '';
