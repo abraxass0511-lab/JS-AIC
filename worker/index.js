@@ -62,13 +62,13 @@ function stripWorkerBannerTail(raw = '') {
   return hasWorkerGarbledText(cleaned) ? '' : cleaned;
 }
 
-// ── [v125] 초저뉴런 MoE 1순위(Gemma-4-26B · 26초 여유 타임아웃) → 2순위 초저비용(GLM-4.7-Flash) → 3순위(GPT-OSS-20B) → 4순위(Llama-3.3-70B) → 5순위(Qwen-3.8-27B) ──
+// ── [v126] 초저뉴런 MoE 1순위(Gemma-4-26B · 20초) → 2순위(GLM-4.7-Flash · 15초) → 3순위(GPT-OSS-20B · 14초) → 4순위(Llama-3.3-70B · 14초) ──
 const CLOUD_TEXT_LLM_CHAIN = [
-  { id: '@cf/google/gemma-4-26b-a4b-it', shortName: 'Gemma-4-26B', label: 'Gemma-4-26B (Google · Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 26000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
-  { id: '@cf/zai-org/glm-4.7-flash', shortName: 'GLM-4.7-Flash', label: 'GLM-4.7-Flash (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 18000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
-  { id: '@cf/openai/gpt-oss-20b', shortName: 'GPT-OSS-20B', label: 'GPT-OSS-20B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 16000, extraOpts: { reasoning_effort: 'low' } },
-  { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', shortName: 'Llama-3.3-70B', label: 'Llama-3.3-70B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: true, timeoutMs: 16000 },
-  { id: '@cf/qwen/qwen3.8-27b', shortName: 'Qwen-3.8-27B', label: 'Qwen-3.8-27B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: true, supportsJsonFormat: false, timeoutMs: 16000 }
+  { id: '@cf/google/gemma-4-26b-a4b-it', shortName: 'Gemma-4-26B', label: 'Gemma-4-26B (Google · Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 20000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
+  { id: '@cf/zai-org/glm-4.7-flash', shortName: 'GLM-4.7-Flash', label: 'GLM-4.7-Flash (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 15000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
+  { id: '@cf/openai/gpt-oss-20b', shortName: 'GPT-OSS-20B', label: 'GPT-OSS-20B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 14000, extraOpts: { reasoning_effort: 'low' } },
+  { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', shortName: 'Llama-3.3-70B', label: 'Llama-3.3-70B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: true, timeoutMs: 14000 },
+  { id: '@cf/qwen/qwen3.8-27b', shortName: 'Qwen-3.8-27B', label: 'Qwen-3.8-27B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: true, supportsJsonFormat: false, timeoutMs: 14000 }
 ];
 
 // ── [v66] Cloudflare Workers AI 일일 무료 한도(10,000 Neurons/일 · UTC 00:00 = 한국시간 09:00 초기화) 실시간 계량기 ──
@@ -455,7 +455,7 @@ function runPromiseWithTimeout(promise, timeoutMs, label = 'timeout') {
   });
 }
 
-async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 0.05, requireJson = true, ctx = null, mode = 'analyze', totalTimeoutMs = 45000, preferFast = false } = {}) {
+async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 0.05, requireJson = true, ctx = null, mode = 'analyze', totalTimeoutMs = 55000, preferFast = false } = {}) {
   const errors = [];
   let quotaHit = false;
   const isQuotaErr = (e) => /4006|daily free allocation|quota|neurons|rate.?limit/i.test(String(e?.message || e || ''));
@@ -476,8 +476,9 @@ async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 
       errors.push(`budget_exhausted(${elapsedMs}ms)`);
       break;
     }
-    const baseModelTimeoutMs = m.timeoutMs || 18000;
-    const scaledModelTimeoutMs = maxTokens > 2000 ? Math.round(baseModelTimeoutMs * 1.6) : baseModelTimeoutMs;
+    const baseModelTimeoutMs = m.timeoutMs || 16000;
+    // [v126] 기존 1.6배 증폭(41.6초)으로 1순위 모델 타임아웃 시 2~4순위 폴백 모델이 시도조차 못 하고 종료되던 버그 수정!
+    const scaledModelTimeoutMs = maxTokens > 2200 ? Math.min(24000, Math.round(baseModelTimeoutMs * 1.15)) : baseModelTimeoutMs;
     const perModelTimeoutMs = Math.min(scaledModelTimeoutMs, remainingBudgetMs);
     try {
       const payloadMsgs = m.noThinkSuffix

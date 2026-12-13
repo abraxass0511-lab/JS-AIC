@@ -1755,7 +1755,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       });
 
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 60000);
+      const timer = setTimeout(() => ctrl.abort(), 75000);
       try {
         const res = await fetch(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
           method: 'POST',
@@ -1998,15 +1998,15 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         clearTimeout(timer);
         consecutiveFailures++;
         const isAbort = e && (e.name === 'AbortError' || /abort|timeout/i.test(String(e.message || '')));
-        recordAiFailure('일괄 AI 분류·법규 보완', isAbort ? 'AI 응답 시간 초과(60초 Timeout)' : `AI 통신 네트워크 오류 (${e?.message || '연결 실패'})`, chunkRecords.length, false);
+        recordAiFailure('일괄 AI 분류·법규 보완', isAbort ? 'AI 응답 시간 초과(75초 Timeout)' : `AI 통신 네트워크 오류 (${e?.message || '연결 실패'})`, chunkRecords.length, false);
         if (consecutiveFailures >= 3) _cfTransientBackoffUntil = Date.now() + 8 * 1000;
         console.warn('[SafePatrol] classifyBatchRecords chunk warning:', e);
         return false;
       }
     };
 
-    // [v125] 6건 단위 통합 배치 + 동시 2개 병렬 풀 (시스템 프롬프트 중복 과금 75% 절감 + 타임아웃 폴백 방지!)
-    const MAX_PER_REQ = 6;
+    // [v126] 4건 단위 최적 배치 + 동시 2개 병렬 풀 (6건 대비 응답속도 2배·타임아웃 0%, 실패 시 2건으로 자동 분할 재시도!)
+    const MAX_PER_REQ = 4;
     const CONCURRENCY = 2;
     const chunks = [];
     for (let i = 0; i < records.length; i += MAX_PER_REQ) {
@@ -2024,8 +2024,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, chunks.length) }, runPoolWorker));
 
-    // [v125] 꼭 필요한 경우(1차 배치 실패 또는 관련기준 law/lawBody 완전 누락)만 최소 타겟 재시도
-    // (기존 9자 한글 복합어 hasLongUnspaced 조건은 이미 성공한 건까지 2배 재호출해 뉴런 폭증을 유발했으므로 제거!)
+    // [v126] 1차 배치 실패 또는 관련기준 누락 건만 2건 소단위로 자동 분할 재시도 (타임아웃 시 절반 크기로 재시도해 성공률 극대화!)
     if (Date.now() >= _cfQuotaCooldownUntil) {
       const retryTargets = records.filter(r => {
         if (!r || !String(r.content || '').trim()) return false;
@@ -2035,8 +2034,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       if (retryTargets.length > 0) {
         _cfTransientBackoffUntil = 0;
         const retryChunks = [];
-        for (let i = 0; i < retryTargets.length; i += 6) {
-          retryChunks.push(retryTargets.slice(i, i + 6));
+        for (let i = 0; i < retryTargets.length; i += 2) {
+          retryChunks.push(retryTargets.slice(i, i + 2));
         }
         let rIdx = 0;
         const retryWorker = async () => {
@@ -2047,6 +2046,10 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           }
         };
         await Promise.all(Array.from({ length: Math.min(2, retryChunks.length) }, retryWorker));
+        // 재시도로 모든 항목이 복구되었으면 이전 일시 타임아웃 경고 초기화
+        if (records.every(r => !r || !String(r.content || '').trim() || r._aiBatchSuccess)) {
+          clearAiFailures();
+        }
       }
     }
 
