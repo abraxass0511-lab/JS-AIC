@@ -7116,8 +7116,19 @@ async function handlePptxImportChange(e) {
 
   if (importedRecords.length > 0) {
     // [v63 A2/A3/A4] PDF 등록 시 사진 비율은 자동 면적비례('auto') 고정, 관련기준 칸맞춤·분류·띄어쓰기는 1차 병렬 배치에서 완료하며 미완료 항목만 타겟 보완!
+    // [v124] PDF/장표 추출 점검차수가 우선, 추출값이 비어 있을 때만 등록 시 선택한 점검차수로 자동 보완
     window.SafeLocalAI?.clearAiFailures?.();
-    importedRecords.forEach(r => { if (r) r.photoLayoutRatio = 'auto'; });
+    const fallbackRegRoundRaw = String($('#txtInspectRound')?.value || $('#modalTxtInspectRound')?.value || '').trim();
+    const fallbackRegRound = fallbackRegRoundRaw
+      ? (window.SafeTextNormalizer?.normalizeRoundText ? window.SafeTextNormalizer.normalizeRoundText(fallbackRegRoundRaw) : normalizeRoundText(fallbackRegRoundRaw))
+      : '';
+    importedRecords.forEach(r => {
+      if (!r) return;
+      r.photoLayoutRatio = 'auto';
+      if (!String(r.inspectRound || '').replace(/^점검\s*차수\s*[:：.]?\s*/g, '').trim() && fallbackRegRound) {
+        r.inspectRound = fallbackRegRound;
+      }
+    });
     if (window.SafeLocalAI?.repairMissingFieldsOnImport) {
       try {
         if (progPct) progPct.textContent = '90%';
@@ -7722,6 +7733,10 @@ async function handleSaveImportedRecords() {
   const progressRate = parseFloat($('#txtImportProgressRate')?.value || 35);
   const inspectedDate = $('#txtImportInspectDate')?.value || todayStr();
   const stage = determineStandardStage(progressRate, '', productType).name;
+  const selectedRegRoundRaw = String($('#txtInspectRound')?.value || $('#modalTxtInspectRound')?.value || '').trim();
+  const selectedRegRound = selectedRegRoundRaw
+    ? (window.SafeTextNormalizer?.normalizeRoundText ? window.SafeTextNormalizer.normalizeRoundText(selectedRegRoundRaw) : normalizeRoundText(selectedRegRoundRaw))
+    : '1차';
 
   const btn = $('#btnSaveImportedRecords');
   btn.disabled = true;
@@ -7864,6 +7879,12 @@ async function handleSaveImportedRecords() {
       const resolvedWorkGroupMid = resolveWorkGroupMid(resolvedWorkGroup, rec.workGroupMid || '', rec.content || '');
       const normalizedFinalWorkMethod = normalizeWorkMethod9x9(workMethod, resolvedWorkGroup, rec.content || '', cleanedFinalLoc);
 
+      const rawSheetRound = String(rec.inspectRound || '').replace(/^점검\s*차수\s*[:：.]?\s*/g, '').trim();
+      const resolvedImportRound = rawSheetRound
+        ? (window.SafeTextNormalizer?.normalizeRoundText ? window.SafeTextNormalizer.normalizeRoundText(rawSheetRound) : normalizeRoundText(rawSheetRound))
+        : selectedRegRound;
+      const resolvedImportInspector = sheetInspectUser || loggedInUser;
+
       const finalRecord = {
         site,
         productType,
@@ -7872,11 +7893,9 @@ async function handleSaveImportedRecords() {
         severity: rec.severity || '중부적합',
         fieldCategory: rec.fieldCategory || (window.SafeWord?.resolveFieldCategory ? window.SafeWord.resolveFieldCategory(rec) : '일반안전'),
         subcontractor: rec.subcontractor !== undefined ? rec.subcontractor : '',
-        inspectRound: (window.SafeTextNormalizer?.normalizeRoundText && rec.inspectRound)
-          ? window.SafeTextNormalizer.normalizeRoundText(rec.inspectRound)
-          : (rec.inspectRound || '1차'),
-        inspectUser: sheetInspectUser || loggedInUser,
-        inspector: loggedInUser,
+        inspectRound: resolvedImportRound,
+        inspectUser: resolvedImportInspector,
+        inspector: resolvedImportInspector,
         siteInfo: {
           progress: progressRate + '%',
           scale: siteObj.scale || '',
