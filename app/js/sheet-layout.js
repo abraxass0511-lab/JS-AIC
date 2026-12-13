@@ -452,10 +452,10 @@ export function analyzeSheetLayout(img) {
     roundCell: rect(mv4 + 3, mRow.y + 2, x1 - 2, metaSplit - 2),
     contentRow: rect(metaX0, metaSplit + 2, x1 - 2, Math.max(metaSplit + 10, ly1 - 4)),
     photoArea: rect(x0 + 8, ly1 + 10, px1 - 8, cmBot - 6),
-    interview: rect(px1 + pad, spanTop + 3, px2 - 2, Math.max(spanTop + 12, interviewBottom - 3)),
+    interview: rect(px1 + 2, spanTop + 3, px2 - 2, Math.max(spanTop + 12, interviewBottom - 3)),
     proposalType: rect(px1 + pad, propTop + 2, propSplit - 2, Math.max(propTop + 10, propBot - 3)),
-    proposalText: rect(propSplit + pad, propTop + 2, px2 - 2, Math.max(propTop + 10, propBot - 3)),
-    countermeasure: rect(px1 + pad, cmTop + 3, cmSplit - 2, Math.max(cmTop + 10, cmBot - 3)),
+    proposalText: rect(propSplit + 2, propTop + 2, px2 - 2, Math.max(propTop + 10, propBot - 3)),
+    countermeasure: rect(px1 + 2, cmTop + 3, cmSplit - 2, Math.max(cmTop + 10, cmBot - 3)),
     pmCell: rect(cmSplit + pad, cmTop + 3, px2 - 2, Math.max(cmTop + 10, cmBot - 3))
   };
 }
@@ -1063,10 +1063,10 @@ export function findPhotoBoxes(img, area, banners = [], holdPointBox = undefined
  */
 export function detectCheckboxesFromLayout(img, checkCell) {
   if (!checkCell) return ['계획 미이행', '불안전 상태'];
-  const { data, width: W } = img;
+  const { data, width: W, height: H } = img;
   const box = checkCell;
-  const midX = box.x + Math.round(box.w * 0.48);
-  const midY = box.y + Math.round(box.h * 0.48);
+  const midX = box.x + Math.round(box.w * 0.44);
+  const midY = box.y + Math.round(box.h * 0.50);
 
   const quads = [
     { name: '계획 미수립', x0: box.x, x1: midX, y0: box.y, y1: midY },
@@ -1079,39 +1079,76 @@ export function detectCheckboxesFromLayout(img, checkCell) {
   for (const q of quads) {
     const qw = q.x1 - q.x0;
     const qh = q.y1 - q.y0;
-    const sx1 = q.x0 + Math.round(qw * 0.09);
-    const sx2 = q.x0 + Math.round(qw * 0.36);
-    const sy1 = q.y0 + Math.round(qh * 0.08);
-    const sy2 = q.y0 + Math.round(qh * 0.80);
-    let minX = sx2, maxX = sx1, minY = sy2, maxY = sy1;
-    for (let y = sy1; y <= sy2; y++) {
-      for (let x = sx1; x <= sx2; x++) {
+    const sx1 = Math.max(0, q.x0 + Math.round(qw * 0.02));
+    const sx2 = Math.min(W - 1, q.x0 + Math.round(qw * 0.44));
+    const sy1 = Math.max(0, q.y0 + Math.round(qh * 0.14));
+    const sy2 = Math.min(H - 1, q.y0 + Math.round(qh * 0.86));
+
+    const minBoxSide = Math.max(10, Math.round(qh * 0.42));
+    const maxBoxSide = Math.round(qh * 0.82);
+
+    // 열별 암색 픽셀 밀도로 체크박스 사각형만 정밀 분리 (우측 한글 라벨 '계'/'불' 혼입 원천 차단)
+    const clusters = [];
+    let cur = null;
+    let gap = 0;
+    for (let x = sx1; x <= sx2; x++) {
+      let c = 0;
+      for (let y = sy1; y <= sy2; y++) {
         const k = (y * W + x) * 4;
         const lum = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
-        if (lum < 155) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
+        if (lum < 170) c++;
+      }
+      if (c >= 2) {
+        if (!cur) cur = { x0: x, x1: x, maxC: c };
+        else { cur.x1 = x; if (c > cur.maxC) cur.maxC = c; }
+        gap = 0;
+      } else if (cur) {
+        gap++;
+        if (gap >= 3) {
+          clusters.push(cur);
+          cur = null;
+          gap = 0;
         }
       }
     }
-    if (maxX - minX >= 8 && maxY - minY >= 8) {
-      let dark = 0, tot = 0;
-      const ix0 = minX + Math.round((maxX - minX) * 0.25);
-      const ix1 = minX + Math.round((maxX - minX) * 0.75);
-      const iy0 = minY + Math.round((maxY - minY) * 0.25);
-      const iy1 = minY + Math.round((maxY - minY) * 0.75);
-      for (let y = iy0; y <= iy1; y++) {
-        for (let x = ix0; x <= ix1; x++) {
-          tot++;
+    if (cur) clusters.push(cur);
+
+    const cbCluster = clusters.find(c => (c.x1 - c.x0) >= minBoxSide && c.maxC >= Math.round(minBoxSide * 0.75))
+      || clusters.find(c => (c.x1 - c.x0) >= minBoxSide)
+      || null;
+    if (cbCluster) {
+      const bx0 = cbCluster.x0;
+      const bx1 = Math.min(cbCluster.x1, bx0 + maxBoxSide);
+      let minY = sy2, maxY = sy1;
+      for (let y = sy1; y <= sy2; y++) {
+        for (let x = bx0; x <= bx1; x++) {
           const k = (y * W + x) * 4;
           const lum = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
-          if (lum < 150) dark++;
+          if (lum < 170) {
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
         }
       }
-      if (dark / Math.max(1, tot) >= 0.14) {
-        checked.push(q.name);
+      const bw = bx1 - bx0;
+      const bh = maxY - minY;
+      if (bw >= 8 && bh >= 8) {
+        let dark = 0, tot = 0;
+        const ix0 = bx0 + Math.round(bw * 0.22);
+        const ix1 = bx1 - Math.round(bw * 0.22);
+        const iy0 = minY + Math.round(bh * 0.22);
+        const iy1 = maxY - Math.round(bh * 0.22);
+        for (let y = iy0; y <= iy1; y++) {
+          for (let x = ix0; x <= ix1; x++) {
+            tot++;
+            const k = (y * W + x) * 4;
+            const lum = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
+            if (lum < 160) dark++;
+          }
+        }
+        if (dark / Math.max(1, tot) >= 0.12) {
+          checked.push(q.name);
+        }
       }
     }
   }
@@ -1130,21 +1167,23 @@ export function detectCheckboxesFromLayout(img, checkCell) {
 export function preprocessCellCanvas(rawCanvas, shavePx = 2, padPx = 8, options = {}) {
   const cellKey = options.cellKey || '';
   const isBanner = options.isBanner || cellKey === 'banner' || cellKey === 'banner2';
-  const effectiveShave = isBanner ? 0 : shavePx;
+  const isBulletCell = cellKey === 'cm' || cellKey === 'propText' || cellKey === 'interview';
+  const effectiveShave = isBanner ? 0 : (isBulletCell ? 1 : shavePx);
+  const effectivePad = isBulletCell ? Math.max(padPx, 12) : padPx;
 
   const sw = Math.max(1, rawCanvas.width - effectiveShave * 2);
   const sh = Math.max(1, rawCanvas.height - effectiveShave * 2);
 
   const out = document.createElement('canvas');
-  out.width = sw + padPx * 2;
-  out.height = sh + padPx * 2;
+  out.width = sw + effectivePad * 2;
+  out.height = sh + effectivePad * 2;
   const ctx = out.getContext('2d', { willReadFrequently: true });
 
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(rawCanvas, effectiveShave, effectiveShave, sw, sh, padPx, padPx, sw, sh);
+  ctx.drawImage(rawCanvas, effectiveShave, effectiveShave, sw, sh, effectivePad, effectivePad, sw, sh);
 
-  const imgData = ctx.getImageData(padPx, padPx, sw, sh);
+  const imgData = ctx.getImageData(effectivePad, effectivePad, sw, sh);
   const data = imgData.data;
 
   if (isBanner) {
@@ -1191,11 +1230,11 @@ export function preprocessCellCanvas(rawCanvas, shavePx = 2, padPx = 8, options 
       }
       data[k] = v; data[k + 1] = v; data[k + 2] = v; data[k + 3] = 255;
     }
-    ctx.putImageData(imgData, padPx, padPx);
+    ctx.putImageData(imgData, effectivePad, effectivePad);
     return out;
   }
 
-  // 1) 상/하단 가장자리 잔여 수평 표 테두리선(밀도 70% 이상 행) 백색 제거
+  // 1) 상/하단 가장자리 잔여 수평 표 테두리선 및 좌/우측 잔여 수직 테두리선(밀도 70% 이상) 백색 제거 ('-' 불릿은 100% 보존!)
   for (let y = 0; y < sh; y++) {
     if (y > 5 && y < sh - 6) continue;
     let darkRow = 0;
@@ -1206,6 +1245,21 @@ export function preprocessCellCanvas(rawCanvas, shavePx = 2, padPx = 8, options 
     }
     if (darkRow / Math.max(1, sw) >= 0.70) {
       for (let x = 0; x < sw; x++) {
+        const idx = (y * sw + x) * 4;
+        data[idx] = 255; data[idx + 1] = 255; data[idx + 2] = 255;
+      }
+    }
+  }
+  for (let x = 0; x < sw; x++) {
+    if (x > 4 && x < sw - 5) continue;
+    let darkCol = 0;
+    for (let y = 0; y < sh; y++) {
+      const idx = (y * sw + x) * 4;
+      const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      if (lum < 190) darkCol++;
+    }
+    if (darkCol / Math.max(1, sh) >= 0.65) {
+      for (let y = 0; y < sh; y++) {
         const idx = (y * sw + x) * 4;
         data[idx] = 255; data[idx + 1] = 255; data[idx + 2] = 255;
       }
@@ -1302,7 +1356,7 @@ export function preprocessCellCanvas(rawCanvas, shavePx = 2, padPx = 8, options 
     }
   }
 
-  ctx.putImageData(imgData, padPx, padPx);
+  ctx.putImageData(imgData, effectivePad, effectivePad);
   return out;
 }
 

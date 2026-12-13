@@ -78,6 +78,10 @@
   function mapTo22AccidentType(raw) {
     if (!raw) return '추락';
     const s = String(raw).trim();
+    // [v129] PDF 원본 복합 재해유형('붕괴/도괴', '충돌/협착', '화재/감전', '베임/절단' 등) 100% 원문 그대로 보존!
+    const normCompound = s.replace(/[·,]+/g, '/').replace(/\s*\/\s*/g, '/').trim();
+    if (/^[가-힣]{2,6}\/[가-힣]{2,6}$/.test(normCompound)) return normCompound;
+    if (/^(?:베임|절단)$/.test(normCompound)) return normCompound;
     for (const t of STANDARD_22_ACCIDENT_TYPES) {
       if (s === t) return t;
     }
@@ -92,7 +96,7 @@
     if (s.includes('깔림')) return '붕괴';
     if (s.includes('무너짐')) return '붕괴';
     if (s.includes('뒤집힘')) return '전복';
-    return '추락';
+    return s;
   }
 
   function cleanWorkGroup(raw, content = '') {
@@ -221,7 +225,9 @@
       .replace(/\b(?:EERE|ERE|EEE|EEL|CERNE|SEAT|MAK|261k|ee|ere|드로|리로)\b(?:\s*[:;=]?\s*[a-zA-Z0-9]+)*/gi, ' ')
       .replace(/(?:점검자?|점검차수|점검\s*[a-zA-Z0-9]?|차수|부적합)[\s\S]*$/i, '')
       .replace(/\b[a-z]\b/g, ' ')
-      .replace(/[\[\]{}()_ㅣ¦!~—:;]+/g, ' ')
+      .replace(/[\[\]{}()_ㅣ¦!—:;]+/g, ' ')
+      .replace(/^~+|~+$/g, '')
+      .replace(/(\d)\s*~\s*(\d)/g, '$1~$2')
       .replace(/\s+(?:리|로|드|트|르|점|검)\s*$/g, '')
       .replace(/\s+/g, ' ')
       .trim()
@@ -252,9 +258,18 @@
 
   function cleanSubcontractor(raw) {
     if (!raw) return '';
-    const cleaned = String(raw)
-      .replace(/^(?:협력사|공종명?)\s*[:;：]?\s*/i, '')
+    let cleaned = String(raw)
+      .replace(/^(?:협력사|협력업체|공종명?)\s*[:;：]?\s*/i, '')
+      .replace(/㈜/g, '(주)')
       .replace(/[^가-힣a-zA-Z0-9()주\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    cleaned = cleaned
+      .replace(/^(?:\(\s*주\s*\)|주\s*\))\s*/g, '(주)')
+      .replace(/\s*(?:\(\s*주\s*\)|주\s*\))$/g, '(주)')
+      .replace(/도시개빌/g, '도시개발')
+      .replace(/산업안진/g, '산업안전')
+      .replace(/건실(?=\(주\)|$)/g, '건설')
       .replace(/\s+/g, ' ')
       .trim();
     if (!cleaned || cleaned.length < 2) return '';
@@ -693,7 +708,7 @@
     const cleanedStr = rawStr
       .replace(/^[-—_]{2,}\s*(?=[가-힣A-Za-z0-9(\[])/gm, '- ')
       .replace(/\[?\s*PM\s*판정\s*결과\s*\]?/gi, '')
-      .replace(/시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]\s*징계|패널티|페널티/gi, '')
+      .replace(/시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]\s*징계|(?:패널티|페널티)(?!\s*(?:적용|부과|조치|부여|강화|기준|시행))/gi, '')
       .replace(/\((?:현장\s*)?모니터링\s*강화\)|\(이행강화안\s*수립\)|\(\s*(?:근로자|협력사|작업팀|해당\s*작업팀)\s*교육\s*\)|\(\s*해당\s*작업팀\s*대기\s*\)|\(관리감독자\s*경고\)/gi, '')
       .replace(/(?:EE\s*tee|ee\s*A\s*eA|바가\s*---|\btee\s*ee\b|ATER\s*TH|isdios|[—_]{6,}(?!\s*[가-힣]))[\s\S]*$/gi, '')
       .replace(/위[험혐협형횸][성승송]?\s*평[가기ㅇ아어0-9]?/g, '위험성평가')
@@ -1495,14 +1510,19 @@
     let inspectRound = (_roundNorm && typeof _roundNorm.normalizeRoundText === 'function')
       ? _roundNorm.normalizeRoundText(rawInspectRound)
       : rawInspectRound;
-    // 점검자명 정제: OCR 라벨 오인식('적검자', '섬검사', '점검자', 1글자 잔여 노이즈 '로') 배제 및 등록된 로그인/시트 점검자 사용
+    // 점검자명 정제: OCR 라벨 오인식 배제 + '프토'→'프로' 치유 및 이름-직급 띄어쓰기 통일
     const sanitizeInspectorName = (val) => {
-      const s = String(val || '')
-        .replace(/^.*?(?:[점적정서섬성선]\s*[검겸견]\s*[자사시차])\s*[:：.;]?\s*/g, '')
+      let s = String(val || '')
+        .replace(/^.*?(?:[점적정서섬성선심]\s*[검겸견]\s*[자사시차])\s*[:：.;]?\s*/g, '')
         .replace(/[^가-힣a-zA-Z0-9\s]/g, '')
         .replace(/\s+/g, ' ')
         .trim();
-      if (!s || /^(?:[점적정서섬성선][검겸견][자사시차])$/i.test(s) || s.length <= 1) return '';
+      if (!s || /^(?:[점적정서섬성선심][검겸견][자사시차])$/i.test(s) || s.length <= 1) return '';
+      s = s
+        .replace(/프[토트르도모](?=$|[\s,.)\]])/g, '프로')
+        .replace(/([가-힣]{2,4})\s*(프로|수석|책임|선임|부장|차장|과장|대리|사원|소장|팀장|실장|이사|상무|전무|반장|기사|주임|매니저)(?=$|[\s,.)\]])/g, '$1 $2')
+        .replace(/\s+/g, ' ')
+        .trim();
       return s;
     };
     let inspectorName = sanitizeInspectorName(r.inspectUser) || sanitizeInspectorName(r.inspector) || sanitizeInspectorName(r.user) || '';
@@ -1682,13 +1702,13 @@
       align: 'center', valign: 'middle', lineSpacingMultiple: 1.15, margin: 0
     });
 
-    // 부적합 개요 1행: 5개 메타 셀 (y = 1.2444, h = 0.3769, 라벨 #0000FF, 값 #000000)
+    // 부적합 개요 1행: 5개 메타 셀 (y = 1.2444, h = 0.3769, 라벨 #0000FF, 값 #000000) — [v129] 협력사/점검자 확대, 공종명/작업장소 축소
     const metaCols = [
-      { label: '협력사 : ', val: (data.subcontractor || '').replace(/[\r\n\t]+/g, ' ').trim(), x: 0.9375, w: 2.3333 },
-      { label: '공종명 : ', val: (data.workGroup || '').replace(/[\r\n\t]+/g, ' ').trim(), x: 3.2708, w: 2.9688 },
-      { label: '작업장소 : ', val: (data.location || '').replace(/[\r\n\t]+/g, ' ').trim(), x: 6.2396, w: 3.1215 },
-      { label: '점검자 : ', val: (data.inspector || '').replace(/[\r\n\t]+/g, ' ').trim(), x: 9.3611, w: 1.8055 },
-      { label: '점검차수 : ', val: (data.inspectRound || '').replace(/[\r\n\t]+/g, ' ').trim(), x: 11.1666, w: 2.0647 }
+      { label: '협력사 : ', val: (data.subcontractor || '').replace(/[\r\n\t]+/g, ' ').trim(), x: 0.9375, w: 2.7270 },
+      { label: '공종명 : ', val: (data.workGroup || '').replace(/[\r\n\t]+/g, ' ').trim(), x: 3.6645, w: 2.5751 },
+      { label: '작업장소 : ', val: (data.location || '').replace(/[\r\n\t]+/g, ' ').trim(), x: 6.2396, w: 2.5747 },
+      { label: '점검자 : ', val: (data.inspector || '').replace(/[\r\n\t]+/g, ' ').trim(), x: 8.8143, w: 2.0898 },
+      { label: '점검차수 : ', val: (data.inspectRound || '').replace(/[\r\n\t]+/g, ' ').trim(), x: 10.9041, w: 2.3272 }
     ];
     metaCols.forEach(col => {
       const sz = calcSingleLineFontSize(`${col.label}${col.val}`, col.w, 14, 9.5);
@@ -2327,11 +2347,11 @@
     const normPreview = typeof window !== 'undefined' ? window.SafeTextNormalizer : null;
     const ensureClosingPreview = (s) => (normPreview && normPreview.ensureBannerClosingForm) ? normPreview.ensureBannerClosingForm(s) : String(s || '').trim();
     const metaCols = [
-      { label: '협력사 : ', prefix: '협력사 : ', val: fitSingle(String(data.subcontractor || ''), 2.30, 14, '협력사 : '), x: 0.9375, w: 2.3333 },
-      { label: '공종명 : ', prefix: '공종명 : ', val: fitSingle(String(data.workGroup || ''), 2.94, 14, '공종명 : '), x: 3.2708, w: 2.9688 },
-      { label: '작업장소 : ', prefix: '작업장소 : ', val: fitSingle(String(data.location || ''), 2.80, 14, '작업장소 : '), x: 6.2396, w: 2.8215 },
-      { label: '점검자 : ', prefix: '점검자 : ', val: fitSingle(String(data.inspector || ''), 1.78, 14, '점검자 : '), x: 9.0611, w: 1.8055 },
-      { label: '점검차수 : ', prefix: '점검차수 : ', val: fitSingle(String(data.inspectRound || ''), 2.34, 14, '점검차수 : '), x: 10.8666, w: 2.3647 }
+      { label: '협력사 : ', prefix: '협력사 : ', val: String(data.subcontractor || '').trim(), x: 0.9375, w: 2.7270 },
+      { label: '공종명 : ', prefix: '공종명 : ', val: String(data.workGroup || '').trim(), x: 3.6645, w: 2.5751 },
+      { label: '작업장소 : ', prefix: '작업장소 : ', val: String(data.location || '').trim(), x: 6.2396, w: 2.5747 },
+      { label: '점검자 : ', prefix: '점검자 : ', val: String(data.inspector || '').trim(), x: 8.8143, w: 2.0898 },
+      { label: '점검차수 : ', prefix: '점검차수 : ', val: String(data.inspectRound || '').trim(), x: 10.9041, w: 2.3272 }
     ];
 
     // 부적합 내용: 원본 14pt Bold 100% 고정, ①/②·1)/2)·(1)/(2) 모두 '1. ', '2. '으로 통일

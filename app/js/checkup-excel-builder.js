@@ -97,12 +97,18 @@
 
   function cleanInspectorName(rec = {}) {
     const clean = (v) => {
-      const s = String(v || '')
+      let s = String(v || '')
         .replace(/^.*?(?:[점적정서섬성선심]\s*[검겸견]\s*[자사시차])\s*[:：.;]?\s*/g, '')
         .replace(/[^가-힣a-zA-Z0-9\s]/g, '')
         .replace(/\s+/g, ' ')
         .trim();
-      return (!s || /^(?:[점적정서섬성선심][검겸견][자사시차])$/i.test(s) || s.length <= 1) ? '' : s;
+      if (!s || /^(?:[점적정서섬성선심][검겸견][자사시차])$/i.test(s) || s.length <= 1) return '';
+      s = s
+        .replace(/프[토트르도모](?=$|[\s,.)\]])/g, '프로')
+        .replace(/([가-힣]{2,4})\s*(프로|수석|책임|선임|부장|차장|과장|대리|사원|소장|팀장|실장|이사|상무|전무|반장|기사|주임|매니저)(?=$|[\s,.)\]])/g, '$1 $2')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return s;
     };
     return clean(rec.inspectUser) || clean(rec.inspector) || clean(rec.user) || '';
   }
@@ -255,7 +261,9 @@
       const interviewText = ex && ex.cleanOpinionText ? ex.cleanOpinionText(rec.interviewOpinion || rec.workerOpinion || '') : String(rec.interviewOpinion || '');
       const actionPlanText = ex && ex.resolveActionPlanText ? ex.resolveActionPlanText(rec) : String(rec.actionPlan || rec.countermeasure || '');
       const statusText = (rec.fix && (rec.fix.content || rec.fix.photo)) ? '조치 완료' : '미조치';
-      const subconText = String(rec.subcontractor || '').replace(/^(?:협력사|협력업체)\s*[:：]?\s*/, '').trim();
+      const subconText = ex && ex.cleanSubcontractor
+        ? ex.cleanSubcontractor(rec.subcontractor || '')
+        : String(rec.subcontractor || '').replace(/^(?:협력사|협력업체)\s*[:：]?\s*/, '').replace(/㈜/g, '(주)').replace(/^(?:\(\s*주\s*\)|주\s*\))\s*/, '(주)').trim();
 
       const vals = [
         idx + 1,

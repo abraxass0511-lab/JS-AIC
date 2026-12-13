@@ -146,7 +146,8 @@
       if (!raw) continue;
       for (const part of raw.split(/[,/·\n]+/)) {
         const nm = part.trim()
-          .replace(/([가-힣]{2,4})(프로|차장|과장|대리|부장|팀장|소장|수석|선임|책임|매니저|기사|주임|사원)(?=$|[\s,.)\]])/g, '$1 $2')
+          .replace(/프[토트르도모](?=$|[\s,.)\]])/g, '프로')
+          .replace(/([가-힣]{2,4})\s*(프로|차장|과장|대리|부장|팀장|소장|수석|선임|책임|매니저|기사|주임|사원)(?=$|[\s,.)\]])/g, '$1 $2')
           .replace(/\s+/g, ' ');
         if (!nm || /^(?:미기재|미입력|없음|-)$/.test(nm)) continue;
         if (seen.has(nm)) continue;

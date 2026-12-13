@@ -185,22 +185,29 @@
   function mapAccidentType(raw, content = '') {
     const s = String(raw || '').trim();
     const ctx = String(content || '').trim();
-    // 기본값('붕괴')으로 잘못 저장된 레코드가 실제로는 충돌/감전/협착 등인 경우 문맥으로 즉시 교정
-    if ((!s || s === '붕괴') && ctx && !/붕괴|도괴|동바리|서포트|무너/.test(ctx)) {
-      if (/충돌|부딪|지게차에\s*근접|장비에\s*근접/.test(ctx)) return '충돌';
-      if (/협착|끼임|감김/.test(ctx)) return '협착';
-      if (/감전|충전부|누전|분전함|차단기/.test(ctx)) return '감전';
-      if (/화재|불티|인화/.test(ctx)) return '화재';
-      if (/폭발|파열/.test(ctx)) return '폭발';
-      if (/질식|산소결핍|밀폐/.test(ctx)) return '질식';
-      if (/전복/.test(ctx)) return '전복';
-      if (/전도|넘어짐|걸려/.test(ctx)) return '전도';
-      if (/낙하|선해체/.test(ctx)) return '낙하';
-      if (/비래/.test(ctx)) return '비래';
-      if (/추락|개구부|난간|안전대|발판|비계/.test(ctx)) return '추락';
+    // [v129] PDF/사용자 원본 재해유형이 있으면 절대 문맥으로 덮어쓰지 않고 그대로 보존! 비어 있을 때만 문맥 추론
+    if (!s) {
+      if (ctx) {
+        if (/충돌|부딪|지게차에\s*근접|장비에\s*근접/.test(ctx)) return '충돌';
+        if (/협착|끼임|감김/.test(ctx)) return '협착';
+        if (/감전|충전부|누전|분전함|차단기/.test(ctx)) return '감전';
+        if (/화재|불티|인화/.test(ctx)) return '화재';
+        if (/폭발|파열/.test(ctx)) return '폭발';
+        if (/질식|산소결핍|밀폐/.test(ctx)) return '질식';
+        if (/전복/.test(ctx)) return '전복';
+        if (/전도|넘어짐|걸려/.test(ctx)) return '전도';
+        if (/낙하|선해체/.test(ctx)) return '낙하';
+        if (/비래/.test(ctx)) return '비래';
+        if (/붕괴|도괴|동바리|서포트|무너/.test(ctx)) return '붕괴';
+        if (/추락|개구부|난간|안전대|발판|비계/.test(ctx)) return '추락';
+      }
+      return '추락';
     }
-    if (!s) return '추락';
     if (ACCIDENT_TYPES.includes(s)) return s;
+    // 복합 재해유형('붕괴/도괴', '충돌/협착', '화재/감전', '베임/절단' 등) 원문 그대로 보존!
+    const normCompound = s.replace(/[·,]+/g, '/').replace(/\s*\/\s*/g, '/').trim();
+    if (/^[가-힣]{2,6}\/[가-힣]{2,6}$/.test(normCompound)) return normCompound;
+    if (/^(?:베임|절단)$/.test(normCompound)) return normCompound;
     if (s.includes('추락') || s.includes('떨어짐(사람)') || s === '떨어짐') return '추락';
     if (s.includes('낙하')) return '낙하';
     if (s.includes('비래') || s.includes('맞음')) return '비래';
@@ -223,7 +230,7 @@
     if (s.includes('감전')) return '감전';
     if (s.includes('감염')) return '감염';
     if (s.includes('질병') || s.includes('질환') || s.includes('근골격계')) return '질병';
-    return '추락';
+    return s;
   }
 
   // 건설안전 9×9 개선(1).jpg 공식 작업방법(9종) 정규화 및 추론 함수
@@ -477,9 +484,18 @@
   // 협력사 노이즈('HEY 비계공사', '원영건업', '공종명' 등) 원천 차단 함수 (공란이면 철저히 공란 유지)
   function cleanSubcontractor(raw) {
     if (!raw) return '';
-    const cleaned = String(raw)
-      .replace(/^(?:협력사|공종명?)\s*[:;：]?\s*/i, '')
+    let cleaned = String(raw)
+      .replace(/^(?:협력사|협력업체|공종명?)\s*[:;：]?\s*/i, '')
+      .replace(/㈜/g, '(주)')
       .replace(/[^가-힣a-zA-Z0-9()주\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    cleaned = cleaned
+      .replace(/^(?:\(\s*주\s*\)|주\s*\))\s*/g, '(주)')
+      .replace(/\s*(?:\(\s*주\s*\)|주\s*\))$/g, '(주)')
+      .replace(/도시개빌/g, '도시개발')
+      .replace(/산업안진/g, '산업안전')
+      .replace(/건실(?=\(주\)|$)/g, '건설')
       .replace(/\s+/g, ' ')
       .trim();
     if (!cleaned || cleaned.length < 2) return '';
@@ -610,7 +626,9 @@
       .replace(/\b(?:EERE|ERE|EEE|ee|ere|MAK|261k|SEAT|CERNE|EEL|드로|리로)\b(?:\s*[:;=]?\s*[a-zA-Z0-9]+)*/gi, ' ')
       .replace(/(?:[점섬정겸]검\s*[자차]?|[점섬정겸]검차수|[집점]십[사차]수|\b차수\b|\b\d+\s*차\b)[\s\S]*$/i, '')
       .replace(/\b[a-z]\b/g, ' ')
-      .replace(/[\[\]{}()_ㅣ¦!~—:;]+/g, ' ')
+      .replace(/[\[\]{}()_ㅣ¦!—:;]+/g, ' ')
+      .replace(/^~+|~+$/g, '')
+      .replace(/(\d)\s*~\s*(\d)/g, '$1~$2')
       .replace(/\s+/g, ' ')
       .trim()
       .replace(/@@EV@@/g, 'E/V')
@@ -917,7 +935,7 @@
     let cleanedStr = rawStr
       .replace(/^[-—_]{2,}\s*(?=[가-힣A-Za-z0-9(\[])/gm, '- ')
       .replace(/\[?\s*PM\s*판정\s*결과\s*\]?/g, '')
-      .replace(/시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]\s*징계|패널티|페널티/gi, '')
+      .replace(/시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]\s*징계|(?:패널티|페널티)(?!\s*(?:적용|부과|조치|부여|강화|기준|시행))/gi, '')
       .replace(/\((?:현장\s*)?모니터링\s*강화\)|\(이행강화안\s*수립\)|\(\s*(?:협력사|근로자|작업팀|해당\s*작업팀)\s*교육\s*\)|\(\s*해당\s*작업팀\s*대기\s*\)|\(관리감독자\s*경고\)/g, '')
       .replace(/(?:EE\s*tee|ee\s*A\s*eA|바가\s*---|\btee\s*ee\b|ATER\s*TH|isdios|[—_]{6,}(?!\s*[가-힣])|pee\s+1\s+ea[\s\S]*$|—\.\.\.—[\s\S]*$|\d{8,}[\s\S]*$)/gi, '')
       .replace(/\[\s*(?:1\s*디\s*HO|HARK\s*EH)[^\]]*\]/gi, '')
@@ -1228,7 +1246,7 @@
     // [부적합 분류] 유형과 기인물(대, 중, 소)
     ['부적합 분류', '유형', 12, 'types', r => mapAccidentType(r.type, r.content)],
     // [재해 형태 22대 유형 통계 마크 열 (Image 2 실물 엑셀로그 일치)]
-    ...ACCIDENT_TYPES.map(type => ['재해유형', type, 6, 'mark', r => mapAccidentType(r.type, r.content) === type ? '●' : '']),
+    ...ACCIDENT_TYPES.map(type => ['재해유형', type, 6, 'mark', r => mapAccidentType(r.type, r.content).split('/').includes(type) ? '●' : '']),
     ['부적합 분류', '기인물(대)', 14, 'agentsMajor', r => resolveAgentHierarchy(r).major],
     ['부적합 분류', '기인물(중)', 14, 'agentsMid', r => resolveAgentHierarchy(r).mid],
     ['부적합 분류', '기인물(소)', 18, 'agentsMinor', r => resolveAgentHierarchy(r).minor],
@@ -1277,14 +1295,20 @@
       const norm = typeof window !== 'undefined' ? window.SafeTextNormalizer : null;
       return (norm && typeof norm.normalizeRoundText === 'function') ? norm.normalizeRoundText(raw) : raw;
     }],
-    ['관리정보(자동)', '점검자', 8, null, r => {
+    ['관리정보(자동)', '점검자', 10, null, r => {
       const clean = (v) => {
-        const s = String(v || '')
+        let s = String(v || '')
           .replace(/^.*?(?:[점적정서섬성선심]\s*[검겸견]\s*[자사시차])\s*[:：.;]?\s*/g, '')
           .replace(/[^가-힣a-zA-Z0-9\s]/g, '')
           .replace(/\s+/g, ' ')
           .trim();
-        return (!s || /^(?:[점적정서섬성선심][검겸견][자사시차])$/i.test(s) || s.length <= 1) ? '' : s;
+        if (!s || /^(?:[점적정서섬성선심][검겸견][자사시차])$/i.test(s) || s.length <= 1) return '';
+        s = s
+          .replace(/프[토트르도모](?=$|[\s,.)\]])/g, '프로')
+          .replace(/([가-힣]{2,4})\s*(프로|수석|책임|선임|부장|차장|과장|대리|사원|소장|팀장|실장|이사|상무|전무|반장|기사|주임|매니저)(?=$|[\s,.)\]])/g, '$1 $2')
+          .replace(/\s+/g, ' ')
+          .trim();
+        return s;
       };
       // [v124] PDF/장표 추출 점검자(inspectUser)를 최우선 반영, 없을 때만 로그인 점검자(inspector) 사용
       return clean(r.inspectUser) || clean(r.inspector) || clean(r.user) || clean(r.updatedBy) || '';
