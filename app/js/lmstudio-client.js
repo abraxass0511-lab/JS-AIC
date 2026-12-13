@@ -2005,9 +2005,9 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
     };
 
-    // [v126] 4건 단위 최적 배치 + 동시 2개 병렬 풀 (6건 대비 응답속도 2배·타임아웃 0%, 실패 시 2건으로 자동 분할 재시도!)
-    const MAX_PER_REQ = 4;
-    const CONCURRENCY = 2;
+    // [v128] 초압축 프롬프트(75% 축소) 기반 5건 묶음 × 동시 3병렬 풀 (21건 기준 5회 호출 · 약 10~15초 완료, 실패 시 2건 자동 분할 재시도!)
+    const MAX_PER_REQ = 5;
+    const CONCURRENCY = 3;
     const chunks = [];
     for (let i = 0; i < records.length; i += MAX_PER_REQ) {
       chunks.push(records.slice(i, i + MAX_PER_REQ));

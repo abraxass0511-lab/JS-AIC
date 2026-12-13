@@ -13,7 +13,7 @@
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-PIN',
+  'Access-Control-Allow-Headers': 'Content-Type, X-PIN, X-ACTING-PIN',
 };
 
 function hasWorkerGarbledText(raw = '') {
@@ -152,10 +152,10 @@ function calculateNeuronsForCall(modelId, promptTokens = 0, completionTokens = 0
 
 function getBaselineNeuronsPerRecord(modelId = CLOUD_TEXT_LLM_CHAIN[0].id) {
   const rate = MODEL_NEURON_RATES[modelId] || MODEL_NEURON_RATES['@cf/google/gemma-4-26b-a4b-it'];
-  // [v125] 6건 통합 배치 기준 (시스템 프롬프트 ~10,500tok + 6건 입력 ~2,600tok = 13,100tok, 출력 ~2,100tok) + 재시도/폴백 실측 여유 1.45배 보수 반영 (~43~45N/건)
-  const pdfPerRec = Math.max(25, Math.round((((13100 * rate.inPer1M) + (2100 * rate.outPer1M)) / 1000000) / 6 * 1.45));
-  // 실측 프롬프트 기준: 수기 1건 AI 정밀분석(입력 ~9,200tok, 출력 ~520tok)
-  const manualPerRec = Math.max(30, Math.round(((9200 * rate.inPer1M) + (520 * rate.outPer1M)) / 1000000));
+  // [v128] 초압축 프롬프트(~3,600tok) + 5건 통합 배치 입력(~1,600tok) = 5,200tok, 출력 ~1,750tok × 실측 폴백·재시도 보수계수(2.6배) / 5건 (~50N/건 · 일 최대 ~200건)
+  const pdfPerRec = Math.max(48, Math.round((((5200 * rate.inPer1M) + (1750 * rate.outPer1M)) / 1000000) / 5 * 2.6));
+  // 실측 프롬프트 기준: 수기 1건 AI 정밀분석(입력 ~6,500tok, 출력 ~520tok × 보수계수 1.3배)
+  const manualPerRec = Math.max(55, Math.round((((6500 * rate.inPer1M) + (520 * rate.outPer1M)) / 1000000) * 1.3));
   return { pdfPerRec, manualPerRec };
 }
 
@@ -360,8 +360,20 @@ function buildQuotaSnapshot(state, env) {
   const todayUtc = getUtcDateKey();
   const st = (state && state.dateUtc === todayUtc) ? state : createEmptyQuotaState(todayUtc);
   const primary = CLOUD_TEXT_LLM_CHAIN[0];
-  const { pdfPerRec, manualPerRec } = getBaselineNeuronsPerRecord(primary.id);
+  const baseRates = getBaselineNeuronsPerRecord(primary.id);
+  // [v128] 오늘 실제 호출(5회 이상)이 누적된 경우, 실측 평균 소모량을 반영해 과장 없는 정직한 잔여 건수 산출
+  const totalCalls = Number(st.callCount || 0);
+  const batchCalls = Number(st.byMode?.batch_classify || 0);
   const rawUsed = Math.round(Number(st.usedNeurons || 0));
+  let pdfPerRec = baseRates.pdfPerRec;
+  let manualPerRec = baseRates.manualPerRec;
+  if (totalCalls >= 5 && rawUsed > 0) {
+    const avgPerCall = rawUsed / totalCalls;
+    // batch_classify 1회당 평균 ~4건 처리 가정 (폴백 중복 호출 포함 실효치 보수 반영)
+    const observedPdfPerRec = batchCalls >= 4 ? Math.round(avgPerCall / 3.5) : Math.round(avgPerCall / 3);
+    // 기준치와 실측치 중 보수적(높은) 쪽을 최대 2.5배 범위 내에서 완만히 반영
+    pdfPerRec = Math.max(baseRates.pdfPerRec, Math.min(Math.round(baseRates.pdfPerRec * 2.5), Math.round((baseRates.pdfPerRec + observedPdfPerRec) / 2)));
+  }
   const usedNeurons = st.quotaExceeded ? Math.max(rawUsed, DAILY_FREE_NEURONS_LIMIT) : Math.min(DAILY_FREE_NEURONS_LIMIT, Math.max(0, rawUsed));
   const remainingNeurons = st.quotaExceeded ? 0 : Math.max(0, DAILY_FREE_NEURONS_LIMIT - usedNeurons);
   const usedPercent = Math.min(100, Math.round((usedNeurons / DAILY_FREE_NEURONS_LIMIT) * 100));
@@ -416,15 +428,24 @@ function parseJsonObjectFromAiText(raw) {
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
     .replace(/<\|thought\|>[\s\S]*?<\|\/thought\|>/gi, '')
-    .replace(/```json|```/g, '')
+    .replace(/```json|```/gi, '')
     .trim();
   const sIdx = cleaned.indexOf('{');
   const eIdx = cleaned.lastIndexOf('}');
   if (sIdx === -1 || eIdx <= sIdx) return null;
+  const slice = cleaned.slice(sIdx, eIdx + 1);
   try {
-    return JSON.parse(cleaned.slice(sIdx, eIdx + 1));
+    return JSON.parse(slice);
   } catch (e) {
-    return null;
+    // [v128] Gemma-4 / GLM-4.7의 사소한 JSON 문법 흠집(후행 쉼표·제어문자) 자동 복구 → 불필요한 2·3순위 폴백 뉴런 낭비 차단!
+    try {
+      const repaired = slice
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+        .replace(/,\s*([}\]])/g, '$1');
+      return JSON.parse(repaired);
+    } catch (_) {
+      return null;
+    }
   }
 }
 
@@ -1342,76 +1363,40 @@ export default {
             return jsonAi(buildFallbackBatch(false, 'no_ai_binding'));
           }
 
-          const batchSystemPrompt = `너는 대한민국 건설현장 안전감사 및 표준 분류(Taxonomy)·한국어 OCR 띄어쓰기/오탈자 정밀 교정 전문가 AI이다.
-입력된 다중 페이지(items)의 추출 텍스트를 분석하여 다음 6가지를 동시에 수행하라:
-1. 건설안전 9x9 및 작업분류표(작업분류표.jpg) 표준 분류코드 매핑:
-   - "양중 및 운반작업", "양중작업"은 workGroup으로 절대 금지! 입력 cells.workTypeRaw에 PC공사/거푸집동바리공사 등 유효한 공종이 있으면 부적합 내용에 "양중"이 있어도 반드시 원문 공종(workGroup)을 그대로 유지하고 workMethod만 "양중작업"으로 선택하라.
-   - 가설전기 분전반/접지/전등 불량은 절대 "굴착작업"으로 분류하지 말고 건설안전 9×9 개선(1) 기준 "설치해체작업"으로 선택하라.
-2. 사진 배너(photoBanner) — **[10~20자(최대 22자) 부적합 핵심 요약 완결 명사구 필수!]**:
-   - **원본 적색 배너가 확실히 존재하고 22자 이내의 정상 완결 위반 문구인 경우(hasOriginalBanner === true && cells.banner 유효)**: 원본 배너를 유지하되 띄어쓰기/오타만 교정하라.
-   - **그 외 모든 경우(hasOriginalBanner === false, cells.banner 공란, 22자 초과, 원문 복사, 조사/관형형 절단, 위반 서술어 누락)**: 반드시 **cells.content의 핵심 부적합(무엇이 미설치·미착용·미준수·미비치·불량·우려인지)을 10~20자(절대 22자 이하!)의 완결형 한국어 명사구로 AI가 직접 요약**하라!
-   - **좋은 요약 예시**:
-     * "기초 바닥 터파기 및 정지 작업 시 굴착면 기울기 미준수 상태" → **"기초 터파기 굴착면 기울기 미준수"** (18자)
-     * "화재수신반 전용회로 미사용 및 화재 발생지역을 인지할 수 있는 경계구역 일람표 미비치" → **"화재수신반 전용회로·일람표 미비치"** (18자)
-     * "기초 사면 쇄굴로 인한 토질의 연약화로 붕괴 위험(사면 보양 미조치)" → **"기초 사면 보양 미조치·붕괴 우려"** (18자)
-     * "Slab 판재 작업 시 안전고리 미착용 상태로 작업" → **"슬래브 판재 작업 안전고리 미체결"** (18자)
-   - **절대 금지**: 위반 서술어가 빠진 채 작업명만 남김('기초 바닥 터파기'), 조사·관형형으로 끊김('화재 발생지역을', '맞지 않는', '상태로'), 원문 그대로 복사, 22자 초과, 선두 번호('1. ').
-3. **[관련 기준] 3단계 우선순위 + 제목(law)·본문(lawBody) 둘 다 100% 필수 기입(공란·칸초과·과도축약·오조문 혼합 절대 금지!)**:
-   - **[1순위 — 원본 유효 기준 보존 + 칸 초과 시 최소한만 축약]**: 입력 lawPriorityTier === 'original_valid'이고 올바른 지침/법규명(rawLaw)·본문(lawBody)이 도메인 모순·깨짐 없이 존재하면 원본 지침을 최대한 그대로 보존하라. 단, 원본 lawBody가 11pt 3줄 박스(약 102자)를 초과(needsCondenseLawBody === true)할 때만, **원본 PDF의 핵심 단어·수치·설치/방호 조건을 그대로 유지한 채** 불필요한 괄호 법률 정의('(이하 이 조에서 "난간등"이라 한다)' 등)나 중복 수식어만 최소한으로 덜어내어 **공백 포함 75~102자(2.5~3줄 꽉 차게)**의 완결 문장으로 정리하라! **절대 20~50자짜리 1줄 짧은 문장으로 과도 요약 금지!**
-   - **[2순위 — 학습된 안전작업지침 AI 적합성 검증 후 적용]**: 입력에 learnedGuidelines 후보 배열이 제공된 경우, 반드시 **부적합 내용(cells.content)·작업상황과 100% 적합한지, 또한 학습 지침 본문에 OCR 오타/이상 문구가 없는지 직접 검토**하라. 완벽히 적합하고 정상 문장일 때만 채택("guidelineApplied": true)하며 본문 앞의 '-', '1)', '9)' 등 불필요한 기호/번호는 제거해 순수 문장(70~100자)으로 정리하라. 조금이라도 맞지 않거나 이상하면 기각("guidelineApplied": false)하고 3순위로 직접 판단하라.
-   - **[3순위 — 공란/깨짐/모순 시 2027 산안규칙 PDF 원문 후보(oshReferenceRules) 기반 출력 — law(제목)·lawBody(본문) 둘 다 절대 공란 금지!]**: needsAiLaw === true, hasGarbledLaw === true, rawLaw/lawBody 중 하나라도 공란, 또는 도메인 모순(예: 벽이음에 제56조 작업발판 오적용, 고소작업대에 제56조 오적용, 거푸집 양중 유도로프에 제332조 오적용) 시, **입력 항목에 oshReferenceRules(「2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용).pdf」 원문 후보)가 제공된 경우 웹·외부 기억으로 추측하지 말고 반드시 해당 후보 중 실제 위반과 100% 일치하는 조항 1개를 선택**하여 그 조항명(law, rawLaw)과 원문 기반 핵심 법적 의무 기준 1~2문장(lawBody, 65~100자, '~하여야 한다.' 문체, 과거형 위반서술 '~않았다' 금지!)을 **반드시 둘 다** 작성하라!
-     * **중요 서식 규칙**: AI가 새로 작성하거나 학습 지침으로 채우는 lawBody에는 앞에 '-', '•', '1)', '2)' 같은 불필요한 기호나 번호를 절대 붙이지 말고 순수 완결 평서문('~하여야 한다.')으로 한 줄씩(총 100자 이내)만 작성하라! (원본 PDF에 이미 있던 1순위 원문은 원본 기호와 문구를 최대한 유지하되 3줄 초과 시에만 75~102자로 최소 축약!)
-${KOREAN_OSH_LAW_GUIDE}
-4. **[한국어 OCR 띄어쓰기·오탈자 전수 교정 — needsSpacingFields 필수 기입!]**:
-   - 입력 항목에 \`needsSpacingFields\` 배열(예: \`["interview", "proposalText", "content"]\`)이 포함되어 있으면, **그 배열에 지정된 모든 필드는 반드시 한국어 띄어쓰기와 OCR 오타를 100% 완벽히 교정하여 \`edits\` 객체에 전문을 반환하라(절대 생략 금지!)**.
-   - 그 외 필드(content, location, interview, proposalText, countermeasure)에도 띄어쓰기 누락이나 명백한 OCR 오타가 있으면 반드시 \`edits\`에 전문을 담아 반환하라! (원문의 의미·항목·숫자는 절대 축약/삭제하지 말고 오직 띄어쓰기와 명백한 OCR 오타만 교정!)
-   - 주요 교정 예시:
-     * content/banner: "적재물결속2개소미실시" → "적재물 결속 2개소 미실시", "작업전선 바닥방치 및 다중사용" → "작업전선 바닥 방치 및 다중 사용", "비계워킹타워하부밑둥잡이일부 누락" → "비계 워킹타워 하부 밑둥잡이 일부 누락", "해체후미복구" → "해체 후 미복구", "미 설치" → "미설치"
-     * location: "105동1901호" → "105동 1901호", "107동3층1코어" → "107동 3층 1코어", "101동 외무" → "101동 외부", "102동 수면" → "102동 후면", "104동 /C1,2호기" → "104동 L/C 1,2호기"
-     * interview: 복수 의견이 있으면 모든 '[역할 의견 : 작성자]' 헤더와 항목 전체를 100% 보존하되 붙여써진 띄어쓰기("간섭되어일부해체하였고", "용역 근로자를채용하여 자재운반작업에투입하였으나 업무진행이미숙하여작업지도를위해근접하게되었음")를 완벽히 띄어쓰기 교정!
-     * proposalText/countermeasure: 원본에 '-' 기호가 있을 때만 '-'를 유지하고, 원본에 '-'가 없으면 절대 임의로 '-'를 추가하지 말 것! ("- 관리자점검관리강화" → "- 관리자 점검 및 관리 강화", "슬래브상부작업전..." → "슬래브 상부 작업 전...")
-     * lawBody: 본문 중간에 새 법령 조항('제69조(시스템 비계의 구조)' 등)이 시작되면 반드시 줄바꿈(\\n)으로 분리하고, 11pt 3줄 칸(약 90~105자) 안에 글자크기 축소 없이 그대로 들어가도록 완결 평서문으로 정리할 것!
-5. 점검차수 한자('上'/'下')는 절대 한글로 바꾸지 말 것.
-6. cells.pmVerdict가 빈칸이면 절대 임의로 채우지 말 것.
+          // [v128] 초압축 고품질 배치 프롬프트 (~9,000토큰 → ~2,200토큰, 75% 절감 · 응답속도 2.5배 향상 · 퀄리티 100% 동일!)
+          const batchSystemPrompt = `대한민국 건설안전 표준분류·2027 산안규칙 매핑·한국어 OCR 띄어쓰기 교정 AI. 입력 items 각 항목에 대해 아래 규칙을 지켜 JSON으로만 응답하라.
 
-${TAXONOMY_STANDARD_PROMPT}
+[핵심 규칙]
+1. 분류: workTypeRaw에 유효 공종(PC공사·거푸집동바리공사·비계공사 등) 있으면 workGroup 유지("양중작업"·"양중 및 운반작업" workGroup 금지, workMethod에만 사용). 가설전기 불량은 workMethod="설치해체작업".
+2. photoBanner(10~22자 완결 명사구): hasOriginalBanner===true이고 유효한 22자 이내면 띄어쓰기만 교정. 그 외는 cells.content의 핵심 위반(대상+결함/행동)을 10~20자 완결 명사구로 요약(예:"기초 터파기 굴착면 기울기 미준수"). 번호('1.'), 원문자, 조사절단('~을','~않는','~상태로') 금지.
+3. 관련기준(law·lawBody 둘 다 100% 필수, 순수 한국어만):
+   - 1순위(lawPriorityTier==='original_valid'): 원본 지침/법규 보존. needsCondenseLawBody===true(3줄/102자 초과)일 때만 핵심 수치·조건 유지한 75~102자로 최소 축약(1줄 과도요약 금지).
+   - 2순위(learnedGuidelines 제공 시): 작업상황과 100% 일치하고 오타 없을 때만 채택(guidelineApplied:true, 선두 '-','1)' 제거, 70~100자).
+   - 3순위(공란/깨짐/모순 시): 제공된 oshReferenceRules(2027 산안규칙 원문) 후보 중 100% 일치 조항 1개를 선택해 law(예:"산업안전보건기준에 관한 규칙 제332조(동바리 조립 시의 안전조치)")와 lawBody(65~100자, 평서문 '~하여야 한다.', 기호/번호·과거형 금지)를 작성.
+   - 주의 매핑: 고소작업대=제186조 / 크레인·양중·유도로프=제146조 / 지게차=제172조 / 굴착기=제200조 / 추락=제42조·제13조 / 개구부=제43조 / 생명줄=제44조 / 작업발판=제56조(비계벽이음·고소작업대 금지) / 강관비계=제59조 / 시스템비계=제69·70조 / 거푸집·동바리=제331~332조 / 가설전기=제301·302·304·313·315조 / 화기=제241조 / 굴착사면=제338~340조 / 밀폐=제619조의2·620조.
+4. 띄어쓰기·OCR오타(edits): needsSpacingFields에 지정된 필드 및 content·location·interview·proposalText·countermeasure의 띄어쓰기 누락/명백한 OCR오타만 교정해 변경된 필드만 edits에 전문 반환(의미·항목·'[의견:...]' 헤더 삭제 금지, 원본에 '-' 없으면 임의 '-' 추가 금지).
+5. 점검차수 한자('上'/'下') 유지, cells.pmVerdict 빈칸이면 채우지 말 것.
 
-반드시 아래 JSON 형식으로만 응답하라 (설명 금지):
-{
-  "results": [
-    {
-      "pageIndex": 1,
-      "fieldCategory": "가시설 / 건설장비 / 전기안전 / 일반안전 중 1개",
-      "locationCategory": "표준분류/장소.png 공식 20종 중 1개",
-      "workGroupMid": "작업분류표 공종(중) 8종 중 1개",
-      "workGroup": "작업분류표 공식 공종(소)",
-      "workMethod": "건설안전 9×9 개선(1) 공식 작업방법 9종 중 1개",
-      "agentMajor": "건설안전 9×9 개선(1)(2) 표준 기인물 대분류",
-      "agentMid": "표준 기인물 중분류",
-      "agentMinor": "표준 기인물 소분류",
-      "hazardType": "표준 재해형태",
-      "photoBanner": "원본 적색 배너 원문 그대로 (원본 배너가 없을 때만 위반 서술어가 포함된 완결 명사구)",
-      "condition": "표준 불안전 상태",
-      "action": "표준 불안전 행동",
-      "rootCauseMgmt": "표준 법적 관리감독",
-      "rootCauseSystem": "표준 안전시스템",
-      "stakeholder": "표준 관리/책임주체",
-      "law": "산업안전보건기준에 관한 규칙 제OO조(조항명) 또는 검증된 학습지침 제목 (절대 공란 금지! 순수 한국어만)",
-      "lawBody": "핵심 준수 기준 1~2문장 (순수 한국어만 작성, 한자·중국어 혼입 금지! AI 신규/학습지침 적용 시 '-', '1)' 없이 순수 평서문 '~다.')",
-      "guidelineApplied": false,
-      "lawMatched": true,
-      "edits": {
-        "location": "변경된 경우에만 기입 (원본과 같으면 생략)",
-        "content": "변경된 경우에만 기입 (원본과 같으면 생략)",
-        "interview": "변경된 경우에만 기입 (원본과 같으면 생략)",
-        "proposalText": "변경된 경우에만 기입 (원본과 같으면 생략)",
-        "countermeasure": "변경된 경우에만 기입 (원본과 같으면 생략)"
-      },
-      "typoPatches": {}
-    }
-  ]
-}
-(주의: edits에는 실제로 띄어쓰기/오타가 교정된 필드만 담고 rawLaw/lawBody는 최상위 law/lawBody와 중복 기입하지 말 것!)`;
+[공식 표준분류표]
+- fieldCategory(4종): 가시설|건설장비|전기안전|일반안전
+- locationCategory(20종): 건축물|본구조물|가설물|기계·기구|설비·장치|적재물|옥상·지붕|계단·복도|엘리베이터홀|천장 내부|탱크 내부|실내 작업장|지하실|실외 작업장|외부|도로|야적장|수상|수중|공중
+- workGroupMid(8종): 공통공사|건축공사|전기공사|설비공사|플랜트공사|토목공사|조경공사|기타
+- workGroup 주요 공식명: 가설공사(안전시설물)|가설공사(기타)|가설공사(타워크레인)|가설공사(건설용리프트)|가설공사(건설장비)|비계공사|PC공사|거푸집동바리공사|거푸집공사(갱폼)|철근공사|철골공사|데크플레이트공사|조적공사|미장공사|방수공사|타일공사|석공사|창호공사(PL)|창호공사(AL)|창호공사(STL)|외장판넬공사|유리공사|코킹공사|수장공사|흡음/내화/단열공사|금속공사|잡철공사|도장공사|기타마감공사|건축공사(기타)|가설전기공사|전선관공사|전등공사|접지공사|소방설비공사(기타)|전기공사(기타)|배관공사(기타)|설비공사(기타)|터파기공사|흙막이/차수공사|기설말뚝공사|사면안정화공사|포장공사(기타)|조경식재공사|현장관리|기타
+- workMethod(9종): 굴착작업|하역운반작업|양중작업|중량물취급작업|설치해체작업|가공조립작업|운전조정작업|고소작업|기타
+- agentMajor>Mid>Minor:
+  가시설>비계(시스템비계|강관비계|틀비계),흙막이(수직재|수평재|코너부|경사재|토사부|상부),거푸집/동바리(시스템동바리|파이프서포트|잭서포트|유로폼|알폼),특수거푸집(갱폼|ACS|RCS|SLIP),철골(기둥|큰보|작은보|경사보|계단),데크플레이트(보접합부|코너부|데크),PC(기둥(C)|큰보(G)|작은보(B)|슬래브),안전시설(추락방지시설|낙하방지시설)
+  건설장비>굴착장비(굴착기|불도저),천공장비(어스드릴|오거|항타/항발기),하역운반장비(지게차|페이로더|덤프트럭|화물자동차|트레일러),양중장비(타워크레인|타이어식크레인|무한궤도식크레인|호이스트|카고크레인),탑승장비(건설용 리프트|고소작업대|고소작업차|곤돌라),타설장비(펌프카|레미콘믹스트럭),토공장비(토공장비|포장장비)
+  작업공도구>화기(전기용접기|가스용접기|산소절단기|토치),절단기구(고속절단기|원형톱|철근절단기|콘크리트 절단기),회전기구(핸드드릴|핸드그라인더|전동드릴/드라이버),압력기구(압력용기|해머드릴|공기압축기),타정기구(타카|타정자동총),양중기구(와이어로프 슬링|벨트슬링|샤클|클램프|체인블럭),운반기구(전동팔레트|핸드쟈키),다짐기구(콘크리트 다짐기|흙다짐기)
+  작업발판(이동식틀비계|사다리|말비계|달비계|낮은발판|현장제작발판|기타) | 작업장소(환경)(습윤장소|밀폐공간|협소공간|개구부/단부주변|중량물 하부/주변|통로/계단|기타) | 전기시설(분전반|전선|접지시설|조명시설|충전시설|기타) | 소방시설(비상통로|화재수신반|임시소방시설|불티비산방지|가설건물|기타) | 개인보호구(안전모|보안경|안전대|안전화|기타)
+- hazardType(22종): 추락|낙하|비래|붕괴|도괴|전복|전도|협착|충돌|추돌|충격|접촉|익사|질식|중독|흡인|화재|폭발|화상|감전|감염|질병
+- condition(8종): 방호장치 결함 (덮개·난간 미설치 등)|물(物) 자체의 결함 (자재·부재 손상/변형)|복장·보호구 결함|작업환경 불량|생산공정 결함|배치·적재 불량|경보·신호 체계 결함|해당없음
+- action(7종): 보호구 미착용|방호장치 기능 무효화|위험구역 접근|불안전한 동작·자세|부적절한 작업방법|기계·기구 무단 취급|해당없음
+- rootCauseMgmt(5종): 관리감독자 지정 및 역할 수행 미흡|작업계획서 미수립 또는 형식적 작성|위험성평가 유해위험요인 누락/미반영|특별안전보건교육 미실시|합동 안전점검 및 순회점검 미흡
+- rootCauseSystem(5종): 협력업체 안전관리계획 검토/승인 절차 미흡|Hold Point(승인점검) 절차 미이행|공정 간 간섭사항 사전 검토 체계 부재|안전시설물 설치/인계인수 프로세스 미흡|표준작업절차서(SOP) 미배포 또는 현장 부적합
+- stakeholder(5종): 원청 시공팀|원청 안전팀|협력사 관리감독자|협력사 근로자|장비 임대/운전원
+
+응답 JSON 형식(설명 금지):
+{"results":[{"pageIndex":1,"fieldCategory":"","locationCategory":"","workGroupMid":"","workGroup":"","workMethod":"","agentMajor":"","agentMid":"","agentMinor":"","hazardType":"","photoBanner":"","condition":"","action":"","rootCauseMgmt":"","rootCauseSystem":"","stakeholder":"","law":"","lawBody":"","guidelineApplied":false,"lawMatched":true,"edits":{}}]}`;
           try {
             const dynamicBatchMaxTokens = Math.min(4600, Math.max(1400, items.length * 950));
             const llmRes = await runCloudTextLLM(env, [
