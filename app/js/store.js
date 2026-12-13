@@ -1053,39 +1053,43 @@ export const store = {
       }
     }
 
-    onStep(`로컬 대장 ${savedRecords.length}건 즉시 반영 완료 (클라우드 동기화 시작)`);
-
-    // 3) 클라우드 서버에 월별 인덱스 단 1회 커밋 + 사진 병렬 스트리밍 업로드 (백그라운드)
+    // 3) [v125] 클라우드 서버 동기화 반드시 완료 대기(await):
+    //    기존 백그라운드 fire-and-forget 실행 시 탭 이동·새로고침·엑셀 다운로드 직후 서버 DB에 누락되던 버그를 원천 차단!
     if (this.backend && this.backend !== this.localBackend) {
-      (async () => {
-        try {
-          // 3-1) 월별 인덱스 JSON 먼저 단 1회 PUT으로 일괄 반영!
-          for (const [bucket, bucketRecs] of byBucket.entries()) {
-            const newIds = new Set(bucketRecs.map(r => r.id));
-            const msg = `[SafePatrol] 일괄 등록 ${bucketRecs.length}건 (${author})`;
-            await rmw(this.backend, indexPath(bucket), cur => {
-              cur.records = (cur.records || []).filter(r => !newIds.has(r.id));
-              cur.records.push(...bucketRecs);
-              if (Array.isArray(cur.deletedIds)) {
-                cur.deletedIds = cur.deletedIds.filter(id => !newIds.has(id));
-              }
-              return cur;
-            }, { records: [] }, msg);
+      // 3-1) 월별 인덱스 JSON 먼저 단 1회 PUT으로 서버 DB에 확정 커밋 (엑셀 로그/목록에 100% 즉시 반영!)
+      let idxStep = 0;
+      for (const [bucket, bucketRecs] of byBucket.entries()) {
+        idxStep++;
+        onStep(`서버 대장 DB 저장 중 (${bucket} · ${bucketRecs.length}건)...`);
+        const newIds = new Set(bucketRecs.map(r => r.id));
+        const msg = `[SafePatrol] 일괄 등록 ${bucketRecs.length}건 (${author})`;
+        await rmw(this.backend, indexPath(bucket), cur => {
+          cur.records = (cur.records || []).filter(r => !newIds.has(r.id));
+          cur.records.push(...bucketRecs);
+          if (Array.isArray(cur.deletedIds)) {
+            cur.deletedIds = cur.deletedIds.filter(id => !newIds.has(id));
           }
+          return cur;
+        }, { records: [] }, msg);
+      }
 
-          // 3-2) [v65] 사진 Blob 직렬 안전 업로드 (GitHub Contents API 409 충돌 0건 보장 + 자동 재시도)
-          for (let i = 0; i < remotePhotoUploads.length; i++) {
-            const u = remotePhotoUploads[i];
-            try {
-              await this.backend.writeBlob(u.path, u.blob, `[SafePatrol] 사진 업로드 ${u.recId} (${author})`);
-            } catch (pErr) {
-              console.warn('[SafePatrol] Batch photo upload warning (will auto-rescue from IndexedDB):', u.path, pErr);
-            }
-          }
-        } catch (err) {
-          console.warn('Batch cloud sync background warning:', err);
+      // 3-2) 사진 Blob 직렬 안전 업로드 (진행률 표시 + 완료 대기, 실패 사진은 IndexedDB에서 자동 복구)
+      let failedPhotos = 0;
+      for (let i = 0; i < remotePhotoUploads.length; i++) {
+        const u = remotePhotoUploads[i];
+        onStep(`클라우드 사진 업로드 중 (${i + 1}/${remotePhotoUploads.length})...`);
+        try {
+          await this.backend.writeBlob(u.path, u.blob, `[SafePatrol] 사진 업로드 ${u.recId} (${author})`);
+        } catch (pErr) {
+          failedPhotos++;
+          console.warn('[SafePatrol] Batch photo upload warning (will auto-rescue from IndexedDB):', u.path, pErr);
         }
-      })();
+      }
+      if (failedPhotos > 0) {
+        onStep(`서버 대장 저장 완료 (사진 ${failedPhotos}장 재시도 예정)`);
+      } else {
+        onStep(`서버 대장 및 사진 ${remotePhotoUploads.length}장 저장 완료!`);
+      }
     }
 
     return savedRecords;

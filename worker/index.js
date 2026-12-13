@@ -62,13 +62,13 @@ function stripWorkerBannerTail(raw = '') {
   return hasWorkerGarbledText(cleaned) ? '' : cleaned;
 }
 
-// ── [v69] 2026-12 초저뉴런 MoE 1순위(Gemma-4-26B 비사고 고속모드) + 2순위 초고속 비사고(Llama-3.3-70B) + 모델별 타임아웃 가드 ──
+// ── [v125] 초저뉴런 MoE 1순위(Gemma-4-26B · 26초 여유 타임아웃) → 2순위 초저비용(GLM-4.7-Flash) → 3순위(GPT-OSS-20B) → 4순위(Llama-3.3-70B) → 5순위(Qwen-3.8-27B) ──
 const CLOUD_TEXT_LLM_CHAIN = [
-  { id: '@cf/google/gemma-4-26b-a4b-it', shortName: 'Gemma-4-26B', label: 'Gemma-4-26B (Google · Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 18000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
-  { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', shortName: 'Llama-3.3-70B', label: 'Llama-3.3-70B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: true, timeoutMs: 15000 },
-  { id: '@cf/zai-org/glm-4.7-flash', shortName: 'GLM-4.7-Flash', label: 'GLM-4.7-Flash (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 14000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
-  { id: '@cf/openai/gpt-oss-20b', shortName: 'GPT-OSS-20B', label: 'GPT-OSS-20B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 14000, extraOpts: { reasoning_effort: 'low' } },
-  { id: '@cf/qwen/qwen3.8-27b', shortName: 'Qwen-3.8-27B', label: 'Qwen-3.8-27B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: true, supportsJsonFormat: false, timeoutMs: 14000 }
+  { id: '@cf/google/gemma-4-26b-a4b-it', shortName: 'Gemma-4-26B', label: 'Gemma-4-26B (Google · Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 26000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
+  { id: '@cf/zai-org/glm-4.7-flash', shortName: 'GLM-4.7-Flash', label: 'GLM-4.7-Flash (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 18000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
+  { id: '@cf/openai/gpt-oss-20b', shortName: 'GPT-OSS-20B', label: 'GPT-OSS-20B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 16000, extraOpts: { reasoning_effort: 'low' } },
+  { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', shortName: 'Llama-3.3-70B', label: 'Llama-3.3-70B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: true, timeoutMs: 16000 },
+  { id: '@cf/qwen/qwen3.8-27b', shortName: 'Qwen-3.8-27B', label: 'Qwen-3.8-27B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: true, supportsJsonFormat: false, timeoutMs: 16000 }
 ];
 
 // ── [v66] Cloudflare Workers AI 일일 무료 한도(10,000 Neurons/일 · UTC 00:00 = 한국시간 09:00 초기화) 실시간 계량기 ──
@@ -152,10 +152,10 @@ function calculateNeuronsForCall(modelId, promptTokens = 0, completionTokens = 0
 
 function getBaselineNeuronsPerRecord(modelId = CLOUD_TEXT_LLM_CHAIN[0].id) {
   const rate = MODEL_NEURON_RATES[modelId] || MODEL_NEURON_RATES['@cf/google/gemma-4-26b-a4b-it'];
-  // [v68] 5건 묶음 배치 기준: 시스템 프롬프트(~10,500tok) + 5건 입력(~2,200tok) = 12,700tok, 출력 ~1,850tok × 2차 검수 보정(1.15배) / 5건
-  const pdfPerRec = Math.max(15, Math.round((((12700 * rate.inPer1M) + (1850 * rate.outPer1M)) / 1000000) / 5 * 1.15));
+  // [v125] 6건 통합 배치 기준 (시스템 프롬프트 ~10,500tok + 6건 입력 ~2,600tok = 13,100tok, 출력 ~2,100tok) + 재시도/폴백 실측 여유 1.45배 보수 반영 (~43~45N/건)
+  const pdfPerRec = Math.max(25, Math.round((((13100 * rate.inPer1M) + (2100 * rate.outPer1M)) / 1000000) / 6 * 1.45));
   // 실측 프롬프트 기준: 수기 1건 AI 정밀분석(입력 ~9,200tok, 출력 ~520tok)
-  const manualPerRec = Math.max(25, Math.round(((9200 * rate.inPer1M) + (520 * rate.outPer1M)) / 1000000));
+  const manualPerRec = Math.max(30, Math.round(((9200 * rate.inPer1M) + (520 * rate.outPer1M)) / 1000000));
   return { pdfPerRec, manualPerRec };
 }
 

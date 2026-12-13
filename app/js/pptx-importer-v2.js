@@ -127,6 +127,29 @@ function measureHeaderSignature(canvas) {
   const fH = maxY - minY + 1;
   const heightCoverage = fH / sH;
 
+  // [v125] 상단 진녹색 '[첨부]' / '[첨부1]' / '[첨부2]' 참고 배너 감지 (과거 반복부적합 첨부·시공지침 참고페이지 즉시 제외)
+  let maxTopRowGreen = 0;
+  let maxTopLeftGreen = 0;
+  const topScanEnd = Math.min(sH, minY + Math.max(8, Math.round(fH * 0.16)));
+  const topLeftEnd = Math.min(sW, minX + Math.max(10, Math.round(fW * 0.20)));
+  for (let y = minY; y < topScanEnd; y++) {
+    let rowG = 0;
+    let leftG = 0;
+    for (let x = minX; x < minX + fW; x++) {
+      const idx = (y * sW + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (g > r + 10 && g > b + 12 && g >= 55 && g <= 175 && r <= 120 && b <= 110) {
+        rowG++;
+        if (x < topLeftEnd) leftG++;
+      }
+    }
+    if (rowG > maxTopRowGreen) maxTopRowGreen = rowG;
+    if (leftG > maxTopLeftGreen) maxTopLeftGreen = leftG;
+  }
+  const topRowGreenRatio = maxTopRowGreen / Math.max(1, fW);
+  const topLeftGreenRatio = maxTopLeftGreen / Math.max(1, topLeftEnd - minX);
+  const isAttachment = topLeftGreenRatio >= 0.30 || topRowGreenRatio >= 0.38;
+
   // 좌상단 청회색 셀 ('시설물/법규' 또는 '위험성평가': tx 0%~18%, ty 0%~22%)
   let topLeftBlue = 0;
   for (let y = minY; y < minY + Math.round(fH * 0.22); y++) {
@@ -172,14 +195,16 @@ function measureHeaderSignature(canvas) {
   const photoDensity = photoPixels / (photoTotal || 1);
 
   const score = topLeftBlue * 2 + leftYellow * 3 + rightYellowOrPeach;
-  // 일반 글씨 페이지/간지('[비계 및 가시설 분야]' 등)는 heightCoverage가 작거나 상단 청색/좌측 황색 표 헤더가 없음
-  const isSheet = heightCoverage >= 0.38 &&
-    ((topLeftBlue >= 25 && leftYellow >= 15) ||
-      (leftYellow >= 20 && rightYellowOrPeach >= 30) ||
-      (topLeftBlue >= 35 && photoDensity >= 0.25));
+  // [v125] 일반 글씨 페이지/간지 및 '[첨부]' 배너 페이지 제외 + 좌측 황색('부적합 개요') 없는 안전관리시스템 참고표 오탐 방지
+  const isSheet = !isAttachment && heightCoverage >= 0.38 &&
+    ((topLeftBlue >= 25 && leftYellow >= 35 && rightYellowOrPeach >= 60) ||
+      (leftYellow >= 40 && rightYellowOrPeach >= 80));
 
   return {
     isSheet,
+    isAttachment,
+    topLeftGreenRatio,
+    topRowGreenRatio,
     score,
     topLeftBlue,
     leftYellow,
@@ -2918,13 +2943,17 @@ export async function parsePDF(file, onProgress = () => { }) {
         const canvas = await normalizeImageOrientation(pg.blob, pg.rotate, { maxWidth: 1650 });
         const sig = measureHeaderSignature(canvas);
 
-        if (!sig.isSheet) {
-          const detectedField = await detectDividerFieldFromCanvas(canvas, '');
-          if (detectedField) {
-            currentDividerField = detectedField;
-            console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 간지 분야 감지 → [${currentDividerField}]`);
+        if (sig.isAttachment || !sig.isSheet) {
+          if (sig.isAttachment) {
+            console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 생략 ([첨부] 참고 페이지, leftGreen=${Math.round((sig.topLeftGreenRatio || 0) * 100)}%)`);
           } else {
-            console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 생략 (일반 텍스트/간지 페이지, score=${sig.score})`);
+            const detectedField = await detectDividerFieldFromCanvas(canvas, '');
+            if (detectedField) {
+              currentDividerField = detectedField;
+              console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 간지 분야 감지 → [${currentDividerField}]`);
+            } else {
+              console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 생략 (일반 텍스트/간지 페이지, score=${sig.score})`);
+            }
           }
           batchResults.push({ _skipped: true, pageNumber: pg.pageNumber });
           processedCount++;
@@ -2984,21 +3013,13 @@ export async function parsePDF(file, onProgress = () => { }) {
         }
       }
 
-      // 다건 배치 AI 표준 분류 및 핀포인트 오타 패치 — 비동기 파이프라인으로 다음 배치 OCR과 병렬 처리
-      const validBatchRecs = batchResults.filter(r => r && !r._skipped);
-      if (validBatchRecs.length > 0 && window.SafeLocalAI && typeof window.SafeLocalAI.classifyBatchRecords === 'function') {
-        const aiTask = window.SafeLocalAI.classifyBatchRecords(validBatchRecs).catch(e => {
-          console.warn('[SafePatrol] Batch AI classify warning:', e);
-        });
-        aiPromises.push(aiTask);
-        // 동시 네트워크 요청은 최대 3개까지 유지해 AI 처리와 다음 페이지 OCR 오버랩 극대화
-        if (aiPromises.length >= 3) {
-          await aiPromises[aiPromises.length - 3];
-        }
-      }
+      // [v125] 미니 배치(1~3건) 반복 AI 호출로 인한 뉴런 4배 낭비 차단:
+      // 전체 페이지 OCR 추출 및 [첨부]/간지 제외를 먼저 완료한 뒤, 아래에서 6건 단위 통합 배치로 딱 1회 일괄 호출!
     }
 
-    if (aiPromises.length > 0) {
+    records.sort((a, b) => (a.pageNumber || 0) - (b.pageNumber || 0));
+
+    if (records.length > 0 && window.SafeLocalAI && typeof window.SafeLocalAI.classifyBatchRecords === 'function') {
       onProgress({
         phase: 'ai',
         current: totalPages,
@@ -3010,10 +3031,10 @@ export async function parsePDF(file, onProgress = () => { }) {
         extractedCount: records.length,
         skippedCount
       });
-      await Promise.all(aiPromises);
+      await window.SafeLocalAI.classifyBatchRecords(records).catch(e => {
+        console.warn('[SafePatrol] Unified Batch AI classify warning:', e);
+      });
     }
-
-    records.sort((a, b) => (a.pageNumber || 0) - (b.pageNumber || 0));
 
     // 2차 패스: 장소 미추출 레코드에 동일 문서 내 유효 장소 상속 및 오프라인 보강
     const bestBinaryLoc = records.find(r => r.location && r.location.length >= 2)?.location || '101동 외부';
@@ -3150,14 +3171,19 @@ export async function parsePDF(file, onProgress = () => { }) {
       await new Promise(r => setTimeout(r, 0));
 
       const hasSheetKeywords = digitalText.includes('부적합') && (digitalText.includes('관련') || digitalText.includes('공종') || digitalText.includes('발생원인'));
+      const hasAttachmentHeaderText = /^\s*\[?\s*첨\s*부\s*\d*\s*\]?/.test(String(digitalText || '').trim().slice(0, 30));
 
-      if (!sig.isSheet && !hasSheetKeywords) {
-        const detectedField = await detectDividerFieldFromCanvas(pageCanvas, digitalText);
-        if (detectedField) {
-          currentDividerField = detectedField;
-          console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 간지 분야 감지 → [${currentDividerField}]`);
+      if (sig.isAttachment || hasAttachmentHeaderText || (!sig.isSheet && !hasSheetKeywords)) {
+        if (sig.isAttachment || hasAttachmentHeaderText) {
+          console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 생략 ([첨부] 참고 페이지)`);
         } else {
-          console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 생략 (일반 텍스트/간지 페이지)`);
+          const detectedField = await detectDividerFieldFromCanvas(pageCanvas, digitalText);
+          if (detectedField) {
+            currentDividerField = detectedField;
+            console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 간지 분야 감지 → [${currentDividerField}]`);
+          } else {
+            console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 생략 (일반 텍스트/간지 페이지)`);
+          }
         }
         skippedCount++;
         onProgress({
@@ -3218,19 +3244,7 @@ export async function parsePDF(file, onProgress = () => { }) {
       });
     }
 
-    const batchSlice = batchPages.map(p => orderedResults[p - 1]).filter(Boolean);
-    if (batchSlice.length > 0 && window.SafeLocalAI && typeof window.SafeLocalAI.classifyBatchRecords === 'function') {
-      const aiTask = window.SafeLocalAI.classifyBatchRecords(batchSlice).catch(e => {
-        console.warn('[SafePatrol] Batch AI classify warning:', e);
-      });
-      aiPromises.push(aiTask);
-      // 동시 네트워크 요청은 최대 3개까지 유지해 AI 처리와 다음 배치 렌더링/OCR 오버랩 극대화
-      if (aiPromises.length >= 3) {
-        await aiPromises[aiPromises.length - 3];
-      }
-    }
-
-    // 배치 결과 순서대로 반영 및 진행률 갱신
+    // 배치 결과 순서대로 반영 및 진행률 갱신 ([v125] AI 호출은 전 페이지 추출 후 6건 단위 통합 1회로 묶어 뉴런 75% 절감!)
     records.length = 0;
     for (const r of orderedResults) {
       if (r) records.push(r);
@@ -3248,7 +3262,7 @@ export async function parsePDF(file, onProgress = () => { }) {
     });
   }
 
-  if (aiPromises.length > 0) {
+  if (records.length > 0 && window.SafeLocalAI && typeof window.SafeLocalAI.classifyBatchRecords === 'function') {
     onProgress({
       phase: 'ai',
       current: totalPages,
@@ -3260,7 +3274,9 @@ export async function parsePDF(file, onProgress = () => { }) {
       extractedCount: records.length,
       skippedCount
     });
-    await Promise.all(aiPromises);
+    await window.SafeLocalAI.classifyBatchRecords(records).catch(e => {
+      console.warn('[SafePatrol] Unified Batch AI classify warning:', e);
+    });
     records.length = 0;
     for (const r of orderedResults) {
       if (r) records.push(r);
