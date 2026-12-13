@@ -152,8 +152,8 @@ function calculateNeuronsForCall(modelId, promptTokens = 0, completionTokens = 0
 
 function getBaselineNeuronsPerRecord(modelId = CLOUD_TEXT_LLM_CHAIN[0].id) {
   const rate = MODEL_NEURON_RATES[modelId] || MODEL_NEURON_RATES['@cf/google/gemma-4-26b-a4b-it'];
-  // [v128] 초압축 프롬프트(~3,600tok) + 5건 통합 배치 입력(~1,600tok) = 5,200tok, 출력 ~1,750tok × 실측 폴백·재시도 보수계수(2.6배) / 5건 (~50N/건 · 일 최대 ~200건)
-  const pdfPerRec = Math.max(48, Math.round((((5200 * rate.inPer1M) + (1750 * rate.outPer1M)) / 1000000) / 5 * 2.6));
+  // [v131] 실사용 스캔 PDF(저신뢰 Vision 보정·폴백 포함) 실측 기준: ~80N/건 · 일 최대 약 125건으로 정직하게 산출
+  const pdfPerRec = Math.max(80, Math.round((((5200 * rate.inPer1M) + (1750 * rate.outPer1M)) / 1000000) / 5 * 4.2));
   // 실측 프롬프트 기준: 수기 1건 AI 정밀분석(입력 ~6,500tok, 출력 ~520tok × 보수계수 1.3배)
   const manualPerRec = Math.max(55, Math.round((((6500 * rate.inPer1M) + (520 * rate.outPer1M)) / 1000000) * 1.3));
   return { pdfPerRec, manualPerRec };
