@@ -1,8 +1,8 @@
 import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261207_v105';
-import { store } from './store.js?v=20261122_v68';
+import { store } from './store.js?v=20261213_v125';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261206_v104';
+import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261213_v125';
 import {
   WORK_GROUP_TREE,
   WORK_GROUP_MID_LIST,
@@ -7129,18 +7129,20 @@ async function handlePptxImportChange(e) {
         r.inspectRound = fallbackRegRound;
       }
     });
-    if (window.SafeLocalAI?.repairMissingFieldsOnImport) {
+    // [v125] 1차 통합 배치(classifyBatchRecords)에서 이미 완료된 건은 중복 AI 호출 생략 → 미완료/실패 건만 타겟 보완
+    const needsRepairRecs = importedRecords.filter(r => r && (!r._aiBatchSuccess || !String(r.law || r.rawLaw || '').trim() || !String(r.lawBody || '').trim()));
+    if (needsRepairRecs.length > 0 && window.SafeLocalAI?.repairMissingFieldsOnImport) {
       try {
         if (progPct) progPct.textContent = '90%';
         if (progBar) progBar.style.width = '90%';
-        await window.SafeLocalAI.repairMissingFieldsOnImport(importedRecords, (msg) => {
+        await window.SafeLocalAI.repairMissingFieldsOnImport(needsRepairRecs, (msg) => {
           if (progStatus && msg) progStatus.textContent = msg;
         });
       } catch (repairErr) {
         console.warn('Auto import AI repair fallback:', repairErr);
       }
     }
-    const remainingUnverified = importedRecords.filter(r => r && !r._aiVerified);
+    const remainingUnverified = importedRecords.filter(r => r && !r._aiVerified && !r._aiBatchSuccess);
     if (remainingUnverified.length > 0 && window.SafeLocalAI?.verifyRecordsBeforeSave) {
       try {
         if (progPct) progPct.textContent = '95%';
@@ -7999,14 +8001,18 @@ async function handleSaveImportedRecords() {
       window._lastImportedRecordId = savedRecs[savedRecs.length - 1].id;
     }
 
-    toast(`🎉 총 ${totalCount}건의 부적합 대장이 초고속 일괄 저장되었습니다!`, 'success');
+    toast(`🎉 총 ${totalCount}건이 클라우드 서버 DB에 안전하게 저장되었습니다!`, 'success');
     importedRecords = [];
     if ($('#importPreviewArea')) $('#importPreviewArea').style.display = 'none';
     if ($('#importProgressBox')) $('#importProgressBox').style.display = 'none';
     if ($('#filePptxImport')) $('#filePptxImport').value = '';
 
+    // [v125] 서버 저장 직후 대장·장표·양식모음집 차수/목록 캐시 즉시 갱신
     if (window._lastImportedRecordId) {
       populateEduOptions(window._lastImportedRecordId).catch(() => { });
+    }
+    if (typeof refreshAllRoundFilterTriggers === 'function') {
+      refreshAllRoundFilterTriggers().catch(() => { });
     }
 
     // 대장 목록 뷰로 자동 전환

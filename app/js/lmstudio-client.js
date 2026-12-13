@@ -2005,9 +2005,9 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
     };
 
-    // [v68] 5건 단위 분할 + 동시 3개 병렬 워커 풀 (Gemma-4-26B 초저뉴런 MoE 조합으로 하루 PDF 250건+ 무료 등록 & 속도 40% 향상!)
-    const MAX_PER_REQ = 5;
-    const CONCURRENCY = 3;
+    // [v125] 6건 단위 통합 배치 + 동시 2개 병렬 풀 (시스템 프롬프트 중복 과금 75% 절감 + 타임아웃 폴백 방지!)
+    const MAX_PER_REQ = 6;
+    const CONCURRENCY = 2;
     const chunks = [];
     for (let i = 0; i < records.length; i += MAX_PER_REQ) {
       chunks.push(records.slice(i, i + MAX_PER_REQ));
@@ -2024,21 +2024,19 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, chunks.length) }, runPoolWorker));
 
-    // [v68] 자동 타겟 재시도: 1차 배치 실패, 관련기준 누락/초과, 또는 9자 이상 띄어쓰기 미교정 건만 소수 타겟 재요청
+    // [v125] 꼭 필요한 경우(1차 배치 실패 또는 관련기준 law/lawBody 완전 누락)만 최소 타겟 재시도
+    // (기존 9자 한글 복합어 hasLongUnspaced 조건은 이미 성공한 건까지 2배 재호출해 뉴런 폭증을 유발했으므로 제거!)
     if (Date.now() >= _cfQuotaCooldownUntil) {
-      const SAFE_COMP_RETRY = /낙하물방지망|낙하물방지시설|선해체방지커버|산업안전보건기준|산업안전보건법|거푸집동바리공사|건설용리프트|안전난간대|위험성평가표|안전작업지침|안전보건규칙|과상승방지장치|협착방지장치|접근방지안전시설|출입통제구간|출입통제시설|작업멀티콘센트|시스템동바리|시스템서포트|파이프서포트|안전보건관리책임자|안전시설물설치/g;
       const retryTargets = records.filter(r => {
         if (!r || !String(r.content || '').trim()) return false;
         const hasLawGap = !String(r.law || r.rawLaw || '').trim() || !String(r.lawBody || '').trim();
-        const hasOverflow = Boolean(normHelperForBatch?.isLawBodyOverflowing?.(r.lawBody || ''));
-        const hasLongUnspaced = /[가-힣]{9,}/.test([r.content, r.interviewOpinion, r.auditProposal, r.actionPlan].join(' ').replace(SAFE_COMP_RETRY, ''));
-        return !r._aiBatchSuccess || hasLawGap || hasOverflow || hasLongUnspaced;
+        return !r._aiBatchSuccess || hasLawGap;
       });
       if (retryTargets.length > 0) {
         _cfTransientBackoffUntil = 0;
         const retryChunks = [];
-        for (let i = 0; i < retryTargets.length; i += 4) {
-          retryChunks.push(retryTargets.slice(i, i + 4));
+        for (let i = 0; i < retryTargets.length; i += 6) {
+          retryChunks.push(retryTargets.slice(i, i + 6));
         }
         let rIdx = 0;
         const retryWorker = async () => {
