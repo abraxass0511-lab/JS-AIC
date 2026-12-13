@@ -1286,7 +1286,8 @@
           .trim();
         return (!s || /^(?:[점적정서섬성선심][검겸견][자사시차])$/i.test(s) || s.length <= 1) ? '' : s;
       };
-      return clean(r.inspector) || clean(r.inspectUser) || clean(r.user) || clean(r.updatedBy) || '';
+      // [v124] PDF/장표 추출 점검자(inspectUser)를 최우선 반영, 없을 때만 로그인 점검자(inspector) 사용
+      return clean(r.inspectUser) || clean(r.inspector) || clean(r.user) || clean(r.updatedBy) || '';
     }],
   ];
 
