@@ -2648,6 +2648,59 @@ function renderSites() {
 }
 
 // ── UI Events ──
+// ── [v65/v127] AI 응답 실패 시 사유 안내 모달 팝업 (모듈 최상위 스코프 선언 — PDF/장표 일괄 등록에서도 ReferenceError 없이 안전 호출!) ──
+function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, totalCount = 0, reasons = [], quotaExceeded = false } = {}) {
+  const uniqueReasons = [...new Set((Array.isArray(reasons) ? reasons : [reasons]).map(r => String(r || '').trim()).filter(Boolean))];
+  const reasonText = uniqueReasons.length
+    ? uniqueReasons.map(r => `• ${r}`).join('\n')
+    : '• 클라우드 AI 5단계 폴백 모델(Gemma-4 / GLM-4.7 / GPT-OSS / Llama-3.3 / Qwen-3.8) 모두로부터 유효한 응답을 받지 못했습니다.';
+  const countLine = totalCount > 0
+    ? `영향 항목: ${failedCount > 0 ? `${Math.min(failedCount, totalCount)}건` : '일부 항목'} / 전체 ${totalCount}건`
+    : (failedCount > 0 ? `실패 건수: ${failedCount}건` : '');
+  const guidance = quotaExceeded
+    ? 'Cloudflare 무료 일일 AI 할당량(10,000 Neurons)이 소진되었습니다. 매일 오전 09:00 초기화 후 다시 시도하거나 로컬 AI를 연결해 주세요.'
+    : '일시적 AI 서버 지연 또는 네트워크 오류로 일부 항목이 AI 검증되지 못했습니다. 아래 추출 목록에서 확인하시거나 [🤖 AI 자동 재검증] 후 [📥 전체 대장 저장하기]를 눌러주세요.';
+
+  if (typeof document === 'undefined' || !document.body) {
+    if (typeof alert === 'function') alert(`⚠️ AI 응답 실패 (${stage})\n${countLine}\n\n[실패 사유]\n${reasonText}\n\n${guidance}`);
+    return;
+  }
+
+  let modal = document.getElementById('spAiFailureModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'spAiFailureModal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
+    document.body.appendChild(modal);
+  }
+  const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  modal.innerHTML = `
+  <div style="background:#ffffff;max-width:460px;width:100%;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,0.3);overflow:hidden;border:2px solid #ef4444;">
+    <div style="background:#fef2f2;padding:14px 18px;border-bottom:1px solid #fecaca;display:flex;align-items:center;justify-content:space-between;">
+      <div style="display:flex;align-items:center;gap:8px;color:#b91c1c;font-weight:800;font-size:1.02rem;">
+        <span>⚠️ AI 응답 실패</span>
+        <span style="font-size:0.75rem;background:#fee2e2;padding:2px 7px;border-radius:999px;border:1px solid #fca5a5;">${esc(stage)}</span>
+      </div>
+      <button type="button" id="btnCloseAiFailX" style="border:none;background:transparent;font-size:1.2rem;cursor:pointer;color:#991b1b;font-weight:700;">✕</button>
+    </div>
+    <div style="padding:16px 18px;font-size:0.86rem;color:#1e293b;line-height:1.55;">
+      ${countLine ? `<div style="font-weight:700;color:#991b1b;margin-bottom:8px;">${esc(countLine)}</div>` : ''}
+      <div style="font-weight:700;margin-bottom:4px;color:#334155;">실패 사유</div>
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;white-space:pre-line;font-size:0.81rem;color:#0f172a;margin-bottom:12px;">${esc(reasonText)}</div>
+      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:9px 11px;font-size:0.79rem;color:#92400e;">💡 ${esc(guidance)}</div>
+    </div>
+    <div style="padding:12px 18px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;">
+      <button type="button" id="btnCloseAiFailOk" style="background:#dc2626;color:#fff;border:none;border-radius:8px;padding:8px 18px;font-weight:700;font-size:0.86rem;cursor:pointer;">확인</button>
+    </div>
+  </div>
+`;
+  modal.style.display = 'flex';
+  const closeFn = () => { modal.style.display = 'none'; };
+  modal.querySelector('#btnCloseAiFailX')?.addEventListener('click', closeFn);
+  modal.querySelector('#btnCloseAiFailOk')?.addEventListener('click', closeFn);
+  modal.addEventListener('click', (ev) => { if (ev.target === modal) closeFn(); });
+}
+
 function bindEvents() {
   // Navigation
   $$('.bottom-nav .nav-item').forEach(btn => {
@@ -2994,58 +3047,7 @@ function bindEvents() {
     });
   });
 
-  // ── [v65] AI 응답 실패 시 사유 안내 모달 팝업 (무응답·한도초과·5단계 폴백 실패 시 침묵 처리 전면 금지!) ──
-  function showAiFailurePopup({ stage = 'AI 자동 분석', failedCount = 0, totalCount = 0, reasons = [], quotaExceeded = false } = {}) {
-    const uniqueReasons = [...new Set((Array.isArray(reasons) ? reasons : [reasons]).map(r => String(r || '').trim()).filter(Boolean))];
-    const reasonText = uniqueReasons.length
-      ? uniqueReasons.map(r => `• ${r}`).join('\n')
-      : '• 클라우드 AI 5단계 폴백 모델(Llama-3.3 / Gemma-4 / GLM-4.7 / Qwen-3.8 / GPT-OSS) 모두로부터 유효한 응답을 받지 못했습니다.';
-    const countLine = totalCount > 0
-      ? `영향 항목: ${failedCount > 0 ? `${Math.min(failedCount, totalCount)}건` : '일부 항목'} / 전체 ${totalCount}건`
-      : (failedCount > 0 ? `실패 건수: ${failedCount}건` : '');
-    const guidance = quotaExceeded
-      ? 'Cloudflare 무료 일일 AI 할당량(10,000 Neurons)이 소진되었습니다. UTC 자정 초기화 후 다시 시도하거나 Worker 환경변수(GEMINI_API_KEY) 또는 로컬 LM Studio를 연결해 주세요.'
-      : '일시적 AI 서버 지연 또는 네트워크 오류로 관련기준·띄어쓰기·분류 일부가 AI 검증되지 못했습니다. 공란/오류를 확인하시거나 잠시 후 [🤖 등록 전 AI 최종 검증]을 다시 실행해 주세요.';
-
-    if (typeof document === 'undefined' || !document.body) {
-      if (typeof alert === 'function') alert(`⚠️ AI 응답 실패 (${stage})\n${countLine}\n\n[실패 사유]\n${reasonText}\n\n${guidance}`);
-      return;
-    }
-
-    let modal = document.getElementById('spAiFailureModal');
-    if (!modal) {
-      modal = document.createElement('div');
-      modal.id = 'spAiFailureModal';
-      modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
-      document.body.appendChild(modal);
-    }
-    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    modal.innerHTML = `
-    <div style="background:#ffffff;max-width:460px;width:100%;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,0.3);overflow:hidden;border:2px solid #ef4444;">
-      <div style="background:#fef2f2;padding:14px 18px;border-bottom:1px solid #fecaca;display:flex;align-items:center;justify-content:space-between;">
-        <div style="display:flex;align-items:center;gap:8px;color:#b91c1c;font-weight:800;font-size:1.02rem;">
-          <span>⚠️ AI 응답 실패</span>
-          <span style="font-size:0.75rem;background:#fee2e2;padding:2px 7px;border-radius:999px;border:1px solid #fca5a5;">${esc(stage)}</span>
-        </div>
-        <button type="button" id="btnCloseAiFailX" style="border:none;background:transparent;font-size:1.2rem;cursor:pointer;color:#991b1b;font-weight:700;">✕</button>
-      </div>
-      <div style="padding:16px 18px;font-size:0.86rem;color:#1e293b;line-height:1.55;">
-        ${countLine ? `<div style="font-weight:700;color:#991b1b;margin-bottom:8px;">${esc(countLine)}</div>` : ''}
-        <div style="font-weight:700;margin-bottom:4px;color:#334155;">실패 사유</div>
-        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;white-space:pre-line;font-size:0.81rem;color:#0f172a;margin-bottom:12px;">${esc(reasonText)}</div>
-        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:9px 11px;font-size:0.79rem;color:#92400e;">💡 ${esc(guidance)}</div>
-      </div>
-      <div style="padding:12px 18px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;">
-        <button type="button" id="btnCloseAiFailOk" style="background:#dc2626;color:#fff;border:none;border-radius:8px;padding:8px 18px;font-weight:700;font-size:0.86rem;cursor:pointer;">확인</button>
-      </div>
-    </div>
-  `;
-    modal.style.display = 'flex';
-    const closeFn = () => { modal.style.display = 'none'; };
-    modal.querySelector('#btnCloseAiFailX')?.addEventListener('click', closeFn);
-    modal.querySelector('#btnCloseAiFailOk')?.addEventListener('click', closeFn);
-    modal.addEventListener('click', (ev) => { if (ev.target === modal) closeFn(); });
-  }
+  // (showAiFailurePopup는 모듈 최상위 스코프로 승격됨 — v127)
 
   // Submit Patrol Record
   $('#btnSubmitRecord').addEventListener('click', async () => {
@@ -7173,21 +7175,31 @@ async function handlePptxImportChange(e) {
         : `✅ 분석 및 AI 자동 검증 완료: 점검장표 ${importedRecords.length}건` +
         (totalSkippedPages > 0 ? ` (일반 글씨/간지 ${totalSkippedPages}페이지 자동 생략)` : '');
     }
-    const skipMsg = totalSkippedPages > 0 ? ` (일반 글씨 ${totalSkippedPages}장 생략)` : '';
+    // [v127] 추출 미리보기 및 [📥 전체 대장 저장하기] 버튼을 팝업보다 먼저 무조건 표시!
+    const previewAreaEl = $('#importPreviewArea');
+    if (previewAreaEl) previewAreaEl.style.display = 'block';
+    if ($('#importCount')) $('#importCount').textContent = importedRecords.length;
+    renderImportedCards();
+    if (previewAreaEl && typeof previewAreaEl.scrollIntoView === 'function') {
+      previewAreaEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    const skipMsg = totalSkippedPages > 0 ? ` (일반 글씨/첨부 ${totalSkippedPages}장 생략)` : '';
     if (importAiFail?.hasFailure) {
-      showAiFailurePopup({
-        stage: 'PDF/장표 등록 AI 분석',
-        failedCount: importAiFail.failedCount,
-        totalCount: importedRecords.length,
-        reasons: importAiFail.reasons,
-        quotaExceeded: importAiFail.quotaExceeded
-      });
+      try {
+        showAiFailurePopup({
+          stage: 'PDF/장표 등록 AI 분석',
+          failedCount: importAiFail.failedCount,
+          totalCount: importedRecords.length,
+          reasons: importAiFail.reasons,
+          quotaExceeded: importAiFail.quotaExceeded
+        });
+      } catch (popErr) {
+        console.warn('AI failure popup warning:', popErr);
+      }
     } else {
       toast(`총 ${importedRecords.length}건의 점검장표를 추출·AI 자동 검증했습니다!${skipMsg}`, 'success', 3500);
     }
-    if ($('#importPreviewArea')) $('#importPreviewArea').style.display = 'block';
-    if ($('#importCount')) $('#importCount').textContent = importedRecords.length;
-    renderImportedCards();
   } else {
     toast('추출할 수 있는 부적합 점검장표를 찾지 못했습니다.', 'warning');
   }
@@ -8007,12 +8019,12 @@ async function handleSaveImportedRecords() {
     if ($('#importProgressBox')) $('#importProgressBox').style.display = 'none';
     if ($('#filePptxImport')) $('#filePptxImport').value = '';
 
-    // [v125] 서버 저장 직후 대장·장표·양식모음집 차수/목록 캐시 즉시 갱신
+    // [v125/v127] 서버 저장 직후 대장·장표·양식모음집 차수/목록 캐시 즉시 갱신
     if (window._lastImportedRecordId) {
       populateEduOptions(window._lastImportedRecordId).catch(() => { });
     }
-    if (typeof refreshAllRoundFilterTriggers === 'function') {
-      refreshAllRoundFilterTriggers().catch(() => { });
+    if (typeof refreshExportFilterPreview === 'function') {
+      refreshExportFilterPreview().catch(() => { });
     }
 
     // 대장 목록 뷰로 자동 전환
