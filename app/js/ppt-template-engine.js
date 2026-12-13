@@ -2916,7 +2916,8 @@
       return norm.normalizeInterviewHeader(raw);
     }
     const s = String(raw || '').trim();
-    const m = s.match(/^[\[(]([^\])]*?)의견\s*(?:[:：]\s*([^\])]*))?[\])]$/);
+    const m = s.match(/^\[([^\]]*?)의견\s*(?:[:：]\s*([^\]]*))?\]$/)
+      || s.match(/^\(([^)]*?)의견\s*(?:[:：]\s*([^)]*))?\)$/);
     if (!m) return s;
     const rolePrefix = String(m[1] || '').trim();
     const author = String(m[2] || '').trim();
@@ -3156,7 +3157,9 @@
     const typeSz = typeFit.sz;
     const sevText = `[${data.severity || '중부적합'}]`;
 
-    const lawTitleText = fitSingleLineByAbbr(String(data.lawTitle || ''), 5.50, 16);
+    const lawTitleFit = fitMetaSingleLine(String(data.lawTitle || ''), 5.50, '', 16, 11.5);
+    const lawTitleText = lawTitleFit.text;
+    const lawTitleSz = lawTitleFit.sz;
 
     const subFit = fitMetaSingleLine(polishInlineSpacing(data.subcontractor || ''), 2.71, '협력사 : ', 14, 10.5);
     const workFit = fitMetaSingleLine(polishInlineSpacing(data.workGroup || ''), 2.56, '공종명 : ', 14, 10.5);
@@ -3227,7 +3230,7 @@
         },
         7: {
           paragraphs: [
-            { algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 100000, runs: [{ text: lawTitleText, sz: 1600, bold: true, color: BLACK }] },
+            { algn: 'l', spcBef: 0, spcAft: 0, lnSpc: 100000, runs: [{ text: lawTitleText, sz: lawTitleSz, bold: true, color: BLACK }] },
           ],
         },
       },
@@ -3372,16 +3375,22 @@
 
     // 5. 발생원인 인터뷰 결과 (TextBox 45, id=46)
     //    - 원본 R1 정확 수치: 제목 14pt Bold('[의견 : ...]') / 본문 12pt Regular, 단락 앞 0pt, 기본 단락 뒤 9pt(900), 줄 간격 1줄(100000)
-    //    - [v70] '[관리자 의견 : ...]' -> '[의견 : ...]' 통일 + 장문이어도 헤더 아래 단락 간격(최소 4pt) 절대 0으로 붕괴 금지!
+    //    - [v130] '[근로자 의견 : ...]' -> '[의견 : ...]' 100% 통일 + 인라인 '[관리자]', '[운전원]' 등 화자 태그 줄바꿈 분리
+    const splitSpeakerTags = (arr) => (arr || []).flatMap((ln) =>
+      String(ln || '')
+        .replace(/([^\n])\s+(?=\[(?:관리자|운전원|근로자|유도원|작업자|신호수|협력사|시공담당|안전관리자|팀장|반장|소장|기사|당사|원청|[가-힣]{2,6})\](?!\s*$))/g, '$1\n')
+        .split('\n')
+        .map((x) => polishInlineSpacing(x))
+        .filter(Boolean)
+    );
     let sections = [];
     if (Array.isArray(data.interviewSections) && data.interviewSections.length) {
       sections = data.interviewSections
         .map((sec) => ({
           title: normalizeInterviewHeaderLocal(sec.title || ''),
-          lines: ((Array.isArray(sec.items) && sec.items.length)
+          lines: splitSpeakerTags((Array.isArray(sec.items) && sec.items.length)
             ? sec.items
-            : ((Array.isArray(sec.lines) && sec.lines.length) ? sec.lines : splitBulletLines(sec.text || sec.body || '')))
-            .map((l) => polishInlineSpacing(l)),
+            : ((Array.isArray(sec.lines) && sec.lines.length) ? sec.lines : splitBulletLines(sec.text || sec.body || ''))),
         }))
         .filter((sec) => sec.lines.length > 0);
     } else {
@@ -3393,13 +3402,13 @@
           matches.forEach((m, idx) => {
             const start = m.index + m[0].length;
             const end = idx + 1 < matches.length ? matches[idx + 1].index : rawIv.length;
-            const bodyLs = splitBulletLines(rawIv.slice(start, end)).map((l) => polishInlineSpacing(l));
+            const bodyLs = splitSpeakerTags(splitBulletLines(rawIv.slice(start, end)));
             if (bodyLs.length) {
               sections.push({ title: normalizeInterviewHeaderLocal(m[0].trim()), lines: bodyLs });
             }
           });
         } else {
-          const bodyLs = splitBulletLines(rawIv).map((l) => polishInlineSpacing(l));
+          const bodyLs = splitSpeakerTags(splitBulletLines(rawIv));
           if (bodyLs.length) {
             sections = [{
               title: normalizeInterviewHeaderLocal(data.interviewAuthorTitle || '[의견 : 시공관리자 및 근로자]'),

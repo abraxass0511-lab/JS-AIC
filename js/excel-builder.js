@@ -590,7 +590,16 @@
       .replace(/설치상소/g, '설치장소')
       .replace(/노단색\s*Mos|노란색\s*Mos|노단색/g, '노란색 마킹')
       .replace(/재교\s*육/g, '재교육')
-      .replace(/선\s*해체\s*방지/g, '선해체 방지');
+      .replace(/선\s*해체\s*방지/g, '선해체 방지')
+      .replace(/영를공사|형를공사/g, '형틀공사')
+      .replace(/연상세삭|현장세삭/g, '현장제작')
+      .replace(/거푸십/g, '거푸집')
+      .replace(/작업설자|작업절자/g, '작업절차')
+      .replace(/공노구/g, '공도구')
+      .replace(/생명출/g, '생명줄')
+      .replace(/1인온/g, '1인은')
+      .replace(/추락예방올/g, '추락예방을')
+      .replace(/을\s*극지하다(?:\s*['‘’]?를['‘’]?\s*금지한)?/g, '을 금지한다.');
   }
 
   // 장소/위치 노이즈('[ERE 12 MAK: 261k 22', 'EERE', 'ee', '섬검자', '집십사수' 등) 정제 및 공란 복원 함수
@@ -765,13 +774,16 @@
     s = typeof window !== 'undefined' && window.SafeTextNormalizer?.splitInlineBullets
       ? window.SafeTextNormalizer.splitInlineBullets(s)
       : s.replace(/(?:(?<=[.!?\]\)])\s*|(?<=[가-힣A-Za-z0-9])\s+)[-•*·▪]\s*(?=[가-힣A-Za-z0-9(\[])/g, '\n- ');
+    // [v130] 인라인 화자 태그('[관리자]', '[운전원]' 등) 줄바꿈 보존
+    s = s.replace(/([^\n])\s+(?=\[(?:관리자|운전원|근로자|유도원|작업자|신호수|협력사|시공담당|안전관리자|팀장|반장|소장|기사|당사|원청|[가-힣]{2,6})\](?!\s*$))/g, '$1\n');
 
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (let l of rawLines) {
       if (/^[-•*·▪\s]*\[?\s*(?:관리자|근로자|관계자|담당자|시공자|해당\s*근로자)?\s*의견\s*[:;：]/i.test(l)) continue;
       const hasDash = /^[-•*·▪]\s*/.test(l);
-      const isBulletStart = hasDash || /^\d+[\).]\s*/.test(l);
+      const isSpeakerTag = /^\[[가-힣a-zA-Z0-9\s]{1,12}\]/.test(l);
+      const isBulletStart = hasDash || isSpeakerTag || /^\d+[\).]\s*/.test(l);
       let text = l.replace(/^[|\sㅣ¦_!\-•·~—*.©=]+/, '').replace(/^\d+[\).]\s*/, '').replace(/^[|\sㅣ¦_!\-•·~—*.©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
       if (!text || text.length < 2) continue;
       if (/^\[?\s*(?:관리자|근로자|관계자|담당자|시공자|해당\s*근로자)?\s*의견\s*[:;：]/i.test(text)) continue;

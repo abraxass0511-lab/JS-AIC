@@ -149,6 +149,15 @@ export function normalizeRoundText(raw = '') {
  * 스캔 화질 열화로 인해 발생하는 건설안전 도메인 최소 확정 오타 사전
  */
 const DOMAIN_TYPO_MAP = [
+  [/영를공사|형를공사/g, '형틀공사'],
+  [/연상세삭|현장세삭/g, '현장제작'],
+  [/거푸십/g, '거푸집'],
+  [/작업설자|작업절자/g, '작업절차'],
+  [/공노구/g, '공도구'],
+  [/생명출/g, '생명줄'],
+  [/1인온/g, '1인은'],
+  [/추락예방올/g, '추락예방을'],
+  [/을\s*극지하다(?:\s*['‘’]?를['‘’]?\s*금지한)?/g, '을 금지한다.'],
   [/위험성\s*평[기>?7]/g, '위험성평가'],
   [/비계\s*책\s*베이스/g, '비계 잭베이스'],
   [/책\s*베이스/g, '잭베이스'],
@@ -1953,15 +1962,16 @@ export function parseInterviewOpinions(raw = '') {
     const inner = normalizeKoreanSpacing(String(hdrText || '').replace(/^\[|\]$/g, ''))
       .replace(/^(?:발생원인|인터뷰\s*결과)\s*[:：]?\s*/i, '')
       .trim();
-    const m = inner.match(/^([가-힣a-zA-Z\s]{1,14}?)\s*(?:의견|면담|인터뷰)\s*[:;：]?\s*(.*)$/i);
+    const m = inner.match(/^([가-힣a-zA-Z\s]{0,14}?)\s*(?:의견|면담|인터뷰)\s*[:;：]?\s*(.*)$/i);
     if (m) {
       const role = normalizeKoreanSpacing(m[1]).trim() || '관계자';
       const author = normalizeKoreanSpacing(m[2] || '').replace(/^[:;：\s]+|[:;：\s]+$/g, '').replace(/\s*의견\s*$/, '').trim();
-      const title = author ? `[${role} 의견 : ${author}]` : `[${role} 의견]`;
+      // [v130] 모든 인터뷰 섹션 헤더는 '[의견 : 작성자]' 형식으로 통일 ('[근로자 의견 : ...]' 금지!)
+      const title = author ? `[의견 : ${author}]` : `[의견 : ${role}]`;
       return { title, role, author };
     }
     const fallbackAuthor = inner.replace(/^의견\s*[:;：]?\s*/, '').trim();
-    const title = inner.includes('의견') ? `[${inner}]` : `[관계자 의견 : ${fallbackAuthor || '현장 관계자'}]`;
+    const title = fallbackAuthor ? `[의견 : ${fallbackAuthor}]` : '[의견 : 현장 관계자]';
     return { title, role: '관계자', author: fallbackAuthor };
   };
 
@@ -1972,15 +1982,20 @@ export function parseInterviewOpinions(raw = '') {
       s = s.replace(pattern, replacement);
     }
     s = splitInlineBullets(s);
+    // [v130] 인라인 화자 태그('[관리자]', '[운전원]', '[근로자]', '[유도원]' 등)는 반드시 줄바꿈 분리!
+    s = s.replace(/([^\n])\s+(?=\[(?:관리자|운전원|근로자|유도원|작업자|신호수|협력사|시공담당|안전관리자|팀장|반장|소장|기사|당사|원청|[가-힣]{2,6})\](?!\s*$))/g, '$1\n');
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const merged = [];
     for (let l of rawLines) {
       if (/^(?:발생원인|인터뷰\s*결과|점검단\s*제안|개선대책|PM\s*판정결과)\s*[:：]?$/i.test(l)) continue;
       l = normalizeKoreanSpacing(l);
       const isBullet = /^[-—•*·▪]+\s*/.test(l);
+      const isSpeakerTag = /^\[[가-힣a-zA-Z0-9\s]{1,12}\]/.test(l);
       if (isBullet) {
         const body = l.replace(/^[-—•*·▪]+\s*/, '').trim();
         if (body) merged.push(`- ${body}`);
+      } else if (isSpeakerTag) {
+        merged.push(l);
       } else if (merged.length > 0 && !/^(?:\d+[.)]|[①-⑩])/.test(merged[merged.length - 1]) && !/(?:다|함|됨|음|요|임|습니다)[.!?]?$/.test(merged[merged.length - 1])) {
         merged[merged.length - 1] = joinWrappedKoreanLines(merged[merged.length - 1], l);
       } else {
@@ -1998,10 +2013,10 @@ export function parseInterviewOpinions(raw = '') {
 
   // OCR로 행 끝에 ']'가 빠졌거나 같은 줄에 두 번째 '[... 의견 ...]'가 붙은 경우 정규화
   src = src
-    .replace(/(\[(?:[가-힣a-zA-Z\s]{1,12})?(?:의견|면담|인터뷰)\s*[:;：][^\r\n\]]+)(?=\r?\n)/g, '$1]')
-    .replace(/\s+(?=\[\s*(?:[가-힣a-zA-Z\s]{1,14}?)\s*(?:의견|면담|인터뷰)\s*[:;：\]])/g, '\n');
+    .replace(/(\[(?:[가-힣a-zA-Z\s]{0,12})?(?:의견|면담|인터뷰)\s*[:;：][^\r\n\]]+)(?=\r?\n)/g, '$1]')
+    .replace(/\s+(?=\[\s*(?:[가-힣a-zA-Z\s]{0,14}?)\s*(?:의견|면담|인터뷰)\s*[:;：\]])/g, '\n');
 
-  const headerRegex = /\[\s*([^\]\r\n]{2,40}?(?:의견|면담|인터뷰)[^\]\r\n]*)\]/gi;
+  const headerRegex = /\[\s*([^\]\r\n]{0,40}?(?:의견|면담|인터뷰)[^\]\r\n]*)\]/gi;
   const matches = [];
   let m;
   while ((m = headerRegex.exec(src)) !== null) {
@@ -2469,7 +2484,9 @@ export function compressBannerKeepDefectTail(rawBanner = '', contentText = '', m
 export function normalizeInterviewHeader(raw = '') {
   const s = String(raw || '').trim();
   if (!s) return '';
-  const m = s.match(/^[\[(]([^\])]*?)의견\s*(?:[:：]\s*([^\])]*))?[\])]$/);
+  // [v130] 작성자명 내부에 괄호 '(국적: 중국)' 등이 포함되어도 정확히 '[의견 : 작성자]'로 정규화
+  const m = s.match(/^\[([^\]]*?)의견\s*(?:[:：]\s*([^\]]*))?\]$/)
+    || s.match(/^\(([^)]*?)의견\s*(?:[:：]\s*([^)]*))?\)$/);
   if (!m) return s;
   const rolePrefix = String(m[1] || '').trim();
   const author = String(m[2] || '').trim();
