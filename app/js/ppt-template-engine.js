@@ -1515,7 +1515,7 @@
         records: stats.records || options.records || [],
         siteName: siteLabel,
         periodLabel,
-        authorName: options.authorName || '관리자',
+        authorName: options.authorName || options.inspector || '관리자',
         svgToPngDataUri: options.svgToPngDataUri
       });
       const mimeBlob = new Blob([res.blob], {
@@ -2012,7 +2012,8 @@
         records: stats.records || options.records || [],
         siteName: siteLabel,
         periodLabel,
-        svgToPngDataUri: options.svgToPngDataUri
+        svgToPngDataUri: options.svgToPngDataUri,
+        loadAssetDataUri: options.loadAssetDataUri
       });
       const mimeBlob = new Blob([res.blob], {
         type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
