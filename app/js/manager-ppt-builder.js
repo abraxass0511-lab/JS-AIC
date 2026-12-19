@@ -1658,10 +1658,43 @@
     // 세로 구분선
     s5.addShape(pptx.ShapeType.rect, { x: 5.38, y: 5.32, w: 0.012, h: 1.56, fill: { color: C.LINE_STRONG } });
 
-    // 우측: 현장에 바로 와닿는 "문제 → 즉시 실행 처방" 3단 스트립
-    const repCond = summarizeCleanPhrase(st.condSamples[0] || '방호장치·가시설 결함 발생', 26);
-    const repAct = summarizeCleanPhrase(st.actSamples[0] || '위험작업 구간 안전수칙 미준수', 26);
+    // 우측: 현장에 바로 와닿는 "문제 → 즉시 실행 처방" 3단 스트립 (절대 1줄 고정 · 줄바꿈 ZERO!)
+    const visualUnits = (str) => {
+      let u = 0;
+      for (const ch of String(str || '')) u += /[가-힣ㄱ-ㅎㅏ-ㅣ\u4E00-\u9FFF]/.test(ch) ? 1.0 : 0.54;
+      return u;
+    };
+    const condenseOneLine = (raw, maxUnits = 24) => {
+      let s = String(raw || '')
+        .replace(/※[^※]*※/g, '')
+        .replace(/^\s*(?:\d+[\.)]|[①-⑩]|[-•·])\s*/, '')
+        .replace(/\s*\([^)]{5,}\)/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (visualUnits(s) <= maxUnits) return s;
+      // 자연스러운 단어 단위 축약 (말줄임표 없이 핵심만 깔끔히)
+      const tokens = s.split(' ');
+      let acc = '';
+      for (const tok of tokens) {
+        const next = acc ? `${acc} ${tok}` : tok;
+        if (visualUnits(next) <= maxUnits) acc = next;
+        else break;
+      }
+      const stripTrailingParticle = (t) => String(t || '').trim().replace(/\s+(?:및|또는|와|과|등)$/, '').replace(/(?:의|을|를|이|가|은|는|에서|으로|로)$/, '').trim();
+      if (acc && visualUnits(acc) >= Math.min(10, maxUnits * 0.55)) return stripTrailingParticle(acc);
+      let cut = '';
+      for (const ch of s) {
+        if (visualUnits(cut + ch) > maxUnits) break;
+        cut += ch;
+      }
+      return stripTrailingParticle(cut);
+    };
+
+    const repCond = condenseOneLine(st.condSamples[0] || '방호장치·가시설 결함 발생', 18);
+    const repAct = condenseOneLine(st.actSamples[0] || '위험작업 구간 안전수칙 미준수', 18);
     const topAg0 = st.types[0]?.topAgents?.[0]?.name || '핵심 기인물';
+    const shortWork0 = String(topWork0 || '').replace(/작업$/, '');
+    const sysProblem = condenseOneLine(`${topHazard0}·${shortWork0}(${topAg0}) 검측 누락`, 19);
 
     s5.addText('현장 실행 처방 — 무엇을, 어떻게 바꾸는가?', {
       x: 5.58, y: 5.28, w: 7.15, h: 0.29,
@@ -1671,18 +1704,18 @@
     const actionRows = [
       {
         tag: '시스템', color: C.BLUE, bg: C.BLUE_SOFT,
-        problem: `${topHazard0}·${topWork0}(${topAg0}) 사전 검측 누락`,
-        action: '작업 착수 전 Hold Point 미승인 시 작업 즉시 중지'
+        problem: sysProblem,
+        action: '착수 전 Hold Point 미승인 시 작업 중지'
       },
       {
         tag: '상태방호', color: C.RED, bg: C.RED_SOFT,
         problem: repCond,
-        action: '덮개·난간·절연 방호 선완료 확인 후 투입 승인'
+        action: '방호·덮개·절연 선완료 후 투입 승인'
       },
       {
         tag: '행동교육', color: C.TEAL, bg: C.GREEN_SOFT,
         problem: repAct,
-        action: '작업 전 10분 TBM + 반복 위반팀 전담 특별교육'
+        action: '작업 전 10분 TBM + 반복팀 특별교육'
       }
     ];
     actionRows.forEach((ar, idx) => {
@@ -1692,18 +1725,18 @@
         fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.6 }
       });
       s5.addShape(pptx.ShapeType.roundRect, {
-        x: 5.66, y: ay + 0.06, w: 0.78, h: 0.23, rectRadius: 0.25,
+        x: 5.65, y: ay + 0.06, w: 0.74, h: 0.23, rectRadius: 0.25,
         fill: { color: ar.color }
       });
       s5.addText(ar.tag, {
-        x: 5.66, y: ay + 0.06, w: 0.78, h: 0.23,
-        fontFace: FONT, fontSize: 8.2, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
+        x: 5.65, y: ay + 0.06, w: 0.74, h: 0.23,
+        fontFace: FONT, fontSize: 8.1, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
       });
       s5.addText([
-        { text: ar.problem, options: { fontFace: FONT, fontSize: 9.2, color: C.SLATE } },
-        { text: '   ▶   ', options: { fontFace: FONT, fontSize: 8.5, bold: true, color: ar.color } },
-        { text: ar.action, options: { fontFace: FONT, fontSize: 9.5, bold: true, color: C.NAVY } }
-      ], { x: 6.52, y: ay, w: 6.18, h: 0.35, valign: 'middle', margin: 0 });
+        { text: ar.problem, options: { fontFace: FONT, fontSize: 9.0, color: C.SLATE } },
+        { text: '  ▶  ', options: { fontFace: FONT, fontSize: 8.2, bold: true, color: ar.color } },
+        { text: ar.action, options: { fontFace: FONT, fontSize: 9.1, bold: true, color: C.NAVY } }
+      ], { x: 6.46, y: ay, w: 6.24, h: 0.35, valign: 'middle', margin: 0 });
     });
 
     // ───────────────────────── SLIDE 6: 4. 부적합 감소대책(안전점검) (스토리 ④) ─────────────────────────
@@ -1727,20 +1760,20 @@
         hdrCell('회사별', { rowspan: 2 }),
         hdrCell('기인물', { rowspan: 2 }),
         hdrCell('대상 (주요 부적합 내역)', { colspan: 3, border: hBorder(C.LINE_STRONG, 0.5, C.NAVY, 1.4) }),
-        hdrCell('상태', { rowspan: 2 }),
+        hdrCell('등급', { rowspan: 2 }),
+        hdrCell('조치', { rowspan: 2 }),
         hdrCell('안전점검표', { rowspan: 2 })
       ],
       ['작업명', '공종 · 장소', '주요 지적내용'].map(t => subHdrCell(t))
     ];
 
-    // ★ v140: 음영 혼란 전면 제거(전 데이터 셀 순백 #FFFFFF) + 빈 '-' 행 제거(실제 발생 건수 기반 동적 높이)!
+    // ★ v142: 순백 테이블 + 1줄 요약 고정 + '등급'(중대/중/경) · '조치'(조치완료/미조치) 명확 분리!
     const oleSlots = [];
     const tblX = 0.38, tblY = 1.28;
-    const colWs = [1.56, 1.34, 1.24, 1.98, 3.71, 0.94, 1.80]; // sum = 12.57
+    const colWs = [1.46, 1.20, 1.14, 1.94, 3.85, 0.54, 0.70, 1.74]; // sum = 12.57
     const hdrH1 = 0.30, hdrH2 = 0.26;
     const bodyAvailH = 5.74 - hdrH1 - hdrH2; // 5.18"
 
-    // 각 회사별 실제 항목(최대 3건, 0건이면 1행) 기준으로 높이 가중 분배 (1건 회사도 점검표 배지가 예쁘게 들어가도록 최소 0.90" 보장)
     const compSlices = top4Comps.map(comp => {
       const items = comp.items.slice(0, 3);
       return { comp, items: items.length ? items : [null] };
@@ -1756,9 +1789,9 @@
       const badgeH = Math.min(0.84, Math.max(0.66, blockH - 0.22));
       oleSlots.push({
         company: comp,
-        xIn: tblX + colWs.slice(0, 6).reduce((a, b) => a + b, 0) + 0.08,
+        xIn: tblX + colWs.slice(0, 7).reduce((a, b) => a + b, 0) + 0.08,
         yIn: curBlockY + (blockH - badgeH) / 2,
-        wIn: colWs[6] - 0.16,
+        wIn: colWs[7] - 0.16,
         hIn: badgeH
       });
       curBlockY += perRowH * items.length;
@@ -1773,20 +1806,22 @@
         if (rIdx === 0) {
           row.push({
             text: `${comp.name}\n(${comp.total}건)`,
-            options: { rowspan: items.length, bold: true, fontSize: comp.name.length >= 10 ? 8.5 : 9.2, color: C.NAVY, fill: C.WHITE, border: grpBd }
+            options: { rowspan: items.length, bold: true, fontSize: comp.name.length >= 10 ? 8.4 : 9.0, color: C.NAVY, fill: C.WHITE, border: grpBd }
           });
         }
         if (it) {
-          const cleanCnt = (it.banner && it.banner.length >= 6 && it.banner.length <= 42)
-            ? it.banner
-            : summarizeCleanPhrase(it.content, 48);
-          const locClean = summarizeCleanPhrase(it.location, 14);
+          const rawCnt = (it.banner && it.banner.length >= 6) ? it.banner : it.content;
+          const cleanCnt = condenseOneLine(rawCnt, 28.5);
+          const locClean = condenseOneLine(it.location, 10);
+          const wgLocLine = condenseOneLine(`${it.wg}·${locClean}`, 14.5);
+          const sevColor = it.sev === '중대' ? C.RED : (it.sev === '중' ? C.NAVY : C.SLATE);
           row.push(
-            { text: it.agent || '-', options: { fill: C.WHITE, bold: Boolean(it.agent), fontSize: 8.8, color: C.DARK, border: bd } },
-            { text: it.workMethod, options: { fill: C.WHITE, fontSize: 8.6, color: C.SLATE, border: bd } },
-            { text: `${it.wg}\n(${locClean})`, options: { fill: C.WHITE, fontSize: 8.3, color: C.SLATE, border: bd } },
-            { text: cleanCnt, options: { align: 'left', fill: C.WHITE, fontSize: cleanCnt.length > 34 ? 8.2 : 8.8, color: C.DARK, border: bd } },
-            { text: `${it.sev}·${it.isFixed ? '완료' : '미조치'}`, options: { fill: C.WHITE, bold: !it.isFixed, fontSize: 8.6, color: it.isFixed ? C.GREEN : C.RED, border: bd } }
+            { text: condenseOneLine(it.agent || '-', 7.5), options: { fill: C.WHITE, bold: Boolean(it.agent), fontSize: 8.6, color: C.DARK, border: bd } },
+            { text: condenseOneLine(it.workMethod, 7), options: { fill: C.WHITE, fontSize: 8.5, color: C.SLATE, border: bd } },
+            { text: wgLocLine, options: { fill: C.WHITE, fontSize: 8.2, color: C.SLATE, border: bd } },
+            { text: cleanCnt, options: { align: 'left', fill: C.WHITE, fontSize: 8.6, color: C.DARK, border: bd } },
+            { text: it.sev, options: { fill: C.WHITE, bold: it.sev !== '경', fontSize: 8.5, color: sevColor, border: bd } },
+            { text: it.isFixed ? '조치완료' : '미조치', options: { fill: C.WHITE, bold: true, fontSize: 8.3, color: it.isFixed ? C.GREEN : C.RED, border: bd } }
           );
         } else {
           row.push(
@@ -1794,6 +1829,7 @@
             { text: '-', options: { fill: C.WHITE, color: C.LIGHT_TEXT, border: bd } },
             { text: '-', options: { fill: C.WHITE, color: C.LIGHT_TEXT, border: bd } },
             { text: '특이 지적사항 없음', options: { align: 'left', fill: C.WHITE, color: C.LIGHT_TEXT, border: bd } },
+            { text: '-', options: { fill: C.WHITE, color: C.LIGHT_TEXT, border: bd } },
             { text: '-', options: { fill: C.WHITE, color: C.LIGHT_TEXT, border: bd } }
           );
         }
