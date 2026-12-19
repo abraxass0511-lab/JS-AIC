@@ -546,7 +546,7 @@
     // ══════════════════════════════════════════════════════════════════════════
     const lx = 0.28, lw = 6.44;
 
-    // ── 섹션 01 헤더 (근로자 눈높이 깔끔 타이틀 + 최소 이해 안내) ──
+    // ── 섹션 01 헤더 (중복·부가 문구 제거, 제목에 기인물 명시) ──
     slide.addShape(pptx.ShapeType.roundRect, {
       x: lx, y: 0.79, w: 0.36, h: 0.25, rectRadius: 0.35, fill: { color: C.RED_SOFT }, line: { color: C.RED_LINE, width: 0.75 }
     });
@@ -554,13 +554,9 @@
       x: lx, y: 0.79, w: 0.36, h: 0.25,
       fontFace: FONT, fontSize: 9.5, bold: true, color: C.RED_CORAL, align: 'center', valign: 'middle', margin: 0
     });
-    slide.addText('주요 부적합 TOP 4', {
-      x: lx + 0.44, y: 0.76, w: 2.30, h: 0.31,
+    slide.addText('주요 부적합 TOP 4 및 기인물', {
+      x: lx + 0.44, y: 0.76, w: 5.80, h: 0.31,
       fontFace: FONT, fontSize: 13.0, bold: true, color: C.DARK, valign: 'middle', margin: 0
-    });
-    slide.addText(`전체 ${info.total}건 기준  ·  기인물(원인 시설·장비)`, {
-      x: lx + 2.74, y: 0.78, w: lw - 2.74, h: 0.27,
-      fontFace: FONT, fontSize: 8.6, bold: true, color: C.MUTED, align: 'right', valign: 'middle', margin: 0
     });
 
     // 2×2 모던 화이트 카드 (y: 1.12 ~ 4.14, 각 w: 3.15", h: 1.46")
@@ -616,20 +612,10 @@
         fontFace: FONT, fontSize: 9.2, bold: true, color: th.accent, align: 'center', valign: 'middle', margin: 0
       });
 
-      // ★ 중단: 좌측 [기인물] 배지 + 한눈에 들어오는 기인물 비례 막대 (TOP 2)
+      // ★ 중단: 한눈에 들어오는 기인물 비례 막대 (TOP 2 · 반복 배지 제거로 시원한 폭 확보!)
       const agents = t.topAgents || [];
       const barAreaY = cy + 0.43;
       const barRowH = 0.245;
-
-      // 좌측 [기인물] 배지 (하단 [사례] 배지와 수직 정렬되어 근로자가 즉시 구분!)
-      slide.addShape(pptx.ShapeType.roundRect, {
-        x: cx + 0.10, y: barAreaY + 0.02, w: 0.48, h: 0.43, rectRadius: 0.14,
-        fill: { color: th.tint }, line: { color: th.bar2, width: 0.75 }
-      });
-      slide.addText('기인물', {
-        x: cx + 0.10, y: barAreaY + 0.02, w: 0.48, h: 0.43,
-        fontFace: FONT, fontSize: 8.2, bold: true, color: th.accent, align: 'center', valign: 'middle', margin: 0
-      });
 
       if (agents.length > 0) {
         const maxCnt = Math.max(1, agents[0].count);
@@ -640,19 +626,19 @@
 
           // 작은 컬러 원형 인디케이터 + 구체 기인물명
           slide.addShape(pptx.ShapeType.ellipse, {
-            x: cx + 0.64, y: by + 0.075, w: 0.07, h: 0.07,
+            x: cx + 0.13, y: by + 0.075, w: 0.08, h: 0.08,
             fill: { color: barColor }
           });
           slide.addText(fmtBarAgentName(ag.name), {
-            x: cx + 0.74, y: by, w: 0.94, h: 0.22,
-            fontFace: FONT, fontSize: 8.9, bold: isTop1, color: isTop1 ? C.DARK : C.SLATE, valign: 'middle', margin: 0
+            x: cx + 0.25, y: by, w: 1.04, h: 0.23,
+            fontFace: FONT, fontSize: 9.4, bold: isTop1, color: isTop1 ? C.DARK : C.SLATE, valign: 'middle', margin: 0
           });
 
           // 프로그레스 트랙 + 비례 막대
-          const trackX = cx + 1.70, trackW = 0.85, trackH = 0.12;
+          const trackX = cx + 1.32, trackW = 1.18, trackH = 0.13;
           const share = t.count > 0 ? (ag.count / t.count) : (ag.count / maxCnt);
           const ratio = share >= 0.99 ? 1.0 : Math.max(0.26, Math.min(0.88, 0.20 + share * 0.78));
-          const fillW = Math.max(0.26, trackW * ratio);
+          const fillW = Math.max(0.30, trackW * ratio);
 
           slide.addShape(pptx.ShapeType.roundRect, {
             x: trackX, y: by + 0.05, w: trackW, h: trackH, rectRadius: 0.5,
@@ -665,17 +651,17 @@
 
           // 우측 건수 칩 배지
           slide.addShape(pptx.ShapeType.roundRect, {
-            x: cx + cardW - 0.54, y: by + 0.015, w: 0.44, h: 0.19, rectRadius: 0.35,
+            x: cx + cardW - 0.57, y: by + 0.015, w: 0.47, h: 0.195, rectRadius: 0.35,
             fill: { color: isTop1 ? th.pillBg : C.SURFACE_ALT }
           });
           slide.addText(`${ag.count}건`, {
-            x: cx + cardW - 0.54, y: by + 0.015, w: 0.44, h: 0.19,
-            fontFace: FONT, fontSize: 8.4, bold: true, color: isTop1 ? th.pillText : C.SLATE, align: 'center', valign: 'middle', margin: 0
+            x: cx + cardW - 0.57, y: by + 0.015, w: 0.47, h: 0.195,
+            fontFace: FONT, fontSize: 8.6, bold: true, color: isTop1 ? th.pillText : C.SLATE, align: 'center', valign: 'middle', margin: 0
           });
         });
       } else {
         slide.addText('세부 기인물 집계 중', {
-          x: cx + 0.64, y: barAreaY + 0.09, w: cardW - 0.76, h: 0.26,
+          x: cx + 0.14, y: barAreaY + 0.09, w: cardW - 0.28, h: 0.26,
           fontFace: FONT, fontSize: 8.8, color: C.MUTED, valign: 'middle', margin: 0
         });
       }
