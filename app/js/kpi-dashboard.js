@@ -109,12 +109,54 @@ function getLoginSelectedRound(recordSite) {
   return '';
 }
 
+let _latestRoundBySite = new Map();
+let _latestRoundGlobal = '';
+
+function rebuildLatestUploadedRounds(records) {
+  _latestRoundBySite = new Map();
+  _latestRoundGlobal = '';
+  const list = Array.isArray(records) ? records : [];
+  // 가장 최근에 등록(createdAt / updatedAt / inspectedDate)된 순으로 실제 차수 탐색
+  const withRealRound = list
+    .map((r) => {
+      const raw = String((r && (r.inspectRound || r.round || r.inspectionRound)) || '').trim();
+      if (!raw || raw === '-' || raw === '미지정') return null;
+      let norm = raw;
+      try { norm = normalizeRoundText(raw) || raw; } catch (_) {}
+      if (!norm || norm === '미지정') return null;
+      const ts = String(r.createdAt || r.updatedAt || r.inspectedDate || r.date || '').trim();
+      return { site: String(r.site || '').trim(), round: norm, ts };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.ts.localeCompare(a.ts));
+
+  if (withRealRound.length) {
+    _latestRoundGlobal = withRealRound[0].round;
+    for (const item of withRealRound) {
+      if (item.site && !_latestRoundBySite.has(item.site)) {
+        _latestRoundBySite.set(item.site, item.round);
+      }
+    }
+  }
+}
+
+function getLatestUploadedRound(recordSite) {
+  const siteKey = String(recordSite || '').trim();
+  if (siteKey && _latestRoundBySite.has(siteKey)) return _latestRoundBySite.get(siteKey);
+  if (siteKey && SITE_EQUIV_MAP[siteKey]) {
+    for (const alias of SITE_EQUIV_MAP[siteKey]) {
+      if (_latestRoundBySite.has(alias)) return _latestRoundBySite.get(alias);
+    }
+  }
+  return _latestRoundGlobal || '';
+}
+
 function getRecordRound(r) {
   const raw = String((r && (r.inspectRound || r.round || r.inspectionRound)) || '').trim();
   if (!raw || raw === '-' || raw === '미지정') {
-    // [v156] 차수 미지정 건은 로그인 시 선택한 차수를 1차 기준으로 자동 배정
-    const fallback = getLoginSelectedRound(r?.site);
-    return fallback || '미지정';
+    // [v157] 1순위: 로그인 선택 차수 → 2순위: 서버에 가장 최근 등록된 실제 차수 (공유 링크 접속 시에도 '미지정' 제거!)
+    const fallback = getLoginSelectedRound(r?.site) || getLatestUploadedRound(r?.site);
+    return fallback || '1차';
   }
   try {
     return normalizeRoundText(raw) || raw;
@@ -1056,6 +1098,7 @@ async function loadLiveData(force = false) {
   try {
     const records = await store.listAll(force);
     state.allRecords = Array.isArray(records) ? records : [];
+    rebuildLatestUploadedRounds(state.allRecords);
     state.lastSyncAt = new Date();
     const t = state.lastSyncAt;
     const hh = String(t.getHours()).padStart(2, '0');
