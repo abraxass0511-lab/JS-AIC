@@ -1,5 +1,5 @@
 import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261207_v105';
-import { store } from './store.js?v=20261219_v139';
+import { store } from './store.js?v=20261220_v141';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
 import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261213_v130';
@@ -6808,34 +6808,23 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
       const setupCardThumb = (path, title) => {
         if (!path) return null;
         const cached = store._photoCache && store._photoCache.get(path);
-        const workerUrl = (store.backend && store.backend.url) ? `${store.backend.url}/file?path=${encodeURIComponent(path)}&raw=1` : '';
-        const initialSrc = cached || path;
+        const isDirectUrl = /^(?:samples\/|assets\/|https?:\/\/|data:image|blob:)/i.test(path);
+        const placeholderSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56"><rect width="56" height="56" rx="6" fill="#eef2f7"/><text x="28" y="33" text-anchor="middle" font-size="18" fill="#94a3b8">📷</text></svg>');
         const img = h('img', {
-          src: initialSrc,
+          src: cached || (isDirectUrl ? path : placeholderSvg),
+          loading: 'lazy',
           style: {
             width: '56px', height: '56px', objectFit: 'cover', borderRadius: '6px',
-            border: '1px solid #cbd5e1', cursor: 'pointer',
+            border: '1px solid #cbd5e1', cursor: 'pointer', background: '#eef2f7',
             display: 'block'
           },
-          onclick: () => { if (img.src) window.open(img.src, '_blank'); },
-          onerror: (e) => {
-            if (!img.dataset.triedWorker && workerUrl) {
-              img.dataset.triedWorker = '1';
-              img.src = workerUrl;
-            } else {
-              e.target.style.display = 'none';
-            }
-          },
+          onclick: () => { if (img.dataset.loaded === '1' && img.src) window.open(img.src, '_blank'); },
           title
         });
-        if (!cached && store.localBackend) {
-          store.localBackend.readBlob(path).then(b => {
-            if (b && img.isConnected) {
-              const u = URL.createObjectURL(b);
-              store._photoCache.set(path, u);
-              img.src = u;
-            }
-          }).catch(() => { });
+        if (cached || isDirectUrl) {
+          img.dataset.loaded = '1';
+        } else {
+          img.dataset.authPhotoPath = path;
         }
         return img;
       };
@@ -6894,10 +6883,12 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const setupTableThumb = (path, title, size = 40) => {
         if (!path) return '<span style="color:var(--gray-400); font-size:0.75rem;">-</span>';
-        const workerUrl = (store.backend && store.backend.url) ? `${store.backend.url}/file?path=${encodeURIComponent(path)}&raw=1` : '';
         const cached = store._photoCache && store._photoCache.get(path);
-        const initialSrc = cached || path;
-        return `<span><img src="${initialSrc}" style="width:${size}px; height:${size}px; object-fit:cover; border-radius:4px; border:1px solid #cbd5e1; cursor:pointer;" onclick="window.open(this.src, '_blank')" onerror="if (!this.dataset.triedWorker && '${workerUrl}') { this.dataset.triedWorker='1'; this.src='${workerUrl}'; } else { this.parentElement.innerHTML='<span style=\\'color:var(--gray-300); font-size:0.75rem;\\'>📷</span>'; }" title="${title}"></span>`;
+        const isDirectUrl = /^(?:samples\/|assets\/|https?:\/\/|data:image|blob:)/i.test(path);
+        const placeholderSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" rx="4" fill="#eef2f7"/><text x="20" y="25" text-anchor="middle" font-size="14" fill="#94a3b8">📷</text></svg>');
+        const initialSrc = cached || (isDirectUrl ? path : placeholderSvg);
+        const loadedAttr = (cached || isDirectUrl) ? 'data-loaded="1"' : `data-auth-photo-path="${escHtml(path)}"`;
+        return `<span><img src="${initialSrc}" ${loadedAttr} loading="lazy" style="width:${size}px; height:${size}px; object-fit:cover; border-radius:4px; border:1px solid #cbd5e1; background:#eef2f7; cursor:pointer;" onclick="if(this.dataset.loaded==='1'&&this.src)window.open(this.src,'_blank')" title="${title}"></span>`;
       };
 
       const p1Thumb = setupTableThumb(r.photos && r.photos[0], '사진 1 원본보기', 40);
@@ -7024,6 +7015,97 @@ async function applyListFiltersAndRender(thisSeq = listRenderSeq) {
   if (c) c.replaceChildren(...cardElements);
   if (tbody) tbody.replaceChildren(...rowElements);
   syncTableTopScrollWidth();
+  hydrateAuthPhotoThumbs([c, tbody], thisSeq);
+}
+
+// ── [v141] 모바일·보안 인증 썸네일 지연 로더 (X-PIN 인증 fetch → IndexedDB 캐시 → blob: URL) ──
+let _authThumbObserver = null;
+function hydrateAuthPhotoThumbs(roots = [], renderSeq = 0) {
+  try {
+    if (_authThumbObserver) {
+      _authThumbObserver.disconnect();
+      _authThumbObserver = null;
+    }
+  } catch (_) {}
+
+  const imgs = [];
+  for (const root of roots) {
+    if (!root || typeof root.querySelectorAll !== 'function') continue;
+    root.querySelectorAll('img[data-auth-photo-path]').forEach(el => imgs.push(el));
+  }
+  if (!imgs.length) return;
+
+  const MAX_CONCURRENT = 6;
+  let active = 0;
+  const queue = [];
+
+  const pump = () => {
+    while (active < MAX_CONCURRENT && queue.length > 0) {
+      const img = queue.shift();
+      if (!img || !img.isConnected || img.dataset.loaded === '1' || img.dataset.loading === '1') continue;
+      if (renderSeq && renderSeq !== listRenderSeq) return;
+      const path = img.dataset.authPhotoPath;
+      if (!path) continue;
+
+      const cached = store._photoCache && store._photoCache.get(path);
+      if (cached) {
+        img.src = cached;
+        img.dataset.loaded = '1';
+        img.removeAttribute('data-auth-photo-path');
+        continue;
+      }
+
+      active++;
+      img.dataset.loading = '1';
+      store.photoURL(path).then(url => {
+        if (!img.isConnected || (renderSeq && renderSeq !== listRenderSeq)) return;
+        if (url) {
+          img.src = url;
+          img.dataset.loaded = '1';
+          img.removeAttribute('data-auth-photo-path');
+        } else {
+          // 실제 파일이 없는 경우에만 깔끔히 숨김
+          if (img.closest('td')) {
+            img.parentElement.innerHTML = '<span style="color:var(--gray-300); font-size:0.75rem;">📷</span>';
+          } else {
+            img.style.display = 'none';
+          }
+        }
+      }).catch(() => {
+        if (!img.isConnected) return;
+        if (img.closest('td')) {
+          img.parentElement.innerHTML = '<span style="color:var(--gray-300); font-size:0.75rem;">📷</span>';
+        } else {
+          img.style.display = 'none';
+        }
+      }).finally(() => {
+        delete img.dataset.loading;
+        active = Math.max(0, active - 1);
+        pump();
+      });
+    }
+  };
+
+  const enqueue = (img) => {
+    if (!img || img.dataset.queued === '1' || img.dataset.loaded === '1') return;
+    img.dataset.queued = '1';
+    queue.push(img);
+    pump();
+  };
+
+  if (typeof IntersectionObserver === 'function') {
+    _authThumbObserver = new IntersectionObserver((entries, obs) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          obs.unobserve(entry.target);
+          enqueue(entry.target);
+        }
+      }
+    }, { rootMargin: '500px 0px' });
+    imgs.forEach(img => _authThumbObserver.observe(img));
+  } else {
+    imgs.forEach(enqueue);
+  }
 }
 
 // ── PDF / PPTX / 장표 파일 임포트 처리 ──
