@@ -4,16 +4,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>SafePatrol 안전 KPI 대시보드 — 중부적합 차수·기간별 감소율 분석</title>
+  <title>SafePatrol 안전 KPI — 차수별 중부적합 감소율 대시보드</title>
   <script src="js/config.js?v=20261004_2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <style>
     :root {
-      --bg: #f1f5f9;
-      --bg-grad: linear-gradient(180deg, #eef4ff 0%, #f8fafc 38%, #f1f5f9 100%);
+      --bg: #f4f7fb;
       --surface: #ffffff;
       --surface-soft: #f8fafc;
-      --border: #e2e8f0;
+      --border: #e5ebf3;
       --border-strong: #cbd5e1;
       --ink: #0f172a;
       --ink-2: #334155;
@@ -30,19 +28,15 @@
       --coral-bright: #ef4444;
       --coral-soft: #fef2f2;
       --coral-line: #fecaca;
-      --amber: #d97706;
-      --amber-soft: #fffbeb;
-      --amber-line: #fde68a;
-      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
-      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.04);
-      --shadow-lg: 0 16px 38px rgba(37, 99, 235, 0.09);
       --radius: 16px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.045);
+      --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.07);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
-      background: var(--bg-grad);
+      background: var(--bg);
       color: var(--ink);
       font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       min-height: 100vh;
@@ -50,221 +44,178 @@
       font-variant-numeric: tabular-nums;
     }
 
-    @keyframes fadeSlideUp {
-      from { opacity: 0; transform: translateY(14px); }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
       to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes barGrowY {
+      from { transform: scaleY(0); }
+      to { transform: scaleY(1); }
+    }
+    @keyframes barGrowX {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+    @keyframes drawLine {
+      from { stroke-dashoffset: 1600; }
+      to { stroke-dashoffset: 0; }
     }
     @keyframes pulseDot {
       0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.45); opacity: 0.55; }
+      50% { transform: scale(1.45); opacity: 0.5; }
     }
     @keyframes spin {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
 
-    /* ── Sticky Top Header ── */
+    /* ── Header ── */
     .kpi-header {
       position: sticky;
       top: 0;
       z-index: 100;
-      background: rgba(255, 255, 255, 0.9);
-      backdrop-filter: blur(14px);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
     }
     .kpi-header-inner {
-      max-width: 1460px;
+      max-width: 1380px;
       margin: 0 auto;
-      padding: 12px 22px;
+      padding: 11px 22px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
     }
-    .hdr-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
+    .hdr-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .btn-back {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 6px 12px;
-      border-radius: 10px;
+      gap: 4px;
+      padding: 6px 11px;
+      border-radius: 9px;
       background: var(--surface-soft);
       border: 1px solid var(--border-strong);
       color: var(--ink-2);
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       font-weight: 700;
       text-decoration: none;
-      transition: all 0.18s;
+      transition: all 0.16s;
     }
     .btn-back:hover { background: var(--primary-soft); border-color: var(--primary-line); color: var(--primary); }
-    .brand-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-    }
-    .brand-accent-bar {
-      width: 5px;
-      height: 26px;
-      border-radius: 99px;
-      background: linear-gradient(180deg, #3b82f6, #1d4ed8);
-    }
-    .brand-title {
-      font-size: 1.15rem;
-      font-weight: 900;
-      letter-spacing: -0.4px;
-      color: var(--ink);
-    }
-    .brand-sub-pill {
+    .brand-title { font-size: 1.12rem; font-weight: 900; letter-spacing: -0.4px; color: var(--ink); }
+    .live-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       padding: 4px 10px;
       border-radius: 999px;
       background: var(--primary-soft);
-      border: 1px solid var(--primary-line);
       color: var(--primary-dark);
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       font-weight: 800;
     }
     .live-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
+      width: 7px; height: 7px; border-radius: 50%;
       background: var(--emerald-bright);
-      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
       animation: pulseDot 2s infinite;
     }
-    .hdr-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .sync-meta {
-      font-size: 0.75rem;
+    .hdr-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sync-tag {
+      font-size: 0.74rem;
+      font-weight: 700;
       color: var(--muted);
-      font-weight: 600;
       padding: 4px 10px;
+      border-radius: 8px;
       background: var(--surface-soft);
       border: 1px solid var(--border);
-      border-radius: 8px;
     }
     .btn-hdr {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 7px 13px;
-      border-radius: 10px;
+      padding: 6px 12px;
+      border-radius: 9px;
       border: 1px solid var(--border-strong);
       background: var(--surface);
       color: var(--ink-2);
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       font-weight: 700;
       cursor: pointer;
-      transition: all 0.18s;
+      transition: all 0.16s;
     }
     .btn-hdr:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
-    .btn-hdr.primary {
-      background: linear-gradient(135deg, #2563eb, #1d4ed8);
-      color: #fff;
-      border-color: transparent;
-      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
-    }
-    .btn-hdr.primary:hover { filter: brightness(1.06); color: #fff; }
+    .btn-hdr.primary { background: var(--primary); color: #fff; border-color: transparent; }
+    .btn-hdr.primary:hover { background: var(--primary-dark); color: #fff; }
     .btn-hdr:disabled { opacity: 0.6; cursor: wait; }
 
-    /* ── Main Container ── */
+    /* ── Main Layout ── */
     .kpi-main {
-      max-width: 1460px;
+      max-width: 1380px;
       margin: 0 auto;
-      padding: 18px 22px 48px;
+      padding: 16px 22px 44px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
 
-    /* ── Filter & Control Bar ── */
-    .control-panel {
+    /* ── Filter Bar (Compact & Calm) ── */
+    .filter-bar {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px 18px;
-      box-shadow: var(--shadow-sm);
+      padding: 13px 18px;
+      box-shadow: var(--shadow);
       display: flex;
       flex-direction: column;
-      gap: 13px;
-      animation: fadeSlideUp 0.35s ease;
+      gap: 11px;
     }
-    .control-row {
+    .filter-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
-    .control-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .ctrl-label {
-      font-size: 0.76rem;
-      font-weight: 800;
-      color: var(--muted);
-      letter-spacing: -0.2px;
-      white-space: nowrap;
-    }
-    .site-chips {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .filter-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .filter-lbl { font-size: 0.76rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
+    .site-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .site-chip {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 6px 12px;
+      padding: 6px 13px;
       border-radius: 999px;
       border: 1px solid var(--border-strong);
       background: var(--surface);
       color: var(--ink-2);
-      font-size: 0.8rem;
-      font-weight: 700;
+      font-size: 0.81rem;
+      font-weight: 800;
       cursor: pointer;
-      transition: all 0.16s;
+      transition: all 0.15s;
     }
     .site-chip:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
     .site-chip.active {
       background: var(--primary);
       color: #fff;
       border-color: var(--primary);
-      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.24);
     }
-    .site-chip .chip-cnt {
+    .site-chip .cnt {
       font-size: 0.7rem;
-      font-weight: 800;
       padding: 1px 6px;
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.08);
-      color: inherit;
     }
-    .site-chip.active .chip-cnt { background: rgba(255, 255, 255, 0.22); }
+    .site-chip.active .cnt { background: rgba(255, 255, 255, 0.22); }
 
     .seg-group {
       display: inline-flex;
       background: var(--surface-soft);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 3px;
+      border-radius: 9px;
+      padding: 2px;
       gap: 2px;
     }
     .seg-btn {
@@ -276,7 +227,7 @@
       font-size: 0.77rem;
       font-weight: 700;
       cursor: pointer;
-      transition: all 0.16s;
+      transition: all 0.15s;
       white-space: nowrap;
     }
     .seg-btn.active {
@@ -284,176 +235,139 @@
       color: var(--primary-dark);
       box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
     }
-
     .ctrl-select, .ctrl-input {
-      padding: 6px 10px;
-      border-radius: 9px;
+      padding: 5px 10px;
+      border-radius: 8px;
       border: 1px solid var(--border-strong);
       background: var(--surface);
       color: var(--ink);
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       font-weight: 700;
       outline: none;
     }
-    .ctrl-select:focus, .ctrl-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
+    .ctrl-select:focus, .ctrl-input:focus { border-color: var(--primary); }
 
-    /* ── Hero KPI Strip (4 Cards) ── */
+    /* ── Tier 1: Executive Hero 3 Cards (Minimal Text, Big Numbers) ── */
     .hero-grid {
       display: grid;
-      grid-template-columns: 1.35fr 1fr 1fr 1.15fr;
+      grid-template-columns: 1.35fr 0.95fr 1.15fr;
       gap: 14px;
-      animation: fadeSlideUp 0.42s ease;
+      animation: fadeUp 0.35s ease;
     }
     .kpi-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 18px 20px;
-      box-shadow: var(--shadow-sm);
-      position: relative;
-      overflow: hidden;
-      transition: transform 0.2s, box-shadow 0.2s;
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
     }
-    .kpi-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-    .kpi-card.hero-main {
-      background: linear-gradient(135deg, #ffffff 0%, #f5f9ff 100%);
+    .kpi-card.featured {
       border: 1.5px solid var(--primary-line);
-      box-shadow: var(--shadow-lg);
+      background: linear-gradient(135deg, #ffffff 0%, #f5f9ff 100%);
+      box-shadow: var(--shadow-md);
     }
-    .kpi-card.hero-main::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 4px;
-      background: linear-gradient(90deg, #2563eb, #0ea5e9, #10b981);
-    }
-    .kpi-card-top {
+    .card-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 10px;
     }
-    .kpi-card-label {
-      font-size: 0.78rem;
-      font-weight: 800;
-      color: var(--muted);
-      letter-spacing: -0.2px;
-    }
-    .status-pill {
+    .card-title { font-size: 0.82rem; font-weight: 800; color: var(--muted); }
+    .pill {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 3px 9px;
+      padding: 3px 10px;
       border-radius: 999px;
-      font-size: 0.72rem;
+      font-size: 0.73rem;
       font-weight: 800;
       white-space: nowrap;
     }
-    .status-pill.good { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-line); }
-    .status-pill.mid  { background: var(--primary-soft); color: var(--primary-dark); border: 1px solid var(--primary-line); }
-    .status-pill.warn { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-line); }
-    .status-pill.bad  { background: var(--coral-soft); color: var(--coral); border: 1px solid var(--coral-line); }
-    .status-pill.flat { background: var(--surface-soft); color: var(--muted); border: 1px solid var(--border); }
+    .pill.good { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-line); }
+    .pill.mid  { background: var(--primary-soft); color: var(--primary-dark); border: 1px solid var(--primary-line); }
+    .pill.bad  { background: var(--coral-soft); color: var(--coral); border: 1px solid var(--coral-line); }
+    .pill.flat { background: var(--surface-soft); color: var(--muted); border: 1px solid var(--border); }
 
-    .hero-gauge-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-    }
-    .hero-big-num {
-      font-size: 2.25rem;
+    .hero-num {
+      font-size: 2.4rem;
       font-weight: 900;
-      letter-spacing: -1.2px;
+      letter-spacing: -1.4px;
       line-height: 1.05;
     }
-    .hero-big-num.good { color: var(--emerald); }
-    .hero-big-num.mid  { color: var(--primary); }
-    .hero-big-num.bad  { color: var(--coral); }
-    .hero-big-num.flat { color: var(--ink-2); }
-    .hero-sub {
-      margin-top: 7px;
-      font-size: 0.82rem;
-      color: var(--ink-2);
-      font-weight: 700;
-      line-height: 1.4;
-    }
-    .hero-footnote {
-      margin-top: 4px;
-      font-size: 0.73rem;
-      color: var(--muted);
-      font-weight: 600;
-    }
+    .hero-num.good { color: var(--emerald); }
+    .hero-num.mid  { color: var(--primary); }
+    .hero-num.bad  { color: var(--coral); }
+    .hero-num.flat { color: var(--ink-2); }
 
-    .metric-big {
-      font-size: 1.85rem;
-      font-weight: 900;
-      letter-spacing: -0.9px;
-      line-height: 1.1;
-    }
-    .prog-track {
-      width: 100%;
-      height: 8px;
-      background: #e2e8f0;
+    .hero-sub { font-size: 0.86rem; font-weight: 800; color: var(--ink-2); }
+    .hero-meta { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+
+    /* Linear Goal Bar */
+    .goal-bar-wrap { margin-top: 2px; }
+    .goal-track {
+      position: relative;
+      height: 10px;
       border-radius: 999px;
-      overflow: hidden;
-      margin-top: 10px;
+      background: #e2e8f0;
+      overflow: visible;
     }
-    .prog-fill {
+    .goal-fill {
       height: 100%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #2563eb, #10b981);
       transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
     }
-
-    .alert-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-top: 4px;
+    .goal-marker {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      width: 2.5px;
+      background: #0f172a;
+      border-radius: 2px;
     }
-    .alert-item {
+    .goal-labels {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 6px 10px;
-      border-radius: 10px;
-      background: var(--coral-soft);
-      border: 1px solid var(--coral-line);
-      font-size: 0.78rem;
+      margin-top: 5px;
+      font-size: 0.71rem;
       font-weight: 700;
-      color: #991b1b;
-    }
-    .alert-item.safe {
-      background: var(--emerald-soft);
-      border-color: var(--emerald-line);
-      color: #065f46;
-    }
-    .alert-tag {
-      font-size: 0.68rem;
-      font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 6px;
-      background: rgba(220, 38, 38, 0.12);
-      color: var(--coral);
-      flex-shrink: 0;
-    }
-    .alert-delta {
-      font-weight: 900;
-      color: var(--coral);
-      white-space: nowrap;
+      color: var(--muted);
     }
 
-    /* ── Panel Card Generic ── */
+    /* Quick Alert Pills inside Card 3 */
+    .quick-alerts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+    .qa-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      background: var(--coral-soft);
+      color: #b91c1c;
+      border: 1px solid var(--coral-line);
+    }
+    .qa-pill.safe { background: var(--emerald-soft); color: #047857; border-color: var(--emerald-line); }
+
+    /* ── Tier 2: Main Visual Stage (Trend Chart + Diverging Butterfly Chart) ── */
+    .visual-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+      animation: fadeUp 0.42s ease;
+    }
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 18px 20px;
-      box-shadow: var(--shadow-sm);
-      animation: fadeSlideUp 0.48s ease;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
     }
     .panel-hdr {
       display: flex;
@@ -462,250 +376,100 @@
       gap: 10px;
       flex-wrap: wrap;
       margin-bottom: 14px;
-      padding-bottom: 11px;
-      border-bottom: 1px solid var(--border);
     }
-    .panel-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      flex-wrap: wrap;
-    }
-    .sec-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 26px;
-      height: 22px;
-      border-radius: 7px;
-      background: var(--primary-soft);
-      border: 1px solid var(--primary-line);
-      color: var(--primary-dark);
-      font-size: 0.74rem;
-      font-weight: 900;
-    }
-    .panel-title {
-      font-size: 1.02rem;
-      font-weight: 900;
-      color: var(--ink);
-      letter-spacing: -0.3px;
-    }
-    .panel-sub {
-      font-size: 0.76rem;
-      color: var(--muted);
-      font-weight: 600;
-    }
+    .panel-title { font-size: 1.02rem; font-weight: 900; color: var(--ink); letter-spacing: -0.3px; }
+    .panel-hint { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
 
-    /* ── Stage Grid: Three.js 3D + 2D Combo Chart ── */
-    .stage-grid {
-      display: grid;
-      grid-template-columns: 1.25fr 1fr;
-      gap: 16px;
-    }
-    .three-stage-wrap {
+    .chart-stage {
       position: relative;
       width: 100%;
-      height: 410px;
-      border-radius: 14px;
-      overflow: hidden;
-      background: radial-gradient(circle at 50% 25%, #ffffff 0%, #eff6ff 55%, #e2e8f0 100%);
-      border: 1px solid var(--primary-line);
-      cursor: grab;
+      flex: 1;
+      min-height: 320px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    .three-stage-wrap:active { cursor: grabbing; }
-    .three-canvas { width: 100%; height: 100%; display: block; }
-    .three-overlay-labels {
+    .svg-bar-anim {
+      transform-box: fill-box;
+      transform-origin: bottom center;
+      animation: barGrowY 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .svg-line-anim {
+      stroke-dasharray: 1600;
+      animation: drawLine 0.85s ease-out both;
+    }
+    .chart-tooltip {
       position: absolute;
-      inset: 0;
       pointer-events: none;
-      overflow: hidden;
+      display: none;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.95);
+      color: #fff;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.76rem;
+      line-height: 1.5;
+      min-width: 175px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.25);
     }
-    .three-pill {
-      position: absolute;
-      transform: translate(-50%, -100%);
-      padding: 3px 8px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.94);
-      border: 1px solid var(--border-strong);
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
-      font-size: 0.71rem;
+
+    /* ── Diverging Butterfly Chart (Left = 감소 Green, Right = 증가 Red) ── */
+    .bf-header-legend {
+      display: grid;
+      grid-template-columns: 1fr 124px 1fr;
+      align-items: center;
+      padding: 0 4px 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.74rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .bf-rows { display: flex; flex-direction: column; gap: 7px; flex: 1; }
+    .bf-row {
+      display: grid;
+      grid-template-columns: 1fr 124px 1fr;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 4px;
+      border-radius: 9px;
+      transition: background 0.14s;
+    }
+    .bf-row:hover { background: var(--surface-soft); }
+    .bf-side { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+    .bf-side.left { justify-content: flex-end; }
+    .bf-side.right { justify-content: flex-start; }
+    .bf-bar {
+      height: 16px;
+      border-radius: 999px;
+      animation: barGrowX 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .bf-bar.dn {
+      background: linear-gradient(90deg, #10b981, #34d399);
+      transform-origin: right center;
+    }
+    .bf-bar.up {
+      background: linear-gradient(90deg, #f87171, #dc2626);
+      transform-origin: left center;
+    }
+    .bf-val { font-size: 0.76rem; font-weight: 900; white-space: nowrap; }
+    .bf-val.dn { color: var(--emerald); }
+    .bf-val.up { color: var(--coral); }
+    .bf-center {
+      text-align: center;
+      font-size: 0.8rem;
       font-weight: 800;
       color: var(--ink);
-      white-space: nowrap;
-      line-height: 1.25;
-      text-align: center;
-      transition: opacity 0.15s;
-    }
-    .three-pill .pill-delta.good { color: var(--emerald); }
-    .three-pill .pill-delta.bad  { color: var(--coral); }
-    .three-pill .pill-delta.mid  { color: var(--primary); }
-    .three-hint {
-      position: absolute;
-      left: 12px;
-      bottom: 10px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.86);
-      border: 1px solid var(--border);
-      font-size: 0.7rem;
-      font-weight: 700;
-      color: var(--muted);
-      pointer-events: none;
-    }
-    .three-legend {
-      position: absolute;
-      right: 12px;
-      bottom: 10px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 4px 11px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.9);
-      border: 1px solid var(--border);
-      font-size: 0.7rem;
-      font-weight: 700;
-      color: var(--ink-2);
-      pointer-events: none;
-    }
-    .lg-dot {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      margin-right: 4px;
-      vertical-align: middle;
-    }
-    .three-tooltip {
-      position: absolute;
-      pointer-events: none;
-      z-index: 20;
-      display: none;
-      min-width: 195px;
-      background: rgba(15, 23, 42, 0.94);
-      color: #fff;
-      padding: 10px 12px;
-      border-radius: 11px;
-      font-size: 0.76rem;
-      line-height: 1.48;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.3);
-    }
-
-    .verdict-banner {
-      margin-top: 12px;
-      padding: 11px 14px;
-      border-radius: 12px;
-      background: var(--primary-soft);
-      border: 1px solid var(--primary-line);
-      font-size: 0.83rem;
-      font-weight: 700;
-      color: #1e3a8a;
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      line-height: 1.45;
-    }
-    .verdict-banner.good { background: var(--emerald-soft); border-color: var(--emerald-line); color: #065f46; }
-    .verdict-banner.bad  { background: var(--coral-soft); border-color: var(--coral-line); color: #991b1b; }
-
-    /* ── Delta Analysis (Increase vs Decrease) ── */
-    .delta-trio-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
-    }
-    .delta-card {
       background: var(--surface-soft);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 15px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .delta-card-title {
-      font-size: 0.88rem;
-      font-weight: 900;
-      color: var(--ink);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .delta-section-lbl {
-      font-size: 0.72rem;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      margin-bottom: 4px;
-    }
-    .delta-section-lbl.up { color: var(--coral); }
-    .delta-section-lbl.dn { color: var(--emerald); }
-    .delta-row {
-      display: grid;
-      grid-template-columns: minmax(76px, 1fr) 1.15fr auto;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 8px;
       border-radius: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-size: 0.78rem;
-      margin-bottom: 5px;
-    }
-    .delta-name {
-      font-weight: 800;
-      color: var(--ink);
+      padding: 4px 6px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .delta-bar-track {
-      height: 8px;
-      border-radius: 999px;
-      background: #e2e8f0;
-      overflow: hidden;
-    }
-    .delta-bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      transition: width 0.6s ease;
-    }
-    .delta-bar-fill.up { background: linear-gradient(90deg, #f87171, #dc2626); }
-    .delta-bar-fill.dn { background: linear-gradient(90deg, #34d399, #059669); }
-    .delta-val {
-      font-size: 0.75rem;
-      font-weight: 900;
-      white-space: nowrap;
-    }
-    .delta-val.up { color: var(--coral); }
-    .delta-val.dn { color: var(--emerald); }
-    .delta-empty {
-      font-size: 0.75rem;
-      color: var(--muted);
-      padding: 7px 9px;
-      background: var(--surface);
-      border: 1px dashed var(--border-strong);
-      border-radius: 8px;
-      text-align: center;
-    }
+    .bf-flow { font-size: 0.69rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
 
-    /* ── Butterfly Split (Single Dimension Deep Dive) ── */
-    .butterfly-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-    }
-    .bf-box {
-      border-radius: 14px;
-      padding: 14px 16px;
-      border: 1px solid var(--border);
-      background: var(--surface-soft);
-    }
-    .bf-box.up { border-color: var(--coral-line); background: linear-gradient(180deg, #fff5f5 0%, #ffffff 100%); }
-    .bf-box.dn { border-color: var(--emerald-line); background: linear-gradient(180deg, #f0fdf8 0%, #ffffff 100%); }
-
-    /* ── Heatmap & Ranking Tables ── */
+    /* ── Tier 3: Heatmap & Site Comparison ── */
     .table-wrap {
       width: 100%;
       overflow-x: auto;
@@ -715,11 +479,11 @@
     table.kpi-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.81rem;
+      font-size: 0.82rem;
       background: var(--surface);
     }
     table.kpi-table th {
-      background: #f1f5ff;
+      background: #f5f8ff;
       color: #1e3a8a;
       font-weight: 800;
       padding: 10px 12px;
@@ -736,15 +500,10 @@
       font-weight: 600;
       white-space: nowrap;
     }
-    table.kpi-table td:first-child {
-      text-align: left;
-      font-weight: 800;
-      color: var(--ink);
-    }
+    table.kpi-table td:first-child { text-align: left; font-weight: 800; color: var(--ink); }
     table.kpi-table tr:last-child td { border-bottom: none; }
-    table.kpi-table tbody tr.clickable { cursor: pointer; transition: background 0.15s; }
+    table.kpi-table tbody tr.clickable { cursor: pointer; transition: background 0.14s; }
     table.kpi-table tbody tr.clickable:hover td { background: var(--primary-soft); }
-
     .heat-cell {
       display: inline-flex;
       align-items: center;
@@ -753,90 +512,55 @@
       padding: 3px 8px;
       border-radius: 7px;
       font-weight: 800;
-      font-size: 0.78rem;
+      font-size: 0.79rem;
     }
 
-    /* ── Loading & PIN Modal ── */
+    /* ── Modal & Loading ── */
     .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
+      position: fixed; inset: 0; z-index: 9999;
       background: rgba(15, 23, 42, 0.55);
       backdrop-filter: blur(6px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
+      display: none; align-items: center; justify-content: center; padding: 16px;
     }
     .modal-card {
-      width: 100%;
-      max-width: 390px;
-      background: var(--surface);
-      border-radius: 18px;
-      padding: 24px 22px;
+      width: 100%; max-width: 380px;
+      background: var(--surface); border-radius: 18px; padding: 24px 22px;
       box-shadow: 0 24px 54px rgba(15, 23, 42, 0.25);
-      border: 1px solid var(--border);
     }
     .pin-input {
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 11px;
+      width: 100%; padding: 12px; border-radius: 11px;
       border: 1.5px solid var(--border-strong);
-      font-size: 1.15rem;
-      font-weight: 800;
-      text-align: center;
-      letter-spacing: 5px;
-      margin: 12px 0;
-      outline: none;
+      font-size: 1.15rem; font-weight: 800; text-align: center; letter-spacing: 5px;
+      margin: 12px 0; outline: none;
     }
-    .pin-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+    .pin-input:focus { border-color: var(--primary); }
     .pin-btn {
-      width: 100%;
-      padding: 12px;
-      border-radius: 11px;
-      border: none;
-      background: linear-gradient(135deg, #2563eb, #1d4ed8);
-      color: #fff;
-      font-size: 0.95rem;
-      font-weight: 800;
-      cursor: pointer;
+      width: 100%; padding: 12px; border-radius: 11px; border: none;
+      background: var(--primary); color: #fff; font-size: 0.94rem; font-weight: 800; cursor: pointer;
     }
     .loading-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 500;
-      background: rgba(248, 250, 252, 0.84);
+      position: fixed; inset: 0; z-index: 500;
+      background: rgba(244, 247, 251, 0.88);
       backdrop-filter: blur(4px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
     }
     .spinner {
-      width: 38px;
-      height: 38px;
-      border: 3.5px solid #dbeafe;
-      border-top-color: #2563eb;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
+      width: 36px; height: 36px;
+      border: 3.5px solid #dbeafe; border-top-color: #2563eb;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
     }
 
-    /* ── Responsive ── */
-    @media (max-width: 1160px) {
-      .hero-grid { grid-template-columns: repeat(2, 1fr); }
-      .stage-grid { grid-template-columns: 1fr; }
-      .delta-trio-grid { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 720px) {
-      .kpi-header-inner, .kpi-main { padding-left: 12px; padding-right: 12px; }
+    @media (max-width: 1100px) {
       .hero-grid { grid-template-columns: 1fr; }
-      .butterfly-grid { grid-template-columns: 1fr; }
-      .three-stage-wrap { height: 330px; }
-      .hero-big-num { font-size: 1.9rem; }
+      .visual-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .kpi-header-inner, .kpi-main { padding-left: 12px; padding-right: 12px; }
+      .hero-num { font-size: 2rem; }
+      .bf-header-legend, .bf-row { grid-template-columns: 1fr 96px 1fr; }
     }
     @media print {
-      .kpi-header, .control-panel, .three-hint { display: none !important; }
+      .kpi-header, .filter-bar { display: none !important; }
       body { background: #fff !important; }
       .panel, .kpi-card { box-shadow: none !important; break-inside: avoid; }
     }
@@ -844,22 +568,20 @@
 </head>
 
 <body>
-  <!-- Loading Overlay -->
   <div id="loadingOverlay" class="loading-overlay">
     <div class="spinner"></div>
-    <div id="loadingText" style="font-size: 0.9rem; font-weight: 800; color: #1e3a8a;">실시간 중부적합 KPI 데이터를 불러오는 중...</div>
+    <div style="font-size: 0.88rem; font-weight: 800; color: #1e3a8a;">실시간 중부적합 KPI 데이터를 불러오는 중...</div>
   </div>
 
-  <!-- PIN Login Modal (only shown if user opens kpi.html directly without logged-in PIN) -->
   <div id="pinModal" class="modal-backdrop">
     <div class="modal-card">
-      <div style="font-size: 1.1rem; font-weight: 900; color: #0f172a; margin-bottom: 5px;">🔒 안전 KPI 대시보드 인증</div>
-      <div style="font-size: 0.82rem; color: #64748b; line-height: 1.5;">
-        현장 중부적합 실시간 데이터를 조회하려면 SafePatrol 점검자 PIN 번호를 입력하세요.
+      <div style="font-size: 1.08rem; font-weight: 900; margin-bottom: 5px;">🔒 안전 KPI 인증</div>
+      <div style="font-size: 0.82rem; color: var(--muted); line-height: 1.5;">
+        SafePatrol 점검자 PIN 번호를 입력하세요.
       </div>
       <input type="password" id="txtKpiPin" class="pin-input" inputmode="numeric" maxlength="12" placeholder="••••••" autocomplete="off">
-      <div id="pinErrMsg" style="font-size: 0.78rem; color: #dc2626; font-weight: 700; min-height: 18px; margin-bottom: 8px;"></div>
-      <button type="button" id="btnKpiPinLogin" class="pin-btn">인증 후 대시보드 열기</button>
+      <div id="pinErrMsg" style="font-size: 0.78rem; color: var(--coral); font-weight: 700; min-height: 18px; margin-bottom: 8px;"></div>
+      <button type="button" id="btnKpiPinLogin" class="pin-btn">인증 후 열기</button>
     </div>
   </div>
 
@@ -868,217 +590,164 @@
     <div class="kpi-header-inner">
       <div class="hdr-left">
         <a href="index.html" class="btn-back">← SafePatrol</a>
-        <div class="brand-title-wrap">
-          <span class="brand-accent-bar"></span>
-          <span class="brand-title">📊 안전 KPI 대시보드</span>
-          <span class="brand-sub-pill"><span class="live-dot"></span>실시간 연동 · 중부적합 기준 · 목표 ≥10% 감소</span>
-        </div>
+        <span class="brand-title">📊 안전 KPI</span>
+        <span class="live-pill"><span class="live-dot"></span>중부적합 감소율 (목표 ≥10%↓)</span>
       </div>
       <div class="hdr-right">
-        <span id="lblSyncTime" class="sync-meta">동기화 대기...</span>
-        <button type="button" id="btnRefreshLive" class="btn-hdr primary">🔄 실시간 동기화</button>
-        <button type="button" id="btnPrintReport" class="btn-hdr">🖨️ 보고서 인쇄</button>
+        <span id="lblSyncInfo" class="sync-tag">동기화 대기...</span>
+        <button type="button" id="btnRefreshLive" class="btn-hdr primary">🔄 새로고침</button>
+        <button type="button" id="btnPrintReport" class="btn-hdr">🖨️ 인쇄</button>
       </div>
     </div>
   </header>
 
-  <!-- Main Dashboard -->
   <main class="kpi-main">
-    <!-- Control & Filter Bar -->
-    <section class="control-panel">
-      <div class="control-row">
-        <div class="control-group" style="flex: 1;">
-          <span class="ctrl-label">🏗️ 대상 현장</span>
+    <!-- Compact Filter Bar -->
+    <section class="filter-bar">
+      <div class="filter-row">
+        <div class="filter-group" style="flex: 1;">
+          <span class="filter-lbl">현장</span>
           <div id="siteChipsWrap" class="site-chips"></div>
         </div>
+        <div id="lblCountScopeNote" class="sync-tag">중부적합 전용</div>
       </div>
 
-      <div class="control-row" style="padding-top: 10px; border-top: 1px dashed var(--border);">
-        <div class="control-group">
-          <span class="ctrl-label">📅 분석 단위</span>
+      <div class="filter-row" style="padding-top: 9px; border-top: 1px dashed var(--border);">
+        <div class="filter-group">
           <div class="seg-group" id="axisModeSeg">
-            <button type="button" class="seg-btn active" data-axis="round">차수별 추이</button>
-            <button type="button" class="seg-btn" data-axis="month">월별 추이</button>
+            <button type="button" class="seg-btn active" data-axis="round">차수별</button>
+            <button type="button" class="seg-btn" data-axis="month">월별</button>
           </div>
-
-          <span class="ctrl-label" style="margin-left: 8px;">🗓️ 기간</span>
           <div class="seg-group" id="periodModeSeg">
-            <button type="button" class="seg-btn active" data-period="all">전체 누적</button>
-            <button type="button" class="seg-btn" data-period="month">월별</button>
+            <button type="button" class="seg-btn active" data-period="all">전체</button>
+            <button type="button" class="seg-btn" data-period="month">월 선택</button>
             <button type="button" class="seg-btn" data-period="range">기간 지정</button>
           </div>
           <select id="selPeriodMonth" class="ctrl-select" style="display: none;"></select>
           <div id="boxPeriodRange" style="display: none; align-items: center; gap: 5px;">
             <input type="date" id="txtStartDate" class="ctrl-input">
-            <span style="color: var(--muted); font-weight: 800;">~</span>
+            <span style="color: var(--muted);">~</span>
             <input type="date" id="txtEndDate" class="ctrl-input">
           </div>
         </div>
 
-        <div class="control-group">
-          <span class="ctrl-label">⚖️ 비교 구간</span>
-          <select id="selBaseBucket" class="ctrl-select" title="기준 차수(이전)"></select>
+        <div class="filter-group">
+          <span class="filter-lbl">비교</span>
+          <select id="selBaseBucket" class="ctrl-select"></select>
           <span style="font-weight: 900; color: var(--primary);">→</span>
-          <select id="selCurrBucket" class="ctrl-select" title="비교 차수(최신)"></select>
+          <select id="selCurrBucket" class="ctrl-select"></select>
         </div>
       </div>
     </section>
 
-    <!-- Section 1: Hero KPI Strip -->
-    <section class="hero-grid" id="heroKpiGrid">
-      <!-- Card 1: Primary KPI (Prev -> Current Major Defect Reduction Rate) -->
-      <div class="kpi-card hero-main">
-        <div class="kpi-card-top">
-          <span class="kpi-card-label">🎯 핵심 안전 KPI · 전 차수 대비 중부적합 감소율</span>
-          <span id="badgePrimaryKpi" class="status-pill flat">산출 중</span>
+    <!-- Tier 1: 3 Minimalist Hero KPI Cards -->
+    <section class="hero-grid">
+      <!-- Card 1: Primary KPI -->
+      <div class="kpi-card featured">
+        <div class="card-top">
+          <span class="card-title">전 차수 대비 중부적합 감소율</span>
+          <span id="badgePrimaryKpi" class="pill flat">산출 중</span>
         </div>
-        <div class="hero-gauge-row">
-          <div>
-            <div id="valPrimaryRate" class="hero-big-num flat">--%</div>
-            <div id="lblPrimaryCompare" class="hero-sub">비교 차수 데이터 확인 중...</div>
-            <div id="lblPrimaryNote" class="hero-footnote">목표 기준: 전 차수 대비 10% 이상 감소 시 달성</div>
+        <div id="valPrimaryRate" class="hero-num flat">--%</div>
+        <div id="lblPrimaryCompare" class="hero-sub">-</div>
+        <div class="goal-bar-wrap">
+          <div class="goal-track">
+            <div id="goalBarFill" class="goal-fill" style="width: 0%; background: var(--primary);"></div>
+            <div class="goal-marker" style="left: 62.5%;" title="목표 -10% 감소"></div>
           </div>
-          <div id="gaugeSvgWrap" style="width: 126px; height: 84px; flex-shrink: 0;"></div>
+          <div class="goal-labels">
+            <span>증가</span>
+            <span style="color: var(--emerald); font-weight: 800;">목표 -10%</span>
+            <span>큰 감소</span>
+          </div>
         </div>
       </div>
 
-      <!-- Card 2: Secondary KPI (First -> Current Cumulative Reduction Rate) -->
+      <!-- Card 2: Cumulative KPI -->
       <div class="kpi-card">
-        <div class="kpi-card-top">
-          <span class="kpi-card-label">📈 최초 차수 대비 누적 감소율</span>
-          <span id="badgeCumKpi" class="status-pill flat">-</span>
+        <div class="card-top">
+          <span class="card-title">최초 차수 대비 누적</span>
+          <span id="badgeCumKpi" class="pill flat">-</span>
         </div>
-        <div id="valCumRate" class="metric-big" style="color: var(--ink);">--%</div>
-        <div id="lblCumCompare" class="hero-sub">-</div>
-        <div id="cumSparkWrap" style="margin-top: 8px; height: 34px;"></div>
+        <div id="valCumRate" class="hero-num flat" style="font-size: 2rem;">--%</div>
+        <div id="lblCumCompare" class="hero-meta">-</div>
+        <div id="cumSparkWrap" style="height: 36px;"></div>
       </div>
 
-      <!-- Card 3: Total Major Defects & Action Rate -->
+      <!-- Card 3: Totals + Immediate Increase Alert -->
       <div class="kpi-card">
-        <div class="kpi-card-top">
-          <span class="kpi-card-label">🚨 중부적합 총괄 · 조치율</span>
-          <span id="badgeUnfixed" class="status-pill flat">미조치 0건</span>
+        <div class="card-top">
+          <span class="card-title">중부적합 현황 · 증가 주의</span>
+          <span id="badgeUnfixed" class="pill flat">미조치 0건</span>
         </div>
         <div style="display: flex; align-items: baseline; gap: 10px;">
-          <span id="valTotalMajor" class="metric-big" style="color: var(--primary-dark);">0건</span>
-          <span id="valFixRate" style="font-size: 0.92rem; font-weight: 800; color: var(--emerald);">조치율 0%</span>
+          <span id="valTotalMajor" style="font-size: 1.95rem; font-weight: 900; color: var(--primary-dark);">0건</span>
+          <span id="valFixRate" style="font-size: 0.9rem; font-weight: 800; color: var(--emerald);">조치율 0%</span>
         </div>
-        <div class="prog-track"><div id="barFixRate" class="prog-fill" style="width: 0%;"></div></div>
-        <div id="lblMinorExcluded" class="hero-footnote" style="margin-top: 8px;">중부적합 전용 집계 (경부적합 제외)</div>
-      </div>
-
-      <!-- Card 4: Executive Alert (Top Increasing Hazard / WorkGroup / Agent) -->
-      <div class="kpi-card">
-        <div class="kpi-card-top">
-          <span class="kpi-card-label">⚠️ 증가 집중 경보 (직전 대비)</span>
-          <span id="badgeAlertCount" class="status-pill flat">감시 중</span>
-        </div>
-        <div id="alertListWrap" class="alert-list"></div>
+        <div id="quickAlertsWrap" class="quick-alerts"></div>
       </div>
     </section>
 
-    <!-- Section 2: Three.js 3D Executive Studio + 2D Precision Combo Chart -->
-    <section class="stage-grid">
-      <!-- 3D Studio Panel -->
+    <!-- Tier 2: Trend Motion Chart (Left) + Diverging Butterfly Chart (Right) -->
+    <section class="visual-grid">
+      <!-- Left: Clean Precision Trend & Target Zone Chart -->
       <div class="panel">
         <div class="panel-hdr">
-          <div class="panel-title-wrap">
-            <span class="sec-badge">01</span>
-            <span class="panel-title">3D 차수별 중부적합 추이 스튜디오</span>
-            <span class="panel-sub" id="lbl3dSubtitle">마우스 드래그 회전 · 막대 위 상세 정보</span>
+          <div>
+            <div class="panel-title">차수별 중부적합 추이</div>
+            <div id="lblTrendSub" class="panel-hint">막대 클릭 시 해당 차수 즉시 비교 · 녹색 영역 = 목표(10%↓) 달성 구간</div>
           </div>
-          <div class="control-group" style="gap: 6px;">
-            <div class="seg-group" id="threeModeSeg">
-              <button type="button" class="seg-btn active" data-mode="total">총합 3D</button>
-              <button type="button" class="seg-btn" data-mode="matrix">유형×차수 3D</button>
-            </div>
-            <div class="seg-group" id="threeCamSeg">
-              <button type="button" class="seg-btn active" data-cam="iso">입체</button>
-              <button type="button" class="seg-btn" data-cam="front">정면</button>
-              <button type="button" class="seg-btn" data-cam="top">상단</button>
-              <button type="button" class="seg-btn" data-cam="spin">회전</button>
-            </div>
-          </div>
+          <span id="badgeTrendVerdict" class="pill flat">-</span>
         </div>
-
-        <div class="three-stage-wrap" id="threeStageWrap">
-          <canvas id="threeCanvas" class="three-canvas"></canvas>
-          <div id="threeOverlayLabels" class="three-overlay-labels"></div>
-          <div id="threeTooltip" class="three-tooltip"></div>
-          <div class="three-hint">🖱️ 드래그 회전 · 휠 확대/축소 · 막대 호버 상세</div>
-          <div class="three-legend">
-            <span><i class="lg-dot" style="background:#10b981;"></i>KPI 달성(≥10%↓)</span>
-            <span><i class="lg-dot" style="background:#2563eb;"></i>기준·소폭감소</span>
-            <span><i class="lg-dot" style="background:#ef4444;"></i>증가 경고</span>
-          </div>
+        <div class="chart-stage" id="trendChartStage">
+          <div id="trendChartWrap" style="width: 100%; height: 100%;"></div>
+          <div id="trendTooltip" class="chart-tooltip"></div>
         </div>
       </div>
 
-      <!-- 2D Precision Combo Chart Panel -->
-      <div class="panel" style="display: flex; flex-direction: column;">
+      <!-- Right: Diverging Butterfly Chart (감소 ◀ 0 ▶ 증가) -->
+      <div class="panel">
         <div class="panel-hdr">
-          <div class="panel-title-wrap">
-            <span class="sec-badge">02</span>
-            <span class="panel-title">차수별 총합 · 감소율 정밀 추이</span>
+          <div>
+            <div class="panel-title">증가 · 감소 항목 비교</div>
+            <div id="lblBfSub" class="panel-hint">직전 대비 변동</div>
           </div>
-          <span class="panel-sub">막대 클릭 시 해당 차수 즉시 비교</span>
+          <div class="seg-group" id="bfDimSeg">
+            <button type="button" class="seg-btn active" data-dim="type">사고유형</button>
+            <button type="button" class="seg-btn" data-dim="workMethod">작업방법</button>
+            <button type="button" class="seg-btn" data-dim="workGroup">공종</button>
+            <button type="button" class="seg-btn" data-dim="agent">기인물</button>
+          </div>
         </div>
-        <div id="comboChartWrap" style="flex: 1; min-height: 330px; display: flex; align-items: center; justify-content: center;"></div>
-        <div id="verdictBanner" class="verdict-banner">데이터를 분석 중입니다...</div>
+        <div class="bf-header-legend">
+          <span style="text-align: right; color: var(--emerald);">◀ 감소 (개선)</span>
+          <span style="text-align: center; color: var(--muted);">항목</span>
+          <span style="text-align: left; color: var(--coral);">증가 (주의) ▶</span>
+        </div>
+        <div id="butterflyWrap" class="bf-rows"></div>
       </div>
     </section>
 
-    <!-- Section 3: Increase vs Decrease Risk Delta Analysis -->
+    <!-- Tier 3: Unified Matrix (Heatmap by 유형/작업방법/공종/기인물 OR 현장별 비교) -->
     <section class="panel">
       <div class="panel-hdr">
-        <div class="panel-title-wrap">
-          <span class="sec-badge">03</span>
-          <span class="panel-title">증가 vs 감소 핵심 위험요인 분석</span>
-          <span id="lblDeltaPeriod" class="panel-sub">직전 차수 → 최신 차수 변동</span>
+        <div>
+          <div class="panel-title" id="lblMatrixTitle">차수별 상세 추이</div>
+          <div class="panel-hint">직전 대비 증가(적색) · 감소(녹색) 자동 표시</div>
         </div>
-        <div class="seg-group" id="deltaDimSeg">
-          <button type="button" class="seg-btn active" data-dim="all">3대 핵심 요약</button>
-          <button type="button" class="seg-btn" data-dim="type">사고유형</button>
-          <button type="button" class="seg-btn" data-dim="workGroup">공종</button>
-          <button type="button" class="seg-btn" data-dim="agent">기인물</button>
-          <button type="button" class="seg-btn" data-dim="subcontractor">협력사</button>
-        </div>
-      </div>
-      <div id="deltaContentWrap"></div>
-    </section>
-
-    <!-- Section 4: Round x Risk Factor Trend Heatmap -->
-    <section class="panel">
-      <div class="panel-hdr">
-        <div class="panel-title-wrap">
-          <span class="sec-badge">04</span>
-          <span class="panel-title">차수별 위험요인 추이 히트맵</span>
-          <span class="panel-sub">전 차수 대비 증가 셀(적색) · 감소 셀(녹색) 자동 강조</span>
-        </div>
-        <div class="seg-group" id="heatDimSeg">
-          <button type="button" class="seg-btn active" data-hdim="type">사고유형별</button>
-          <button type="button" class="seg-btn" data-hdim="workGroup">공종별</button>
-          <button type="button" class="seg-btn" data-hdim="agent">기인물별</button>
-          <button type="button" class="seg-btn" data-hdim="subcontractor">협력사별</button>
+        <div class="seg-group" id="matrixDimSeg">
+          <button type="button" class="seg-btn active" data-mdim="type">사고유형</button>
+          <button type="button" class="seg-btn" data-mdim="workMethod">작업방법</button>
+          <button type="button" class="seg-btn" data-mdim="workGroup">공종</button>
+          <button type="button" class="seg-btn" data-mdim="agent">기인물</button>
+          <button type="button" class="seg-btn" data-mdim="site">현장별 비교</button>
         </div>
       </div>
-      <div class="table-wrap" id="heatmapTableWrap"></div>
-    </section>
-
-    <!-- Section 5: Site-by-Site Executive KPI Ranking -->
-    <section class="panel" id="siteRankingPanel">
-      <div class="panel-hdr">
-        <div class="panel-title-wrap">
-          <span class="sec-badge">05</span>
-          <span class="panel-title">현장별 안전 KPI 달성 현황 비교</span>
-          <span class="panel-sub">현장 행을 클릭하면 해당 현장 상세 분석으로 즉시 전환됩니다</span>
-        </div>
-      </div>
-      <div class="table-wrap" id="siteRankingWrap"></div>
+      <div class="table-wrap" id="matrixTableWrap"></div>
     </section>
   </main>
 
-  <script type="module" src="js/kpi-dashboard.js?v=20261220_v147"></script>
+  <script type="module" src="js/kpi-dashboard.js?v=20261220_v149"></script>
 </body>
 
 </html>
