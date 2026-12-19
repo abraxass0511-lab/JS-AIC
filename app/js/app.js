@@ -1,5 +1,5 @@
 import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261207_v105';
-import { store } from './store.js?v=20261213_v125';
+import { store } from './store.js?v=20261219_v139';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
 import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261213_v130';
@@ -2732,21 +2732,7 @@ function bindEvents() {
     openUserProfileModal();
   });
 
-  // Quick PIN buttons
-  $$('.btn-quick-pin').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const pin = btn.dataset.pin;
-      try {
-        await store.login(pin);
-        toast(`반갑습니다, ${store.user.name}님`, 'success');
-        checkAuth();
-      } catch (e) {
-        toast(e.message, 'danger');
-      }
-    });
-  });
-
-  // PIN Keypad
+  // PIN Keypad (전용 PIN 입력 — 5회 실패 시 서버에서 10분 차단)
   $$('.pin-keypad .key-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
       const k = btn.dataset.key;
@@ -2767,6 +2753,7 @@ function bindEvents() {
         } catch (e) {
           toast(e.message, 'danger');
           pinInput = '';
+          updatePinDisplay();
         }
       }
     });

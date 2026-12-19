@@ -42,7 +42,7 @@
   <script src="js/housing-edu-builder.js?v=20261212_v120"></script>
   <script src="js/ppt-generator.js?v=20261213_v130"></script>
   <script src="js/osh-rules-db.js?v=20261212_v106"></script>
-  <script src="js/lmstudio-client.js?v=20261219_v138"></script>
+  <script src="js/lmstudio-client.js?v=20261219_v139"></script>
 </head>
 
 <body>
@@ -1680,20 +1680,8 @@
   <div id="pinModal" class="modal-overlay" style="display: none;">
     <div class="pin-card">
       <div style="font-size: 2rem; margin-bottom: 6px;">🔐</div>
-      <h3 style="font-size: 1.2rem; color: var(--gray-900);">SafePatrol PIN 로그인</h3>
-      <p style="font-size: 0.82rem; color: var(--gray-600); margin-top: 4px;">지정된 6자리 개인 PIN을 입력하거나 아래에서 바로 선택하세요</p>
-
-      <div style="display: flex; gap: 6px; margin: 14px 0 8px 0;">
-        <button type="button" class="btn btn-secondary btn-quick-pin" data-pin="111111"
-          style="flex: 1; padding: 7px 4px; font-size: 0.8rem; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;">점검자1<br><span
-            style="font-size:0.7rem; color:#6b7280;">111111</span></button>
-        <button type="button" class="btn btn-secondary btn-quick-pin" data-pin="222222"
-          style="flex: 1; padding: 7px 4px; font-size: 0.8rem; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;">점검자2<br><span
-            style="font-size:0.7rem; color:#6b7280;">222222</span></button>
-        <button type="button" class="btn btn-secondary btn-quick-pin" data-pin="000000"
-          style="flex: 1; padding: 7px 4px; font-size: 0.8rem; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;">관리자<br><span
-            style="font-size:0.7rem; color:#6b7280;">000000</span></button>
-      </div>
+      <h3 style="font-size: 1.2rem; color: var(--gray-900);">SafePatrol 전용 PIN 로그인</h3>
+      <p style="font-size: 0.82rem; color: var(--gray-600); margin-top: 4px; margin-bottom: 12px;">관리자에게 발급받은 6자리 개인 PIN을 입력하세요</p>
 
       <div id="pinDots" class="pin-display">······</div>
 
@@ -1711,8 +1699,8 @@
         <button class="key-btn" data-key="0">0</button>
         <button class="key-btn" data-key="back">←</button>
       </div>
-      <div style="margin-top: 14px; font-size: 0.75rem; color: var(--gray-400);">
-        * 데모 PIN: 점검자1(111111) / 점검자2(222222) / 관리자(000000)
+      <div style="margin-top: 14px; font-size: 0.74rem; color: var(--gray-500);">
+        ※ 신규 PIN 발급·분실 문의는 안전관리자에게 연락하세요 (5회 오류 시 10분 차단)
       </div>
     </div>
   </div>
@@ -2120,7 +2108,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20261219_v137"></script>
+  <script type="module" src="js/app.js?v=20261219_v139"></script>
 </body>
 
 </html>

@@ -1353,7 +1353,6 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
   async function cleanOcrRecord(rawOcrText, fallbackRecord, options = {}) {
     if (!fallbackRecord) fallbackRecord = {};
     const workerUrl = (typeof window !== 'undefined' ? window.SAFEPATROL_CONFIG?.workerUrl : null) || (typeof globalThis !== 'undefined' ? globalThis.SAFEPATROL_CONFIG?.workerUrl : null) || 'https://safepatrol-relay.abraxass0511.workers.dev';
-    const pin = storage.getItem('sp_pin') || '111111';
     const forceLocal = storage.getItem('sp_ai_provider') === 'local';
 
     if (!forceLocal && workerUrl && Date.now() < _cfQuotaCooldownUntil) {

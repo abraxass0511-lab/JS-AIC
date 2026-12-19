@@ -3,15 +3,12 @@
 // - GitHub 모드: Cloudflare Worker를 거쳐 GitHub 비공개 저장소에 저장
 import { openDB, idbGet, idbPut, idbDel, idbClear, utf8ToB64, b64ToUtf8, blobToB64, makeId, sleep, monthStr, todayStr } from './util.js?v=20261004_5';
 
-export class AuthError extends Error { constructor() { super('PIN이 올바르지 않습니다'); } }
+export class AuthError extends Error { constructor(m) { super(m || 'PIN이 올바르지 않습니다'); } }
 export class ConflictError extends Error { constructor() { super('동시에 수정되어 다시 시도합니다'); } }
 export class NetworkError extends Error { constructor(m) { super(m || '인터넷 연결을 확인해 주세요'); } }
 
-const DEMO_USERS = {
-  '111111': { name: '점검자1', role: 'inspector' },
-  '222222': { name: '점검자2', role: 'inspector' },
-  '000000': { name: '관리자', role: 'admin' },
-};
+// 로컬 오프라인 전용 데모 모드(workerUrl 미설정 시에만 사용)
+const LOCAL_OFFLINE_USERS = {};
 
 // ───────────── 데모 백엔드 (IndexedDB) ─────────────
 class DemoBackend {
@@ -21,8 +18,8 @@ class DemoBackend {
   async auth(pin) {
     await sleep(150);
     const f = await this.readJSON('config/users.json').catch(() => null);
-    const users = (f && f.data && (f.data.users || f.data)) || DEMO_USERS;
-    const u = users[pin] || DEMO_USERS[pin];
+    const users = (f && f.data && (f.data.users || f.data)) || LOCAL_OFFLINE_USERS;
+    const u = users[pin];
     if (!u) throw new AuthError();
     return u;
   }
@@ -46,7 +43,6 @@ class WorkerBackend {
   constructor(url) {
     this.url = url.replace(/\/+$/, '');
     this.pin = '';
-    this.masterPin = '000000';
     // [v65] GitHub Contents API는 단일 브랜치 커밋 충돌(409 Conflict) 방지를 위해 모든 쓰기(PUT/DELETE)를 직렬 큐로 안전 실행!
     this._writeQueue = Promise.resolve();
   }
@@ -58,12 +54,7 @@ class WorkerBackend {
   _u(path, extra = '') { return `${this.url}/file?path=${encodeURIComponent(path)}${extra}`; }
   async _fetch(url, opt = {}) {
     try {
-      let r = await fetch(url, { ...opt, headers: { 'X-PIN': this.pin, ...(opt.headers || {}) } });
-      if (r.status === 401 && this.pin !== this.masterPin) {
-        // 신규 추가된 PIN이 아직 배포되지 않은 worker와 통신 시 masterPin으로 안전하게 재시도
-        r = await fetch(url, { ...opt, headers: { 'X-PIN': this.masterPin, 'X-ACTING-PIN': this.pin, ...(opt.headers || {}) } });
-      }
-      return r;
+      return await fetch(url, { ...opt, headers: { 'X-PIN': this.pin, ...(opt.headers || {}) } });
     } catch (e) { throw new NetworkError(); }
   }
   async auth(pin) {
@@ -73,28 +64,14 @@ class WorkerBackend {
       this.pin = pin;
       return r.json();
     }
-    // worker env에 없는 신규/수정된 PIN일 경우 GitHub 저장소의 config/users.json 조회
-    if (r.status === 401) {
-      try {
-        const f = await this._fetch(this._u('config/users.json'), { headers: { 'X-PIN': this.masterPin } });
-        if (f.ok) {
-          const j = await f.json();
-          let text;
-          if (j.content && j.encoding === 'base64') text = b64ToUtf8(j.content);
-          else { const raw = await this._fetch(this._u('config/users.json', '&raw=1'), { headers: { 'X-PIN': this.masterPin } }); text = await raw.text(); }
-          const uData = JSON.parse(text);
-          const uMap = (uData && (uData.users || uData)) || {};
-          if (uMap && uMap[pin]) {
-            this.pin = pin;
-            return uMap[pin];
-          }
-        }
-      } catch (err) {
-        console.warn('Fallback dynamic user auth check error:', err);
-      }
-      throw new AuthError();
+    const errBody = await r.json().catch(() => null);
+    if (r.status === 429) {
+      throw new Error(errBody?.error || 'PIN 입력 5회 연속 실패로 10분간 로그인이 차단되었습니다.');
     }
-    throw new Error(`서버 오류 (${r.status})`);
+    if (r.status === 401) {
+      throw new AuthError(errBody?.error || 'PIN이 올바르지 않습니다');
+    }
+    throw new Error(errBody?.error || `서버 오류 (${r.status})`);
   }
   async readJSON(path) {
     let r = null;
@@ -337,12 +314,8 @@ export const store = {
     } catch (e) {
       console.warn('loadUsers error:', e);
     }
-    if (!u || !Object.keys(u).length) {
-      u = {
-        '111111': { name: '점검자1', role: 'inspector' },
-        '222222': { name: '점검자2', role: 'inspector' },
-        '000000': { name: '관리자', role: 'admin' },
-      };
+    if (!u || typeof u !== 'object') {
+      u = {};
     }
     this.users = u;
     return this.users;
