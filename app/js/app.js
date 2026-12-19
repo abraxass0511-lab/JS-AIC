@@ -5377,7 +5377,7 @@ function initLmStudio() {
       qFallbackChain.textContent = `자동 폴백: ${fallbackNames}`;
     }
     if (dropQuotaLine) {
-      if (isExhausted && !q.hasGeminiFallback) {
+      if (isExhausted) {
         dropQuotaLine.textContent = `⚠️ 오늘 PDF 일괄 등록 가능: 0건 (한도 소진 · 연결 AI: ${modelShort} · 내일 09시 약 ${maxPdf}건 충전)`;
         dropQuotaLine.style.background = '#fee2e2';
         dropQuotaLine.style.borderColor = '#fca5a5';
@@ -5399,9 +5399,9 @@ function initLmStudio() {
     }
     if (qBadge) {
       if (isExhausted) {
-        qBadge.textContent = q.hasGeminiFallback ? 'CF 소진 · Gemini 자동우회' : '한도 소진 (4006)';
-        qBadge.style.background = q.hasGeminiFallback ? '#dbeafe' : '#fee2e2';
-        qBadge.style.color = q.hasGeminiFallback ? '#1d4ed8' : '#b91c1c';
+        qBadge.textContent = '한도 소진 (4006)';
+        qBadge.style.background = '#fee2e2';
+        qBadge.style.color = '#b91c1c';
       } else if (isLow) {
         qBadge.textContent = `잔여 부족 (${remPct}%)`;
         qBadge.style.background = '#fef3c7';
@@ -5423,21 +5423,21 @@ function initLmStudio() {
         : (isLow ? 'linear-gradient(90deg, #f59e0b, #fbbf24)' : 'linear-gradient(90deg, #16a34a, #22c55e)');
     }
     if (qPdf) {
-      qPdf.textContent = isExhausted ? (q.hasGeminiFallback ? 'Gemini 우회' : '0건 (소진)') : `약 ${estPdf}건`;
+      qPdf.textContent = isExhausted ? '0건 (소진)' : `약 ${estPdf}건`;
       qPdf.style.color = isExhausted ? '#dc2626' : '#1d4ed8';
     }
     if (qPdfSub) {
       qPdfSub.textContent = `(일 최대 약 ${maxPdf}건 · ~${nPerPdf}N/건)`;
     }
     if (qManual) {
-      qManual.textContent = isExhausted ? (q.hasGeminiFallback ? 'Gemini 우회' : '0건 (소진)') : `약 ${estManual}건`;
+      qManual.textContent = isExhausted ? '0건 (소진)' : `약 ${estManual}건`;
       qManual.style.color = isExhausted ? '#dc2626' : '#0f766e';
     }
     if (qManualSub) {
       qManualSub.textContent = `(일 최대 약 ${maxManual}건 · ~${nPerManual}N/건)`;
     }
     if (qNotice) {
-      qNotice.style.display = (isExhausted && !q.hasGeminiFallback) ? 'block' : 'none';
+      qNotice.style.display = isExhausted ? 'block' : 'none';
     }
     if (qReset) {
       qReset.textContent = formatResetCountdownText(q);
@@ -5445,7 +5445,7 @@ function initLmStudio() {
 
     // 상단 헤더 배지: [v97] 직관적인 'Gemma 4' 표기 유지 (세부 잔여 한도는 툴팁·하단 신호등 위젯에서 확인)
     if (badge && statusText && dot) {
-      if (isExhausted && !q.hasGeminiFallback) {
+      if (isExhausted) {
         dot.style.background = '#ef4444';
         statusText.textContent = 'Gemma 4 한도소진';
         badge.style.background = '#fef2f2';

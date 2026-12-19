@@ -399,7 +399,6 @@ function buildQuotaSnapshot(state, env) {
     estRemainingManualRecords: remainingNeurons <= 0 ? 0 : Math.floor(remainingNeurons / manualPerRec),
     dailyMaxPdfRecords: Math.floor(DAILY_FREE_NEURONS_LIMIT / pdfPerRec),
     dailyMaxManualRecords: Math.floor(DAILY_FREE_NEURONS_LIMIT / manualPerRec),
-    hasGeminiFallback: Boolean(env?.GEMINI_API_KEY),
     resetAtIso: resetInfo.resetAtIso,
     resetInMinutes: resetInfo.resetInMinutes,
     resetAtKstLabel: resetInfo.resetAtKstLabel,
@@ -452,7 +451,7 @@ function parseJsonObjectFromAiText(raw) {
 function buildAiFailureReasonKo(quotaHit = false, errors = [], errMsg = '') {
   const joined = [String(errMsg || ''), ...(Array.isArray(errors) ? errors : [])].filter(Boolean).join(' | ');
   if (quotaHit || /4006|daily free allocation|quota|neurons|rate.?limit/i.test(joined)) {
-    return 'Cloudflare Workers AI 일일 무료 사용 한도(10,000 Neurons)를 초과했습니다. (오류코드 4006 — UTC 자정 초기화 또는 외부 무료 AI 키 설정 필요)';
+    return 'Cloudflare Workers AI 일일 무료 사용 한도(10,000 Neurons)를 초과했습니다. (오류코드 4006 — 매일 오전 09:00 자동 초기화)';
   }
   if (/no_ai_binding|no_env_ai/i.test(joined)) {
     return 'Cloudflare Worker에 Workers AI 바인딩(env.AI)이 연결되어 있지 않습니다.';
@@ -543,41 +542,6 @@ async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 
         quotaHit = true;
         recordAiNeuronUsage(env, ctx, { modelId: m.id, mode, quotaHit: true });
       }
-    }
-  }
-
-  // [외부 무료 AI 자동 폴백] Cloudflare 일일 한도(10,000 Neurons/일) 소진 시 환경변수 GEMINI_API_KEY(Google AI Studio 무료 티어 1,500건/일)가 있으면 자동 우회
-  if (env.GEMINI_API_KEY) {
-    try {
-      const sysMsg = messages.find(m => m.role === 'system')?.content || '';
-      const usrMsg = messages.filter(m => m.role !== 'system').map(m => m.content).join('\n\n');
-      const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: sysMsg ? { parts: [{ text: sysMsg }] } : undefined,
-          contents: [{ role: 'user', parts: [{ text: usrMsg }] }],
-          generationConfig: {
-            temperature,
-            maxOutputTokens: maxTokens,
-            responseMimeType: requireJson ? 'application/json' : 'text/plain'
-          }
-        })
-      });
-      if (gRes.ok) {
-        const gData = await gRes.json();
-        const raw = gData?.candidates?.[0]?.content?.parts?.map(p => p?.text || '').join('\n') || '';
-        if (requireJson) {
-          const parsed = parseJsonObjectFromAiText(raw);
-          if (parsed && typeof parsed === 'object') {
-            return { ok: true, parsed, raw, modelId: 'gemini-2.5-flash', modelLabel: 'Gemini-2.5-Flash (Free Fallback)', errors, quotaHit: false };
-          }
-        } else if (raw.trim()) {
-          return { ok: true, parsed: null, raw, modelId: 'gemini-2.5-flash', modelLabel: 'Gemini-2.5-Flash (Free Fallback)', errors, quotaHit: false };
-        }
-      }
-    } catch (ge) {
-      errors.push(`gemini-2.5-flash: ${String(ge?.message || ge || '')}`);
     }
   }
 
