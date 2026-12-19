@@ -74,9 +74,48 @@ function getRecordMonth(r) {
   return d ? d.slice(0, 7) : '미지정';
 }
 
+function getLoginSelectedRound(recordSite) {
+  try {
+    const rawCache = localStorage.getItem('sp_site_meta_cache');
+    const cache = rawCache ? JSON.parse(rawCache) : {};
+    // 1) 해당 현장에 저장된 로그인 선택 차수 우선
+    const siteKey = String(recordSite || '').trim();
+    if (siteKey && cache[siteKey]?.inspectRound) {
+      const r = normalizeRoundText(String(cache[siteKey].inspectRound).trim());
+      if (r && r !== '미지정') return r;
+    }
+    // 1-2) 동일 현장 별칭(S1↔송도1 등)도 매칭
+    if (siteKey && SITE_EQUIV_MAP[siteKey]) {
+      for (const alias of SITE_EQUIV_MAP[siteKey]) {
+        if (cache[alias]?.inspectRound) {
+          const r = normalizeRoundText(String(cache[alias].inspectRound).trim());
+          if (r && r !== '미지정') return r;
+        }
+      }
+    }
+    // 2) 마지막 로그인 시 선택한 활성 차수
+    const active = String(localStorage.getItem('sp_active_round') || '').trim();
+    if (active && active !== '미지정') {
+      return normalizeRoundText(active) || active;
+    }
+    // 3) sp_site_meta_cache에서 가장 최근에 선택된 차수
+    const entries = Object.values(cache)
+      .filter((v) => v && String(v.inspectRound || '').trim() && v.inspectRound !== '미지정')
+      .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    if (entries.length) {
+      return normalizeRoundText(String(entries[0].inspectRound).trim()) || String(entries[0].inspectRound).trim();
+    }
+  } catch (_) {}
+  return '';
+}
+
 function getRecordRound(r) {
   const raw = String((r && (r.inspectRound || r.round || r.inspectionRound)) || '').trim();
-  if (!raw || raw === '-' || raw === '미지정') return '미지정';
+  if (!raw || raw === '-' || raw === '미지정') {
+    // [v156] 차수 미지정 건은 로그인 시 선택한 차수를 1차 기준으로 자동 배정
+    const fallback = getLoginSelectedRound(r?.site);
+    return fallback || '미지정';
+  }
   try {
     return normalizeRoundText(raw) || raw;
   } catch (_) {
@@ -768,8 +807,15 @@ function renderAll() {
 
   if (buckets.length >= 2) {
     if (!state.currBucket || !buckets.includes(state.currBucket)) {
-      state.currBucket = buckets[buckets.length - 1];
-      state.baseBucket = buckets[buckets.length - 2];
+      // 기본 비교 대상 선정 시 '미지정' 버킷이 남아있더라도 실제 차수를 우선 선택
+      const realBuckets = buckets.filter((b) => b !== '미지정');
+      if (realBuckets.length >= 2) {
+        state.currBucket = realBuckets[realBuckets.length - 1];
+        state.baseBucket = realBuckets[realBuckets.length - 2];
+      } else {
+        state.currBucket = buckets[buckets.length - 1];
+        state.baseBucket = buckets[buckets.length - 2];
+      }
     }
     const cIdx = buckets.indexOf(state.currBucket);
     if (cIdx === 0) {
