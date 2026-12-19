@@ -59,13 +59,214 @@
     }
   }
 
+  function getAuthPin() {
+    const p = storage.getItem('sp_pin');
+    return String(p || '').trim();
+  }
+
+  // ── 🔒 [보안 강화 v138] 클라우드 AI 전송 전 현장명·협력사명·성명·연락처 자동 비식별화(마스킹) 및 응답 복원기 ──
+  const MASK_SKIP_KEYS = new Set([
+    'mode', 'id', 'key', 'pageIndex', 'imageBase64', 'stripImageBase64',
+    'workGroup', 'workMethod', 'severity', 'productType', 'guidelineCode',
+    'lawPriorityTier', 'lowConfidenceFields', 'useVision', 'forceVision',
+    'needsAiLaw', 'hasGarbledLaw', 'progressRate', 'article', 'page', 'domain'
+  ]);
+  const GENERIC_SITE_WORDS = /^(?:작업|해당|건설|당사|타사|외부|내부|전체|전|본|인근|주변|지하|지상|옥상|신축|공사|안전|점검|대상|시공|주요)$/;
+  const GENERIC_CORP_WORDS = /^(?:건설|안전|종합건설|전문건설|협력사|원청|시공사|발주처|감리단|관리사무소)$/;
+
+  function escapeRegexStr(s) {
+    return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function createPrivacyMasker(hints = {}, payload = null) {
+    const origToToken = new Map();
+    const tokenToOrig = new Map();
+    const counters = { site: 0, corp: 0, person: 0, phone: 0, email: 0, idno: 0 };
+
+    const getToken = (kind, rawVal) => {
+      const val = String(rawVal || '').trim();
+      if (!val || val.length < 2) return val;
+      if (origToToken.has(val)) return origToToken.get(val);
+      counters[kind] = (counters[kind] || 0) + 1;
+      const labels = { site: '현장', corp: '협력사', person: '담당자', phone: '연락처', email: '이메일', idno: '식별번호' };
+      const tok = `[${labels[kind] || '비식별'}${counters[kind]}]`;
+      origToToken.set(val, tok);
+      tokenToOrig.set(tok, val);
+      return tok;
+    };
+
+    // 1) 알려진 현장명·협력사명·점검자명 사전 등록 (DOM + 명시 hints + payload 내 subcontractor/site)
+    const knownSites = new Set();
+    const knownCorps = new Set();
+    const knownPersons = new Set();
+
+    const addIfValid = (set, val, minLen = 2) => {
+      const v = String(val || '').trim();
+      if (v.length >= minLen && v.length <= 40 && !/^(?:미지정|없음|해당없음|기타|미입력|전체|전\s*현장\s*종합|관리자|점검자\d*)$/.test(v)) {
+        set.add(v);
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      addIfValid(knownSites, document.getElementById('txtSite')?.value);
+      addIfValid(knownCorps, document.getElementById('txtSubcontractor')?.value);
+      addIfValid(knownPersons, document.getElementById('txtInspector')?.value);
+    }
+    if (hints && typeof hints === 'object') {
+      addIfValid(knownSites, hints.site || hints.siteName);
+      addIfValid(knownCorps, hints.subcontractor || hints.company);
+      addIfValid(knownPersons, hints.inspector);
+      if (Array.isArray(hints.sites)) hints.sites.forEach(v => addIfValid(knownSites, v));
+      if (Array.isArray(hints.subcontractors)) hints.subcontractors.forEach(v => addIfValid(knownCorps, v));
+    }
+    if (payload && typeof payload === 'object') {
+      addIfValid(knownSites, payload.site || payload.siteName);
+      addIfValid(knownCorps, payload.subcontractor);
+      if (Array.isArray(payload.items)) {
+        for (const it of payload.items) {
+          addIfValid(knownSites, it?.site);
+          addIfValid(knownCorps, it?.subcontractor);
+        }
+      }
+    }
+
+    // 긴 문자열 우선 치환 (부분 일치 충돌 방지)
+    const exactPairs = [
+      ...Array.from(knownCorps).map(v => ['corp', v]),
+      ...Array.from(knownSites).map(v => ['site', v]),
+      ...Array.from(knownPersons).map(v => ['person', v])
+    ].sort((a, b) => b[1].length - a[1].length);
+
+    function maskString(text) {
+      if (typeof text !== 'string' || !text) return text;
+      let out = text;
+
+      // (a) 등록된 현장명·협력사명·점검자명 정확 치환
+      for (const [kind, val] of exactPairs) {
+        if (out.includes(val)) {
+          const tok = getToken(kind, val);
+          out = out.split(val).join(tok);
+        }
+      }
+
+      // (b) 주민/외국인등록번호 · 전화번호 · 이메일
+      out = out.replace(/\b\d{6}[-\s]?[1-4]\d{6}\b/g, (m) => getToken('idno', m));
+      out = out.replace(/\b(?:01[016789]|02|0[3-6][1-5])[-\s.]?\d{3,4}[-\s.]?\d{4}\b/g, (m) => getToken('phone', m));
+      out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, (m) => getToken('email', m));
+
+      // (c) 법인·협력사명 패턴 (㈜OO건설, (주)OOOO, OO종합건설, OO이엔씨 등)
+      out = out.replace(/(?:㈜|\(\s*주\s*\)|주식회사)\s*[가-힣A-Za-z0-9&·]{2,14}/g, (m) => getToken('corp', m));
+      out = out.replace(/(?<![가-힣A-Za-z0-9])([가-힣A-Za-z]{2,10}(?:종합건설|산업개발|엔지니어링|이엔씨|E&C|건설|토건|중공업|전설|기공))(?![가-힣A-Za-z])/g, (m) => {
+        if (GENERIC_CORP_WORDS.test(m)) return m;
+        return getToken('corp', m);
+      });
+
+      // (d) 고유 현장명 패턴 ("송도1 현장", "판교OO 아파트" 등 — 일반 용어는 제외, 접미사 유지로 AI 문맥 보존)
+      out = out.replace(/(?<![가-힣A-Za-z0-9\[])([가-힣A-Za-z0-9]{2,12})(\s*)(현장|사업장|아파트|물류센터|주상복합|지식산업센터|오피스텔|재건축|재개발)(?![가-힣A-Za-z])/g, (m, prefix, sp, suffix) => {
+        if (GENERIC_SITE_WORDS.test(prefix) || /^\[/.test(prefix)) return m;
+        return `${getToken('site', prefix)}${sp}${suffix}`;
+      });
+
+      // (e) 성명 + 직책 패턴 ("김철수 소장", "박영희 반장" → "[담당자1] 소장" — 직책은 유지해 AI 인터뷰 귀속 100% 보존!)
+      out = out.replace(/(?<![가-힣A-Za-z0-9\[])([가-힣]{2,4})(\s*)(소장|팀장|과장|차장|부장|대리|주임|사원|반장|기사|감독관|관리감독자|안전관리자|님)(?![가-힣])/g, (m, name, sp, title) => {
+        if (/^(?:현장|안전|품질|공무|공사|시공|협력사|원청|당사|타사|해당|담당|관리|작업|철근|형틀|비계|전기|설비|토목|건축|장비|하청|도급|신규|기존|전담|외부|내부|상주)$/.test(name)) {
+          return m;
+        }
+        return `${getToken('person', name)}${sp}${title}`;
+      });
+
+      return out;
+    }
+
+    function maskDeep(node, keyName = '') {
+      if (node == null) return node;
+      if (MASK_SKIP_KEYS.has(keyName)) return node;
+      if (typeof node === 'string') {
+        if (node.startsWith('data:image/')) return node;
+        return maskString(node);
+      }
+      if (Array.isArray(node)) {
+        return node.map(item => maskDeep(item, ''));
+      }
+      if (typeof node === 'object') {
+        const cloned = {};
+        for (const [k, v] of Object.entries(node)) {
+          cloned[k] = maskDeep(v, k);
+        }
+        return cloned;
+      }
+      return node;
+    }
+
+    function unmaskString(text) {
+      if (typeof text !== 'string' || !text || tokenToOrig.size === 0) return text;
+      let out = text;
+      for (const [tok, orig] of tokenToOrig.entries()) {
+        if (out.includes(tok)) {
+          out = out.split(tok).join(orig);
+        }
+      }
+      return out;
+    }
+
+    function unmaskDeep(node) {
+      if (node == null || tokenToOrig.size === 0) return node;
+      if (typeof node === 'string') return unmaskString(node);
+      if (Array.isArray(node)) return node.map(item => unmaskDeep(item));
+      if (typeof node === 'object') {
+        const cloned = {};
+        for (const [k, v] of Object.entries(node)) {
+          cloned[k] = unmaskDeep(v);
+        }
+        return cloned;
+      }
+      return node;
+    }
+
+    return {
+      maskString,
+      maskDeep,
+      unmaskString,
+      unmaskDeep,
+      getMaskedCount: () => tokenToOrig.size,
+      getMapSnapshot: () => Object.fromEntries(tokenToOrig.entries())
+    };
+  }
+
+  async function postWorkerAiJson(url, payload, { signal, hints = {} } = {}) {
+    const pin = getAuthPin();
+    const masker = createPrivacyMasker(hints, payload);
+    const maskedPayload = masker.maskDeep(payload);
+    const headers = { 'Content-Type': 'application/json' };
+    if (pin) headers['X-PIN'] = pin;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(maskedPayload),
+      ...(signal ? { signal } : {})
+    });
+    const origJson = res.json.bind(res);
+    res.json = async () => {
+      const parsed = await origJson();
+      return masker.unmaskDeep(parsed);
+    };
+    return res;
+  }
+
   async function fetchAiQuota({ forceRefresh = false } = {}) {
+    const pin = getAuthPin();
+    if (!pin) return _lastQuotaSnapshot;
     const workerUrl = (typeof window !== 'undefined' ? window.SAFEPATROL_CONFIG?.workerUrl : null) || CLOUDFLARE_AI_URL;
     const url = `${workerUrl.replace(/\/$/, '')}/api/ai-quota${forceRefresh ? '?refresh=1' : ''}`;
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 5000);
-      const res = await fetch(url, { method: 'GET', cache: 'no-store', signal: ctrl.signal });
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { 'X-PIN': pin },
+        cache: 'no-store',
+        signal: ctrl.signal
+      });
       clearTimeout(timer);
       if (res.ok) {
         const q = await res.json();
@@ -296,26 +497,18 @@
     if (isCloudMode && workerUrl) {
       onProgress({ phase: 'connecting', message: imageBase64 ? '☁️ 텍스트가 모호하여 Vision + Cloud AI가 사진·2027 산안규칙·학습지침을 자동 판독 중...' : '☁️ Cloud AI가 2027 산안규칙 PDF·학습지침·표준분류를 분석 중...' });
       try {
-        const pin = storage.getItem('sp_pin') || '111111';
-        const cfRes = await fetch(`${workerUrl}/api/ai-analyze`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-PIN': pin
-          },
-          body: JSON.stringify({
-            mode: 'manual_analyze',
-            content,
-            imageBase64: imageBase64 || undefined,
-            useVision: Boolean(imageBase64),
-            workGroup: extraContext.workGroup || '',
-            location: extraContext.location || '',
-            productType: extraContext.productType || '',
-            progressRate: extraContext.progressRate || 35,
-            learnedGuidelines: learnedGuidelines.length ? learnedGuidelines : undefined,
-            oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined
-          })
-        });
+        const cfRes = await postWorkerAiJson(`${workerUrl}/api/ai-analyze`, {
+          mode: 'manual_analyze',
+          content,
+          imageBase64: imageBase64 || undefined,
+          useVision: Boolean(imageBase64),
+          workGroup: extraContext.workGroup || '',
+          location: extraContext.location || '',
+          productType: extraContext.productType || '',
+          progressRate: extraContext.progressRate || 35,
+          learnedGuidelines: learnedGuidelines.length ? learnedGuidelines : undefined,
+          oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined
+        }, { hints: extraContext });
 
         if (cfRes.ok) {
           const data = await cfRes.json();
@@ -599,22 +792,17 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       if (workerUrl) {
         try {
           onProgress({ phase: 'connecting', message: '☁️ Cloudflare Qwen AI로 전환하여 분석 중...' });
-          const pin = storage.getItem('sp_pin') || '111111';
-          const cfRes = await fetch(`${workerUrl}/api/ai-analyze`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-PIN': pin },
-            body: JSON.stringify({
-              mode: 'manual_analyze',
-              content,
-              imageBase64: imageBase64 || undefined,
-              workGroup: extraContext.workGroup || '',
-              location: extraContext.location || '',
-              productType: extraContext.productType || '',
-              progressRate: extraContext.progressRate || 35,
-              learnedGuidelines: learnedGuidelines.length ? learnedGuidelines : undefined,
-              oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined
-            })
-          });
+          const cfRes = await postWorkerAiJson(`${workerUrl}/api/ai-analyze`, {
+            mode: 'manual_analyze',
+            content,
+            imageBase64: imageBase64 || undefined,
+            workGroup: extraContext.workGroup || '',
+            location: extraContext.location || '',
+            productType: extraContext.productType || '',
+            progressRate: extraContext.progressRate || 35,
+            learnedGuidelines: learnedGuidelines.length ? learnedGuidelines : undefined,
+            oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined
+          }, { hints: extraContext });
           if (cfRes.ok) {
             const data = await cfRes.json();
             notifyQuotaFromResponse(data);
@@ -1183,36 +1371,28 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         const wantVision = Boolean(options.forceVision || !hasSufficientOcr) && !!fallbackRecord._stripImageBase64;
         const ctrl = new AbortController();
         const timeout = setTimeout(() => ctrl.abort(), wantVision ? 45000 : 35000);
-        const cfRes = await fetch(`${workerUrl.replace(/\/$/, '')}/api/ai-analyze`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-PIN': pin
-          },
-          body: JSON.stringify({
-            mode: 'ocr_clean',
-            forceVision: wantVision,
-            rawOcrText: rawOcrText || '',
-            stripImageBase64: wantVision ? fallbackRecord._stripImageBase64 : undefined,
-            content: fallbackRecord.content || rawOcrText,
-            location: fallbackRecord.location || '',
-            workGroup: fallbackRecord.workGroup || '',
-            subcontractor: fallbackRecord.subcontractor || '',
-            interviewOpinion: fallbackRecord.interviewOpinion || '',
-            auditProposal: fallbackRecord.auditProposal || '',
-            actionPlan: fallbackRecord.actionPlan || '',
-            rawLaw: fallbackRecord.rawLaw || '',
-            lawBody: fallbackRecord.lawBody || '',
-            law: fallbackRecord.law || '',
-            needsAiLaw: preLawState.needAi,
-            hasGarbledLaw: preLawState.garbled,
-            guidelineCode: preLawState.spec?.code || '',
-            lawPriorityTier: preLawState.priorityTier,
-            productType: fallbackRecord.productType || '공동주택',
-            progressRate: 35
-          }),
-          signal: ctrl.signal
-        });
+        const cfRes = await postWorkerAiJson(`${workerUrl.replace(/\/$/, '')}/api/ai-analyze`, {
+          mode: 'ocr_clean',
+          forceVision: wantVision,
+          rawOcrText: rawOcrText || '',
+          stripImageBase64: wantVision ? fallbackRecord._stripImageBase64 : undefined,
+          content: fallbackRecord.content || rawOcrText,
+          location: fallbackRecord.location || '',
+          workGroup: fallbackRecord.workGroup || '',
+          subcontractor: fallbackRecord.subcontractor || '',
+          interviewOpinion: fallbackRecord.interviewOpinion || '',
+          auditProposal: fallbackRecord.auditProposal || '',
+          actionPlan: fallbackRecord.actionPlan || '',
+          rawLaw: fallbackRecord.rawLaw || '',
+          lawBody: fallbackRecord.lawBody || '',
+          law: fallbackRecord.law || '',
+          needsAiLaw: preLawState.needAi,
+          hasGarbledLaw: preLawState.garbled,
+          guidelineCode: preLawState.spec?.code || '',
+          lawPriorityTier: preLawState.priorityTier,
+          productType: fallbackRecord.productType || '공동주택',
+          progressRate: 35
+        }, { signal: ctrl.signal, hints: { site: fallbackRecord.site, subcontractor: fallbackRecord.subcontractor } });
         clearTimeout(timeout);
         if (cfRes.ok) {
           const cfData = await cfRes.json();
@@ -1793,11 +1973,12 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 75000);
       try {
-        const res = await fetch(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: 'batch_classify', items }),
-          signal: ctrl.signal
+        const res = await postWorkerAiJson(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'batch_classify', items }, {
+          signal: ctrl.signal,
+          hints: {
+            sites: chunkRecords.map(r => r?.site).filter(Boolean),
+            subcontractors: chunkRecords.map(r => r?.subcontractor).filter(Boolean)
+          }
         });
         clearTimeout(timer);
         if (!res.ok) {
@@ -2106,17 +2287,13 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         ? oshDbG.findCandidates({ content: memo, workGroup, workMethod, limit: 5, maxBodyChars: 380 })
             .map(r => ({ article: r.article, fullTitle: r.fullTitle, page: r.page, excerpt: r.excerpt }))
         : [];
-      const res = await fetch(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'guided_complete',
-          memo,
-          workGroup,
-          workMethod,
-          severity,
-          oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined
-        })
+      const res = await postWorkerAiJson(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
+        mode: 'guided_complete',
+        memo,
+        workGroup,
+        workMethod,
+        severity,
+        oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined
       });
       if (res.ok) {
         const gData = await res.json();
@@ -2264,11 +2441,12 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           try {
             const ctrl = new AbortController();
             const timer = setTimeout(() => ctrl.abort(), 60000);
-            const res = await fetch(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ mode: 'verify_review', items }),
-              signal: ctrl.signal
+            const res = await postWorkerAiJson(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'verify_review', items }, {
+              signal: ctrl.signal,
+              hints: {
+                sites: chunk.map(r => r?.site).filter(Boolean),
+                subcontractors: chunk.map(r => r?.subcontractor).filter(Boolean)
+              }
             });
             clearTimeout(timer);
             if (!res.ok) {
@@ -2606,12 +2784,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         try {
           const ctrl = new AbortController();
           const timer = setTimeout(() => ctrl.abort(), 18000);
-          const res = await fetch(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mode: 'filter_guidelines', guidelines: chunk }),
-            signal: ctrl.signal
-          });
+          const res = await postWorkerAiJson(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'filter_guidelines', guidelines: chunk }, { signal: ctrl.signal });
           clearTimeout(timer);
           if (!res.ok) break;
           const data = await res.json();
@@ -2668,11 +2841,12 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 30000);
-        const res = await fetch(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: 'condense_law', items }),
-          signal: ctrl.signal
+        const res = await postWorkerAiJson(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'condense_law', items }, {
+          signal: ctrl.signal,
+          hints: {
+            sites: chunk.map(r => r?.site).filter(Boolean),
+            subcontractors: chunk.map(r => r?.subcontractor).filter(Boolean)
+          }
         });
         clearTimeout(timer);
         if (!res.ok) continue;
@@ -2707,12 +2881,11 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 20000);
-      const res = await fetch(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'summarize_banner', content: c, workGroup: String(workGroup || '') }),
-        signal: ctrl.signal
-      });
+      const res = await postWorkerAiJson(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
+        mode: 'summarize_banner',
+        content: c,
+        workGroup: String(workGroup || '')
+      }, { signal: ctrl.signal });
       clearTimeout(timer);
       if (!res.ok) return '';
       const data = await res.json();
@@ -2736,18 +2909,19 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 35000);
-        const res = await fetch(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            mode: 'batch_summarize_banners',
-            items: slice.map((r, idx) => ({
-              id: String(r.id || `idx_${i + idx}`),
-              workGroup: String(r.workGroup || ''),
-              content: String(r.content || r.mainContent || '')
-            }))
-          }),
-          signal: ctrl.signal
+        const res = await postWorkerAiJson(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
+          mode: 'batch_summarize_banners',
+          items: slice.map((r, idx) => ({
+            id: String(r.id || `idx_${i + idx}`),
+            workGroup: String(r.workGroup || ''),
+            content: String(r.content || r.mainContent || '')
+          }))
+        }, {
+          signal: ctrl.signal,
+          hints: {
+            sites: slice.map(r => r?.site).filter(Boolean),
+            subcontractors: slice.map(r => r?.subcontractor).filter(Boolean)
+          }
         });
         clearTimeout(timer);
         if (!res.ok) continue;
@@ -2780,6 +2954,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     condenseOverflowLawBodiesWithAI,
     auditAndFilterGuidelinesWithAI,
     fetchAiQuota,
+    createPrivacyMasker,
     getLastAiQuota: () => _lastQuotaSnapshot,
     isQuotaCoolingDown,
     clearAiFailures,
