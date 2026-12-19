@@ -926,10 +926,87 @@ function populatePeriodMonths(records) {
   if (state.periodMonth) sel.value = state.periodMonth;
 }
 
+let toastTimer = null;
+function showKpiToast(msg) {
+  const el = $('#kpiToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.opacity = '1';
+  el.style.transform = 'translateX(-50%) translateY(0)';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateX(-50%) translateY(20px)';
+  }, 2600);
+}
+
+function applyUrlParamsToState() {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('site')) state.siteFilter = q.get('site');
+    if (q.get('axis') === 'month' || q.get('axis') === 'round') state.axisMode = q.get('axis');
+    if (['all', 'month', 'range'].includes(q.get('period'))) state.periodMode = q.get('period');
+    if (q.get('month')) state.periodMonth = q.get('month');
+    if (q.get('start')) state.startDate = q.get('start');
+    if (q.get('end')) state.endDate = q.get('end');
+    if (q.get('base')) state.baseBucket = q.get('base');
+    if (q.get('curr')) state.currBucket = q.get('curr');
+  } catch (_) {}
+}
+
+function syncControlsFromState() {
+  $$('#axisModeSeg .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.axis === state.axisMode));
+  $$('#periodModeSeg .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.period === state.periodMode));
+  $('#selPeriodMonth').style.display = state.periodMode === 'month' ? 'inline-block' : 'none';
+  $('#boxPeriodRange').style.display = state.periodMode === 'range' ? 'inline-flex' : 'none';
+  if (state.startDate) $('#txtStartDate').value = state.startDate;
+  if (state.endDate) $('#txtEndDate').value = state.endDate;
+}
+
+function buildShareableUrl() {
+  const host = (window.location && window.location.hostname) || '';
+  const isHosted = /^https?:$/i.test(window.location.protocol) && !/^(localhost|127\.0\.0\.1)$/i.test(host);
+  const baseHref = isHosted
+    ? `${window.location.origin}${window.location.pathname}`
+    : 'https://abraxass0511-lab.github.io/JS-AIC/kpi.html';
+  const params = new URLSearchParams();
+  if (state.siteFilter && state.siteFilter !== 'all') params.set('site', state.siteFilter);
+  if (state.axisMode !== 'round') params.set('axis', state.axisMode);
+  if (state.periodMode !== 'all') params.set('period', state.periodMode);
+  if (state.periodMode === 'month' && state.periodMonth) params.set('month', state.periodMonth);
+  if (state.periodMode === 'range') {
+    if (state.startDate) params.set('start', state.startDate);
+    if (state.endDate) params.set('end', state.endDate);
+  }
+  if (state.baseBucket) params.set('base', state.baseBucket);
+  if (state.currBucket) params.set('curr', state.currBucket);
+  const qs = params.toString();
+  return qs ? `${baseHref}?${qs}` : baseHref;
+}
+
+async function copyTextReliable(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (_) {
+    return false;
+  }
+}
+
 async function loadLiveData(force = false) {
   const btn = $('#btnRefreshLive');
   const overlay = $('#loadingOverlay');
-  if (btn) { btn.disabled = true; btn.textContent = '🔄 동기화 중'; }
+  if (btn) { btn.disabled = true; btn.innerHTML = '🔄 <span class="mob-hide">동기화 중</span>'; }
   try {
     const records = await store.listAll(force);
     state.allRecords = Array.isArray(records) ? records : [];
@@ -946,7 +1023,7 @@ async function loadLiveData(force = false) {
     $('#lblSyncInfo').textContent = `오류: ${err.message}`;
   } finally {
     if (overlay) overlay.style.display = 'none';
-    if (btn) { btn.disabled = false; btn.textContent = '🔄 새로고침'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = '🔄 <span class="mob-hide">새로고침</span>'; }
   }
 }
 
@@ -998,6 +1075,25 @@ function bindUI() {
 
   $('#btnRefreshLive').addEventListener('click', () => loadLiveData(true));
   $('#btnPrintReport').addEventListener('click', () => window.print());
+  $('#btnCopyShareLink').addEventListener('click', async () => {
+    const btn = $('#btnCopyShareLink');
+    const url = buildShareableUrl();
+    const ok = await copyTextReliable(url);
+    if (ok) {
+      const origHtml = btn.innerHTML;
+      btn.innerHTML = '✅ <span class="mob-hide">복사됨</span>';
+      btn.style.borderColor = '#10b981';
+      btn.style.color = '#059669';
+      showKpiToast('🔗 안전 KPI 공유 링크가 복사되었습니다! (PIN 인증 후 열람)');
+      setTimeout(() => {
+        btn.innerHTML = origHtml;
+        btn.style.borderColor = '';
+        btn.style.color = '';
+      }, 2000);
+    } else {
+      window.prompt('아래 안전 KPI 공유 링크를 복사해 주세요:', url);
+    }
+  });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && store.user) {
@@ -1030,7 +1126,9 @@ function bindUI() {
 }
 
 async function boot() {
+  applyUrlParamsToState();
   bindUI();
+  syncControlsFromState();
   try {
     await store.init();
     if (!store.user) {

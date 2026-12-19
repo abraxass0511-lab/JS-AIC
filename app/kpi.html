@@ -613,7 +613,8 @@
       .brand-title { font-size: 0.98rem; white-space: nowrap; }
       .live-pill { display: none; }
       #lblSyncInfo, #btnPrintReport { display: none; }
-      .btn-hdr { padding: 6px 10px; font-size: 0.75rem; white-space: nowrap; }
+      .btn-hdr { padding: 6px 9px; font-size: 0.74rem; white-space: nowrap; }
+      .btn-hdr .mob-hide { display: none; }
 
       /* 2) 메인 & 필터 바: 현장 칩 세로 찌그러짐 완전 방지 + 1줄 가로 스와이프 */
       .kpi-main { padding: 10px 12px 36px; gap: 12px; }
@@ -715,7 +716,8 @@
       </div>
       <div class="hdr-right">
         <span id="lblSyncInfo" class="sync-tag">동기화 대기...</span>
-        <button type="button" id="btnRefreshLive" class="btn-hdr primary">🔄 새로고침</button>
+        <button type="button" id="btnCopyShareLink" class="btn-hdr" title="현재 보고 있는 현장·차수 화면의 공유 링크를 복사합니다">🔗 <span class="mob-hide">링크 복사</span></button>
+        <button type="button" id="btnRefreshLive" class="btn-hdr primary">🔄 <span class="mob-hide">새로고침</span></button>
         <button type="button" id="btnPrintReport" class="btn-hdr">🖨️ 인쇄</button>
       </div>
     </div>
@@ -876,7 +878,9 @@
     </section>
   </main>
 
-  <script type="module" src="js/kpi-dashboard.js?v=20261220_v151"></script>
+  <div id="kpiToast" style="position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;z-index:9999;background:rgba(15,23,42,0.94);color:#fff;padding:10px 18px;border-radius:999px;font-size:0.83rem;font-weight:800;box-shadow:0 10px 26px rgba(15,23,42,0.28);transition:all 0.22s ease;white-space:nowrap;"></div>
+
+  <script type="module" src="js/kpi-dashboard.js?v=20261220_v152"></script>
 </body>
 
 </html>
