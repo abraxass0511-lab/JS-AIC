@@ -1,4 +1,4 @@
-import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261207_v105';
+import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261220_v145';
 import { store } from './store.js?v=20261220_v141';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
@@ -3886,104 +3886,6 @@ function bindEvents() {
     downloadBatchJangpyoPPT(records, this, `${records.length}건`);
   });
 
-  function shiftIsoDateDays(isoDate, deltaDays) {
-    const dt = new Date(`${isoDate}T00:00:00Z`);
-    if (Number.isNaN(dt.getTime())) return isoDate;
-    dt.setUTCDate(dt.getUTCDate() + deltaDays);
-    return dt.toISOString().slice(0, 10);
-  }
-
-  function prevMonthBucket(bucket) {
-    const m = String(bucket || '').match(/^(\d{4})-(\d{2})$/);
-    if (!m) return '';
-    let y = Number(m[1]);
-    let mo = Number(m[2]) - 1;
-    if (mo <= 0) { y -= 1; mo = 12; }
-    return `${y}-${String(mo).padStart(2, '0')}`;
-  }
-
-  async function collectExportReportPayload(filterSite) {
-    const applySite = (list) => (filterSite !== 'all' ? (list || []).filter(r => matchesSiteFilter(r.site, filterSite)) : (list || []));
-    const applyScope = (list) => filterRecordsByRounds(applySite(list), exportSelectedRounds);
-    const allRecords = await store.listAll().catch(() => []);
-    let records = [];
-    let priorRecords = null;
-    let month = '';
-    let rangeStart = '';
-    let rangeEnd = '';
-    let periodLabel = '';
-    let filePeriodLabel = '';
-
-    if (exportPeriodMode === 'all') {
-      records = applyScope(allRecords);
-      periodLabel = '전체 누적 기간';
-      filePeriodLabel = '전체누적';
-    } else if (exportPeriodMode === 'month') {
-      const bucket = $('#selExportMonth').value;
-      if (!bucket) {
-        toast('대상 월을 선택해주세요.', 'danger');
-        return null;
-      }
-      month = bucket;
-      periodLabel = bucket;
-      filePeriodLabel = bucket;
-      records = applyScope(await store.listMonth(bucket));
-      const prevB = prevMonthBucket(bucket);
-      if (prevB) {
-        priorRecords = applySite(await store.listMonth(prevB).catch(() => []));
-      }
-    } else {
-      const start = $('#txtExportStartDate').value;
-      const end = $('#txtExportEndDate').value;
-      if (!start || !end) {
-        toast('시작일과 종료일을 모두 입력해주세요.', 'danger');
-        return null;
-      }
-      rangeStart = start;
-      rangeEnd = end;
-      periodLabel = `${start} ~ ${end}`;
-      filePeriodLabel = `${start}_${end}`;
-      records = applyScope(await store.listPeriod(start, end));
-      const sMs = Date.parse(`${start}T00:00:00Z`);
-      const eMs = Date.parse(`${end}T00:00:00Z`);
-      if (!Number.isNaN(sMs) && !Number.isNaN(eMs) && eMs >= sMs) {
-        const spanDays = Math.max(1, Math.round((eMs - sMs) / 86400000) + 1);
-        const prevEnd = shiftIsoDateDays(start, -1);
-        const prevStart = shiftIsoDateDays(prevEnd, -(spanDays - 1));
-        priorRecords = applySite(await store.listPeriod(prevStart, prevEnd).catch(() => []));
-      }
-    }
-
-    const roundLabel = formatSelectedRoundsLabel(exportSelectedRounds);
-    const roundFile = formatSelectedRoundsFilename(exportSelectedRounds);
-    if (roundLabel) {
-      periodLabel = `${periodLabel} (${roundLabel})`;
-      filePeriodLabel = `${filePeriodLabel}_${roundFile}`;
-    }
-
-    if (!records.length) {
-      toast('선택한 조건(기간·점검차수·현장)에 해당하는 데이터가 없습니다.', 'danger');
-      return null;
-    }
-
-    return {
-      records,
-      allRecords,
-      priorRecords,
-      sites: store.sites || [],
-      siteName: filterSite === 'all' ? '전 현장 종합' : filterSite,
-      siteLabel: filterSite === 'all' ? '전체 현장 통합' : filterSite,
-      periodMode: exportPeriodMode,
-      month,
-      rangeStart,
-      rangeEnd,
-      periodLabel,
-      filePeriodLabel,
-      inspector: (store.user && store.user.name) || '안전관리자',
-      loadPhotoBase64: (path) => resolvePhotoBase64ForPPT(path)
-    };
-  }
-
   async function runPptDownload(kind) {
     const isWorker = kind === 'worker';
     const isDetailHtml = kind === 'detailHtml';
@@ -5031,6 +4933,105 @@ function renderPinManageList() {
   });
 }
 
+// ── 공통: PPT/보고서 기간·현장 데이터 수집 헬퍼 (다운로드·메일 발송 공용, 모듈 최상위 스코프) ──
+function shiftIsoDateDays(isoDate, deltaDays) {
+  const dt = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(dt.getTime())) return isoDate;
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return dt.toISOString().slice(0, 10);
+}
+
+function prevMonthBucket(bucket) {
+  const m = String(bucket || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m) return '';
+  let y = Number(m[1]);
+  let mo = Number(m[2]) - 1;
+  if (mo <= 0) { y -= 1; mo = 12; }
+  return `${y}-${String(mo).padStart(2, '0')}`;
+}
+
+async function collectExportReportPayload(filterSite) {
+  const applySite = (list) => (filterSite !== 'all' ? (list || []).filter(r => matchesSiteFilter(r.site, filterSite)) : (list || []));
+  const applyScope = (list) => filterRecordsByRounds(applySite(list), exportSelectedRounds);
+  const allRecords = await store.listAll().catch(() => []);
+  let records = [];
+  let priorRecords = null;
+  let month = '';
+  let rangeStart = '';
+  let rangeEnd = '';
+  let periodLabel = '';
+  let filePeriodLabel = '';
+
+  if (exportPeriodMode === 'all') {
+    records = applyScope(allRecords);
+    periodLabel = '전체 누적 기간';
+    filePeriodLabel = '전체누적';
+  } else if (exportPeriodMode === 'month') {
+    const bucket = $('#selExportMonth').value;
+    if (!bucket) {
+      toast('대상 월을 선택해주세요.', 'danger');
+      return null;
+    }
+    month = bucket;
+    periodLabel = bucket;
+    filePeriodLabel = bucket;
+    records = applyScope(await store.listMonth(bucket));
+    const prevB = prevMonthBucket(bucket);
+    if (prevB) {
+      priorRecords = applySite(await store.listMonth(prevB).catch(() => []));
+    }
+  } else {
+    const start = $('#txtExportStartDate').value;
+    const end = $('#txtExportEndDate').value;
+    if (!start || !end) {
+      toast('시작일과 종료일을 모두 입력해주세요.', 'danger');
+      return null;
+    }
+    rangeStart = start;
+    rangeEnd = end;
+    periodLabel = `${start} ~ ${end}`;
+    filePeriodLabel = `${start}_${end}`;
+    records = applyScope(await store.listPeriod(start, end));
+    const sMs = Date.parse(`${start}T00:00:00Z`);
+    const eMs = Date.parse(`${end}T00:00:00Z`);
+    if (!Number.isNaN(sMs) && !Number.isNaN(eMs) && eMs >= sMs) {
+      const spanDays = Math.max(1, Math.round((eMs - sMs) / 86400000) + 1);
+      const prevEnd = shiftIsoDateDays(start, -1);
+      const prevStart = shiftIsoDateDays(prevEnd, -(spanDays - 1));
+      priorRecords = applySite(await store.listPeriod(prevStart, prevEnd).catch(() => []));
+    }
+  }
+
+  const roundLabel = formatSelectedRoundsLabel(exportSelectedRounds);
+  const roundFile = formatSelectedRoundsFilename(exportSelectedRounds);
+  if (roundLabel) {
+    periodLabel = `${periodLabel} (${roundLabel})`;
+    filePeriodLabel = `${filePeriodLabel}_${roundFile}`;
+  }
+
+  if (!records.length) {
+    toast('선택한 조건(기간·점검차수·현장)에 해당하는 데이터가 없습니다.', 'danger');
+    return null;
+  }
+
+  return {
+    records,
+    allRecords,
+    priorRecords,
+    sites: store.sites || [],
+    siteName: filterSite === 'all' ? '전 현장 종합' : filterSite,
+    siteLabel: filterSite === 'all' ? '전체 현장 통합' : filterSite,
+    periodMode: exportPeriodMode,
+    month,
+    rangeStart,
+    rangeEnd,
+    periodLabel,
+    filePeriodLabel,
+    inspector: (store.user && store.user.name) || '안전관리자',
+    loadPhotoBase64: (path) => resolvePhotoBase64ForPPT(path)
+  };
+}
+
 // ── 공통: 메일 발송 / 파일 첨부 전송 ──
 // ── [v76] 공통: 통합 메일 발송 / 네이버 메일(무조건 표시) / 모바일 바로 공유(자동 첨부) ──
 async function shareOrEmailFile({ blob, filename, subject, body }) {
@@ -5180,7 +5181,6 @@ function initEmailExportHandlers() {
       const fn = isWorker ? window.SafePPT.generateWorkerPresentation : window.SafePPT.generatePresentation;
       const { blob, filename } = await fn({
         ...payload,
-        month: payload.filePeriodLabel,
         download: false
       });
 
