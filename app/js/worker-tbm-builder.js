@@ -546,7 +546,7 @@
     // ══════════════════════════════════════════════════════════════════════════
     const lx = 0.28, lw = 6.44;
 
-    // ── 섹션 01 헤더 (근로자 눈높이 깔끔 타이틀 · 불필요한 설명 문구 제거) ──
+    // ── 섹션 01 헤더 (근로자 눈높이 깔끔 타이틀 + 최소 이해 안내) ──
     slide.addShape(pptx.ShapeType.roundRect, {
       x: lx, y: 0.79, w: 0.36, h: 0.25, rectRadius: 0.35, fill: { color: C.RED_SOFT }, line: { color: C.RED_LINE, width: 0.75 }
     });
@@ -555,8 +555,12 @@
       fontFace: FONT, fontSize: 9.5, bold: true, color: C.RED_CORAL, align: 'center', valign: 'middle', margin: 0
     });
     slide.addText('주요 부적합 TOP 4', {
-      x: lx + 0.44, y: 0.76, w: 5.80, h: 0.31,
+      x: lx + 0.44, y: 0.76, w: 2.30, h: 0.31,
       fontFace: FONT, fontSize: 13.0, bold: true, color: C.DARK, valign: 'middle', margin: 0
+    });
+    slide.addText(`전체 ${info.total}건 기준  ·  기인물(원인 시설·장비)`, {
+      x: lx + 2.74, y: 0.78, w: lw - 2.74, h: 0.27,
+      fontFace: FONT, fontSize: 8.6, bold: true, color: C.MUTED, align: 'right', valign: 'middle', margin: 0
     });
 
     // 2×2 모던 화이트 카드 (y: 1.12 ~ 4.14, 각 w: 3.15", h: 1.46")
@@ -597,25 +601,35 @@
         continue;
       }
 
-      // 카드 헤더: 유형명 (좌) + 건수·비중 필 배지 (우)
+      // 카드 헤더: 유형명 (좌) + 전체 대비 비중 명시 필 배지 (우)
       slide.addText([
         { text: `0${i + 1}  `, options: { fontFace: FONT, fontSize: 10.2, bold: true, color: th.accent } },
         { text: t.name, options: { fontFace: FONT, fontSize: 13.0, bold: true, color: C.DARK } }
-      ], { x: cx + 0.19, y: cy + 0.05, w: 1.66, h: 0.30, valign: 'middle', margin: 0 });
+      ], { x: cx + 0.19, y: cy + 0.05, w: 1.44, h: 0.30, valign: 'middle', margin: 0 });
 
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: cx + cardW - 1.16, y: cy + 0.075, w: 1.06, h: 0.25, rectRadius: 0.35,
+        x: cx + cardW - 1.44, y: cy + 0.07, w: 1.34, h: 0.26, rectRadius: 0.35,
         fill: { color: C.WHITE }, line: { color: th.bar2, width: 0.85 }
       });
-      slide.addText(`${t.count}건 · ${t.pct}%`, {
-        x: cx + cardW - 1.16, y: cy + 0.075, w: 1.06, h: 0.25,
-        fontFace: FONT, fontSize: 10.0, bold: true, color: th.accent, align: 'center', valign: 'middle', margin: 0
+      slide.addText(`${t.count}건 (전체 ${t.pct}%)`, {
+        x: cx + cardW - 1.44, y: cy + 0.07, w: 1.34, h: 0.26,
+        fontFace: FONT, fontSize: 9.2, bold: true, color: th.accent, align: 'center', valign: 'middle', margin: 0
       });
 
-      // ★ 중단: 한눈에 들어오는 기인물 비례 막대 (TOP 2)
+      // ★ 중단: 좌측 [기인물] 배지 + 한눈에 들어오는 기인물 비례 막대 (TOP 2)
       const agents = t.topAgents || [];
       const barAreaY = cy + 0.43;
       const barRowH = 0.245;
+
+      // 좌측 [기인물] 배지 (하단 [사례] 배지와 수직 정렬되어 근로자가 즉시 구분!)
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: cx + 0.10, y: barAreaY + 0.02, w: 0.48, h: 0.43, rectRadius: 0.14,
+        fill: { color: th.tint }, line: { color: th.bar2, width: 0.75 }
+      });
+      slide.addText('기인물', {
+        x: cx + 0.10, y: barAreaY + 0.02, w: 0.48, h: 0.43,
+        fontFace: FONT, fontSize: 8.2, bold: true, color: th.accent, align: 'center', valign: 'middle', margin: 0
+      });
 
       if (agents.length > 0) {
         const maxCnt = Math.max(1, agents[0].count);
@@ -626,19 +640,19 @@
 
           // 작은 컬러 원형 인디케이터 + 구체 기인물명
           slide.addShape(pptx.ShapeType.ellipse, {
-            x: cx + 0.12, y: by + 0.075, w: 0.08, h: 0.08,
+            x: cx + 0.64, y: by + 0.075, w: 0.07, h: 0.07,
             fill: { color: barColor }
           });
           slide.addText(fmtBarAgentName(ag.name), {
-            x: cx + 0.23, y: by, w: 1.02, h: 0.23,
-            fontFace: FONT, fontSize: 9.3, bold: isTop1, color: isTop1 ? C.DARK : C.SLATE, valign: 'middle', margin: 0
+            x: cx + 0.74, y: by, w: 0.94, h: 0.22,
+            fontFace: FONT, fontSize: 8.9, bold: isTop1, color: isTop1 ? C.DARK : C.SLATE, valign: 'middle', margin: 0
           });
 
-          // 프로그레스 트랙 + 비례 막대 (스마트폰에서도 선명한 두께 0.13")
-          const trackX = cx + 1.28, trackW = 1.20, trackH = 0.13;
+          // 프로그레스 트랙 + 비례 막대
+          const trackX = cx + 1.70, trackW = 0.85, trackH = 0.12;
           const share = t.count > 0 ? (ag.count / t.count) : (ag.count / maxCnt);
           const ratio = share >= 0.99 ? 1.0 : Math.max(0.26, Math.min(0.88, 0.20 + share * 0.78));
-          const fillW = Math.max(0.32, trackW * ratio);
+          const fillW = Math.max(0.26, trackW * ratio);
 
           slide.addShape(pptx.ShapeType.roundRect, {
             x: trackX, y: by + 0.05, w: trackW, h: trackH, rectRadius: 0.5,
@@ -651,22 +665,22 @@
 
           // 우측 건수 칩 배지
           slide.addShape(pptx.ShapeType.roundRect, {
-            x: cx + cardW - 0.58, y: by + 0.02, w: 0.47, h: 0.195, rectRadius: 0.35,
+            x: cx + cardW - 0.54, y: by + 0.015, w: 0.44, h: 0.19, rectRadius: 0.35,
             fill: { color: isTop1 ? th.pillBg : C.SURFACE_ALT }
           });
           slide.addText(`${ag.count}건`, {
-            x: cx + cardW - 0.58, y: by + 0.02, w: 0.47, h: 0.195,
-            fontFace: FONT, fontSize: 8.6, bold: true, color: isTop1 ? th.pillText : C.SLATE, align: 'center', valign: 'middle', margin: 0
+            x: cx + cardW - 0.54, y: by + 0.015, w: 0.44, h: 0.19,
+            fontFace: FONT, fontSize: 8.4, bold: true, color: isTop1 ? th.pillText : C.SLATE, align: 'center', valign: 'middle', margin: 0
           });
         });
       } else {
         slide.addText('세부 기인물 집계 중', {
-          x: cx + 0.14, y: barAreaY + 0.08, w: cardW - 0.28, h: 0.26,
+          x: cx + 0.64, y: barAreaY + 0.09, w: cardW - 0.76, h: 0.26,
           fontFace: FONT, fontSize: 8.8, color: C.MUTED, valign: 'middle', margin: 0
         });
       }
 
-      // ★ 하단: 대표 사례 스트립 (굵고 선명한 모바일 가독성!)
+      // ★ 하단: 대표 사례 스트립 (굵고 선명한 모바일 가독성 + 1글자 줄바꿈 방지)
       const repY = cy + 0.96;
       const repText = t.repDefect || `${t.name} 예방 안전조치 미흡`;
       slide.addShape(pptx.ShapeType.roundRect, {
@@ -674,16 +688,16 @@
         fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.7 }
       });
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: cx + 0.15, y: repY + 0.11, w: 0.44, h: 0.20, rectRadius: 0.25,
+        x: cx + 0.14, y: repY + 0.11, w: 0.44, h: 0.20, rectRadius: 0.25,
         fill: { color: th.accent }
       });
       slide.addText('사례', {
-        x: cx + 0.15, y: repY + 0.11, w: 0.44, h: 0.20,
+        x: cx + 0.14, y: repY + 0.11, w: 0.44, h: 0.20,
         fontFace: FONT, fontSize: 8.2, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
       });
       slide.addText(repText, {
         x: cx + 0.63, y: repY + 0.02, w: cardW - 0.75, h: 0.38,
-        fontFace: FONT, fontSize: 9.1, bold: true, color: C.DARK, valign: 'middle', margin: 0, lineSpacingMultiple: 1.12
+        fontFace: FONT, fontSize: 8.6, bold: true, color: C.DARK, valign: 'middle', margin: 0, lineSpacingMultiple: 1.12
       });
     }
 
@@ -865,25 +879,25 @@
       });
     });
 
-    // 5) 하단: 현장 필수 안전 5 Point (직관적 안내 + 모바일 고가독성!)
-    const ptHdrY = heroY + heroH + 0.08;
+    // 5) 하단: 현장 필수 안전 5 Point (관련 기준 바 제거 후 여유롭고 선명한 행 간격!)
+    const ptHdrY = heroY + heroH + 0.10;
     slide.addShape(pptx.ShapeType.roundRect, {
-      x: heroX, y: ptHdrY + 0.04, w: 0.06, h: 0.19, rectRadius: 0.4, fill: { color: C.PRIMARY }
+      x: heroX, y: ptHdrY + 0.04, w: 0.06, h: 0.20, rectRadius: 0.4, fill: { color: C.PRIMARY }
     });
     slide.addText('현장 필수 안전 5 Point', {
-      x: heroX + 0.12, y: ptHdrY, w: 2.95, h: 0.27,
-      fontFace: FONT, fontSize: 11.8, bold: true, color: C.PRIMARY_DARK, valign: 'middle', margin: 0
+      x: heroX + 0.12, y: ptHdrY, w: 2.95, h: 0.28,
+      fontFace: FONT, fontSize: 12.0, bold: true, color: C.PRIMARY_DARK, valign: 'middle', margin: 0
     });
     slide.addText('● 1·2번 작업 전 필수 확인', {
-      x: heroX + 3.10, y: ptHdrY, w: heroW - 3.10, h: 0.27,
+      x: heroX + 3.10, y: ptHdrY, w: heroW - 3.10, h: 0.28,
       fontFace: FONT, fontSize: 9.2, bold: true, color: C.RED_CORAL, align: 'right', valign: 'middle', margin: 0
     });
     slide.addShape(pptx.ShapeType.rect, {
-      x: heroX, y: ptHdrY + 0.28, w: heroW, h: 0.02, fill: { color: C.BLUE_LINE }
+      x: heroX, y: ptHdrY + 0.30, w: heroW, h: 0.02, fill: { color: C.BLUE_LINE }
     });
 
-    const listStartY = ptHdrY + 0.34;
-    const rowStep = 0.395;
+    const listStartY = ptHdrY + 0.37;
+    const rowStep = 0.425;
     info.safetySheet.points.forEach((pt, idx) => {
       const py = listStartY + idx * rowStep;
       const isHold = pt.isHold;
@@ -891,7 +905,7 @@
       // Hold Point 1~2번은 연한 로즈 틴트 강조, 3~5번은 깔끔한 순백
       if (isHold) {
         slide.addShape(pptx.ShapeType.roundRect, {
-          x: heroX, y: py + 0.01, w: heroW, h: rowStep - 0.04, rectRadius: 0.08,
+          x: heroX, y: py + 0.015, w: heroW, h: rowStep - 0.045, rectRadius: 0.08,
           fill: { color: C.RED_SOFT }
         });
       }
@@ -904,40 +918,29 @@
 
       // 번호 배지 (Hold Point: 코랄레드 / 일반 수칙: 소프트 코발트 블루)
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: heroX + 0.06, y: py + 0.07, w: 0.25, h: 0.25, rectRadius: 0.28,
+        x: heroX + 0.07, y: py + 0.085, w: 0.26, h: 0.26, rectRadius: 0.28,
         fill: { color: isHold ? C.RED_CORAL : C.PRIMARY }
       });
       slide.addText(String(idx + 1), {
-        x: heroX + 0.06, y: py + 0.07, w: 0.25, h: 0.25,
-        fontFace: FONT, fontSize: 9.4, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
+        x: heroX + 0.07, y: py + 0.085, w: 0.26, h: 0.26,
+        fontFace: FONT, fontSize: 9.6, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
       });
 
       // 구분 배지
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: heroX + 0.37, y: py + 0.08, w: 0.86, h: 0.23, rectRadius: 0.28,
+        x: heroX + 0.39, y: py + 0.09, w: 0.88, h: 0.25, rectRadius: 0.28,
         fill: { color: isHold ? C.RED_CORAL : C.BLUE_SOFT }
       });
       slide.addText(pt.tag, {
-        x: heroX + 0.37, y: py + 0.08, w: 0.86, h: 0.23,
-        fontFace: FONT, fontSize: 8.1, bold: true, color: isHold ? C.WHITE : C.PRIMARY_DARK, align: 'center', valign: 'middle', margin: 0
+        x: heroX + 0.39, y: py + 0.09, w: 0.88, h: 0.25,
+        fontFace: FONT, fontSize: 8.3, bold: true, color: isHold ? C.WHITE : C.PRIMARY_DARK, align: 'center', valign: 'middle', margin: 0
       });
 
       // 수칙 본문 (근로자가 한 번에 읽도록 더 선명하게!)
       slide.addText(pt.text, {
-        x: heroX + 1.29, y: py + 0.02, w: heroW - 1.32, h: 0.34,
-        fontFace: FONT, fontSize: isHold ? 10.0 : 9.8, bold: true, color: isHold ? C.RED_DARK : C.DARK, valign: 'middle', margin: 0
+        x: heroX + 1.33, y: py + 0.03, w: heroW - 1.36, h: 0.36,
+        fontFace: FONT, fontSize: isHold ? 10.2 : 10.0, bold: true, color: isHold ? C.RED_DARK : C.DARK, valign: 'middle', margin: 0
       });
-    });
-
-    // 6) 최하단 관련 법령 기준 바 (연한 아이스블루 틴트)
-    const lawY = iy + ih - 0.27;
-    slide.addShape(pptx.ShapeType.roundRect, {
-      x: heroX, y: lawY, w: heroW, h: 0.22, rectRadius: 0.15,
-      fill: { color: C.SURFACE_ALT }
-    });
-    slide.addText(`관련 기준  ·  ${info.safetySheet.lawRef}`, {
-      x: heroX + 0.08, y: lawY, w: heroW - 0.16, h: 0.22,
-      fontFace: FONT, fontSize: 8.0, color: C.MUTED, align: 'center', valign: 'middle', margin: 0
     });
 
     const safePeriod = String(periodLabel).replace(/[\s~:/\\'.]+/g, '_');
