@@ -1,16 +1,18 @@
 /**
- * SafePatrol — 근로자용 PPT (Today's TBM Letter) 모던 모바일 최적화 16:9 포스터 생성기 (v133)
+ * SafePatrol — 근로자용 PPT (Today's TBM Letter) 모던 브라이트 16:9 포스터 생성기 (v136)
  *
- * [v133 전면 고도화 — 카톡/메신저 스마트폰 열람 최적화 + 대기업 안전포스터 품질]
- * 1. 좌상단 '주요 부적합 유형 · 대표 지적내용 (TOP 4)':
- *    - 기인물 '기타' 원문 구체화 및 미특정 '기타' 자동 제외
- *    - 유형별 실제 발굴된 '대표 부적합 내용' 1~2줄 직접 표기 (현장 근로자 즉시 인지)
- * 2. 좌하단 '연계 사고사례 (2건 · 대형 3D CGI 재연 사진 필수 내장)':
- *    - 스마트폰에서도 위험 상황이 0.5초 만에 보이도록 16:9 하이퍼리얼 3D CGI 재연 이미지 대형 배치
- *    - 추후 실사 사진 연동 시 case.photoUrl / photoDataUri 1:1 우선 적용 가능
- * 3. 우측 '안전 수칙 카드 (삼성물산 스타일 고퀄리티 아이소메트릭 일러스트 + 5 Point)':
- *    - 기존 단순 2D SVG 전면 폐기 → 고해상도 에디토리얼/아이소메트릭 안전 일러스트 에셋 내장
- *    - 딥네이비 & 화이트 기업 보고서 톤 + 모바일 가독성 중심 대형 타이포그래피
+ * [v136 전면 고도화 — 연하고 밝은 기업 안전 톤 + 기인물 시각화 + 귀여운 삼성물산 스타일 안전수칙 카드]
+ * 1. 밝고 산뜻한 라이트 코발트/스카이블루 팔레트:
+ *    - 무겁고 답답한 진남색(#0F1F3D) 전면 제거 → 화이트 헤더 + 소프트 코발트(#4A7BD0) + 아이스블루(#EDF4FF)
+ *    - 스마트폰 메신저(카카오톡)에서 열어도 한눈에 읽히는 고대비·경쾌한 시인성
+ * 2. 좌상단 '부적합 유형 TOP 4 · 핵심 기인물 시각화':
+ *    - 단순 텍스트 나열 탈피 → 구체 기인물 TOP 2 수평 프로그레스 미니바 + 건수 배지 시각화 (순수 '기타' 제외)
+ *    - 하단에 실제 현장 발굴 '대표 사례' 1줄 즉시 연동
+ * 3. 좌하단 '타사·당사 주요 사고사례 (3D 위험 재연)':
+ *    - 대형 16:9 3D CGI 위험 재연 이미지 필수 내장 + 밝은 모던 배지·핵심원인 강조
+ * 4. 우측 '안전 수칙 카드 (귀여운 치비 카툰 일러스트 + 2개 말풍선 + 5 Point)':
+ *    - 삼성물산 스타일 2등신 귀여운 안전 캐릭터 만화 일러스트 + 포인트 확대경 + 네이티브 PPT 말풍선 2개
+ *    - 하단 Hold Point 최우선 5 Point 수칙 + 법령 기준 깔끔 정리
  */
 (function (root, factory) {
   const api = factory();
@@ -22,30 +24,44 @@
   'use strict';
 
   const FONT = '맑은 고딕';
+  const ASSET_VER = '20261219_v136';
 
-  // 모던 딥네이비 & 화이트 기업 안전 포스터 팔레트 (관리자용 PPT v132와 통일된 디자인 시스템)
+  // 밝고 세련된 라이트 코발트 · 스카이블루 기업 안전 팔레트 (진남색 전면 배제)
   const C = {
-    BG: 'F4F6FA',
+    BG: 'F4F7FC',
     WHITE: 'FFFFFF',
-    NAVY: '0F1F3D',
-    NAVY_MID: '1E3A5F',
-    BLUE: '2563EB',
-    BLUE_SOFT: 'EFF6FF',
-    TEAL: '0F766E',
-    RED: 'C81E1E',
+    PRIMARY: '4A7BD0',       // 산뜻한 삼성 스타일 로열/코발트 블루 (우측 안전수칙 카드 외곽)
+    PRIMARY_DARK: '2B549E',  // 선명한 코발트 텍스트 (헤더/탭 타이틀)
+    BLUE: '3B82F6',          // 밝은 스카이 코발트 포인트
+    BLUE_SOFT: 'EDF4FF',     // 연한 아이스블루 배경
+    BLUE_LINE: 'BFDBFE',     // 연한 스카이 테두리
+    TEAL: '0D9488',
+    TEAL_SOFT: 'F0FDFA',
+    INDIGO: '6366F1',
+    INDIGO_SOFT: 'EEF2FF',
+    RED: 'DC2626',
+    RED_CORAL: 'E03E3E',
     RED_DARK: '991B1B',
-    RED_SOFT: 'FEF2F2',
-    AMBER: 'B45309',
-    AMBER_SOFT: 'FFFBEB',
-    DARK: '0F172A',
-    SLATE: '334155',
+    RED_SOFT: 'FFF5F5',
+    RED_LINE: 'FECACA',
+    DARK: '1E293B',          // 부드러운 차콜 슬레이트 본문
+    SLATE: '475569',
     MUTED: '64748B',
     LIGHT_TEXT: '94A3B8',
     LINE: 'E2E8F0',
-    BORDER: 'CBD5E1',
+    BORDER: 'D4DFEE',
+    TRACK: 'EAF0F8',
     SURFACE: 'F8FAFC',
-    SURFACE_ALT: 'F1F5F9'
+    SURFACE_ALT: 'F1F5FB'
   };
+
+  // TOP 4 카드별 밝고 조화로운 컬러 테마 (강조색 / 연한 헤더 / 보조 막대 / 칩 배경)
+  const CARD_THEMES = [
+    { accent: 'E03E3E', bar2: 'F8A5A5', tint: 'FFF5F5', pillBg: 'FEE2E2', pillText: 'B91C1C' },
+    { accent: '3B82F6', bar2: '93C5FD', tint: 'EFF6FF', pillBg: 'DBEAFE', pillText: '1D4ED8' },
+    { accent: '0D9488', bar2: '6EE7B7', tint: 'F0FDFA', pillBg: 'CCFBF1', pillText: '0F766E' },
+    { accent: '6366F1', bar2: 'A5B4FC', tint: 'EEF2FF', pillBg: 'E0E7FF', pillText: '4338CA' }
+  ];
 
   // ═══════════════════════════════════════════════════════════════════════════
   // 1. 타사·당사 주요 사고사례 DB (3D CGI 하이퍼리얼 재연 이미지 매핑)
@@ -155,17 +171,21 @@
   };
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 2. 삼성물산 스타일 안전 수칙 카드 (고퀄리티 아이소메트릭 일러스트 + 핵심 5 Point)
+  // 2. 삼성물산 스타일 귀여운 안전 수칙 카드 (치비 카툰 일러스트 + 말풍선 2개 + 5 Point)
+  //    - bubbles: 이미지 정규화 좌표(0~1) 기준으로 캐릭터·확대경을 가리지 않게 정밀 배치
   // ═══════════════════════════════════════════════════════════════════════════
   const SAFETY_SHEET_CATALOG = [
     {
       id: 'SHORING_SCAFFOLD',
       title: '시스템동바리 · 비계 작업',
       imagePath: 'assets/tbm/sheets/sheet_shoring.jpg',
-      heroCaption: 'U-head 정중앙 밀착 · 벽이음/가새 유지 · 안전고리 선체결',
       matchHazards: ['추락', '붕괴'],
       matchKeywords: /시스템동바리|동바리|서포트|알폼|al\s*form|시스템비계|비계|벽이음|가새|밑둥잡이|작업발판|합벽지지대|거푸집|말비계|안전난간|안전대/i,
       lawRef: '산안법 규칙 제54·332조 (비계·동바리 조립기준) · 타설/투입 전 Hold Point 필수',
+      bubbles: [
+        { rx: 0.014, ry: 0.030, rw: 0.268, rh: 0.22, flipH: true,  text: '안전대 2중 고리\n꼭 체결해 주세요!' },
+        { rx: 0.568, ry: 0.035, rw: 0.415, rh: 0.23, flipH: false, text: '타설 전 U-head 정중앙 밀착,\n하부 동바리 꼭 확인해 주세요!' }
+      ],
       points: [
         { tag: 'Hold Point', isHold: true,  text: '타설 전 하부층·계단참 필러동바리 선해체 여부 전수 확인' },
         { tag: 'Hold Point', isHold: true,  text: 'U-head·멍에재 정중앙 밀착 및 수평연결재·가새 전량 체결' },
@@ -178,10 +198,13 @@
       id: 'GANGFORM_CRANE',
       title: '갱폼 인양 · 크레인 양중',
       imagePath: 'assets/tbm/sheets/sheet_gangform.jpg',
-      heroCaption: '2줄 인양로프 선체결 · 노란 선해체방지커버 · 하부 출입통제',
       matchHazards: ['낙하', '추락'],
       matchKeywords: /갱폼|gang\s*form|타워크레인|크레인|양중|인양|줄걸이|방호선반|낙하물방지망|낙하방지/i,
       lawRef: '산안법 규칙 제140·146·332조 (양중·거푸집 인양) · 인양 전 Hold Point 필수',
+      bubbles: [
+        { rx: 0.020, ry: 0.040, rw: 0.345, rh: 0.24, flipH: true,  text: '인양 로프 먼저 걸고\n고정볼트 해체해 주세요!' },
+        { rx: 0.555, ry: 0.045, rw: 0.425, rh: 0.24, flipH: false, text: '양중 반경 내 출입금지!\n신호수 안내를 따라주세요!' }
+      ],
       points: [
         { tag: 'Hold Point', isHold: true,  text: '크레인 인양 로프 선체결 전 1단 고정볼트 절대 선해체 금지' },
         { tag: 'Hold Point', isHold: true,  text: '선해체방지커버 정위치 체결 및 가이드철물 간섭 사전 확인' },
@@ -194,10 +217,13 @@
       id: 'EQUIPMENT_FORKLIFT',
       title: '지게차 · 굴착기 · 건설장비',
       imagePath: 'assets/tbm/sheets/sheet_equipment.jpg',
-      heroCaption: '라바콘 선구획 · 전담 유도원 배치 · 시동OFF/바퀴 고임목',
       matchHazards: ['협착', '충돌'],
       matchKeywords: /지게차|굴착기|고소작업대|고소작업차|항타기|펌프카|레미콘|덤프트럭|화물차|적재물|집게차|건설장비/i,
       lawRef: '산안법 규칙 제172·200조 (건설기계 접촉방지) · 장비 투입 전 Hold Point 필수',
+      bubbles: [
+        { rx: 0.020, ry: 0.040, rw: 0.405, rh: 0.24, flipH: true,  text: '장비 작업반경 선구획!\n보행통로로 이동해 주세요!' },
+        { rx: 0.560, ry: 0.040, rw: 0.420, rh: 0.24, flipH: false, text: '전담 유도원 상시 배치!\n정차 시 고임목 필수예요!' }
+      ],
       points: [
         { tag: 'Hold Point', isHold: true,  text: '작업반경 라바콘 구획 설정 완료 후 작업 개시 (선구획 필수)' },
         { tag: 'Hold Point', isHold: true,  text: '전담 유도원 배치 (타업무 병행 금지 · 시야 확보 측면 유도)' },
@@ -210,10 +236,13 @@
       id: 'ELECTRIC_FIRE',
       title: '가설전기 · 화기 · 감전예방',
       imagePath: 'assets/tbm/sheets/sheet_electric.jpg',
-      heroCaption: '분전반 접지·시건 · 전선 가공배선 · 가연물 2m↑ 격리',
       matchHazards: ['감전', '화재', '전도'],
       matchKeywords: /분전반|분전함|누전|차단기|접지|충전부|소켓|전선|조명|투광등|화기|용접|소화기|화재/i,
       lawRef: '산안법 규칙 제301·304·241조 (감전·화재 예방) · 사용 전 점검 필수',
+      bubbles: [
+        { rx: 0.015, ry: 0.035, rw: 0.370, rh: 0.23, flipH: true,  text: '분전반 접지·시건 유지,\n소화기 꼭 비치해 주세요!' },
+        { rx: 0.640, ry: 0.215, rw: 0.345, rh: 0.23, flipH: false, text: '전선은 바닥 방치 금지!\n절연 고리로 띄워주세요!' }
+      ],
       points: [
         { tag: 'Hold Point', isHold: true,  text: '가설분전반 접지선 체결 · 30mA 누전차단기 · 충전부 절연방호' },
         { tag: 'Hold Point', isHold: true,  text: '화기작업 전 불티방지포·소화기 비치 및 주변 가연물 격리' },
@@ -278,10 +307,16 @@
     return '';
   }
 
+  // 사고유형 정규화 ('붕괴/도괴' → '붕괴' 통합)
+  function normalizeHazardLabel(raw) {
+    const s = String(raw || '기타').trim();
+    if (/붕괴|도괴/.test(s)) return '붕괴';
+    return s || '기타';
+  }
+
   // 유형별 대표 부적합 내용 1건 선정 및 간결 정제 (스마트폰 1~2줄 가독성)
   function pickRepresentativeDefect(recs = [], ex = null) {
     if (!recs || !recs.length) return '';
-    // 가장 구체적이고 간결한 photoBanner 또는 content 선정
     const candidates = recs.map(r => {
       const banner = String(r?.photoBanner || '').replace(/\s+/g, ' ').trim();
       const rawContent = ex && ex.cleanContent ? ex.cleanContent(r?.content) : String(r?.content || '');
@@ -291,17 +326,19 @@
         .replace(/\s*(?:[2-9]\)|②|③).*$/g, '')
         .replace(/\s+/g, ' ')
         .trim();
-      // photoBanner가 8~38자로 깔끔하면 최우선, 아니면 clean content 사용
-      const text = (banner.length >= 8 && banner.length <= 38) ? banner : (clean || banner);
+      const text = (banner.length >= 8 && banner.length <= 36) ? banner : (clean || banner);
       const isMajor = String(r?.severity || '').includes('중');
-      const score = (text.length >= 10 && text.length <= 36 ? 20 : 10) + (isMajor ? 5 : 0) + (banner ? 3 : 0);
+      const score = (text.length >= 10 && text.length <= 34 ? 20 : 10) + (isMajor ? 5 : 0) + (banner ? 3 : 0);
       return { text, score };
     }).filter(x => x.text.length >= 4);
 
     if (!candidates.length) return '';
     candidates.sort((a, b) => b.score - a.score);
     const best = candidates[0].text;
-    return best.length > 34 ? best.slice(0, 33).trim() + '…' : best;
+    if (best.length <= 29) return best;
+    const sliced = best.slice(0, 28);
+    const cleanCut = sliced.replace(/[\s(,·/\-]+[^\s(,·/\-]*$/, '').replace(/[\s(,·/\-]+$/, '');
+    return (cleanCut.length >= 16 ? cleanCut : sliced.trim()) + '…';
   }
 
   function analyzeForWorkerPoster(records = []) {
@@ -315,7 +352,7 @@
       if (!isFixed) unfixed++;
 
       const rawType = ex && ex.mapAccidentType ? ex.mapAccidentType(r.type, r.content) : String(r.type || '기타').trim();
-      const hazard = rawType || '기타';
+      const hazard = normalizeHazardLabel(rawType);
       const ag = resolveCleanAgent(r, ex);
 
       if (!byType.has(hazard)) byType.set(hazard, { name: hazard, count: 0, agents: new Map(), records: [] });
@@ -328,19 +365,19 @@
     const total = records.length;
     const sortedTypes = Array.from(byType.values()).sort((a, b) => b.count - a.count);
 
-    // 유형별 TOP 4 + 구체 기인물 TOP 3(순수 '기타' 제외) + 대표 부적합 내용 1줄!
+    // 유형별 TOP 4 + 구체 기인물 TOP 2(시각화 막대용, 순수 '기타' 제외) + 대표 부적합 내용 1줄
     const top4 = sortedTypes.slice(0, 4).map(t => ({
       name: t.name,
       count: t.count,
       pct: total > 0 ? Math.round((t.count * 100) / total) : 0,
       topAgents: Array.from(t.agents.entries())
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 3)
+        .slice(0, 2)
         .map(([name, count]) => ({ name, count })),
       repDefect: pickRepresentativeDefect(t.records, ex)
     }));
 
-    // 연계 사고사례 2건 (모바일 시인성 극대화: 상위 2개 부적합 유형과 자동 연계!)
+    // 연계 사고사례 2건 (상위 2개 부적합 유형과 자동 연계)
     const selectedCases = [];
     const usedTitles = new Set();
     for (const t of top4) {
@@ -367,7 +404,7 @@
       }
     }
 
-    // 우측 안전 수칙 카드 테마 자동 매칭 (최다 유형·기인물 + 1순위 사고사례 연계)
+    // 우측 안전 수칙 카드 테마 자동 매칭
     const topAgentsText = top4.flatMap((t, idx) =>
       t.topAgents.map(a => Array(Math.max(1, Math.round(a.count * (idx === 0 ? 3 : 1.5)))).fill(a.name).join(' '))
     ).join(' ');
@@ -407,7 +444,7 @@
 
     if (typeof fetch === 'function') {
       try {
-        const url = relPath.startsWith('http') ? relPath : `${relPath}?v=20261219_v133`;
+        const url = relPath.startsWith('http') ? relPath : `${relPath}?v=${ASSET_VER}`;
         const resp = await fetch(url);
         if (!resp.ok) return null;
         const blob = await resp.blob();
@@ -430,8 +467,16 @@
     return null;
   }
 
+  // 기인물명 카드 막대 좌측 1줄 깔끔 표기용 정제 (7자 이내)
+  function fmtBarAgentName(name) {
+    const s = String(name || '').trim();
+    if (s.length <= 7) return s;
+    const trimmed = s.replace(/시설$/, '').replace(/장비$/, '');
+    return trimmed.length <= 7 ? trimmed : trimmed.slice(0, 7);
+  }
+
   // ═══════════════════════════════════════════════════════════════════════════
-  // 5. PptxGenJS 16:9 모던 모바일 최적화 근로자용 TBM 포스터 생성 (1장)
+  // 5. PptxGenJS 16:9 밝고 모던한 근로자용 TBM 포스터 생성 (1장)
   // ═══════════════════════════════════════════════════════════════════════════
   async function buildWorkerPptx(options = {}) {
     const PptxGenJS = options.PptxGenJS
@@ -444,7 +489,7 @@
     const periodLabel = options.periodLabel || options.periodSuffix || "'26년 전체";
     const info = analyzeForWorkerPoster(records);
 
-    // 3D 사고사례 이미지 2장 + 삼성물산 스타일 안전수칙 카드 일러스트 1장 병렬 로드
+    // 3D 사고사례 이미지 2장 + 귀여운 삼성 스타일 안전수칙 일러스트 1장 병렬 로드
     const [sheetImgUri, ...caseImgUris] = await Promise.all([
       loadAssetAsDataUri(info.safetySheet.imagePath, options),
       ...info.cases.map(cs => loadAssetAsDataUri(cs.photoDataUri || cs.photoUrl || cs.imagePath, options))
@@ -458,162 +503,228 @@
     const slide = pptx.addSlide();
     slide.background = { color: C.BG };
 
-    // ───────────────────────── 상단 통합 딥네이비 헤더 바 ─────────────────────────
-    slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.333, h: 0.66, fill: { color: C.NAVY } });
-    slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0.66, w: 13.333, h: 0.04, fill: { color: C.BLUE } });
+    // ───────────────────────── 상단 밝은 화이트 · 스카이블루 헤더 바 ─────────────────────────
+    slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.333, h: 0.64, fill: { color: C.WHITE } });
+    slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.333, h: 0.05, fill: { color: C.PRIMARY } });
+    slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0.64, w: 13.333, h: 0.018, fill: { color: C.BORDER } });
 
-    // 좌측 브랜드 타이틀 + 현장/기간
-    slide.addShape(pptx.ShapeType.rect, { x: 0.28, y: 0.16, w: 0.07, h: 0.34, fill: { color: '60A5FA' } });
+    // 좌측 브랜드 타이틀 (밝은 로열블루 포인트 + 깔끔한 타이틀)
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 0.28, y: 0.16, w: 0.08, h: 0.34, rectRadius: 0.4, fill: { color: C.PRIMARY }
+    });
     slide.addText("TODAY'S TBM LETTER", {
       x: 0.44, y: 0.12, w: 3.65, h: 0.42,
-      fontFace: FONT, fontSize: 18, bold: true, color: C.WHITE, valign: 'middle', margin: 0
-    });
-    slide.addShape(pptx.ShapeType.roundRect, {
-      x: 4.18, y: 0.18, w: 4.35, h: 0.30, rectRadius: 0.35,
-      fill: { color: C.NAVY_MID }
-    });
-    slide.addText(`${siteLabel}   |   ${periodLabel}`, {
-      x: 4.26, y: 0.18, w: 4.20, h: 0.30,
-      fontFace: FONT, fontSize: 10, bold: true, color: 'BFDBFE', align: 'center', valign: 'middle', margin: 0
+      fontFace: FONT, fontSize: 17.5, bold: true, color: C.PRIMARY_DARK, valign: 'middle', margin: 0
     });
 
-    // 우측 총 부적합 KPI 필
+    // 중앙 현장 · 기간 소프트 아이스블루 필
     slide.addShape(pptx.ShapeType.roundRect, {
-      x: 9.76, y: 0.15, w: 3.29, h: 0.36, rectRadius: 0.35,
-      fill: { color: C.WHITE }
+      x: 4.18, y: 0.17, w: 4.38, h: 0.32, rectRadius: 0.4,
+      fill: { color: C.BLUE_SOFT }, line: { color: C.BLUE_LINE, width: 0.8 }
+    });
+    slide.addText(`${siteLabel}   |   ${periodLabel}`, {
+      x: 4.24, y: 0.17, w: 4.26, h: 0.32,
+      fontFace: FONT, fontSize: 10, bold: true, color: C.PRIMARY_DARK, align: 'center', valign: 'middle', margin: 0
+    });
+
+    // 우측 총 부적합 KPI 필 (밝은 카드 스타일)
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 9.72, y: 0.15, w: 3.33, h: 0.36, rectRadius: 0.4,
+      fill: { color: C.SURFACE }, line: { color: C.BORDER, width: 0.9 }
     });
     slide.addText([
-      { text: `총 부적합 `, options: { fontFace: FONT, fontSize: 9.8, bold: true, color: C.SLATE } },
-      { text: `${info.total}건`, options: { fontFace: FONT, fontSize: 11.5, bold: true, color: C.NAVY } },
-      { text: `   |   미조치 `, options: { fontFace: FONT, fontSize: 9.8, bold: true, color: C.SLATE } },
+      { text: '총 부적합 ', options: { fontFace: FONT, fontSize: 9.8, bold: true, color: C.SLATE } },
+      { text: `${info.total}건`, options: { fontFace: FONT, fontSize: 11.5, bold: true, color: C.PRIMARY_DARK } },
+      { text: '   |   미조치 ', options: { fontFace: FONT, fontSize: 9.8, bold: true, color: C.SLATE } },
       { text: `${info.unfixed}건`, options: { fontFace: FONT, fontSize: 11.5, bold: true, color: info.unfixed > 0 ? C.RED : C.TEAL } }
-    ], { x: 9.82, y: 0.15, w: 3.18, h: 0.36, align: 'center', valign: 'middle', margin: 0 });
+    ], { x: 9.78, y: 0.15, w: 3.21, h: 0.36, align: 'center', valign: 'middle', margin: 0 });
 
     // ══════════════════════════════════════════════════════════════════════════
     // 좌측 컬럼 (x: 0.28 ~ 6.72, w: 6.44)
-    //   [01] 주요 부적합 유형 · 대표 지적내용 (TOP 4)
-    //   [02] 연계 사고사례 (대형 3D CGI 재연 사진 2건)
+    //   [01] 부적합 유형 TOP 4 · 기인물 시각화 + 대표 사례 (y: 0.78 ~ 4.12)
+    //   [02] 타사·당사 주요 사고사례 (3D 위험 재연 2건)     (y: 4.24 ~ 7.28)
     // ══════════════════════════════════════════════════════════════════════════
     const lx = 0.28, lw = 6.44;
 
-    // ── 섹션 01 헤더 ──
-    slide.addShape(pptx.ShapeType.rect, { x: lx, y: 0.87, w: 0.08, h: 0.22, fill: { color: C.RED } });
-    slide.addText('01  부적합 유형 TOP 4 · 대표 지적내용', {
-      x: lx + 0.16, y: 0.82, w: 4.40, h: 0.32,
-      fontFace: FONT, fontSize: 12.5, bold: true, color: C.NAVY, valign: 'middle', margin: 0
+    // ── 섹션 01 헤더 (소프트 라운드 번호 칩 + 깔끔한 타이틀) ──
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: lx, y: 0.79, w: 0.36, h: 0.25, rectRadius: 0.35, fill: { color: C.RED_SOFT }, line: { color: C.RED_LINE, width: 0.75 }
     });
-    slide.addText('핵심 기인물 · 실제 발굴 사례', {
-      x: lx + 4.44, y: 0.84, w: 2.00, h: 0.28,
-      fontFace: FONT, fontSize: 8.8, color: C.MUTED, align: 'right', valign: 'middle', margin: 0
+    slide.addText('01', {
+      x: lx, y: 0.79, w: 0.36, h: 0.25,
+      fontFace: FONT, fontSize: 9.5, bold: true, color: C.RED_CORAL, align: 'center', valign: 'middle', margin: 0
+    });
+    slide.addText('부적합 유형 TOP 4 · 핵심 기인물 시각화', {
+      x: lx + 0.44, y: 0.76, w: 4.25, h: 0.31,
+      fontFace: FONT, fontSize: 12.2, bold: true, color: C.DARK, valign: 'middle', margin: 0
+    });
+    slide.addText('기인물 분포 막대 · 실제 발굴 사례', {
+      x: lx + 4.44, y: 0.78, w: 2.00, h: 0.27,
+      fontFace: FONT, fontSize: 8.6, color: C.MUTED, align: 'right', valign: 'middle', margin: 0
     });
 
-    // 2×2 모던 화이트 카드 (모바일 시인성 최우선: 유형 + 건수 + 구체 기인물 + 대표 부적합 내용!)
-    const cardAccents = [C.RED, C.BLUE, C.TEAL, '475569'];
-    const gapX = 0.14, gapY = 0.12;
+    // 2×2 모던 화이트 카드 (y: 1.12 ~ 4.14, 각 w: 3.15", h: 1.46")
+    const gapX = 0.14, gapY = 0.10;
     const cardW = (lw - gapX) / 2; // 3.15"
-    const cardH = 1.32;            // 2행 = 2.76" (y: 1.20 ~ 3.96)
+    const cardH = 1.46;
 
     for (let i = 0; i < 4; i++) {
       const t = info.top4[i];
       const col = i % 2;
       const row = Math.floor(i / 2);
       const cx = lx + col * (cardW + gapX);
-      const cy = 1.20 + row * (cardH + gapY);
-      const accent = cardAccents[i];
+      const cy = 1.12 + row * (cardH + gapY);
+      const th = CARD_THEMES[i];
 
+      // 카드 화이트 본체
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: cx, y: cy, w: cardW, h: cardH, rectRadius: 0.04,
-        fill: { color: C.WHITE }, line: { color: C.BORDER, width: 0.85 }
+        x: cx, y: cy, w: cardW, h: cardH, rectRadius: 0.05,
+        fill: { color: C.WHITE }, line: { color: C.BORDER, width: 0.9 }
       });
-      // 상단 얇은 포인트 바
-      slide.addShape(pptx.ShapeType.rect, {
-        x: cx + 0.01, y: cy + 0.01, w: cardW - 0.02, h: 0.055, fill: { color: accent }
+
+      // 상단 파스텔 헤더 밴드 (밝고 산뜻한 톤)
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: cx + 0.03, y: cy + 0.03, w: cardW - 0.06, h: 0.34, rectRadius: 0.04,
+        fill: { color: th.tint }
+      });
+      // 좌측 컬러 포인트 바
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: cx + 0.09, y: cy + 0.09, w: 0.055, h: 0.22, rectRadius: 0.4,
+        fill: { color: th.accent }
       });
 
       if (!t) {
         slide.addText(`0${i + 1}  해당 내역 없음`, {
-          x: cx + 0.14, y: cy + 0.45, w: cardW - 0.28, h: 0.40,
+          x: cx + 0.14, y: cy + 0.56, w: cardW - 0.28, h: 0.40,
           fontFace: FONT, fontSize: 10, color: C.LIGHT_TEXT, align: 'center', valign: 'middle', margin: 0
         });
         continue;
       }
 
-      // 1행: 순위·유형명 (좌) + 건수·비중 (우)
+      // 카드 헤더: 유형명 (좌) + 건수·비중 필 배지 (우)
       slide.addText([
-        { text: `0${i + 1}  `, options: { fontFace: FONT, fontSize: 10, bold: true, color: accent } },
-        { text: t.name, options: { fontFace: FONT, fontSize: 12.5, bold: true, color: C.DARK } }
-      ], { x: cx + 0.14, y: cy + 0.11, w: 1.72, h: 0.30, valign: 'middle', margin: 0 });
+        { text: `0${i + 1}  `, options: { fontFace: FONT, fontSize: 9.8, bold: true, color: th.accent } },
+        { text: t.name, options: { fontFace: FONT, fontSize: 11.8, bold: true, color: C.DARK } }
+      ], { x: cx + 0.19, y: cy + 0.05, w: 1.68, h: 0.30, valign: 'middle', margin: 0 });
 
-      slide.addText(`${t.count}건 (${t.pct}%)`, {
-        x: cx + 1.82, y: cy + 0.11, w: 1.20, h: 0.30,
-        fontFace: FONT, fontSize: 11.5, bold: true, color: accent, align: 'right', valign: 'middle', margin: 0
-      });
-
-      // 2행: 주요 구체 기인물 요약 칩 바 (단순 '기타' 완전 제외 + 1줄 초과 줄바꿈 방지!)
-      const fmtAgentChip = (agents = []) => {
-        if (!agents.length) return '세부 기인물 점검 중';
-        const parts = agents.slice(0, 3).map(a => {
-          const shortName = a.name.length > 6 ? a.name.replace(/시설$/, '') : a.name;
-          return `${shortName}(${a.count})`;
-        });
-        const joined3 = parts.join(' · ');
-        if (joined3.length <= 23) return joined3;
-        const joined2 = parts.slice(0, 2).join(' · ');
-        return joined2.length <= 23 ? joined2 : parts[0];
-      };
-      const agLine = fmtAgentChip(t.topAgents);
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: cx + 0.12, y: cy + 0.45, w: cardW - 0.24, h: 0.27, rectRadius: 0.08,
-        fill: { color: C.SURFACE_ALT }
+        x: cx + cardW - 1.12, y: cy + 0.08, w: 1.02, h: 0.24, rectRadius: 0.35,
+        fill: { color: C.WHITE }, line: { color: th.bar2, width: 0.8 }
       });
-      slide.addText(`기인물  ${agLine}`, {
-        x: cx + 0.19, y: cy + 0.45, w: cardW - 0.36, h: 0.27,
-        fontFace: FONT, fontSize: 8.5, bold: true, color: C.SLATE, valign: 'middle', margin: 0
+      slide.addText(`${t.count}건 · ${t.pct}%`, {
+        x: cx + cardW - 1.12, y: cy + 0.08, w: 1.02, h: 0.24,
+        fontFace: FONT, fontSize: 9.2, bold: true, color: th.accent, align: 'center', valign: 'middle', margin: 0
       });
 
-      // 3행: ★ 대표 부적합 내용 (좌측 컬러 세로 바 + 굵고 선명한 실제 지적사항!)
+      // ★ 중단: 세련된 기인물 수평 미니 막대 그래프 (TOP 2 구체 기인물, 한눈에 분포 파악!)
+      const agents = t.topAgents || [];
+      const barAreaY = cy + 0.43;
+      const barRowH = 0.24;
+
+      if (agents.length > 0) {
+        const maxCnt = Math.max(1, agents[0].count);
+        agents.slice(0, 2).forEach((ag, aIdx) => {
+          const by = barAreaY + aIdx * barRowH;
+          const isTop1 = aIdx === 0;
+          const barColor = isTop1 ? th.accent : th.bar2;
+
+          // 작은 컬러 원형 인디케이터 + 구체 기인물명
+          slide.addShape(pptx.ShapeType.ellipse, {
+            x: cx + 0.12, y: by + 0.075, w: 0.075, h: 0.075,
+            fill: { color: barColor }
+          });
+          slide.addText(fmtBarAgentName(ag.name), {
+            x: cx + 0.23, y: by, w: 0.98, h: 0.22,
+            fontFace: FONT, fontSize: 8.6, bold: isTop1, color: isTop1 ? C.DARK : C.SLATE, valign: 'middle', margin: 0
+          });
+
+          // 프로그레스 트랙 + 비중 기반 세련된 비례 막대 (유형 내 점유율 직관 시각화)
+          const trackX = cx + 1.24, trackW = 1.26, trackH = 0.11;
+          const share = t.count > 0 ? (ag.count / t.count) : (ag.count / maxCnt);
+          const ratio = share >= 0.99 ? 1.0 : Math.max(0.26, Math.min(0.88, 0.20 + share * 0.78));
+          const fillW = Math.max(0.32, trackW * ratio);
+
+          slide.addShape(pptx.ShapeType.roundRect, {
+            x: trackX, y: by + 0.055, w: trackW, h: trackH, rectRadius: 0.5,
+            fill: { color: C.TRACK }
+          });
+          slide.addShape(pptx.ShapeType.roundRect, {
+            x: trackX, y: by + 0.055, w: fillW, h: trackH, rectRadius: 0.5,
+            fill: { color: barColor }
+          });
+
+          // 우측 건수 칩 배지
+          slide.addShape(pptx.ShapeType.roundRect, {
+            x: cx + cardW - 0.56, y: by + 0.02, w: 0.45, h: 0.185, rectRadius: 0.35,
+            fill: { color: isTop1 ? th.pillBg : C.SURFACE_ALT }
+          });
+          slide.addText(`${ag.count}건`, {
+            x: cx + cardW - 0.56, y: by + 0.02, w: 0.45, h: 0.185,
+            fontFace: FONT, fontSize: 8.0, bold: true, color: isTop1 ? th.pillText : C.SLATE, align: 'center', valign: 'middle', margin: 0
+          });
+        });
+      } else {
+        slide.addText('세부 기인물 집계 중', {
+          x: cx + 0.14, y: barAreaY + 0.08, w: cardW - 0.28, h: 0.26,
+          fontFace: FONT, fontSize: 8.6, color: C.MUTED, valign: 'middle', margin: 0
+        });
+      }
+
+      // ★ 하단: 대표 부적합 내용 스트립 (깔끔한 칩 + 굵고 선명한 실제 발굴 사례)
+      const repY = cy + 0.96;
       const repText = t.repDefect || `${t.name} 예방 안전조치 미흡`;
-      slide.addShape(pptx.ShapeType.rect, {
-        x: cx + 0.14, y: cy + 0.80, w: 0.045, h: 0.42, fill: { color: accent }
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: cx + 0.10, y: repY, w: cardW - 0.20, h: 0.42, rectRadius: 0.06,
+        fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.7 }
       });
-      slide.addText([
-        { text: '대표 사례  ', options: { fontFace: FONT, fontSize: 8.5, bold: true, color: accent } },
-        { text: repText, options: { fontFace: FONT, fontSize: 9.4, bold: true, color: C.DARK } }
-      ], {
-        x: cx + 0.24, y: cy + 0.78, w: cardW - 0.36, h: 0.46,
-        valign: 'middle', margin: 0, lineSpacingMultiple: 1.15
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: cx + 0.16, y: repY + 0.11, w: 0.42, h: 0.20, rectRadius: 0.25,
+        fill: { color: th.accent }
+      });
+      slide.addText('사례', {
+        x: cx + 0.16, y: repY + 0.11, w: 0.42, h: 0.20,
+        fontFace: FONT, fontSize: 7.8, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
+      });
+      slide.addText(repText, {
+        x: cx + 0.62, y: repY + 0.02, w: cardW - 0.74, h: 0.38,
+        fontFace: FONT, fontSize: 8.6, bold: true, color: C.DARK, valign: 'middle', margin: 0, lineSpacingMultiple: 1.12
       });
     }
 
     // ── 섹션 02 헤더: 타사·당사 연계 사고사례 2건 (대형 3D CGI 재연 사진 필수!) ──
-    slide.addShape(pptx.ShapeType.rect, { x: lx, y: 4.13, w: 0.08, h: 0.22, fill: { color: C.NAVY } });
-    slide.addText('02  타사 · 당사 주요 사고사례 (3D 위험 재연)', {
-      x: lx + 0.16, y: 4.08, w: 4.80, h: 0.32,
-      fontFace: FONT, fontSize: 12.5, bold: true, color: C.NAVY, valign: 'middle', margin: 0
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: lx, y: 4.27, w: 0.36, h: 0.25, rectRadius: 0.35, fill: { color: C.BLUE_SOFT }, line: { color: C.BLUE_LINE, width: 0.75 }
+    });
+    slide.addText('02', {
+      x: lx, y: 4.27, w: 0.36, h: 0.25,
+      fontFace: FONT, fontSize: 9.5, bold: true, color: C.PRIMARY_DARK, align: 'center', valign: 'middle', margin: 0
+    });
+    slide.addText('타사 · 당사 주요 사고사례 (3D 위험 재연)', {
+      x: lx + 0.44, y: 4.24, w: 4.30, h: 0.31,
+      fontFace: FONT, fontSize: 12.2, bold: true, color: C.DARK, valign: 'middle', margin: 0
     });
     slide.addText('상위 부적합 유형 자동 연계', {
-      x: lx + 4.64, y: 4.10, w: 1.80, h: 0.28,
-      fontFace: FONT, fontSize: 8.8, color: C.MUTED, align: 'right', valign: 'middle', margin: 0
+      x: lx + 4.64, y: 4.26, w: 1.80, h: 0.27,
+      fontFace: FONT, fontSize: 8.6, color: C.MUTED, align: 'right', valign: 'middle', margin: 0
     });
 
-    // 사고사례 2건 대형 카드 (y: 4.46, 5.92 — 각 높이 1.36", 16:9 3D CGI 사진 큼직하게!)
+    // 사고사례 2건 카드 (y: 4.60, 5.99 — 각 높이 1.29", 하단 7.28" 우측 카드와 정확히 정렬!)
     info.cases.forEach((cs, idx) => {
-      const cy = 4.46 + idx * 1.46;
-      const ch = 1.36;
+      const cy = 4.60 + idx * 1.39;
+      const ch = 1.29;
       const isOurs = cs.org.includes('당사');
-      const badgeColor = isOurs ? C.RED : C.NAVY;
+      const badgeColor = isOurs ? C.RED_CORAL : C.PRIMARY;
 
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: lx, y: cy, w: lw, h: ch, rectRadius: 0.04,
-        fill: { color: C.WHITE }, line: { color: C.BORDER, width: 0.85 }
+        x: lx, y: cy, w: lw, h: ch, rectRadius: 0.05,
+        fill: { color: C.WHITE }, line: { color: C.BORDER, width: 0.9 }
       });
 
-      // 좌측 대형 16:9 3D CGI 재연 이미지 (w: 2.16", h: 1.20" — 폰 화면에서도 상황 즉시 인지!)
-      const imgX = lx + 0.09, imgY = cy + 0.08, imgW = 2.14, imgH = 1.20;
+      // 좌측 대형 16:9 3D CGI 재연 이미지 (2.04" × 1.15")
+      const imgX = lx + 0.08, imgY = cy + 0.07, imgW = 2.04, imgH = 1.15;
       const imgUri = caseImgUris[idx];
       if (imgUri) {
         slide.addImage({ data: imgUri, x: imgX, y: imgY, w: imgW, h: imgH });
-        // 깔끔한 이미지 테두리 프레임
         slide.addShape(pptx.ShapeType.rect, {
           x: imgX, y: imgY, w: imgW, h: imgH,
           fill: { type: 'none' }, line: { color: C.BORDER, width: 0.75 }
@@ -621,196 +732,220 @@
       } else {
         slide.addShape(pptx.ShapeType.rect, {
           x: imgX, y: imgY, w: imgW, h: imgH,
-          fill: { color: C.NAVY }, line: { color: C.NAVY, width: 0.75 }
+          fill: { color: C.BLUE_SOFT }, line: { color: C.BLUE_LINE, width: 0.75 }
         });
         slide.addText(`3D 위험 재연\n(${cs.hazard})`, {
           x: imgX, y: imgY, w: imgW, h: imgH,
-          fontFace: FONT, fontSize: 10.5, bold: true, color: C.WHITE, align: 'center', valign: 'middle'
+          fontFace: FONT, fontSize: 10.5, bold: true, color: C.PRIMARY_DARK, align: 'center', valign: 'middle'
         });
       }
 
-      // 이미지 좌상단 [당사 사례]/[타사 사례] 배지 오버레이
+      // 이미지 좌상단 [당사 사례]/[타사 사례] 배지 (진남색 대신 코발트/코랄레드!)
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: imgX + 0.06, y: imgY + 0.06, w: 0.82, h: 0.24, rectRadius: 0.2,
+        x: imgX + 0.06, y: imgY + 0.06, w: 0.80, h: 0.23, rectRadius: 0.25,
         fill: { color: badgeColor }
       });
       slide.addText(cs.org, {
-        x: imgX + 0.06, y: imgY + 0.06, w: 0.82, h: 0.24,
-        fontFace: FONT, fontSize: 8.5, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
+        x: imgX + 0.06, y: imgY + 0.06, w: 0.80, h: 0.23,
+        fontFace: FONT, fontSize: 8.3, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
       });
 
-      // 우측 텍스트 영역 (x: lx + 2.36, w: 3.96)
-      const tx = lx + 2.36, tw = lw - 2.48;
+      // 우측 텍스트 영역 (x: lx + 2.24, w: 4.08)
+      const tx = lx + 2.24, tw = lw - 2.36;
 
       // 상단 메타: [유형] · 기인물 · 연도
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: tx, y: cy + 0.10, w: 0.56, h: 0.23, rectRadius: 0.25,
-        fill: { color: C.RED_SOFT }, line: { color: 'FCA5A5', width: 0.7 }
+        x: tx, y: cy + 0.09, w: 0.54, h: 0.22, rectRadius: 0.28,
+        fill: { color: C.RED_SOFT }, line: { color: C.RED_LINE, width: 0.75 }
       });
       slide.addText(cs.hazard, {
-        x: tx, y: cy + 0.10, w: 0.56, h: 0.23,
-        fontFace: FONT, fontSize: 8.5, bold: true, color: C.RED, align: 'center', valign: 'middle', margin: 0
+        x: tx, y: cy + 0.09, w: 0.54, h: 0.22,
+        fontFace: FONT, fontSize: 8.3, bold: true, color: C.RED_CORAL, align: 'center', valign: 'middle', margin: 0
       });
       slide.addText(`${cs.agent}  ·  ${cs.year}`, {
-        x: tx + 0.64, y: cy + 0.10, w: tw - 0.64, h: 0.23,
-        fontFace: FONT, fontSize: 8.8, bold: true, color: C.MUTED, valign: 'middle', margin: 0
+        x: tx + 0.62, y: cy + 0.09, w: tw - 0.62, h: 0.22,
+        fontFace: FONT, fontSize: 8.6, bold: true, color: C.MUTED, valign: 'middle', margin: 0
       });
 
-      // 사고 제목 (굵고 크게!)
+      // 사고 제목
       slide.addText(cs.title, {
-        x: tx, y: cy + 0.36, w: tw, h: 0.28,
-        fontFace: FONT, fontSize: 11.2, bold: true, color: C.DARK, valign: 'middle', margin: 0
+        x: tx, y: cy + 0.34, w: tw, h: 0.27,
+        fontFace: FONT, fontSize: 11.0, bold: true, color: C.DARK, valign: 'middle', margin: 0
       });
 
       // 개요 1줄
       slide.addText(cs.summary, {
-        x: tx, y: cy + 0.64, w: tw, h: 0.30,
-        fontFace: FONT, fontSize: 9.1, color: C.SLATE, valign: 'middle', margin: 0
+        x: tx, y: cy + 0.61, w: tw, h: 0.28,
+        fontFace: FONT, fontSize: 8.9, color: C.SLATE, valign: 'middle', margin: 0
       });
 
-      // 핵심 원인 강조 박스 (연한 레드 스트립)
+      // 핵심 원인 강조 박스
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: tx, y: cy + 0.96, w: tw, h: 0.31, rectRadius: 0.08,
-        fill: { color: C.RED_SOFT }
+        x: tx, y: cy + 0.91, w: tw, h: 0.30, rectRadius: 0.08,
+        fill: { color: C.RED_SOFT }, line: { color: 'FEE2E2', width: 0.6 }
       });
       slide.addText([
-        { text: '핵심 원인  ', options: { fontFace: FONT, fontSize: 8.8, bold: true, color: C.RED } },
-        { text: cs.cause, options: { fontFace: FONT, fontSize: 9.0, bold: true, color: C.RED_DARK } }
-      ], { x: tx + 0.08, y: cy + 0.96, w: tw - 0.14, h: 0.31, valign: 'middle', margin: 0 });
+        { text: '핵심 원인  ', options: { fontFace: FONT, fontSize: 8.6, bold: true, color: C.RED_CORAL } },
+        { text: cs.cause, options: { fontFace: FONT, fontSize: 8.8, bold: true, color: C.RED_DARK } }
+      ], { x: tx + 0.09, y: cy + 0.91, w: tw - 0.16, h: 0.30, valign: 'middle', margin: 0 });
     });
 
     // ══════════════════════════════════════════════════════════════════════════
-    // 우측 컬럼 (x: 6.92 ~ 13.05, w: 6.13, y: 0.84 ~ 7.28)
-    //   삼성물산 건설부문 스타일 고퀄리티 '안전 수칙 카드' (대형 일러스트 + 5 Point)
+    // 우측 컬럼 (x: 6.90 ~ 13.05, w: 6.15, y: 0.78 ~ 7.28)
+    //   삼성물산 스타일 귀여운 '안전 수칙 카드' (소프트 코발트 프레임 + 치비 만화 + 말풍선 2개 + 5 Point)
     // ══════════════════════════════════════════════════════════════════════════
-    const rx = 6.92, ry = 0.84, rw = 6.13, rh = 6.44;
+    const rx = 6.90, ry = 0.78, rw = 6.15, rh = 6.50;
 
-    // 1) 딥네이비 모던 외곽 프레임
+    // 1) 산뜻한 소프트 코발트 외곽 프레임 (진남색 대신 밝은 로열블루 #4A7BD0!)
     slide.addShape(pptx.ShapeType.roundRect, {
-      x: rx, y: ry, w: rw, h: rh, rectRadius: 0.035,
-      fill: { color: C.NAVY }, line: { color: C.NAVY, width: 1 }
+      x: rx, y: ry, w: rw, h: rh, rectRadius: 0.04,
+      fill: { color: C.PRIMARY }, line: { color: '3B6BC0', width: 0.8 }
     });
 
-    // 2) 좌상단 화이트 배지 '안전 수칙 카드' + 우상단 핵심 작업명
+    // 2) 삼성 카드 스타일 좌상단 화이트 컷아웃 탭 ('안전 수칙 카드') + 우상단 작업명
+    const ix = rx + 0.14, iy = ry + 0.50, iw = rw - 0.28, ih = rh - 0.64; // 5.87" × 5.86"
+
+    // 내부 화이트 카드 먼저 배치
     slide.addShape(pptx.ShapeType.roundRect, {
-      x: rx + 0.16, y: ry + 0.13, w: 1.66, h: 0.36, rectRadius: 0.25,
+      x: ix, y: iy, w: iw, h: ih, rectRadius: 0.03,
+      fill: { color: C.WHITE }
+    });
+    // 상단 좌측 화이트 컷아웃 탭 (내부 화이트 시트와 자연스럽게 연결!)
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: ix, y: ry + 0.11, w: 1.76, h: 0.48, rectRadius: 0.18,
+      fill: { color: C.WHITE }
+    });
+    // 탭 하단-좌측 모서리 이음새 덮기
+    slide.addShape(pptx.ShapeType.rect, {
+      x: ix, y: iy - 0.04, w: 1.76, h: 0.14,
       fill: { color: C.WHITE }
     });
     slide.addText('안전 수칙 카드', {
-      x: rx + 0.16, y: ry + 0.13, w: 1.66, h: 0.36,
-      fontFace: FONT, fontSize: 11.5, bold: true, color: C.NAVY, align: 'center', valign: 'middle', margin: 0
+      x: ix, y: ry + 0.13, w: 1.76, h: 0.36,
+      fontFace: FONT, fontSize: 11.8, bold: true, color: C.PRIMARY_DARK, align: 'center', valign: 'middle', margin: 0
     });
     slide.addText(info.safetySheet.title, {
-      x: rx + 1.92, y: ry + 0.13, w: rw - 2.10, h: 0.36,
-      fontFace: FONT, fontSize: 13.5, bold: true, color: C.WHITE, align: 'right', valign: 'middle', margin: 0
+      x: rx + 2.00, y: ry + 0.11, w: rw - 2.16, h: 0.36,
+      fontFace: FONT, fontSize: 13.0, bold: true, color: C.WHITE, align: 'right', valign: 'middle', margin: 0
     });
 
-    // 3) 내부 화이트 에디토리얼 시트
-    const ix = rx + 0.14, iy = ry + 0.57, iw = rw - 0.28, ih = rh - 0.71;
-    slide.addShape(pptx.ShapeType.roundRect, {
-      x: ix, y: iy, w: iw, h: ih, rectRadius: 0.025,
-      fill: { color: C.WHITE }
-    });
-
-    // 4) 상단 히어로 일러스트 (고해상도 삼성물산 스타일 아이소메트릭 안전 일러스트)
-    const heroX = ix + 0.12, heroY = iy + 0.10, heroW = iw - 0.24, heroH = 2.64;
+    // 3) 상단 귀여운 치비 카툰 안전 일러스트 (정확한 16:9 비율 유지: 5.56" × 3.128")
+    const heroW = 5.56, heroH = 3.13;
+    const heroX = ix + (iw - heroW) / 2;
+    const heroY = iy + 0.09;
     if (sheetImgUri) {
       slide.addImage({ data: sheetImgUri, x: heroX, y: heroY, w: heroW, h: heroH });
       slide.addShape(pptx.ShapeType.rect, {
         x: heroX, y: heroY, w: heroW, h: heroH,
-        fill: { type: 'none' }, line: { color: C.LINE, width: 0.75 }
+        fill: { type: 'none' }, line: { color: C.BLUE_LINE, width: 1.0 }
       });
     } else {
       slide.addShape(pptx.ShapeType.rect, {
         x: heroX, y: heroY, w: heroW, h: heroH,
-        fill: { color: C.SURFACE }, line: { color: C.BORDER, width: 0.75 }
+        fill: { color: C.BLUE_SOFT }, line: { color: C.BLUE_LINE, width: 1.0 }
       });
       slide.addText(info.safetySheet.title, {
         x: heroX, y: heroY, w: heroW, h: heroH,
-        fontFace: FONT, fontSize: 16, bold: true, color: C.NAVY, align: 'center', valign: 'middle'
+        fontFace: FONT, fontSize: 16, bold: true, color: C.PRIMARY_DARK, align: 'center', valign: 'middle'
       });
     }
 
-    // 히어로 하단 반투명/깔끔한 핵심 포인트 캡션 바
-    slide.addShape(pptx.ShapeType.rect, {
-      x: heroX, y: heroY + heroH - 0.30, w: heroW, h: 0.30,
-      fill: { color: C.NAVY, transparency: 14 }
-    });
-    slide.addText(`KEY VISUAL  |  ${info.safetySheet.heroCaption}`, {
-      x: heroX + 0.12, y: heroY + heroH - 0.30, w: heroW - 0.24, h: 0.30,
-      fontFace: FONT, fontSize: 9, bold: true, color: C.WHITE, valign: 'middle', margin: 0
+    // 4) ★ 삼성물산 스타일 네이티브 PowerPoint 말풍선 2개 오버레이 (텍스트 뒤집힘 방지를 위해 도형+텍스트 분리)
+    const bubbles = info.safetySheet.bubbles || [];
+    bubbles.forEach((b) => {
+      const bx = heroX + heroW * b.rx;
+      const by = heroY + heroH * b.ry;
+      const bw = heroW * b.rw;
+      const bh = heroH * b.rh;
+
+      // 말풍선 도형 (흰색 채우기 + 소프트 코발트 테두리 + 은은한 그림자 느낌)
+      slide.addShape(pptx.ShapeType.wedgeRoundRectCallout, {
+        x: bx, y: by, w: bw, h: bh,
+        flipH: Boolean(b.flipH),
+        fill: { color: C.WHITE },
+        line: { color: C.PRIMARY, width: 1.6 }
+      });
+      // 말풍선 텍스트 (항상 정방향, 굵고 친근한 다크블루)
+      slide.addText(b.text, {
+        x: bx + 0.06, y: by + 0.02, w: bw - 0.12, h: bh - 0.04,
+        fontFace: FONT, fontSize: 8.8, bold: true, color: C.DARK,
+        align: 'center', valign: 'middle', margin: 0, lineSpacingMultiple: 1.18
+      });
     });
 
-    // 5) 하단: 현장 필수 안전 5 Point (깔끔한 수평 구분선 + 굵고 큰 모바일 가독성!)
-    const ptHdrY = heroY + heroH + 0.11;
+    // 5) 하단: 현장 필수 안전 5 Point (밝고 경쾌한 컬러 배지 + 모바일 고가독성!)
+    const ptHdrY = heroY + heroH + 0.08;
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: heroX, y: ptHdrY + 0.04, w: 0.06, h: 0.19, rectRadius: 0.4, fill: { color: C.PRIMARY }
+    });
     slide.addText('현장 필수 안전 5 Point', {
-      x: ix + 0.14, y: ptHdrY, w: 3.10, h: 0.28,
-      fontFace: FONT, fontSize: 11.5, bold: true, color: C.NAVY, valign: 'middle', margin: 0
+      x: heroX + 0.12, y: ptHdrY, w: 2.95, h: 0.27,
+      fontFace: FONT, fontSize: 11.2, bold: true, color: C.PRIMARY_DARK, valign: 'middle', margin: 0
     });
     slide.addText('● Hold Point 최우선 확인', {
-      x: ix + 3.25, y: ptHdrY, w: iw - 3.39, h: 0.28,
-      fontFace: FONT, fontSize: 9, bold: true, color: C.RED, align: 'right', valign: 'middle', margin: 0
+      x: heroX + 3.10, y: ptHdrY, w: heroW - 3.10, h: 0.27,
+      fontFace: FONT, fontSize: 8.8, bold: true, color: C.RED_CORAL, align: 'right', valign: 'middle', margin: 0
     });
     slide.addShape(pptx.ShapeType.rect, {
-      x: ix + 0.14, y: ptHdrY + 0.31, w: iw - 0.28, h: 0.025, fill: { color: C.NAVY }
+      x: heroX, y: ptHdrY + 0.28, w: heroW, h: 0.02, fill: { color: C.BLUE_LINE }
     });
 
-    const listStartY = ptHdrY + 0.38;
-    const rowStep = 0.43;
+    const listStartY = ptHdrY + 0.34;
+    const rowStep = 0.395;
     info.safetySheet.points.forEach((pt, idx) => {
       const py = listStartY + idx * rowStep;
       const isHold = pt.isHold;
 
-      // Hold Point 1~2번은 은은한 레드 틴트 강조, 3~5번은 순백 + 수평 헤어라인
+      // Hold Point 1~2번은 연한 로즈 틴트 강조, 3~5번은 깔끔한 순백
       if (isHold) {
-        slide.addShape(pptx.ShapeType.rect, {
-          x: ix + 0.14, y: py, w: iw - 0.28, h: rowStep - 0.03,
+        slide.addShape(pptx.ShapeType.roundRect, {
+          x: heroX, y: py + 0.01, w: heroW, h: rowStep - 0.04, rectRadius: 0.08,
           fill: { color: C.RED_SOFT }
         });
       }
       if (idx < 4) {
         slide.addShape(pptx.ShapeType.rect, {
-          x: ix + 0.14, y: py + rowStep - 0.02, w: iw - 0.28, h: 0.01,
+          x: heroX, y: py + rowStep - 0.015, w: heroW, h: 0.01,
           fill: { color: C.LINE }
         });
       }
 
-      // 번호 배지 (사각 라운드)
+      // 번호 배지 (Hold Point: 코랄레드 / 일반 수칙: 소프트 코발트 블루)
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: ix + 0.20, y: py + 0.07, w: 0.26, h: 0.26, rectRadius: 0.2,
-        fill: { color: isHold ? C.RED : C.NAVY }
+        x: heroX + 0.06, y: py + 0.07, w: 0.25, h: 0.25, rectRadius: 0.28,
+        fill: { color: isHold ? C.RED_CORAL : C.PRIMARY }
       });
       slide.addText(String(idx + 1), {
-        x: ix + 0.20, y: py + 0.07, w: 0.26, h: 0.26,
-        fontFace: FONT, fontSize: 9.8, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
+        x: heroX + 0.06, y: py + 0.07, w: 0.25, h: 0.25,
+        fontFace: FONT, fontSize: 9.4, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
       });
 
-      // 구분 배지 (Hold Point / 근로자 수칙 / 작업중지권)
+      // 구분 배지
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: ix + 0.53, y: py + 0.08, w: 0.88, h: 0.24, rectRadius: 0.2,
-        fill: { color: isHold ? C.RED : C.SURFACE_ALT }
+        x: heroX + 0.37, y: py + 0.08, w: 0.86, h: 0.23, rectRadius: 0.28,
+        fill: { color: isHold ? C.RED_CORAL : C.BLUE_SOFT }
       });
       slide.addText(pt.tag, {
-        x: ix + 0.53, y: py + 0.08, w: 0.88, h: 0.24,
-        fontFace: FONT, fontSize: 8.2, bold: true, color: isHold ? C.WHITE : C.NAVY, align: 'center', valign: 'middle', margin: 0
+        x: heroX + 0.37, y: py + 0.08, w: 0.86, h: 0.23,
+        fontFace: FONT, fontSize: 8.1, bold: true, color: isHold ? C.WHITE : C.PRIMARY_DARK, align: 'center', valign: 'middle', margin: 0
       });
 
-      // 수칙 본문 (모바일에서 바로 읽히는 선명한 크기!)
+      // 수칙 본문
       slide.addText(pt.text, {
-        x: ix + 1.48, y: py + 0.03, w: iw - 1.66, h: 0.35,
-        fontFace: FONT, fontSize: 9.8, bold: isHold, color: isHold ? C.RED_DARK : C.DARK, valign: 'middle', margin: 0
+        x: heroX + 1.30, y: py + 0.02, w: heroW - 1.34, h: 0.34,
+        fontFace: FONT, fontSize: 9.5, bold: isHold, color: isHold ? C.RED_DARK : C.DARK, valign: 'middle', margin: 0
       });
     });
 
-    // 6) 최하단 관련 법령 기준 바
-    const lawY = iy + ih - 0.32;
-    slide.addShape(pptx.ShapeType.rect, {
-      x: ix + 0.14, y: lawY, w: iw - 0.28, h: 0.25,
-      fill: { color: C.SURFACE }
+    // 6) 최하단 관련 법령 기준 바 (연한 아이스블루 틴트)
+    const lawY = iy + ih - 0.27;
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: heroX, y: lawY, w: heroW, h: 0.22, rectRadius: 0.15,
+      fill: { color: C.SURFACE_ALT }
     });
     slide.addText(`관련 기준  ·  ${info.safetySheet.lawRef}`, {
-      x: ix + 0.22, y: lawY, w: iw - 0.44, h: 0.25,
-      fontFace: FONT, fontSize: 8.2, color: C.MUTED, align: 'center', valign: 'middle', margin: 0
+      x: heroX + 0.08, y: lawY, w: heroW - 0.16, h: 0.22,
+      fontFace: FONT, fontSize: 8.0, color: C.MUTED, align: 'center', valign: 'middle', margin: 0
     });
 
     const safePeriod = String(periodLabel).replace(/[\s~:/\\'.]+/g, '_');
