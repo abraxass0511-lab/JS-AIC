@@ -5,7 +5,7 @@ compatibility_date = "2024-01-01"
 [vars]
 GITHUB_OWNER = "abraxass0511-lab"
 GITHUB_REPO = "safepatrol-data-2026"
-PINS_JSON = '{"111111":{"name":"점검자1","role":"inspector"},"222222":{"name":"점검자2","role":"inspector"},"000000":{"name":"관리자","role":"admin"}}'
+# GITHUB_TOKEN 및 PINS_JSON은 공개 코드에 절대 기재하지 않고 Cloudflare Secret(wrangler secret put)으로만 관리합니다.
 
 [ai]
 binding = "AI"

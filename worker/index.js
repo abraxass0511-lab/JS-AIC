@@ -3,11 +3,11 @@
  * - GitHub Private Repository API Relay
  * - Zero Dependencies, 100% Free Plan Compatible (10ms CPU is plenty)
  * 
- * Environmental Variables to set in Cloudflare:
- * - GITHUB_TOKEN: Personal Access Token (repo scope)
+ * Environmental Variables / Secrets to set in Cloudflare:
+ * - GITHUB_TOKEN (Secret): Fine-grained PAT scoped strictly to safepatrol-data-2026 (Contents: R/W)
+ * - PINS_JSON (Secret): Encrypted JSON map of emergency admin PIN(s), e.g. '{"<6+digit-pin>":{"name":"관리자","role":"admin"}}'
  * - GITHUB_OWNER: GitHub Username/Org
- * - GITHUB_REPO: Data Repo Name (e.g., safepatrol-data-2026)
- * - PINS_JSON: '{"111111":{"name":"점검자1","role":"inspector"},"222222":{"name":"점검자2","role":"inspector"},"000000":{"name":"관리자","role":"admin"}}'
+ * - GITHUB_REPO: Private Data Repo Name (e.g., safepatrol-data-2026)
  */
 
 const DEFAULT_ALLOWED_ORIGINS = [
@@ -1168,6 +1168,54 @@ const TAXONOMY_STANDARD_PROMPT = `
 - 실제 위반한 핵심 사실(대상 + 결함/행동)만 12~24자 완성된 한국어 띄어쓰기 명사구로 간결히 요약할 것.
 - 원문자(①②③④), '2) ...' 꼬리절, '~우려' 결과절, 말줄임표(...) 금지!`;
 
+// ── 🔒 [보안 강화 v139] IP 기반 PIN 무차별 대입(Brute-Force) 5회 실패 시 10분 임시 차단 ──
+const AUTH_MAX_FAILS = 5;
+const AUTH_LOCKOUT_MS = 10 * 60 * 1000;
+const _authFailMap = new Map();
+
+function getClientIpKey(request) {
+  return String(
+    request.headers.get('CF-Connecting-IP')
+    || (request.headers.get('X-Forwarded-For') || '').split(',')[0]
+    || 'unknown'
+  ).trim();
+}
+
+function getAuthLockStatus(ipKey, now = Date.now()) {
+  const rec = _authFailMap.get(ipKey);
+  if (!rec) return { locked: false, count: 0, remainingSec: 0 };
+  if (rec.lockedUntil && now < rec.lockedUntil) {
+    return { locked: true, count: rec.count, remainingSec: Math.ceil((rec.lockedUntil - now) / 1000) };
+  }
+  if (rec.lockedUntil && now >= rec.lockedUntil) {
+    _authFailMap.delete(ipKey);
+    return { locked: false, count: 0, remainingSec: 0 };
+  }
+  if (now - rec.lastFailAt > AUTH_LOCKOUT_MS) {
+    _authFailMap.delete(ipKey);
+    return { locked: false, count: 0, remainingSec: 0 };
+  }
+  return { locked: false, count: rec.count, remainingSec: 0 };
+}
+
+function recordAuthFailure(ipKey, now = Date.now()) {
+  if (_authFailMap.size > 2000) _authFailMap.clear();
+  const prev = getAuthLockStatus(ipKey, now);
+  const nextCount = prev.count + 1;
+  const lockedUntil = nextCount >= AUTH_MAX_FAILS ? (now + AUTH_LOCKOUT_MS) : 0;
+  _authFailMap.set(ipKey, { count: nextCount, lastFailAt: now, lockedUntil });
+  return {
+    count: nextCount,
+    locked: Boolean(lockedUntil),
+    remainingAttempts: Math.max(0, AUTH_MAX_FAILS - nextCount),
+    remainingSec: lockedUntil ? Math.ceil(AUTH_LOCKOUT_MS / 1000) : 0
+  };
+}
+
+function clearAuthFailures(ipKey) {
+  _authFailMap.delete(ipKey);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin') || '';
@@ -1185,25 +1233,35 @@ export default {
     }
 
     const url = new URL(request.url);
+    const ipKey = getClientIpKey(request);
 
-    // ── 🔒 [보안 강화 v138] 전 구간 강제 PIN 인증 (AI 분석·한도 조회·비공개 저장소 파일 읽기/쓰기 모두 차단) ──
+    // 1) 무차별 대입 공격 잠금 상태 선확인 (5회 연속 실패 시 10분 차단)
+    const lockStatus = getAuthLockStatus(ipKey);
+    if (lockStatus.locked) {
+      const remMin = Math.max(1, Math.ceil(lockStatus.remainingSec / 60));
+      return new Response(JSON.stringify({
+        error: `PIN 입력 ${AUTH_MAX_FAILS}회 연속 실패로 약 ${remMin}분간 접근이 차단되었습니다. 잠시 후 다시 시도해 주세요.`,
+        locked: true,
+        retryAfterSec: lockStatus.remainingSec
+      }), {
+        status: 429,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': String(lockStatus.remainingSec) }
+      });
+    }
+
+    // ── 🔒 [보안 강화 v139] 공개 기본 PIN 전면 삭제 — 오직 Cloudflare 암호화 시크릿(env.PINS_JSON) + 비공개 저장소(config/users.json)만 인정 ──
     const pin = String(request.headers.get('X-PIN') || '').trim();
-    const DEFAULT_PINS = {
-      '111111': { name: '점검자1', role: 'inspector' },
-      '222222': { name: '점검자2', role: 'inspector' },
-      '000000': { name: '관리자', role: 'admin' }
-    };
     let parsedPins = {};
     try { parsedPins = JSON.parse(env.PINS_JSON || '{}'); } catch (e) {}
-    const pins = { ...DEFAULT_PINS, ...parsedPins };
+    const pins = (parsedPins && typeof parsedPins === 'object') ? parsedPins : {};
     let user = pin ? (pins[pin] || null) : null;
 
-    // env.PINS_JSON에 없는 신규/수정된 핀번호는 비공개 GitHub 저장소의 config/users.json에서 동적 조회
+    // env.PINS_JSON에 없는 직원/점검자 전용 PIN은 비공개 GitHub 저장소의 config/users.json에서 동적 조회
     const ghOwner = env.GITHUB_OWNER || 'abraxass0511-lab';
     const ghRepo = env.GITHUB_REPO || 'safepatrol-data-2026';
     const ghToken = String(env.GITHUB_TOKEN || '').trim();
 
-    if ((!user || !pins[pin]) && pin && ghToken) {
+    if (!user && pin && ghToken) {
       try {
         const ghUrl = `https://api.github.com/repos/${ghOwner}/${ghRepo}/contents/config/users.json`;
         const ghRes = await fetch(ghUrl, {
@@ -1224,10 +1282,28 @@ export default {
       }
     }
 
+    // 인증 성공 시 실패 카운터 즉시 초기화
+    if (user) {
+      clearAuthFailures(ipKey);
+    }
+
     // Auth verification endpoint
     if (url.pathname === '/auth') {
       if (!user) {
-        return new Response(JSON.stringify({ error: '인증 실패' }), {
+        const failInfo = recordAuthFailure(ipKey);
+        if (failInfo.locked) {
+          return new Response(JSON.stringify({
+            error: `PIN 입력 ${AUTH_MAX_FAILS}회 연속 실패로 10분간 로그인이 차단되었습니다.`,
+            locked: true,
+            retryAfterSec: failInfo.remainingSec
+          }), {
+            status: 429,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': String(failInfo.remainingSec) }
+          });
+        }
+        return new Response(JSON.stringify({
+          error: `PIN이 올바르지 않습니다. (남은 시도 ${failInfo.remainingAttempts}회)`
+        }), {
           status: 401,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
@@ -1240,7 +1316,8 @@ export default {
 
     // ★ 모든 API (/api/ai-quota, /api/ai-analyze, /api/vision-ocr, /file GET/PUT/DELETE) 인증 강제!
     if (!user) {
-      return new Response(JSON.stringify({ error: '인증이 필요합니다. 유효한 점검자 PIN 번호를 먼저 입력해 주세요.' }), {
+      if (pin) recordAuthFailure(ipKey);
+      return new Response(JSON.stringify({ error: '인증이 필요합니다. 유효한 전용 PIN 번호로 먼저 로그인해 주세요.' }), {
         status: 401,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
