@@ -2591,6 +2591,14 @@ JSON 형식:
         const ghRes = await fetch(ghUrl, { headers: buildHeaders() });
         const resHeaders = new Headers(ghRes.headers);
         Object.entries(corsHeaders).forEach(([k, v]) => resHeaders.set(k, v));
+        if (isRaw && ghRes.ok) {
+          const lowerPath = filePath.toLowerCase();
+          if (lowerPath.endsWith('.jpg') || lowerPath.endsWith('.jpeg')) resHeaders.set('Content-Type', 'image/jpeg');
+          else if (lowerPath.endsWith('.png')) resHeaders.set('Content-Type', 'image/png');
+          else if (lowerPath.endsWith('.webp')) resHeaders.set('Content-Type', 'image/webp');
+          else if (lowerPath.endsWith('.gif')) resHeaders.set('Content-Type', 'image/gif');
+          else if (lowerPath.endsWith('.json')) resHeaders.set('Content-Type', 'application/json; charset=utf-8');
+        }
         return new Response(ghRes.body, { status: ghRes.status, headers: resHeaders });
       }
 

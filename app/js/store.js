@@ -54,7 +54,10 @@ class WorkerBackend {
   _u(path, extra = '') { return `${this.url}/file?path=${encodeURIComponent(path)}${extra}`; }
   async _fetch(url, opt = {}) {
     try {
-      return await fetch(url, { ...opt, headers: { 'X-PIN': this.pin, ...(opt.headers || {}) } });
+      const activePin = this.pin || (typeof localStorage !== 'undefined' ? (localStorage.getItem('sp_pin') || '') : '');
+      const headers = { ...(opt.headers || {}) };
+      if (activePin && !headers['X-PIN']) headers['X-PIN'] = activePin;
+      return await fetch(url, { ...opt, headers });
     } catch (e) { throw new NetworkError(); }
   }
   async auth(pin) {
@@ -161,7 +164,18 @@ class WorkerBackend {
         const timer = setTimeout(() => ctrl.abort(), 15000);
         r = await this._fetch(this._u(path, '&raw=1'), { signal: ctrl.signal });
         clearTimeout(timer);
-        if (r && r.ok) return await r.blob();
+        if (r && r.ok) {
+          const rawBuf = await r.arrayBuffer();
+          const lower = String(path || '').toLowerCase();
+          const inferredMime = lower.endsWith('.png')
+            ? 'image/png'
+            : (lower.endsWith('.webp')
+              ? 'image/webp'
+              : (lower.endsWith('.gif') ? 'image/gif' : 'image/jpeg'));
+          const respType = String(r.headers.get('content-type') || '').toLowerCase();
+          const finalType = respType.startsWith('image/') ? respType.split(';')[0].trim() : inferredMime;
+          return new Blob([rawBuf], { type: finalType });
+        }
         lastStatus = r ? r.status : '네트워크 오류';
         if (r && r.status === 404) break; // 실제 404는 재시도 불필요
       } catch (e) {
@@ -1239,12 +1253,18 @@ export const store = {
     if (this._blobCache.has(path)) return this._blobCache.get(path);
     const cacheSet = (b) => {
       if (!b) return b;
+      let normalized = b;
+      if (b instanceof Blob && (!b.type || !String(b.type).toLowerCase().startsWith('image/'))) {
+        const lower = String(path || '').toLowerCase();
+        const mime = lower.endsWith('.png') ? 'image/png' : (lower.endsWith('.webp') ? 'image/webp' : (lower.endsWith('.gif') ? 'image/gif' : 'image/jpeg'));
+        normalized = new Blob([b], { type: mime });
+      }
       if (this._blobCache.size > 500) {
         const firstKey = this._blobCache.keys().next().value;
         if (firstKey) this._blobCache.delete(firstKey);
       }
-      this._blobCache.set(path, b);
-      return b;
+      this._blobCache.set(path, normalized);
+      return normalized;
     };
     if (path.startsWith('samples/') || path.startsWith('http') || path.startsWith('data:image')) {
       const res = await fetch(path);
@@ -1264,48 +1284,62 @@ export const store = {
   },
   async photoURL(path) {
     if (!path) return '';
-    if (path.startsWith('samples/') || path.startsWith('http') || path.startsWith('data:image')) return path;
+    if (path.startsWith('samples/') || path.startsWith('http') || path.startsWith('data:image') || path.startsWith('blob:')) return path;
     if (this._photoCache.has(path)) return this._photoCache.get(path);
+    if (!this._photoInFlight) this._photoInFlight = new Map();
+    if (this._photoInFlight.has(path)) return this._photoInFlight.get(path);
 
-    try {
-      // 1. 메모리/IndexedDB에 있는 경우 (오프라인 / 신규 촬영 / 기로드 사진)
-      if (this._blobCache.has(path)) {
-        const url = URL.createObjectURL(this._blobCache.get(path));
-        this._photoCache.set(path, url);
-        return url;
-      }
-      if (this.localBackend) {
-        try {
-          const blob = await this.localBackend.readBlob(path);
-          if (blob) {
-            this._blobCache.set(path, blob);
+    const task = (async () => {
+      try {
+        // 1. 메모리/IndexedDB에 있는 경우 (오프라인 / 신규 촬영 / 기로드 사진 — 즉시 0ms 표시)
+        if (this._blobCache.has(path)) {
+          const url = URL.createObjectURL(this._blobCache.get(path));
+          this._photoCache.set(path, url);
+          return url;
+        }
+        if (this.localBackend) {
+          try {
+            const blob = await this.localBackend.readBlob(path);
+            if (blob && blob.size > 0) {
+              this._blobCache.set(path, blob);
+              const url = URL.createObjectURL(blob);
+              this._photoCache.set(path, url);
+              return url;
+            }
+          } catch (e) {}
+        }
+
+        // 2. [v141 모바일·보안 호환] Worker 전 구간 X-PIN 강제 인증 환경에서는 <img src="workerUrl"> 직접 호출 시 401 차단되므로,
+        //    반드시 X-PIN 인증 fetch(photoBlob)로 Blob을 수신·IndexedDB 캐시 후 안전한 로컬 blob: URL을 반환!
+        if (this.backend && typeof this.backend.readBlob === 'function') {
+          const blob = await this.photoBlob(path);
+          if (blob && blob.size > 0) {
             const url = URL.createObjectURL(blob);
             this._photoCache.set(path, url);
             return url;
           }
-        } catch (e) {}
-      }
-
-      // 2. Worker 릴레이 원격 URL 직접 반환 ('data/...' 경로는 정적 404 fetch 생략!)
-      if (this.backend && this.backend.url) {
-        const workerUrl = `${this.backend.url}/file?path=${encodeURIComponent(path)}&raw=1`;
-        this._photoCache.set(path, workerUrl);
-        return workerUrl;
-      }
-
-      // 3. 로컬 데모 정적 파일 확인
-      try {
-        const staticRes = await fetch(path);
-        if (staticRes.ok) {
-          this._photoCache.set(path, path);
-          return path;
         }
-      } catch (err) {}
 
-      return '';
-    } catch (e) {
-      return '';
-    }
+        // 3. 로컬 데모 정적 파일 확인
+        try {
+          const staticRes = await fetch(path);
+          if (staticRes.ok) {
+            this._photoCache.set(path, path);
+            return path;
+          }
+        } catch (err) {}
+
+        return '';
+      } catch (e) {
+        console.warn('[SafePatrol] photoURL load failed:', path, e?.message || e);
+        return '';
+      } finally {
+        this._photoInFlight.delete(path);
+      }
+    })();
+
+    this._photoInFlight.set(path, task);
+    return task;
   },
 
   // ── 데모 초기 샘플 자동 주입 ──
