@@ -1,5 +1,5 @@
 import { store } from './store.js?v=20261220_v141';
-import { normalizeRoundText, normalizeWorkMethod9x9 } from './text-normalizer.js?v=20261213_v130';
+import { normalizeRoundText, normalizeWorkMethod9x9 } from './text-normalizer.js?v=20261220_v158';
 
 const GOAL_REDUCTION_PCT = 10; // 목표: 전 차수 대비 중부적합 10% 이상 감소
 
@@ -112,18 +112,26 @@ function getLoginSelectedRound(recordSite) {
 let _latestRoundBySite = new Map();
 let _latestRoundGlobal = '';
 
+function isBogusRoundNum(normRound) {
+  const m = String(normRound || '').match(/(\d{1,2})\s*차$/);
+  if (!m) return false;
+  const n = Number(m[1]);
+  // 반기 패트롤 점검차수는 1~12차 범위 (20차·26차 등은 PDF OCR 연도 '2026' 오인식)
+  return n <= 0 || n > 12;
+}
+
 function rebuildLatestUploadedRounds(records) {
   _latestRoundBySite = new Map();
   _latestRoundGlobal = '';
   const list = Array.isArray(records) ? records : [];
-  // 가장 최근에 등록(createdAt / updatedAt / inspectedDate)된 순으로 실제 차수 탐색
+  // 가장 최근에 등록(createdAt / updatedAt / inspectedDate)된 순으로 정상 실제 차수(1~12차) 탐색
   const withRealRound = list
     .map((r) => {
       const raw = String((r && (r.inspectRound || r.round || r.inspectionRound)) || '').trim();
       if (!raw || raw === '-' || raw === '미지정') return null;
       let norm = raw;
       try { norm = normalizeRoundText(raw) || raw; } catch (_) {}
-      if (!norm || norm === '미지정') return null;
+      if (!norm || norm === '미지정' || isBogusRoundNum(norm)) return null;
       const ts = String(r.createdAt || r.updatedAt || r.inspectedDate || r.date || '').trim();
       return { site: String(r.site || '').trim(), round: norm, ts };
     })
@@ -153,16 +161,16 @@ function getLatestUploadedRound(recordSite) {
 
 function getRecordRound(r) {
   const raw = String((r && (r.inspectRound || r.round || r.inspectionRound)) || '').trim();
-  if (!raw || raw === '-' || raw === '미지정') {
-    // [v157] 1순위: 로그인 선택 차수 → 2순위: 서버에 가장 최근 등록된 실제 차수 (공유 링크 접속 시에도 '미지정' 제거!)
+  let norm = '';
+  if (raw && raw !== '-' && raw !== '미지정') {
+    try { norm = normalizeRoundText(raw) || raw; } catch (_) { norm = raw; }
+  }
+  if (!norm || norm === '미지정' || isBogusRoundNum(norm)) {
+    // [v158] 미지정 또는 OCR 연도 오인식(20차·26차 등 13차↑) → 1순위: 로그인 선택 차수, 2순위: 최근 등록 정상 차수
     const fallback = getLoginSelectedRound(r?.site) || getLatestUploadedRound(r?.site);
     return fallback || '1차';
   }
-  try {
-    return normalizeRoundText(raw) || raw;
-  } catch (_) {
-    return raw;
-  }
+  return norm;
 }
 
 function sortBuckets(keys, axisMode) {
@@ -849,14 +857,23 @@ function renderAll() {
 
   if (buckets.length >= 2) {
     if (!state.currBucket || !buckets.includes(state.currBucket)) {
-      // 기본 비교 대상 선정 시 '미지정' 버킷이 남아있더라도 실제 차수를 우선 선택
-      const realBuckets = buckets.filter((b) => b !== '미지정');
-      if (realBuckets.length >= 2) {
-        state.currBucket = realBuckets[realBuckets.length - 1];
-        state.baseBucket = realBuckets[realBuckets.length - 2];
+      // [v158] 로그인 시 선택한 차수가 있으면 그 차수를 우선 기본 비교 대상으로, 없으면 최신 정상 차수 선택
+      const loginRound = state.axisMode === 'round'
+        ? getLoginSelectedRound(state.siteFilter !== 'all' ? state.siteFilter : '')
+        : '';
+      const loginIdx = loginRound ? buckets.indexOf(loginRound) : -1;
+      if (loginIdx > 0) {
+        state.currBucket = buckets[loginIdx];
+        state.baseBucket = buckets[loginIdx - 1];
       } else {
-        state.currBucket = buckets[buckets.length - 1];
-        state.baseBucket = buckets[buckets.length - 2];
+        const realBuckets = buckets.filter((b) => b !== '미지정');
+        if (realBuckets.length >= 2) {
+          state.currBucket = realBuckets[realBuckets.length - 1];
+          state.baseBucket = realBuckets[realBuckets.length - 2];
+        } else {
+          state.currBucket = buckets[buckets.length - 1];
+          state.baseBucket = buckets[buckets.length - 2];
+        }
       }
     }
     const cIdx = buckets.indexOf(state.currBucket);

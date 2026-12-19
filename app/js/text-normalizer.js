@@ -128,10 +128,10 @@ export function normalizeRoundText(raw = '') {
     if (numMatch) {
       if (numMatch[1] === '7') roundNum = '1';
       else if (numMatch[1] === '3' && afterYear.includes('37')) roundNum = '2';
-      else roundNum = numMatch[1];
+      else if (Number(numMatch[1]) >= 1 && Number(numMatch[1]) <= 12) roundNum = numMatch[1];
     } else {
       const anyDigit = afterYear.match(/(\d{1,2})/);
-      if (anyDigit) roundNum = anyDigit[1];
+      if (anyDigit && Number(anyDigit[1]) >= 1 && Number(anyDigit[1]) <= 12) roundNum = anyDigit[1];
     }
     roundSuffix = `${roundNum}차`;
   }
