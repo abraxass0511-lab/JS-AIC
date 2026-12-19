@@ -2938,12 +2938,94 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     return outMap;
   }
 
+  /**
+   * [v143 신규] 관리자용 PPT 내장 안전점검표(최대 4개 협력사) 1회 일괄 AI 맞춤 생성 (~90N)
+   * - 2027 산업안전보건기준에 관한 규칙(668조) 원문 후보 RAG + 실제 부적합 지적내용 결합
+   * - postWorkerAiJson 경유: X-PIN 자동 인증 + 회사명/현장명 자동 마스킹/복원 100% 적용
+   */
+  async function generateCompanyChecklistsWithAI(companies = []) {
+    const list = (Array.isArray(companies) ? companies : []).slice(0, 4);
+    if (!list.length) return { ok: false, byKey: {} };
+    const forceLocal = storage.getItem('sp_ai_provider') === 'local';
+    if (forceLocal || isQuotaCoolingDown()) return { ok: false, byKey: {} };
+    const workerUrl = (typeof window !== 'undefined' ? window.SAFEPATROL_CONFIG?.workerUrl : null) || CLOUDFLARE_AI_URL;
+    if (!workerUrl) return { ok: false, byKey: {} };
+
+    try {
+      const oshDb = (typeof window !== 'undefined') ? window.SafeOshRules2027 : null;
+      if (oshDb && typeof oshDb.load === 'function' && !oshDb.isLoaded()) {
+        await oshDb.load().catch(() => {});
+      }
+
+      const payloadCompanies = list.map((comp, idx) => {
+        const items = (comp.items || []).slice(0, 4);
+        const joinedContent = items.map(it => it.banner || it.content || '').filter(Boolean).join(' / ');
+        const topAgents = (comp.topAgents || []).slice(0, 3).map(a => a.name).filter(Boolean);
+        const oshRules = (oshDb && typeof oshDb.findCandidates === 'function')
+          ? oshDb.findCandidates({
+              content: joinedContent,
+              workGroup: comp.wgLabel || '',
+              workMethod: items[0]?.workMethod || '',
+              type: comp.topHazard || '',
+              agentMinor: topAgents[0] || '',
+              limit: 3,
+              maxBodyChars: 220
+            }).map(r => ({ article: r.article, fullTitle: r.fullTitle, excerpt: r.excerpt }))
+          : [];
+        return {
+          key: `c${idx}`,
+          wgLabel: comp.wgLabel || '공통공사',
+          topHazard: comp.topHazard || '',
+          topAgents,
+          items: items.map(it => ({
+            agent: it.agent || '',
+            workMethod: it.workMethod || '',
+            location: it.location || '',
+            content: String(it.banner || it.content || '').slice(0, 90)
+          })),
+          oshRules: oshRules.length ? oshRules : undefined
+        };
+      });
+
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 44000);
+      const res = await postWorkerAiJson(`${workerUrl.replace(/\/$/, '')}/api/ai-analyze`, {
+        mode: 'generate_checklists',
+        companies: payloadCompanies
+      }, {
+        signal: ctrl.signal,
+        hints: {
+          subcontractors: list.map(c => c?.name).filter(Boolean)
+        }
+      });
+      clearTimeout(timer);
+      if (!res.ok) return { ok: false, byKey: {} };
+      const data = await res.json();
+      notifyQuotaFromResponse(data);
+      if (data?.quotaExceeded) {
+        _cfQuotaCooldownUntil = Date.now() + 20 * 60 * 1000;
+        return { ok: false, quotaExceeded: true, byKey: {} };
+      }
+      if (data?.ok && Array.isArray(data.checklists) && data.checklists.length > 0) {
+        const byKey = {};
+        for (const item of data.checklists) {
+          if (item && item.key) byKey[item.key] = item;
+        }
+        return { ok: true, source: data.source || 'cloud_ai_checklists', modelId: data.modelId || '', byKey };
+      }
+    } catch (e) {
+      console.warn('[SafePatrol] generateCompanyChecklistsWithAI fallback:', e?.message || e);
+    }
+    return { ok: false, byKey: {} };
+  }
+
   return {
     checkConnection,
     quickRuleAnalysis,
     shouldAutoUseVision,
     summarizePhotoBanner,
     batchSummarizePhotoBanners,
+    generateCompanyChecklistsWithAI,
     streamAnalyzeSafetyText,
     cleanOcrRecord,
     classifyBatchRecords,

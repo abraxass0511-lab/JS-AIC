@@ -1351,6 +1351,83 @@ export default {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
 
+        // [v143 신규] 관리자용 PPT 내장 엑셀 '협력사·공종 맞춤형 안전점검표' 4개사 일괄 AI 생성 모드 (1회 호출 ~90N)
+        if (body.mode === 'generate_checklists' && Array.isArray(body.companies) && body.companies.length > 0) {
+          const companies = body.companies.slice(0, 4);
+          if (!env.AI) {
+            return jsonAi({ ok: false, aiFailed: true, error: 'no_env_ai', checklists: [] }, 200);
+          }
+          const chkSysPrompt = `너는 대한민국 건설안전 특급 기술사 및 현장 안전점검표 설계 전문가다.
+입력된 각 협력사별 공종(wgLabel), 주요 기인물(topAgents), 대표 사고유형(topHazard), 실제 부적합 지적내용(items), 그리고 「2027 산업안전보건기준에 관한 규칙」 원문 후보(oshRules)를 바탕으로, 그 공종·작업에 100% 맞춤형인 현장 안전점검표를 작성하라.
+
+[엄격한 작성 규칙]
+1. 입력된 모든 company의 key를 빠짐없이 포함하여 JSON 배열 checklists로 반환하라.
+2. 각 checklist 필수 필드:
+   - key: 입력과 동일한 key (예: "c0")
+   - workTitle: "[공종명] — [구체 작업명]" (25자 이내, 예: "조적공사 — 지하1층 블록 운반 및 조적 작업")
+   - accidents: 해당 공종·기인물에서 실제로 빈발하는 연계 사고사례 3건 배열 (각 항목 "① ...", "② ...", "③ ..." 형식, 각 30~46자)
+   - workerRules: 현장 근로자가 즉시 지켜야 할 핵심 안전수칙 3건 배열 (각 항목 "√ ..." 형식, 각 30~46자, '~한다' 평서문)
+   - checks: 관리자 확인사항 정확히 10개 배열. 각 원소는 [단계, 번호, 점검내용] 3요소 배열:
+     * 1~2번: ["작업 전", "①", ...], ["작업 전", "②", ...]
+     * 3~9번: ["작업 중", "③", ...] ~ ["작업 중", "⑨", ...]
+     * 10번: ["작업 후", "⑩", ...]
+     * 10개 항목 중 최소 2~3개는 반드시 입력된 실제 부적합 지적내용(items)의 재발 방지에 직결되는 구체 기준(수치·방법·Hold Point)을 반영할 것!
+     * 각 점검내용은 26~46자 완결 한국어 명사구('~여부 확인', '~준수', '~설치 확인', '~금지' 등)로 작성.
+3. 다른 공종 내용(예: 조적공사에 갱폼/동바리 내용)을 절대 섞지 말 것! 오직 해당 공종과 실제 부적합에 100% 일치하는 내용만 작성.
+4. 반드시 순수 JSON만 출력 (마크다운 코드블록·설명 금지):
+{"checklists":[{"key":"c0","workTitle":"...","accidents":["① ...","② ...","③ ..."],"workerRules":["√ ...","√ ...","√ ..."],"checks":[["작업 전","①","..."],["작업 전","②","..."],["작업 중","③","..."],["작업 중","④","..."],["작업 중","⑤","..."],["작업 중","⑥","..."],["작업 중","⑦","..."],["작업 중","⑧","..."],["작업 중","⑨","..."],["작업 후","⑩","..."]]}]}`;
+
+          const llmRes = await runCloudTextLLM(env, [
+            { role: 'system', content: chkSysPrompt },
+            { role: 'user', content: JSON.stringify({ companies }) }
+          ], { maxTokens: 2800, temperature: 0.12, requireJson: true, ctx, mode: 'generate_checklists', totalTimeoutMs: 42000 });
+
+          if (llmRes.ok && llmRes.parsed && Array.isArray(llmRes.parsed.checklists)) {
+            const nums = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩'];
+            const phases = ['작업 전','작업 전','작업 중','작업 중','작업 중','작업 중','작업 중','작업 중','작업 중','작업 후'];
+            const validList = [];
+            for (const item of llmRes.parsed.checklists) {
+              if (!item || !item.key || !item.workTitle) continue;
+              const acc = Array.isArray(item.accidents) ? item.accidents.map(s => String(s || '').trim()).filter(s => s.length >= 8 && !hasWorkerGarbledText(s)).slice(0, 3) : [];
+              const rules = Array.isArray(item.workerRules) ? item.workerRules.map(s => String(s || '').trim()).filter(s => s.length >= 8 && !hasWorkerGarbledText(s)).slice(0, 3) : [];
+              const rawChecks = Array.isArray(item.checks) ? item.checks : [];
+              const checks = [];
+              for (let i = 0; i < Math.min(10, rawChecks.length); i++) {
+                const row = rawChecks[i];
+                const txt = Array.isArray(row) ? String(row[2] ?? row[row.length - 1] ?? '').trim() : String(row || '').trim();
+                if (txt.length >= 8 && !hasWorkerGarbledText(txt)) {
+                  checks.push([phases[i], nums[i], txt]);
+                }
+              }
+              if (acc.length === 3 && rules.length === 3 && checks.length === 10 && !hasWorkerGarbledText(item.workTitle)) {
+                validList.push({
+                  key: String(item.key),
+                  workTitle: String(item.workTitle).trim(),
+                  accidents: acc.map((s, i) => /^[①②③]/.test(s) ? s : `${nums[i]} ${s.replace(/^[0-9\.\)\-\s]+/, '')}`),
+                  workerRules: rules.map(s => /^√/.test(s) ? s : `√ ${s.replace(/^[\-•·\s]+/, '')}`),
+                  checks
+                });
+              }
+            }
+            if (validList.length > 0) {
+              return jsonAi({
+                ok: true,
+                source: 'cloud_ai_checklists',
+                modelId: llmRes.modelId,
+                modelLabel: llmRes.modelLabel,
+                checklists: validList
+              });
+            }
+          }
+          return jsonAi({
+            ok: false,
+            aiFailed: true,
+            quotaExceeded: Boolean(llmRes.quotaHit),
+            aiFailureReason: buildAiFailureReasonKo(llmRes.quotaHit, llmRes.errors),
+            checklists: []
+          }, 200);
+        }
+
         // [v59 신규] 학습된 안전작업지침(SafeGuidelineMemory) AI 자동 품질 검수·부적합/오타/파편 지침 자동 필터링 모드
         if (body.mode === 'filter_guidelines' && Array.isArray(body.guidelines) && body.guidelines.length > 0) {
           const guidelines = body.guidelines.slice(0, 15);
