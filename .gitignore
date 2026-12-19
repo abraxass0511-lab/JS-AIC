@@ -4,3 +4,9 @@ node_modules/
 *.log
 ~$*
 .DS_Store
+
+# 현장 실사 사진·부적합 레코드 공개 저장소 유출 원천 차단 (비공개 저장소 safepatrol-data-2026 전용)
+app/data/202[0-9]/
+data/202[0-9]/
+.wrangler/
+worker/.wrangler/

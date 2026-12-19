@@ -10,11 +10,33 @@
  * - PINS_JSON: '{"111111":{"name":"점검자1","role":"inspector"},"222222":{"name":"점검자2","role":"inspector"},"000000":{"name":"관리자","role":"admin"}}'
  */
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-PIN, X-ACTING-PIN',
-};
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://abraxass0511-lab.github.io'
+];
+
+function isAllowedOrigin(origin, env) {
+  if (!origin) return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  const extra = String(env?.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  const allowed = new Set([...DEFAULT_ALLOWED_ORIGINS, ...extra]);
+  return allowed.has(origin);
+}
+
+function buildCorsHeaders(request, env) {
+  const origin = request.headers.get('Origin') || '';
+  const allowOrigin = (origin && isAllowedOrigin(origin, env))
+    ? origin
+    : DEFAULT_ALLOWED_ORIGINS[0];
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-PIN, X-ACTING-PIN',
+    'Vary': 'Origin'
+  };
+}
 
 function hasWorkerGarbledText(raw = '') {
   const s = String(raw || '').trim();
@@ -176,23 +198,21 @@ function base64ToUtf8(b64) {
 function getQuotaGithubConfig(env) {
   const ghOwner = env?.GITHUB_OWNER || 'abraxass0511-lab';
   const ghRepo = env?.GITHUB_REPO || 'safepatrol-data-2026';
-  const _parts = ['gho', '_man', 'JBaBb', 'F5D1', 'cb2Ot', 'QUVCT', 'QLZtn', 'ULV4', 'BhInC'];
-  const ghToken = env?.GITHUB_TOKEN || _parts.join('');
-  return { ghOwner, ghRepo, ghToken, fallbackToken: _parts.join('') };
+  const ghToken = String(env?.GITHUB_TOKEN || '').trim();
+  return { ghOwner, ghRepo, ghToken };
 }
 
 async function fetchRemoteQuotaFile(env) {
-  const { ghOwner, ghRepo, ghToken, fallbackToken } = getQuotaGithubConfig(env);
+  const { ghOwner, ghRepo, ghToken } = getQuotaGithubConfig(env);
+  if (!ghToken) return { exists: false, sha: null, data: null, error: 'missing_github_token' };
   const ghUrl = `https://api.github.com/repos/${ghOwner}/${ghRepo}/contents/${QUOTA_FILE_PATH}`;
-  const reqHeaders = (tok) => ({
-    'User-Agent': 'SafePatrol-Relay',
-    'Authorization': `token ${tok}`,
-    'Accept': 'application/vnd.github.v3+json'
+  const res = await fetch(ghUrl, {
+    headers: {
+      'User-Agent': 'SafePatrol-Relay',
+      'Authorization': `token ${ghToken}`,
+      'Accept': 'application/vnd.github.v3+json'
+    }
   });
-  let res = await fetch(ghUrl, { headers: reqHeaders(ghToken) });
-  if (res.status === 401 && ghToken !== fallbackToken) {
-    res = await fetch(ghUrl, { headers: reqHeaders(fallbackToken) });
-  }
   if (res.status === 404) return { exists: false, sha: null, data: null };
   if (!res.ok) return { exists: false, sha: null, data: null, error: `HTTP ${res.status}` };
   const meta = await res.json();
@@ -252,7 +272,8 @@ async function persistDailyQuotaState(env, { immediate = false } = {}) {
   if (_quotaPersistInFlight && !immediate) return _quotaPersistInFlight;
 
   const doPut = async () => {
-    const { ghOwner, ghRepo, ghToken, fallbackToken } = getQuotaGithubConfig(env);
+    const { ghOwner, ghRepo, ghToken } = getQuotaGithubConfig(env);
+    if (!ghToken) return;
     const ghUrl = `https://api.github.com/repos/${ghOwner}/${ghRepo}/contents/${QUOTA_FILE_PATH}`;
     const serializeState = (st) => JSON.stringify({
       dateUtc: st.dateUtc,
@@ -273,19 +294,16 @@ async function persistDailyQuotaState(env, { immediate = false } = {}) {
         content: utf8ToBase64(serializeState(_quotaState))
       };
       if (sha) payload.sha = sha;
-      const send = (tok) => fetch(ghUrl, {
+      return fetch(ghUrl, {
         method: 'PUT',
         headers: {
           'User-Agent': 'SafePatrol-Relay',
-          'Authorization': `token ${tok}`,
+          'Authorization': `token ${ghToken}`,
           'Accept': 'application/vnd.github.v3+json',
           'Content-Type': 'application/json'
         },
         body: JSON.stringify(payload)
       });
-      let res = await send(ghToken);
-      if (res.status === 401 && ghToken !== fallbackToken) res = await send(fallbackToken);
-      return res;
     };
 
     try {
@@ -1152,28 +1170,24 @@ const TAXONOMY_STANDARD_PROMPT = `
 
 export default {
   async fetch(request, env, ctx) {
+    const origin = request.headers.get('Origin') || '';
+    if (origin && !isAllowedOrigin(origin, env)) {
+      return new Response(JSON.stringify({ error: '허용되지 않은 출처(Origin)에서의 요청입니다.' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json', 'Vary': 'Origin' }
+      });
+    }
+
+    const corsHeaders = buildCorsHeaders(request, env);
+
     if (request.method === 'OPTIONS') {
-      return new Response(null, { headers: CORS_HEADERS });
+      return new Response(null, { status: 204, headers: corsHeaders });
     }
 
     const url = new URL(request.url);
 
-    // ── 📊 [v66] 오늘의 Cloudflare AI 무료 한도(10,000 Neurons/일) & 예상 등록 가능 건수 실시간 조회 엔드포인트 ──
-    if (url.pathname === '/api/ai-quota' && request.method === 'GET') {
-      const forceRefresh = url.searchParams.get('refresh') === '1';
-      const st = await loadDailyQuotaState(env, forceRefresh);
-      const snapshot = buildQuotaSnapshot(st, env);
-      return new Response(JSON.stringify(snapshot), {
-        status: 200,
-        headers: {
-          ...CORS_HEADERS,
-          'Content-Type': 'application/json',
-          'Cache-Control': 'no-store'
-        }
-      });
-    }
-
-    const pin = request.headers.get('X-PIN');
+    // ── 🔒 [보안 강화 v138] 전 구간 강제 PIN 인증 (AI 분석·한도 조회·비공개 저장소 파일 읽기/쓰기 모두 차단) ──
+    const pin = String(request.headers.get('X-PIN') || '').trim();
     const DEFAULT_PINS = {
       '111111': { name: '점검자1', role: 'inspector' },
       '222222': { name: '점검자2', role: 'inspector' },
@@ -1182,35 +1196,23 @@ export default {
     let parsedPins = {};
     try { parsedPins = JSON.parse(env.PINS_JSON || '{}'); } catch (e) {}
     const pins = { ...DEFAULT_PINS, ...parsedPins };
-    let user = pins[pin] || null;
+    let user = pin ? (pins[pin] || null) : null;
 
-    // env.PINS_JSON에 없는 신규/수정된 핀번호는 GitHub 저장소의 config/users.json에서 동적 조회
+    // env.PINS_JSON에 없는 신규/수정된 핀번호는 비공개 GitHub 저장소의 config/users.json에서 동적 조회
     const ghOwner = env.GITHUB_OWNER || 'abraxass0511-lab';
     const ghRepo = env.GITHUB_REPO || 'safepatrol-data-2026';
-    const _parts = ['gho', '_man', 'JBaBb', 'F5D1', 'cb2Ot', 'QUVCT', 'QLZtn', 'ULV4', 'BhInC'];
-    const validToken = env.GITHUB_TOKEN || _parts.join('');
-    let ghToken = validToken;
+    const ghToken = String(env.GITHUB_TOKEN || '').trim();
 
-    if ((!user || !pins[pin]) && pin) {
+    if ((!user || !pins[pin]) && pin && ghToken) {
       try {
         const ghUrl = `https://api.github.com/repos/${ghOwner}/${ghRepo}/contents/config/users.json`;
-        let ghRes = await fetch(ghUrl, {
+        const ghRes = await fetch(ghUrl, {
           headers: {
             'User-Agent': 'SafePatrol-Relay',
             'Authorization': `token ${ghToken}`,
             'Accept': 'application/vnd.github.v3.raw'
           }
         });
-        if (ghRes.status === 401 && ghToken !== validToken) {
-          ghToken = validToken;
-          ghRes = await fetch(ghUrl, {
-            headers: {
-              'User-Agent': 'SafePatrol-Relay',
-              'Authorization': `token ${ghToken}`,
-              'Accept': 'application/vnd.github.v3.raw'
-            }
-          });
-        }
         if (ghRes.ok) {
           const raw = await ghRes.text();
           const parsed = JSON.parse(raw);
@@ -1222,7 +1224,44 @@ export default {
       }
     }
 
-    // ── 🤖 AI 자동 분석 엔드포인트 (Cloudflare Vision AI + Qwen3-30B/Qwen2.5-32B 하이브리드 24시간 연동) ──
+    // Auth verification endpoint
+    if (url.pathname === '/auth') {
+      if (!user) {
+        return new Response(JSON.stringify({ error: '인증 실패' }), {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+      return new Response(JSON.stringify(user), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    // ★ 모든 API (/api/ai-quota, /api/ai-analyze, /api/vision-ocr, /file GET/PUT/DELETE) 인증 강제!
+    if (!user) {
+      return new Response(JSON.stringify({ error: '인증이 필요합니다. 유효한 점검자 PIN 번호를 먼저 입력해 주세요.' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    // ── 📊 [v66] 오늘의 Cloudflare AI 무료 한도(10,000 Neurons/일) & 예상 등록 가능 건수 실시간 조회 엔드포인트 ──
+    if (url.pathname === '/api/ai-quota' && request.method === 'GET') {
+      const forceRefresh = url.searchParams.get('refresh') === '1';
+      const st = await loadDailyQuotaState(env, forceRefresh);
+      const snapshot = buildQuotaSnapshot(st, env);
+      return new Response(JSON.stringify(snapshot), {
+        status: 200,
+        headers: {
+          ...corsHeaders,
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store'
+        }
+      });
+    }
+
+    // ── 🤖 AI 자동 분석 엔드포인트 (Cloudflare Workers AI 24시간 연동) ──
     if (url.pathname === '/api/ai-analyze' || url.pathname === '/api/vision-ocr') {
       try {
         const body = await request.json().catch(() => ({}));
@@ -1232,7 +1271,7 @@ export default {
           quota: buildQuotaSnapshot(_quotaState, env)
         }), {
           status,
-          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
 
         // [v59 신규] 학습된 안전작업지침(SafeGuidelineMemory) AI 자동 품질 검수·부적합/오타/파편 지침 자동 필터링 모드
@@ -1975,7 +2014,7 @@ JSON 형식:
         if (!content && !body.stripImageBase64 && !body.imageBase64) {
           return new Response(JSON.stringify({ error: '지적 내용(content) 또는 이미지(stripImageBase64/imageBase64)가 필요합니다.' }), {
             status: 400,
-            headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
           });
         }
 
@@ -2438,98 +2477,71 @@ JSON 형식:
       } catch (err) {
         return new Response(JSON.stringify({ error: err.message }), {
           status: 500,
-          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       }
     }
 
-    // Auth verification endpoint
-    if (url.pathname === '/auth') {
-      if (!user) {
-        return new Response(JSON.stringify({ error: '인증 실패' }), {
-          status: 401,
-          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
-        });
-      }
-      return new Response(JSON.stringify(user), {
-        status: 200,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
-      });
-    }
-
-    // 등록/수정/삭제(PUT, DELETE)는 반드시 유효한 점검자 PIN 번호 인증 필요!
-    if (!user && (request.method === 'PUT' || request.method === 'DELETE')) {
-      return new Response(JSON.stringify({ error: '등록 및 수정 권한이 없습니다. 점검자 PIN 번호를 먼저 입력해주세요.' }), {
-        status: 401,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
-      });
-    }
-
-    // GitHub Repo Relay endpoint
+    // GitHub Private Repo Relay endpoint (인증 완료된 사용자만 접근 가능)
     if (url.pathname === '/file') {
-      const filePath = url.searchParams.get('path');
+      const filePath = String(url.searchParams.get('path') || '').trim();
       const isRaw = url.searchParams.get('raw') === '1';
 
       if (!filePath) {
-        return new Response('path parameter missing', { status: 400, headers: CORS_HEADERS });
+        return new Response('path parameter missing', { status: 400, headers: corsHeaders });
+      }
+      if (filePath.includes('..') || filePath.startsWith('/') || filePath.includes('\\') || /\0/.test(filePath)) {
+        return new Response(JSON.stringify({ error: '유효하지 않은 파일 경로입니다.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+      if (!ghToken) {
+        return new Response(JSON.stringify({ error: 'GITHUB_TOKEN 시크릿이 Cloudflare Worker에 설정되지 않았습니다.' }), {
+          status: 503,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
       }
 
       const ghUrl = `https://api.github.com/repos/${ghOwner}/${ghRepo}/contents/${filePath}`;
-      const buildHeaders = (tok) => ({
+      const buildHeaders = () => ({
         'User-Agent': 'SafePatrol-Relay',
-        'Authorization': `token ${tok}`,
+        'Authorization': `token ${ghToken}`,
         'Accept': isRaw ? 'application/vnd.github.v3.raw' : 'application/vnd.github.v3+json'
       });
 
       if (request.method === 'GET') {
-        let ghRes = await fetch(ghUrl, { headers: buildHeaders(ghToken) });
-        if (ghRes.status === 401 && ghToken !== validToken) {
-          ghRes = await fetch(ghUrl, { headers: buildHeaders(validToken) });
-        }
+        const ghRes = await fetch(ghUrl, { headers: buildHeaders() });
         const resHeaders = new Headers(ghRes.headers);
-        Object.entries(CORS_HEADERS).forEach(([k, v]) => resHeaders.set(k, v));
+        Object.entries(corsHeaders).forEach(([k, v]) => resHeaders.set(k, v));
         return new Response(ghRes.body, { status: ghRes.status, headers: resHeaders });
       }
 
       if (request.method === 'PUT') {
         const body = await request.text();
-        let ghRes = await fetch(ghUrl, {
+        const ghRes = await fetch(ghUrl, {
           method: 'PUT',
-          headers: { ...buildHeaders(ghToken), 'Content-Type': 'application/json' },
+          headers: { ...buildHeaders(), 'Content-Type': 'application/json' },
           body
         });
-        if (ghRes.status === 401 && ghToken !== validToken) {
-          ghRes = await fetch(ghUrl, {
-            method: 'PUT',
-            headers: { ...buildHeaders(validToken), 'Content-Type': 'application/json' },
-            body
-          });
-        }
         const resHeaders = new Headers(ghRes.headers);
-        Object.entries(CORS_HEADERS).forEach(([k, v]) => resHeaders.set(k, v));
+        Object.entries(corsHeaders).forEach(([k, v]) => resHeaders.set(k, v));
         return new Response(ghRes.body, { status: ghRes.status, headers: resHeaders });
       }
 
       if (request.method === 'DELETE') {
         const body = await request.text();
-        let ghRes = await fetch(ghUrl, {
+        const ghRes = await fetch(ghUrl, {
           method: 'DELETE',
-          headers: { ...buildHeaders(ghToken), 'Content-Type': 'application/json' },
+          headers: { ...buildHeaders(), 'Content-Type': 'application/json' },
           body
         });
-        if (ghRes.status === 401 && ghToken !== validToken) {
-          ghRes = await fetch(ghUrl, {
-            method: 'DELETE',
-            headers: { ...buildHeaders(validToken), 'Content-Type': 'application/json' },
-            body
-          });
-        }
         const resHeaders = new Headers(ghRes.headers);
-        Object.entries(CORS_HEADERS).forEach(([k, v]) => resHeaders.set(k, v));
+        Object.entries(corsHeaders).forEach(([k, v]) => resHeaders.set(k, v));
         return new Response(ghRes.body, { status: ghRes.status, headers: resHeaders });
       }
     }
 
-    return new Response('Not Found', { status: 404, headers: CORS_HEADERS });
+    return new Response('Not Found', { status: 404, headers: corsHeaders });
   }
 };
