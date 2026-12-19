@@ -359,14 +359,16 @@ function renderTrendChart(series, selectedBaseBucket, selectedCurrBucket) {
     return;
   }
 
-  const W = 700, H = 330;
-  const padL = 38, padR = 92, padT = 56, padB = 50;
+  const n = series.length;
+  const isMobile = window.innerWidth <= 768;
+  const W = Math.max(isMobile ? 580 : 680, n * (isMobile ? 84 : 86) + 130);
+  const H = isMobile ? 305 : 330;
+  const padL = 36, padR = 90, padT = 56, padB = 50;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const maxCnt = Math.max(4, ...series.map((s) => s.count)) * 1.16;
-  const n = series.length;
   const slotW = plotW / Math.max(1, n);
-  const barW = Math.min(48, Math.max(20, slotW * 0.46));
+  const barW = Math.min(48, Math.max(24, slotW * 0.48));
 
   // Green Goal Achievement Zone (<= selectedBaseBucket * 0.9) — Label cleanly placed in right margin (zero bar overlap!)
   let goalZoneHtml = '';
@@ -442,8 +444,10 @@ function renderTrendChart(series, selectedBaseBucket, selectedCurrBucket) {
       </g>`;
   });
 
+  const minSvgPx = isMobile ? Math.max(540, n * 74 + 90) : 0;
+  wrap.style.minWidth = minSvgPx ? `${minSvgPx}px` : '';
   wrap.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" style="max-height:338px;">
+    <svg viewBox="0 0 ${W} ${H}" width="100%" height="${isMobile ? 275 : 330}" preserveAspectRatio="xMidYMid meet" style="display:block;">
       <defs>
         <linearGradient id="gGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#34d399"/></linearGradient>
         <linearGradient id="gBlue"  x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2563eb"/><stop offset="100%" stop-color="#60a5fa"/></linearGradient>
@@ -455,10 +459,25 @@ function renderTrendChart(series, selectedBaseBucket, selectedCurrBucket) {
       ${barsHtml}
     </svg>`;
 
+  // 모바일에서 최신 차수가 바로 보이도록 우측(또는 선택된 차수)으로 자동 스크롤
+  const scrollBox = $('#trendChartScroll');
+  if (isMobile && scrollBox) {
+    requestAnimationFrame(() => {
+      const selIdx = series.findIndex((s) => s.bucket === selectedCurrBucket);
+      if (selIdx >= 0 && series.length > 1) {
+        const ratio = selIdx / (series.length - 1);
+        scrollBox.scrollLeft = Math.max(0, (scrollBox.scrollWidth - scrollBox.clientWidth) * ratio);
+      } else {
+        scrollBox.scrollLeft = scrollBox.scrollWidth;
+      }
+    });
+  }
+
   wrap.querySelectorAll('.trend-col').forEach((g) => {
     const idx = Number(g.dataset.idx);
     const item = series[idx];
     g.addEventListener('mouseenter', (ev) => {
+      if (window.matchMedia('(hover: none)').matches) return;
       const dTxt = item.delta ? `전 차수 대비 ${formatRate(item.delta)} (${item.delta.label})` : '최초 차수 (클릭 시 상세 분포 보기)';
       tooltip.innerHTML = `
         <div style="font-weight:900;font-size:0.84rem;margin-bottom:4px;">${escHtml(item.bucket)}</div>
@@ -620,7 +639,7 @@ function renderMatrix(series, periodRecords) {
             const kpiCol = r.prevRes?.status === 'good' ? '#059669' : r.prevRes?.status === 'bad' ? '#dc2626' : '#2563eb';
             const fixTxt = r.currFixPct !== undefined ? `${r.currFixPct}%` : '-';
             return `
-              <tr class="clickable" data-site="${escHtml(r.siteName)}" style="${cur ? 'background:#eff6ff;' : ''}">
+              <tr class="clickable${cur ? ' is-current-site' : ''}" data-site="${escHtml(r.siteName)}">
                 <td>${cur ? '▶ ' : ''}${escHtml(r.siteName)}</td>
                 <td>${r.total}건 ${r.unfixed > 0 ? `<span style="color:#dc2626;font-size:0.72rem;">(미조치 ${r.unfixed})</span>` : ''}</td>
                 <td>${escHtml(r.flow)}</td>
