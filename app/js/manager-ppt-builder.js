@@ -1,13 +1,14 @@
 /**
- * SafePatrol — 관리자용 PPT (부적합 보고서 7장 + 내장 안전점검표 OLE) 모던 임원 보고서 엔진 (v132)
+ * SafePatrol — 관리자용 PPT (부적합 보고서 7장 + 내장 안전점검표 OLE) 임원 스토리텔링 고도화 엔진 (v134)
  *
- * [v132 전면 고도화]
- * - 디자인 시스템: 모던 딥네이비 & 화이트 (대기업·컨설팅 임원 보고서 표준 · 파란 외곽박스/중복 알약 전면 제거)
- * - Slide 2 피라미드: 고해상도 3D 듀얼패싯 하인리히 피라미드 + 우측 콜아웃 리더선/수치·비중 고도화
- * - 기인물 '기타' 정밀 처리: 원문/배너/중분류에서 구체 기인물 자동 도출, 특정 불가 단순 '기타'는 TOP 집계·요약 제외
- * - 내장 Excel 안전점검표:
- *   1) 2줄 이상 래핑 항목(체크리스트·사고사례·최근 부적합 이력·작업 후) 행 높이 동적 자동 확장
- *   2) 엑셀 '페이지 나누기 미리 보기(pageBreakPreview)' + 인쇄영역(Print_Area) 자동 설정으로 체크리스트 영역만 활성화
+ * [v134 임원 보고서 스토리라인 & 시인성 전면 고도화]
+ * - 스토리라인 내비게이션: ① 현황(S2) → ② 경향(S3~S4) → ③ 원인(S5) → ④ 점검(S6) → ⑤ 의사결정(S7)
+ * - 글자 잘림/말줄임(...) ZERO: 공종명·회사명·지적내용 자연 축약/줄바꿈 및 열 너비 최적화
+ * - 부담 없는 연한 표 헤더: 짙은 남색 배경 제거 → 부드러운 아이스슬레이트(#EBF1F8) + 딥네이비 글씨 + 상·하단 라인 (PPT + 내장 엑셀 공통)
+ * - 표 하단 공란 제거: 좌·우 패널 하단 라인(y=7.02") 정확 일치 (동적 행 높이 자동 계산)
+ * - 핵심 결론(Action Title) 대형 강조: '~순 발생' 등 핵심 수치·결론을 15~16.5pt Bold + 포인트 컬러로 강약 구분
+ * - Slide 5 원인분석 직관화: 중복 표 제거, '왜 놓쳤나(관리 원인) → 현장에 어떻게 나타났나(직접 원인) → 핵심 진단 & 처방' 3단 스토리화
+ * - Slide 7 리더십 의사결정 강화: 상단 '리더십 의사결정 핵심 안건' 3단 카드 + 3E 회사별 실행계획 표
  */
 (function (root, factory) {
   const api = factory();
@@ -20,27 +21,31 @@
 
   const FONT = '맑은 고딕';
 
-  // 모던 딥네이비 & 화이트 기업 보고서 팔레트
+  // 모던 딥네이비 & 화이트 — 절제되고 가벼운 임원 보고서 팔레트
   const C = {
     WHITE: 'FFFFFF',
-    NAVY: '0F1F3D',       // 메인 브랜드 딥 네이비
-    NAVY_MID: '1E3A5F',   // 보조 네이비
-    BLUE: '2563EB',       // 핵심 데이터 포인트 블루
-    BLUE_SOFT: 'EFF6FF',  // 아주 연한 블루 틴트
+    NAVY: '102A43',       // 차분한 딥네이비 (텍스트·강조 라인)
+    NAVY_MID: '243B53',   // 보조 네이비
+    BLUE: '1D4ED8',       // 핵심 데이터 포인트 블루
+    BLUE_SOFT: 'EFF6FF',  // 아주 연한 블루 배경
+    TBL_HDR: 'EBF1F8',    // ★ 부담 없는 연한 아이스블루 표 헤더 배경
+    TBL_SUB: 'F3F6FA',    // ★ 2단 서브헤더 연한 배경
     TEAL: '0F766E',       // 차분한 보조 틸
-    RED: 'C81E1E',        // 중대/최다 리스크 전용 레드
-    RED_SOFT: 'FEF2F2',   // 아주 연한 레드 틴트
+    RED: 'C81E1E',        // 최다/중대/핵심 리스크 전용 레드
+    RED_DARK: '991B1B',   // 강조 본문 레드
+    RED_SOFT: 'FEF2F2',   // 아주 연한 레드 배경
     AMBER: 'B45309',      // 관리 포인트 앰버
+    AMBER_SOFT: 'FFFBEB', // 연한 앰버 배경
     GREEN: '15803D',      // 양호/완료 그린
-    DARK: '0F172A',       // 본문 1차 진한 슬레이트
-    SLATE: '334155',      // 본문 2차 슬레이트
+    GREEN_SOFT: 'F0FDF4', // 연한 그린 배경
+    DARK: '0F172A',       // 1차 진한 본문
+    SLATE: '334155',      // 2차 본문
     MUTED: '64748B',      // 캡션·보조 라벨
-    LIGHT_TEXT: '94A3B8', // 푸터·비활성 텍스트
+    LIGHT_TEXT: '94A3B8', // 비활성·푸터
     LINE: 'E2E8F0',       // 헤어라인 구분선
     LINE_STRONG: 'CBD5E1',// 카드 외곽 얇은 테두리
     SURFACE: 'F8FAFC',    // 미세 카드/교차행 배경
-    SURFACE_ALT: 'F1F5F9',// 합계행/보조 헤더 배경
-    NAVY_TINT: 'E8EEF7'   // 2단 표 서브헤더 배경
+    SURFACE_ALT: 'F1F5F9' // 합계행 배경
   };
 
   // 수평 헤어라인 중심 테이블 셀 테두리 헬퍼 (top, right, bottom, left)
@@ -55,7 +60,7 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 1. 기인물 '기타' 구체화 및 미특정 '기타' 제외 로직
+  // 1. 기인물 '기타' 구체화 + 유형/공종/회사명 자연 정제 (잘림·말줄임 ZERO!)
   // ═══════════════════════════════════════════════════════════════════════════
   const GENERIC_AGENT_RE = /^(?:기타|기타\s*시설|기타\s*장비|기타\s*자재|기타\s*가시설|기타\s*기인물|기타\s*공도구|기타\s*작업|미분류|미지정|해당\s*없음|없음|-|N\/A)$/i;
 
@@ -100,7 +105,6 @@
     return GENERIC_AGENT_RE.test(s);
   }
 
-  // 장황한 분류표 기인물명 축약 (예: 추락방지시설(안전대걸이시설) → 안전대걸이시설, 누전차단기(ELCB) → 누전차단기)
   function formatCompactAgentLabel(name) {
     const s = String(name || '').trim();
     if (!s) return '';
@@ -109,11 +113,61 @@
     return s.replace(/\s*\([A-Za-z0-9/+\-\s]{2,10}\)$/, '').replace(/\s*\(그네식\)$/, '').trim();
   }
 
-  /**
-   * 기인물이 '기타'일 경우 원문/배너/중분류에서 구체 기인물을 추출한다.
-   * - 구체 기인물이 확인되면 { label: '구체명', concrete: true } 반환
-   * - 전혀 특정할 수 없는 단순 '기타'면 { label: '', concrete: false } 반환 (TOP 집계·요약에서 제외)
-   */
+  // 사고유형 중복 표기 통합 ('붕괴/도괴' → '붕괴', '충돌/협착' → '협착/충돌' 등)
+  function normalizeHazardLabel(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '기타';
+    if (/추락|떨어짐/.test(s) && !/낙하|비래|맞음/.test(s)) return '추락';
+    if (/낙하|비래|맞음/.test(s)) return '낙하';
+    if (/붕괴|도괴|무너짐|깔림/.test(s)) return '붕괴';
+    if (/감전/.test(s)) return '감전';
+    if (/화재|폭발/.test(s)) return '화재';
+    if (/전도|넘어짐/.test(s)) return '전도';
+    if (/협착|끼임/.test(s) && /충돌|부딪/.test(s)) return '충돌·협착';
+    if (/협착|끼임/.test(s)) return '협착';
+    if (/충돌|부딪/.test(s)) return '충돌';
+    return s;
+  }
+
+  // 공종명 말줄임 방지 정제 (예: '가설공사(안전시설물)' → '가설·안전시설', 불필요 장황 괄호 정리)
+  function cleanDisplayWorkGroup(raw) {
+    const s = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '기타공사';
+    const paren = s.match(/^([^(]+)\(([^)]+)\)$/);
+    if (paren) {
+      const base = paren[1].trim();
+      const sub = paren[2].trim();
+      if (base.length + sub.length <= 10) return `${base}(${sub})`;
+      return `${base.replace(/공사$/, '')}·${sub.replace(/물$/, '')}`;
+    }
+    return s;
+  }
+
+  // 지적내용·현장사례 자연 어절 축약 (절대 단어 중간 '...' 또는 조사('및/의/에서') 끝맺음 잘림 금지!)
+  function summarizeCleanPhrase(raw, maxLen = 36) {
+    const cleaned = String(raw || '')
+      .replace(/※[^※]*※/g, '')
+      .replace(/^\s*(?:\d+[\.\)]|[①-⑩]|[-•·])\s*/g, '')
+      .replace(/\s*(?:[2-9]\)|②|③).*$/g, '')
+      .replace(/\s*\([^)]{8,}\)/g, '')
+      .replace(/[-–—]+\s*$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleaned) return '';
+    if (cleaned.length <= maxLen) return cleaned;
+    // ' 및 ' 앞 첫 절이 충분히 구체적이면 그 절로 깔끔하게 마무리
+    const mitIdx = cleaned.indexOf(' 및 ');
+    if (mitIdx >= 8 && mitIdx <= maxLen) {
+      return cleaned.slice(0, mitIdx).trim();
+    }
+    const slice = cleaned.slice(0, maxLen);
+    const cut = Math.max(slice.lastIndexOf(' '), slice.lastIndexOf(','));
+    let out = (cut >= Math.floor(maxLen * 0.55) ? slice.slice(0, cut) : slice).replace(/[,·\-–—(]+$/, '').trim();
+    // 끝부분 매달린 접속사·조사('및', '의', '에서', '전', '중' 등) 제거
+    out = out.replace(/\s+(?:및|또는|와|과|의|에|에서|으로|로|을|를|이|가|은|는|시|전|중|후)$/, '').trim();
+    return out;
+  }
+
   function resolveConcreteAgent(r, ex) {
     const hier = (ex && typeof ex.resolveAgentHierarchy === 'function')
       ? ex.resolveAgentHierarchy(r)
@@ -123,30 +177,21 @@
     const rawMid = String(hier.mid || '').trim();
     const rawCustom = String(r?.agentCustom || r?.agentDetail || '').trim();
 
-    // 1) 이미 구체적인 소분류가 있는 경우
     if (!isGenericAgentName(rawMinor)) {
       return { label: formatCompactAgentLabel(rawMinor), concrete: true, wasOther: false };
     }
-
-    // 2) 사용자/AI가 별도 세부명을 남긴 경우
     if (!isGenericAgentName(rawCustom)) {
       return { label: formatCompactAgentLabel(rawCustom), concrete: true, wasOther: true };
     }
-
-    // 3) 원문(사진 배너 + 부적합 내용 + 작업장소)에서 구체 기인물 추출
     const probeText = `${r?.photoBanner || ''} ${r?.content || ''} ${r?.location || ''}`;
     for (const [re, concreteLabel] of CONCRETE_AGENT_RULES) {
       if (re.test(probeText)) {
         return { label: concreteLabel, concrete: true, wasOther: true };
       }
     }
-
-    // 4) 중분류가 일반 범주('작업장소(환경)', '기타' 등)가 아닌 구체 설비/장비명인 경우 활용
     if (!isGenericAgentName(rawMid) && !/^(?:작업장소|작업환경|작업장|일반|기타)/.test(rawMid)) {
       return { label: rawMid, concrete: true, wasOther: true };
     }
-
-    // 5) 구체 대상 없음 → '기타' 제외 대상
     return { label: '', concrete: false, wasOther: true };
   }
 
@@ -205,19 +250,21 @@
       monthlyCounts[mIdx]++;
       if (isFixed) monthlyFixed[mIdx]++;
 
-      const wg = (ex && ex.cleanWorkGroup ? ex.cleanWorkGroup(r.workGroup) : String(r.workGroup || '').trim()) || '기타공사';
+      const wgRaw = (ex && ex.cleanWorkGroup ? ex.cleanWorkGroup(r.workGroup) : String(r.workGroup || '').trim()) || '기타공사';
+      const wg = cleanDisplayWorkGroup(wgRaw);
       workGroupSet.add(wg);
 
       const compName = hasRealSubcon ? (cleanSubconName(r, ex) || `${wg} 협력사`) : `${wg} 협력사`;
-      const hazard = (ex && ex.mapAccidentType ? ex.mapAccidentType(r.type, r.content) : String(r.type || '기타').trim()) || '기타';
+      const hazardRaw = (ex && ex.mapAccidentType ? ex.mapAccidentType(r.type, r.content) : String(r.type || '기타').trim()) || '기타';
+      const hazard = normalizeHazardLabel(hazardRaw);
       const workMethod = (ex && ex.resolveWorkMethod ? ex.resolveWorkMethod(r) : String(r.workMethod || '설치해체작업').trim()) || '기타작업';
       const resolvedAgent = resolveConcreteAgent(r, ex);
       const agent = resolvedAgent.concrete ? resolvedAgent.label : '';
       const location = (ex && ex.cleanLocation ? ex.cleanLocation(r.location, r.content) : String(r.location || '현장')).trim() || '현장';
       const content = (ex && ex.cleanContent ? ex.cleanContent(r.content) : String(r.content || '')).replace(/\s+/g, ' ').trim();
+      const banner = String(r.photoBanner || '').replace(/\s+/g, ' ').trim();
       const inspector = String(r.inspector || r.inspectUser || '점검단').replace(/^점검자\s*[:：]?\s*/, '').trim() || '점검단';
 
-      // 회사별 집계
       if (!companyMap.has(compName)) {
         companyMap.set(compName, { name: compName, workGroups: new Set(), total: 0, crit: 0, major: 0, minor: 0, fixed: 0, agents: new Map(), hazards: new Map(), items: [] });
       }
@@ -228,9 +275,8 @@
       if (isFixed) cm.fixed++;
       if (agent) cm.agents.set(agent, (cm.agents.get(agent) || 0) + 1);
       cm.hazards.set(hazard, (cm.hazards.get(hazard) || 0) + 1);
-      cm.items.push({ hazard, agent, workMethod, wg, location, inspector, sev, isFixed, content });
+      cm.items.push({ hazard, agent, workMethod, wg, location, inspector, sev, isFixed, content, banner });
 
-      // 유형별 집계 (구체 기인물만 agents 맵에 누적 → 단순 '기타' 자동 제외)
       if (!typeMap.has(hazard)) typeMap.set(hazard, { name: hazard, total: 0, crit: 0, major: 0, minor: 0, agents: new Map(), wg: new Map() });
       const tm = typeMap.get(hazard);
       tm.total++;
@@ -238,7 +284,6 @@
       if (agent) tm.agents.set(agent, (tm.agents.get(agent) || 0) + 1);
       tm.wg.set(wg, (tm.wg.get(wg) || 0) + 1);
 
-      // 작업별 집계 (구체 기인물만 agents 맵에 누적 → 단순 '기타' 자동 제외)
       if (!workMap.has(workMethod)) workMap.set(workMethod, { name: workMethod, total: 0, crit: 0, major: 0, minor: 0, agents: new Map(), wg: new Map() });
       const wm = workMap.get(workMethod);
       wm.total++;
@@ -246,22 +291,21 @@
       if (agent) wm.agents.set(agent, (wm.agents.get(agent) || 0) + 1);
       wm.wg.set(wg, (wm.wg.get(wg) || 0) + 1);
 
-      // 4대 발생원인
       const isPlanM = ex && ex.markCause ? ex.markCause(r, '계획 미수립') === '●' : /계획\s*미수립/.test(JSON.stringify(r.causes || ''));
       const isPlanF = ex && ex.markCause ? ex.markCause(r, '계획 미이행') === '●' : /계획\s*미이행/.test(JSON.stringify(r.causes || ''));
       const isUCond = ex && ex.markCause ? ex.markCause(r, '불안전 상태') === '●' : Boolean(r.unsafeCondition || r.condition);
       const isUAct  = ex && ex.markCause ? ex.markCause(r, '불안전 행동') === '●' : Boolean(r.unsafeAction || r.action);
       if (isPlanM) cPlanMissing++;
       if (isPlanF) cPlanFail++;
-      if (isUCond) { cUnsafeCond++; if (content && condSamples.length < 3) condSamples.push(content.slice(0, 48)); }
-      if (isUAct)  { cUnsafeAct++;  if (content && actSamples.length < 3) actSamples.push(content.slice(0, 48)); }
+      const cleanBrief = (banner && banner.length >= 6 && banner.length <= 28) ? banner : summarizeCleanPhrase(content, 28);
+      if (isUCond) { cUnsafeCond++; if (cleanBrief && condSamples.length < 3) condSamples.push(cleanBrief); }
+      if (isUAct)  { cUnsafeAct++;  if (cleanBrief && actSamples.length < 3) actSamples.push(cleanBrief); }
 
       const condLbl = String(r.condition || r.unsafeCondition || '').trim() || '방호장치·시설 결함';
       const actLbl = String(r.action || r.unsafeAction || '').trim() || '부적절한 작업방법';
       if (isUCond) condMap.set(condLbl, (condMap.get(condLbl) || 0) + 1);
       if (isUAct)  actMap.set(actLbl, (actMap.get(actLbl) || 0) + 1);
 
-      // 점검단 제안 분류
       const pType = (ex && ex.getInspectorOpinionType ? ex.getInspectorOpinionType(r) : (r.inspectorOpinionType || '시스템 개선')) || '시스템 개선';
       for (const pt of pType.split(/[,/]+/).map(s => s.trim()).filter(Boolean)) {
         const key = pt.includes('제재') || pt.includes('징계') || pt.includes('페널티') ? '제재/징계'
@@ -341,9 +385,9 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 3. '템플릿/점검표.png' 100% 동일 양식 내장 Excel 체크리스트(.xlsx) 빌더
-  //    - 2줄 이상 자동 행 높이 확장 (글자 잘림 0%)
-  //    - '페이지 나누기 미리 보기(pageBreakPreview)' + 인쇄영역(A1:G{lastRow}) 설정
+  // 3. 내장 Excel 안전점검표(.xlsx) 빌더
+  //    - 부담 없는 연한 아이스블루 헤더 적용 (PPT 표 톤과 100% 통일)
+  //    - 2줄 이상 자동 행 높이 확장 + '페이지 나누기 미리 보기(pageBreakPreview)' 활성화
   // ═══════════════════════════════════════════════════════════════════════════
   function estimateExcelVisualWidth(str) {
     let w = 0;
@@ -358,7 +402,6 @@
   }
 
   function calcExcelRowHeight(text, mergedColWidthUnits, fontSize = 10, minHeight = 24) {
-    // 맑은 고딕 10pt 기준 Excel 열 너비 1단위당 약 1.08 visual units 수용 (여유 마진 적용)
     const safeCapacity = Math.max(10, mergedColWidthUnits * 1.06 - 3.0);
     const paragraphs = String(text || '').split(/\r?\n/);
     let totalLines = 0;
@@ -432,7 +475,7 @@
       };
     }
 
-    if (/지게차|굴착기|항타|고소작업대|크레인|장비|화물차/.test(ctx)) {
+    if (/지게차|굴착기|항타|고소작업대|크레인|장비|화물차|펌프카/.test(ctx)) {
       return {
         workTitle: `${wg} — 건설장비(${topAgent}) 작업 및 유도`,
         accidents: [
@@ -495,20 +538,19 @@
     const wb = new ExcelJS.Workbook();
     wb.creator = 'SafePatrol AI Lab';
 
-    // 7열 구조: A(6) B(6) C(48) D(14) E(9) F(9) G(24) → 합계 116
     const colWidths = [6, 6, 48, 14, 9, 9, 24];
-    const wCD = colWidths[2] + colWidths[3]; // 62
-    const wCG = colWidths[2] + colWidths[3] + colWidths[4] + colWidths[5] + colWidths[6]; // 104
-    const wAG = colWidths.reduce((a, b) => a + b, 0); // 116
+    const wCD = colWidths[2] + colWidths[3];
+    const wCG = colWidths[2] + colWidths[3] + colWidths[4] + colWidths[5] + colWidths[6];
+    const wAG = colWidths.reduce((a, b) => a + b, 0);
 
     const ws = wb.addWorksheet('안전점검표', {
       views: [{
-        style: 'pageBreakPreview', // 엑셀 '페이지 나누기 미리 보기' — 체크리스트 영역만 1페이지로 활성화!
+        style: 'pageBreakPreview',
         showGridLines: true,
         zoomScale: 95
       }],
       pageSetup: {
-        paperSize: 9, // A4
+        paperSize: 9,
         orientation: 'portrait',
         fitToPage: true,
         fitToWidth: 1,
@@ -522,12 +564,11 @@
 
     ws.columns = colWidths.map(width => ({ width }));
 
-    const thin = { style: 'thin', color: { argb: 'FF475569' } };
-    const med = { style: 'medium', color: { argb: 'FF0F1F3D' } };
-    const bAll = { top: thin, left: thin, bottom: thin, right: thin };
-    const fillNavy = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F1F3D' } };
-    const fillHdr = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF7' } };
-    const fillSub = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    const thin = { style: 'thin', color: { argb: 'FF94A3B8' } };
+    const med = { style: 'medium', color: { argb: 'FF1E3A5F' } };
+    // 부담 없는 연한 아이스블루 헤더 + 진한 네이비 글씨 (인쇄·화면 시인성 최상)
+    const fillHdrSoft = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF1F8' } };
+    const fillSub = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F7FB' } };
     const fillWarn = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF2F2' } };
 
     // Row 1: 작업명 | [작업명] | 실시일 | [공란]
@@ -539,16 +580,16 @@
     ['A1', 'C1', 'E1', 'F1'].forEach(addr => {
       const c = ws.getCell(addr);
       const isLabel = addr === 'A1' || addr === 'E1';
-      c.font = { name: FONT, size: addr === 'C1' ? 12.5 : 10.5, bold: true, color: { argb: isLabel ? 'FFFFFFFF' : 'FF0F1F3D' } };
+      c.font = { name: FONT, size: addr === 'C1' ? 12.5 : 10.5, bold: true, color: { argb: 'FF102A43' } };
       c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-      if (isLabel) c.fill = fillNavy;
+      if (isLabel) c.fill = fillHdrSoft;
     });
 
     // Row 2~4: 사고사례
     ws.mergeCells('A2:B4'); ws.getCell('A2').value = '사고사례\n(연계)';
-    ws.getCell('A2').font = { name: FONT, size: 10, bold: true, color: { argb: 'FF0F1F3D' } };
+    ws.getCell('A2').font = { name: FONT, size: 10, bold: true, color: { argb: 'FF102A43' } };
     ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    ws.getCell('A2').fill = fillHdr;
+    ws.getCell('A2').fill = fillSub;
     tpl.accidents.forEach((acc, idx) => {
       const r = 2 + idx;
       ws.mergeCells(`C${r}:G${r}`);
@@ -561,9 +602,9 @@
 
     // Row 5~7: 근로자 준수사항
     ws.mergeCells('A5:B7'); ws.getCell('A5').value = '근 로 자\n준수사항';
-    ws.getCell('A5').font = { name: FONT, size: 10, bold: true, color: { argb: 'FF0F1F3D' } };
+    ws.getCell('A5').font = { name: FONT, size: 10, bold: true, color: { argb: 'FF102A43' } };
     ws.getCell('A5').alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    ws.getCell('A5').fill = fillHdr;
+    ws.getCell('A5').fill = fillSub;
     tpl.workerRules.forEach((rule, idx) => {
       const r = 5 + idx;
       ws.mergeCells(`C${r}:G${r}`);
@@ -573,7 +614,7 @@
       ws.getRow(r).height = calcExcelRowHeight(rule, wCG, 10, 24);
     });
 
-    // Row 8: 관리자 확인사항 헤더
+    // Row 8: 관리자 확인사항 헤더 (부담 없는 연한 아이스블루 + 진한 네이비 볼드!)
     ws.mergeCells('A8:C8'); ws.getCell('A8').value = `관리자 확인사항 (${company.name})`;
     ws.getCell('D8').value = '소속 · 성명';
     ws.getCell('E8').value = '적합';
@@ -582,21 +623,21 @@
     ws.getRow(8).height = 28;
     for (let col = 1; col <= 7; col++) {
       const cell = ws.getRow(8).getCell(col);
-      cell.font = { name: FONT, size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.font = { name: FONT, size: 10.5, bold: true, color: { argb: 'FF102A43' } };
       cell.alignment = { horizontal: 'center', vertical: 'middle' };
-      cell.fill = fillNavy;
+      cell.fill = fillHdrSoft;
     }
 
-    // Row 9~18: 10개 점검항목 (2줄 이상 자동 확장 + Row 18 '작\n업\n후' 절대 잘림 방지)
+    // Row 9~18: 10개 점검항목
     tpl.checks.forEach((chk, idx) => {
       const r = 9 + idx;
       const isLastCheck = idx === tpl.checks.length - 1;
       ws.getRow(r).height = calcExcelRowHeight(chk[2], wCD, 10, isLastCheck ? 44 : 28);
       ws.getCell(`A${r}`).value = chk[1];
-      ws.getCell(`A${r}`).font = { name: FONT, size: 10, bold: true, color: { argb: 'FF0F1F3D' } };
+      ws.getCell(`A${r}`).font = { name: FONT, size: 10, bold: true, color: { argb: 'FF102A43' } };
       ws.getCell(`A${r}`).alignment = { horizontal: 'center', vertical: 'middle' };
       ws.getCell(`B${r}`).value = chk[0];
-      ws.getCell(`B${r}`).font = { name: FONT, size: 9.5, bold: true, color: { argb: 'FF1E3A5F' } };
+      ws.getCell(`B${r}`).font = { name: FONT, size: 9.5, bold: true, color: { argb: 'FF243B53' } };
       ws.getCell(`B${r}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
       ws.getCell(`B${r}`).fill = fillSub;
 
@@ -617,11 +658,11 @@
     ws.mergeCells('B11:B17'); ws.getCell('B11').value = '작\n업\n중';
     ws.getCell('B18').value = '작\n업\n후';
 
-    // Row 19~lastRow: 최근 주요 부적합 발생 이력 (구체 기인물 표기 + 2~3줄 자동 행 높이 확장!)
+    // Row 19~lastRow: 최근 주요 부적합 발생 이력
     ws.mergeCells('A19:G19');
     ws.getCell('A19').value = `※ 최근 주요 부적합 발생 이력 (${company.name} · 총 ${company.total}건 중 대표 ${repItems.length}건)`;
-    ws.getCell('A19').font = { name: FONT, size: 10, bold: true, color: { argb: 'FF0F1F3D' } };
-    ws.getCell('A19').fill = fillHdr;
+    ws.getCell('A19').font = { name: FONT, size: 10, bold: true, color: { argb: 'FF102A43' } };
+    ws.getCell('A19').fill = fillHdrSoft;
     ws.getCell('A19').alignment = { horizontal: 'left', vertical: 'middle' };
     ws.getRow(19).height = 25;
 
@@ -636,12 +677,11 @@
       ws.getRow(r).height = calcExcelRowHeight(txt, wAG - 2, 9.5, 25);
     });
 
-    // 내부 얇은 테두리 + 외곽 굵은 네이비 테두리
     for (let r = 1; r <= lastRow; r++) {
       for (let col = 1; col <= 7; col++) {
         ws.getRow(r).getCell(col).border = {
-          top: r === 1 ? med : thin,
-          bottom: r === lastRow ? med : thin,
+          top: (r === 1 || r === 8) ? med : thin,
+          bottom: (r === lastRow || r === 8) ? med : thin,
           left: col === 1 ? med : thin,
           right: col === 7 ? med : thin
         };
@@ -655,75 +695,58 @@
   // ═══════════════════════════════════════════════════════════════════════════
   // 4. 고해상도 SVG → PNG 렌더러 (Slide 2 3D 피라미드 + Slide 6 체크리스트 배지)
   // ═══════════════════════════════════════════════════════════════════════════
-  // 텍스트 없는 순수 벡터 3D 듀얼패싯 하인리히 피라미드 (폰트 의존성 0%, 3x 레티나 선명도)
   function makeHeinrichPyramidSvg() {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="450" viewBox="0 0 600 450">
       <defs>
         <radialGradient id="shadowGrad" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#0F1F3D" stop-opacity="0.22"/>
-          <stop offset="100%" stop-color="#0F1F3D" stop-opacity="0"/>
+          <stop offset="0%" stop-color="#102A43" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#102A43" stop-opacity="0"/>
         </radialGradient>
         <linearGradient id="redL" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#EF4444"/>
-          <stop offset="100%" stop-color="#C81E1E"/>
+          <stop offset="0%" stop-color="#EF4444"/><stop offset="100%" stop-color="#C81E1E"/>
         </linearGradient>
         <linearGradient id="redR" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#991B1B"/>
-          <stop offset="100%" stop-color="#7F1D1D"/>
+          <stop offset="0%" stop-color="#991B1B"/><stop offset="100%" stop-color="#7F1D1D"/>
         </linearGradient>
         <linearGradient id="blueL" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#2563EB"/>
-          <stop offset="100%" stop-color="#1D4ED8"/>
+          <stop offset="0%" stop-color="#2563EB"/><stop offset="100%" stop-color="#1D4ED8"/>
         </linearGradient>
         <linearGradient id="blueR" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#1E3A8A"/>
-          <stop offset="100%" stop-color="#0F1F3D"/>
+          <stop offset="0%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#102A43"/>
         </linearGradient>
         <linearGradient id="slateL" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#64748B"/>
-          <stop offset="100%" stop-color="#475569"/>
+          <stop offset="0%" stop-color="#64748B"/><stop offset="100%" stop-color="#475569"/>
         </linearGradient>
         <linearGradient id="slateR" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#334155"/>
-          <stop offset="100%" stop-color="#1E293B"/>
+          <stop offset="0%" stop-color="#334155"/><stop offset="100%" stop-color="#1E293B"/>
         </linearGradient>
       </defs>
-      <!-- 하단 은은한 접지 그림자 -->
       <ellipse cx="300" cy="422" rx="238" ry="18" fill="url(#shadowGrad)"/>
-
-      <!-- 3단(바닥): 경 부적합 — 좌면(밝음) + 우면(음영) + 상단 림 하이라이트 -->
       <polygon points="140,292 300,292 300,414 68,414" fill="url(#slateL)"/>
       <polygon points="300,292 460,292 532,414 300,414" fill="url(#slateR)"/>
       <line x1="140" y1="292" x2="460" y2="292" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.45"/>
-
-      <!-- 2단(중간): 중 부적합 — 좌면(밝음) + 우면(음영) -->
       <polygon points="218,162 300,162 300,278 148,278" fill="url(#blueL)"/>
       <polygon points="300,162 382,162 452,278 300,278" fill="url(#blueR)"/>
       <line x1="218" y1="162" x2="382" y2="162" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.45"/>
-
-      <!-- 1단(꼭대기): 중대 부적합 — 좌면(밝음) + 우면(음영) -->
       <polygon points="300,24 300,148 226,148" fill="url(#redL)"/>
       <polygon points="300,24 374,148 300,148" fill="url(#redR)"/>
-
-      <!-- 중앙 3D 능선 미세 하이라이트 -->
       <line x1="300" y1="26" x2="300" y2="148" stroke="#FFFFFF" stroke-width="1.5" stroke-opacity="0.35"/>
       <line x1="300" y1="162" x2="300" y2="278" stroke="#FFFFFF" stroke-width="1.5" stroke-opacity="0.28"/>
       <line x1="300" y1="292" x2="300" y2="414" stroke="#FFFFFF" stroke-width="1.5" stroke-opacity="0.22"/>
     </svg>`;
   }
 
-  // Slide 6 체크리스트 OLE 배지 아이콘 SVG (딥네이비 + 에메랄드 모던 기업 배지)
   function makeChecklistIconSvg(label) {
-    const safe = String(label || '안전점검표').replace(/&/g, '&amp;').replace(/</g, '&lt;').slice(0, 11);
+    const safe = String(label || '안전점검표').replace(/&/g, '&amp;').replace(/</g, '&lt;').slice(0, 12);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="148" viewBox="0 0 320 148">
       <rect x="4" y="4" width="312" height="140" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
-      <rect x="4" y="4" width="12" height="140" rx="6" fill="#0F1F3D"/>
+      <rect x="4" y="4" width="12" height="140" rx="6" fill="#1D4ED8"/>
       <rect x="28" y="24" width="60" height="76" rx="10" fill="#15803D"/>
       <text x="58" y="72" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="32" font-weight="900" fill="#FFFFFF">X</text>
-      <text x="198" y="52" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="22" font-weight="900" fill="#0F1F3D">안전점검표</text>
-      <text x="198" y="80" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="15" font-weight="700" fill="#475569">${safe}</text>
-      <rect x="108" y="98" width="180" height="28" rx="14" fill="#0F1F3D"/>
-      <text x="198" y="117" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="13.5" font-weight="800" fill="#FFFFFF">더블클릭하여 열기</text>
+      <text x="198" y="52" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="22" font-weight="900" fill="#102A43">안전점검표</text>
+      <text x="198" y="80" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="14.5" font-weight="700" fill="#475569">${safe}</text>
+      <rect x="108" y="98" width="180" height="28" rx="14" fill="#EBF1F8" stroke="#93C5FD" stroke-width="1.5"/>
+      <text x="198" y="117" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="13" font-weight="900" fill="#1D4ED8">더블클릭하여 열기</text>
     </svg>`;
   }
 
@@ -805,47 +828,74 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 6. 모던 임원 보고서 공용 레이아웃 컴포넌트
+  // 6. 임원 보고서 스토리라인 헤더 + 대형 Action Title + 연한 표 헤더 공용 컴포넌트
   // ═══════════════════════════════════════════════════════════════════════════
-  function addExecutiveChrome(slide, pptx, { sectionCode, title, headline, siteLabel, periodLabel, pageNum, totalPages = 7 }) {
+  const STORY_STEPS = [
+    { step: 1, label: '① 현황' },
+    { step: 2, label: '② 경향' },
+    { step: 3, label: '③ 원인' },
+    { step: 4, label: '④ 점검' },
+    { step: 5, label: '⑤ 의사결정' }
+  ];
+
+  /**
+   * headlineParts: 문자열 또는 PptxGenJS rich-text run 배열 ([{ text, options }, ...])
+   * — 핵심 결론('~순 발생', 주요 수치 등)을 15~16.5pt Bold로 크게 강조!
+   */
+  function addExecutiveChrome(slide, pptx, { storyStep, title, headlineParts, siteLabel, periodLabel, pageNum, totalPages = 7 }) {
     slide.background = { color: C.WHITE };
 
-    // 최상단 초슬림 딥네이비 브랜드 라인
-    slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.333, h: 0.06, fill: { color: C.NAVY } });
+    // 최상단 슬림 브랜드 라인
+    slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.333, h: 0.055, fill: { color: C.NAVY } });
 
-    // 섹션 코드 배지 + 타이틀
-    slide.addText(sectionCode, {
-      x: 0.38, y: 0.14, w: 3.2, h: 0.18,
-      fontFace: FONT, fontSize: 8, bold: true, color: C.BLUE, valign: 'middle', margin: 0
-    });
+    // 좌측 슬라이드 타이틀
     slide.addText(title, {
-      x: 0.38, y: 0.30, w: 8.6, h: 0.36,
-      fontFace: FONT, fontSize: 19, bold: true, color: C.NAVY, valign: 'middle', margin: 0
+      x: 0.38, y: 0.14, w: 6.40, h: 0.44,
+      fontFace: FONT, fontSize: 20, bold: true, color: C.NAVY, valign: 'middle', margin: 0
     });
 
-    // 우측 상단 메타 정보 (현장명 | 기간)
-    slide.addText(`${siteLabel}  |  ${periodLabel}`, {
-      x: 8.95, y: 0.24, w: 4.00, h: 0.32,
-      fontFace: FONT, fontSize: 9, color: C.MUTED, align: 'right', valign: 'middle', margin: 0
+    // 우측 상단 5단계 스토리라인 진행 필 바 (현황 → 경향 → 원인 → 점검 → 의사결정)
+    let sx = 7.82;
+    STORY_STEPS.forEach((stItem, idx) => {
+      const isActive = stItem.step === storyStep;
+      const isPast = stItem.step < storyStep;
+      const pw = idx === 4 ? 1.06 : 0.88;
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: sx, y: 0.21, w: pw, h: 0.28, rectRadius: 0.35,
+        fill: { color: isActive ? C.BLUE : (isPast ? C.TBL_HDR : C.SURFACE) },
+        line: { color: isActive ? C.BLUE : C.LINE, width: 0.6 }
+      });
+      slide.addText(stItem.label, {
+        x: sx, y: 0.21, w: pw, h: 0.28,
+        fontFace: FONT, fontSize: 8.2, bold: isActive || isPast,
+        color: isActive ? C.WHITE : (isPast ? C.NAVY : C.LIGHT_TEXT),
+        align: 'center', valign: 'middle', margin: 0
+      });
+      sx += pw + 0.10;
     });
 
-    // 핵심 결론(Action Title) 바 — 좌측 딥네이비 세로 포인트 바 + 깔끔한 한 줄 요약
-    if (headline) {
-      slide.addShape(pptx.ShapeType.rect, { x: 0.38, y: 0.74, w: 0.06, h: 0.28, fill: { color: C.NAVY } });
-      slide.addText(headline, {
-        x: 0.52, y: 0.72, w: 12.42, h: 0.32,
-        fontFace: FONT, fontSize: 11.5, bold: true, color: C.SLATE, valign: 'middle', margin: 0
+    // ★ 핵심 결론(Action Title) 대형 강조 바 (y: 0.64 ~ 1.14, 15~16pt Bold!)
+    if (headlineParts) {
+      slide.addShape(pptx.ShapeType.rect, {
+        x: 0.38, y: 0.64, w: 12.57, h: 0.48,
+        fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.6 }
+      });
+      slide.addShape(pptx.ShapeType.rect, { x: 0.38, y: 0.64, w: 0.08, h: 0.48, fill: { color: C.BLUE } });
+
+      const runs = typeof headlineParts === 'string'
+        ? [{ text: headlineParts, options: { fontFace: FONT, fontSize: 14.5, bold: true, color: C.NAVY } }]
+        : headlineParts;
+      slide.addText(runs, {
+        x: 0.56, y: 0.64, w: 12.28, h: 0.48,
+        valign: 'middle', margin: 0
       });
     }
 
-    // 상단 헤어라인 구분선
-    slide.addShape(pptx.ShapeType.rect, { x: 0.38, y: 1.10, w: 12.57, h: 0.015, fill: { color: C.LINE } });
-
     // 하단 푸터
     slide.addShape(pptx.ShapeType.rect, { x: 0.38, y: 7.16, w: 12.57, h: 0.01, fill: { color: C.LINE } });
-    slide.addText(`SafePatrol Safety Analytics  ·  ${siteLabel}`, {
-      x: 0.38, y: 7.20, w: 8.0, h: 0.22,
-      fontFace: FONT, fontSize: 8, color: C.LIGHT_TEXT, valign: 'middle', margin: 0
+    slide.addText(`${siteLabel}  ·  ${periodLabel}   |   SafePatrol Safety Analytics`, {
+      x: 0.38, y: 7.20, w: 8.8, h: 0.22,
+      fontFace: FONT, fontSize: 8.2, color: C.LIGHT_TEXT, valign: 'middle', margin: 0
     });
     slide.addText(`${pageNum} / ${totalPages}`, {
       x: 11.55, y: 7.20, w: 1.40, h: 0.22,
@@ -854,24 +904,50 @@
   }
 
   function addSectionLabel(slide, pptx, text, x, y, w = 5.5, rightTag = '') {
-    slide.addShape(pptx.ShapeType.rect, { x, y: y + 0.05, w: 0.07, h: 0.18, fill: { color: C.NAVY } });
+    slide.addShape(pptx.ShapeType.rect, { x, y: y + 0.05, w: 0.07, h: 0.18, fill: { color: C.BLUE } });
     slide.addText(text, {
-      x: x + 0.14, y, w: rightTag ? w - 1.8 : w, h: 0.28,
-      fontFace: FONT, fontSize: 11.5, bold: true, color: C.NAVY, valign: 'middle', margin: 0
+      x: x + 0.14, y, w: rightTag ? w - 1.9 : w, h: 0.28,
+      fontFace: FONT, fontSize: 12, bold: true, color: C.NAVY, valign: 'middle', margin: 0
     });
     if (rightTag) {
       slide.addText(rightTag, {
-        x: x + w - 1.8, y, w: 1.8, h: 0.28,
+        x: x + w - 1.9, y, w: 1.9, h: 0.28,
         fontFace: FONT, fontSize: 8.5, color: C.MUTED, align: 'right', valign: 'middle', margin: 0
       });
     }
   }
 
-  // 모던 절제 팔레트 기반 TOP 4 × 구체 기인물 TOP 3 카드 렌더러 ('기타' 자동 제외 완료!)
+  // 연한 아이스블루 표 헤더 셀 옵션 헬퍼 (부담 없는 임원 보고서 스타일!)
+  function hdrCell(text, extra = {}) {
+    return {
+      text,
+      options: {
+        fill: C.TBL_HDR,
+        color: C.NAVY,
+        bold: true,
+        border: hBorder(C.NAVY, 1.0, C.NAVY, 1.4),
+        ...extra
+      }
+    };
+  }
+  function subHdrCell(text, extra = {}) {
+    return {
+      text,
+      options: {
+        fill: C.TBL_SUB,
+        color: C.NAVY_MID,
+        bold: true,
+        fontSize: 8.6,
+        border: hBorder(C.NAVY, 1.0, C.LINE_STRONG, 0.5),
+        ...extra
+      }
+    };
+  }
+
+  // TOP 4 × 구체 기인물 TOP 3 카드 (말줄임표 ZERO + 하단 y=7.02" 정확 정렬!)
   function renderTop4ExecutiveCards(slide, pptx, list, startX, startY, totalW, totalH) {
-    // 촌스러운 원색 무지개 대신 절제된 기업 네이비/블루/틸/슬레이트 4톤
-    const accents = [C.NAVY, C.BLUE, C.TEAL, '475569'];
-    const gap = 0.16;
+    const accents = [C.RED, C.BLUE, C.TEAL, '475569'];
+    const gap = 0.15;
     const cw = (totalW - gap) / 2;
     const ch = (totalH - gap) / 2;
 
@@ -883,7 +959,6 @@
       const y = startY + row * (ch + gap);
       const accent = accents[i];
 
-      // 깔끔한 화이트 카드 + 얇은 0.75pt 슬레이트 테두리 + 상단 0.05" 포인트 바
       slide.addShape(pptx.ShapeType.roundRect, {
         x, y, w: cw, h: ch, rectRadius: 0.03,
         fill: { color: C.WHITE }, line: { color: C.LINE_STRONG, width: 0.75 }
@@ -894,71 +969,66 @@
 
       if (!item) {
         slide.addText(`0${i + 1}  해당 없음`, {
-          x: x + 0.18, y: y + 0.18, w: cw - 0.36, h: 0.34,
+          x: x + 0.16, y: y + 0.18, w: cw - 0.32, h: 0.34,
           fontFace: FONT, fontSize: 10.5, bold: true, color: C.LIGHT_TEXT, valign: 'middle', margin: 0
         });
         continue;
       }
 
-      // 카드 헤더 (좌: 순위+명칭, 우: 건수·비중)
+      // 카드 헤더 — 1순위 강조 크기
       slide.addText(`0${i + 1}`, {
-        x: x + 0.16, y: y + 0.16, w: 0.34, h: 0.32,
-        fontFace: FONT, fontSize: 10, bold: true, color: accent, valign: 'middle', margin: 0
+        x: x + 0.15, y: y + 0.15, w: 0.34, h: 0.34,
+        fontFace: FONT, fontSize: 10.5, bold: true, color: accent, valign: 'middle', margin: 0
       });
       slide.addText(item.name, {
-        x: x + 0.48, y: y + 0.16, w: cw * 0.50, h: 0.32,
-        fontFace: FONT, fontSize: 11.5, bold: true, color: C.DARK, valign: 'middle', margin: 0
+        x: x + 0.47, y: y + 0.15, w: cw * 0.48, h: 0.34,
+        fontFace: FONT, fontSize: 12.5, bold: true, color: C.DARK, valign: 'middle', margin: 0
       });
       slide.addText(`${item.total}건 (${item.pctInt}%)`, {
-        x: x + cw * 0.56, y: y + 0.16, w: cw * 0.40, h: 0.32,
-        fontFace: FONT, fontSize: 10.5, bold: true, color: i === 0 ? C.RED : accent, align: 'right', valign: 'middle', margin: 0
+        x: x + cw * 0.54, y: y + 0.15, w: cw * 0.42, h: 0.34,
+        fontFace: FONT, fontSize: 12, bold: true, color: accent, align: 'right', valign: 'middle', margin: 0
       });
+      slide.addShape(pptx.ShapeType.rect, { x: x + 0.15, y: y + 0.54, w: cw - 0.30, h: 0.012, fill: { color: C.LINE } });
 
-      // 카드 헤더 하단 얇은 구분선
-      slide.addShape(pptx.ShapeType.rect, { x: x + 0.16, y: y + 0.54, w: cw - 0.32, h: 0.012, fill: { color: C.LINE } });
-
-      // 구체 기인물 TOP 3 (순수 '기타'는 이미 제외됨)
       const agents = item.topAgents || [];
       if (agents.length === 0) {
         slide.addText('특정 기인물 분류 내역 없음', {
-          x: x + 0.18, y: y + 1.05, w: cw - 0.36, h: 0.40,
+          x: x + 0.16, y: y + 1.05, w: cw - 0.32, h: 0.40,
           fontFace: FONT, fontSize: 9.5, color: C.LIGHT_TEXT, align: 'center', valign: 'middle', margin: 0
         });
         continue;
       }
 
       const maxAg = Math.max(1, ...agents.map(a => a.count));
-      const rowStep = 0.54;
+      const rowStep = 0.55;
       for (let k = 0; k < Math.min(3, agents.length); k++) {
         const ag = agents[k];
         const ry = y + 0.68 + k * rowStep;
         const agPct = item.total > 0 ? Math.round((ag.count * 100) / item.total) : 0;
-        const lbl = ag.name.length > 9 ? ag.name.slice(0, 9) + '…' : ag.name;
+        const agFontSz = ag.name.length >= 9 ? 9.0 : 9.8;
 
-        // 1줄: 순위 + 기인물명 (좌) / 건수·비중 (우)
         slide.addText(`${k + 1}.`, {
-          x: x + 0.16, y: ry, w: 0.22, h: 0.22,
-          fontFace: FONT, fontSize: 9, bold: true, color: k === 0 ? accent : C.MUTED, valign: 'middle', margin: 0
+          x: x + 0.15, y: ry, w: 0.22, h: 0.24,
+          fontFace: FONT, fontSize: 9.2, bold: true, color: k === 0 ? accent : C.MUTED, valign: 'middle', margin: 0
         });
-        slide.addText(lbl, {
-          x: x + 0.36, y: ry, w: cw - 1.38, h: 0.22,
-          fontFace: FONT, fontSize: 9.5, bold: k === 0, color: k === 0 ? C.DARK : C.SLATE, valign: 'middle', margin: 0
+        slide.addText(ag.name, {
+          x: x + 0.36, y: ry, w: cw - 1.38, h: 0.24,
+          fontFace: FONT, fontSize: agFontSz, bold: k === 0, color: k === 0 ? C.DARK : C.SLATE, valign: 'middle', margin: 0
         });
         slide.addText(`${ag.count}건 (${agPct}%)`, {
-          x: x + cw - 1.02, y: ry, w: 0.86, h: 0.22,
-          fontFace: FONT, fontSize: 8.8, bold: k === 0, color: k === 0 ? accent : C.MUTED, align: 'right', valign: 'middle', margin: 0
+          x: x + cw - 1.02, y: ry, w: 0.87, h: 0.24,
+          fontFace: FONT, fontSize: 9.0, bold: k === 0, color: k === 0 ? accent : C.MUTED, align: 'right', valign: 'middle', margin: 0
         });
 
-        // 2줄: 슬림 모던 프로그레스 바 (트랙 + 채움)
         const bx = x + 0.36;
-        const bw = cw - 0.52;
+        const bw = cw - 0.51;
         const fillW = Math.max(0.14, (ag.count / maxAg) * bw);
         slide.addShape(pptx.ShapeType.roundRect, {
-          x: bx, y: ry + 0.27, w: bw, h: 0.10, rectRadius: 0.45,
+          x: bx, y: ry + 0.28, w: bw, h: 0.10, rectRadius: 0.45,
           fill: { color: C.SURFACE_ALT }
         });
         slide.addShape(pptx.ShapeType.roundRect, {
-          x: bx, y: ry + 0.27, w: fillW, h: 0.10, rectRadius: 0.45,
+          x: bx, y: ry + 0.28, w: fillW, h: 0.10, rectRadius: 0.45,
           fill: { color: k === 0 ? accent : '94A3B8' }
         });
       }
@@ -982,35 +1052,37 @@
 
     const st = analyzeManagerData(records, options);
     const pptx = new PptxGenJS();
-    pptx.layout = 'LAYOUT_WIDE'; // 13.333" × 7.5"
+    pptx.layout = 'LAYOUT_WIDE';
     pptx.author = 'SafePatrol AI Lab';
     pptx.title = `${periodLabel} 부적합 보고서 (${siteLabel})`;
 
-    // ───────────────────────── SLIDE 1: 모던 임원 보고서 표지 ─────────────────────────
+    // ───────────────────────── SLIDE 1: 모던 임원 보고서 표지 (스토리 목차 포함) ─────────────────────────
     const s1 = pptx.addSlide();
     s1.background = { color: C.WHITE };
 
-    // 좌측 딥네이비 아키텍처 패널
     s1.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 4.10, h: 7.50, fill: { color: C.NAVY } });
     s1.addShape(pptx.ShapeType.rect, { x: 4.10, y: 0, w: 0.07, h: 7.50, fill: { color: C.BLUE } });
 
-    // 좌측 패널 브랜드 / 메타 영역
-    s1.addText('SAFETY PATROL\nANALYTICS REPORT', {
-      x: 0.48, y: 0.65, w: 3.20, h: 0.72,
+    s1.addText('SAFETY PATROL\nEXECUTIVE BRIEFING', {
+      x: 0.48, y: 0.62, w: 3.20, h: 0.72,
       fontFace: FONT, fontSize: 11, bold: true, color: '93C5FD', margin: 0, lineSpacingMultiple: 1.3
     });
-    s1.addShape(pptx.ShapeType.rect, { x: 0.48, y: 1.48, w: 0.72, h: 0.04, fill: { color: C.BLUE } });
-
+    s1.addShape(pptx.ShapeType.rect, { x: 0.48, y: 1.44, w: 0.72, h: 0.04, fill: { color: C.BLUE } });
     s1.addText(siteLabel, {
-      x: 0.48, y: 1.80, w: 3.20, h: 0.65,
+      x: 0.48, y: 1.74, w: 3.20, h: 0.60,
       fontFace: FONT, fontSize: 20, bold: true, color: C.WHITE, valign: 'top', margin: 0
     });
-    s1.addText('안전보건 점검 결과 종합', {
-      x: 0.48, y: 2.38, w: 3.20, h: 0.34,
-      fontFace: FONT, fontSize: 11.5, color: 'CBD5E1', margin: 0
-    });
 
-    // 좌측 하단 작성 정보
+    // 보고서 5단계 스토리 목차 (좌측 패널)
+    s1.addText([
+      { text: 'REPORT FLOW\n', options: { fontFace: FONT, fontSize: 8.5, bold: true, color: '93C5FD' } },
+      { text: '01  부적합 발생 현황\n', options: { fontFace: FONT, fontSize: 10, color: 'E2E8F0' } },
+      { text: '02  유형·작업별 경향 분석\n', options: { fontFace: FONT, fontSize: 10, color: 'E2E8F0' } },
+      { text: '03  부적합 핵심 원인 진단\n', options: { fontFace: FONT, fontSize: 10, color: 'E2E8F0' } },
+      { text: '04  협력사별 안전점검 체크리스트\n', options: { fontFace: FONT, fontSize: 10, color: 'E2E8F0' } },
+      { text: '05  리더십 의사결정 · 3E 대책', options: { fontFace: FONT, fontSize: 10, bold: true, color: C.WHITE } }
+    ], { x: 0.48, y: 2.75, w: 3.25, h: 2.30, valign: 'top', margin: 0, lineSpacingMultiple: 1.55 });
+
     s1.addShape(pptx.ShapeType.rect, { x: 0.48, y: 5.55, w: 3.10, h: 0.015, fill: { color: '334155' } });
     s1.addText([
       { text: '작성일자\n', options: { fontFace: FONT, fontSize: 8.5, color: '94A3B8' } },
@@ -1019,49 +1091,52 @@
       { text: `${authorName}  ·  ${siteLabel} 안전팀`, options: { fontFace: FONT, fontSize: 11, bold: true, color: C.WHITE } }
     ], { x: 0.48, y: 5.74, w: 3.25, h: 1.35, valign: 'top', margin: 0 });
 
-    // 우측 화이트 메인 타이틀 영역
-    s1.addText('EXECUTIVE SAFETY BRIEFING', {
-      x: 4.82, y: 1.38, w: 7.80, h: 0.30,
-      fontFace: FONT, fontSize: 10, bold: true, color: C.BLUE, margin: 0
+    s1.addText('EXECUTIVE SAFETY REPORT', {
+      x: 4.82, y: 1.32, w: 7.80, h: 0.30,
+      fontFace: FONT, fontSize: 10.5, bold: true, color: C.BLUE, margin: 0
     });
-    s1.addText(`${periodLabel}\n부적합 분석 보고서`, {
-      x: 4.80, y: 1.76, w: 8.00, h: 1.85,
-      fontFace: FONT, fontSize: 38, bold: true, color: C.NAVY, valign: 'top', margin: 0, lineSpacingMultiple: 1.18
+    s1.addText(`${periodLabel}\n부적합 분석 및 대책 보고서`, {
+      x: 4.80, y: 1.72, w: 8.00, h: 1.90,
+      fontFace: FONT, fontSize: 36, bold: true, color: C.NAVY, valign: 'top', margin: 0, lineSpacingMultiple: 1.2
     });
     s1.addShape(pptx.ShapeType.rect, { x: 4.82, y: 3.74, w: 1.15, h: 0.055, fill: { color: C.NAVY } });
-    s1.addText('부적합 발생 현황 · 유형/작업별 경향 · 원인 분석 및 재발방지 대책', {
+    s1.addText('발생 현황 · 경향/원인 진단 · 협력사 집중점검 및 리더십 의사결정', {
       x: 4.82, y: 3.98, w: 7.90, h: 0.42,
-      fontFace: FONT, fontSize: 13.5, color: C.SLATE, margin: 0
+      fontFace: FONT, fontSize: 14, color: C.SLATE, margin: 0
     });
 
-    // 우측 하단 핵심 요약 지표 4개 스트립
     const coverKpis = [
       { lbl: '총 부적합', val: `${st.total}건`, color: C.NAVY },
       { lbl: '중대 / 중 / 경', val: `${st.cntCrit} / ${st.cntMajor} / ${st.cntMinor}`, color: st.cntCrit > 0 ? C.RED : C.BLUE },
-      { lbl: '대상 범위', val: `${st.workGroupCount}공종 · ${st.companyCount}사`, color: C.DARK },
+      { lbl: '발생 범위', val: `${st.workGroupCount}공종 · ${st.companyCount}사`, color: C.DARK },
       { lbl: '조치 완료율', val: `${st.fixRate}%`, color: st.fixRate >= 80 ? C.GREEN : C.RED }
     ];
     coverKpis.forEach((k, idx) => {
       const kx = 4.82 + idx * 2.02;
       s1.addShape(pptx.ShapeType.rect, { x: kx, y: 5.56, w: 1.86, h: 1.14, fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.75 } });
       s1.addShape(pptx.ShapeType.rect, { x: kx, y: 5.56, w: 1.86, h: 0.045, fill: { color: k.color } });
-      s1.addText(k.lbl, { x: kx + 0.14, y: 5.72, w: 1.58, h: 0.24, fontFace: FONT, fontSize: 8.5, bold: true, color: C.MUTED, margin: 0 });
-      s1.addText(k.val, { x: kx + 0.14, y: 6.02, w: 1.58, h: 0.50, fontFace: FONT, fontSize: idx === 2 ? 12.5 : 16.5, bold: true, color: k.color, valign: 'middle', margin: 0 });
+      s1.addText(k.lbl, { x: kx + 0.14, y: 5.70, w: 1.58, h: 0.24, fontFace: FONT, fontSize: 8.8, bold: true, color: C.MUTED, margin: 0 });
+      s1.addText(k.val, { x: kx + 0.14, y: 6.00, w: 1.58, h: 0.52, fontFace: FONT, fontSize: idx === 2 ? 12.5 : 17.5, bold: true, color: k.color, valign: 'middle', margin: 0 });
     });
 
-    // ───────────────────────── SLIDE 2: 1. 부적합 현황 ─────────────────────────
+    // ───────────────────────── SLIDE 2: 1. 부적합 현황 (스토리 ①) ─────────────────────────
     const s2 = pptx.addSlide();
+    const topComp0 = st.companies[0];
     addExecutiveChrome(s2, pptx, {
-      sectionCode: '01  STATUS OVERVIEW',
+      storyStep: 1,
       title: '1. 부적합 현황',
-      headline: `${periodLabel} 총 ${st.total}건 발생 (중대 ${st.cntCrit} · 중 ${st.cntMajor} · 경 ${st.cntMinor}) · ${st.workGroupCount}개 공종 / ${st.companyCount}개 회사 · 조치율 ${st.fixRate}%`,
+      headlineParts: [
+        { text: `총 ${st.total}건 발생 `, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.RED } },
+        { text: `(중대 ${st.cntCrit} · 중 ${st.cntMajor} · 경 ${st.cntMinor})`, options: { fontFace: FONT, fontSize: 13.5, bold: true, color: C.NAVY } },
+        { text: `  |  ${st.workGroupCount}개 공종 · ${st.companyCount}개사  |  `, options: { fontFace: FONT, fontSize: 13, color: C.SLATE } },
+        { text: topComp0 ? `최다 ${topComp0.name}(${topComp0.total}건)` : `조치율 ${st.fixRate}%`, options: { fontFace: FONT, fontSize: 14.5, bold: true, color: C.BLUE } }
+      ],
       siteLabel, periodLabel, pageNum: 2
     });
 
-    // 좌측 상단: 핵심 KPI 카드 (좌) + 고도화된 3D 하인리히 피라미드 인포그래픽 (우)
-    addSectionLabel(s2, pptx, '현황 요약 및 등급 분포', 0.38, 1.22, 6.18);
+    // 좌측 상단: 핵심 KPI + 3D 하인리히 피라미드
+    addSectionLabel(s2, pptx, '현황 요약 및 등급 분포', 0.38, 1.24, 6.26);
 
-    // 2×2 컴팩트 KPI 타일 (좌측)
     const s2Kpis = [
       { lbl: '총 발생 건수', val: `${st.total}`, unit: '건', accent: C.NAVY },
       { lbl: '조치 완료율', val: `${st.fixRate}`, unit: '%', accent: st.fixRate >= 80 ? C.GREEN : C.RED },
@@ -1071,103 +1146,82 @@
     s2Kpis.forEach((k, idx) => {
       const col = idx % 2;
       const row = Math.floor(idx / 2);
-      const kx = 0.38 + col * 1.38;
-      const ky = 1.56 + row * 0.78;
+      const kx = 0.38 + col * 1.40;
+      const ky = 1.58 + row * 0.78;
       s2.addShape(pptx.ShapeType.roundRect, {
-        x: kx, y: ky, w: 1.28, h: 0.68, rectRadius: 0.04,
+        x: kx, y: ky, w: 1.30, h: 0.68, rectRadius: 0.04,
         fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.75 }
       });
       s2.addShape(pptx.ShapeType.rect, { x: kx, y: ky + 0.12, w: 0.045, h: 0.44, fill: { color: k.accent } });
-      s2.addText(k.lbl, { x: kx + 0.12, y: ky + 0.08, w: 1.10, h: 0.20, fontFace: FONT, fontSize: 8, bold: true, color: C.MUTED, margin: 0 });
+      s2.addText(k.lbl, { x: kx + 0.12, y: ky + 0.07, w: 1.12, h: 0.20, fontFace: FONT, fontSize: 8.2, bold: true, color: C.MUTED, margin: 0 });
       s2.addText([
-        { text: k.val, options: { fontFace: FONT, fontSize: 16, bold: true, color: k.accent } },
+        { text: k.val, options: { fontFace: FONT, fontSize: 17, bold: true, color: k.accent } },
         { text: ` ${k.unit}`, options: { fontFace: FONT, fontSize: 8.5, color: C.MUTED } }
-      ], { x: kx + 0.12, y: ky + 0.30, w: 1.12, h: 0.32, valign: 'middle', margin: 0 });
+      ], { x: kx + 0.12, y: ky + 0.29, w: 1.14, h: 0.33, valign: 'middle', margin: 0 });
     });
 
-    // 고도화된 3D 하인리히 피라미드 카드 (좌측 상단 오른쪽)
-    const pyrCardX = 3.16, pyrCardY = 1.56, pyrCardW = 3.40, pyrCardH = 1.46;
+    const pyrCardX = 3.20, pyrCardY = 1.58, pyrCardW = 3.44, pyrCardH = 1.46;
     s2.addShape(pptx.ShapeType.roundRect, {
       x: pyrCardX, y: pyrCardY, w: pyrCardW, h: pyrCardH, rectRadius: 0.04,
       fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.75 }
     });
-
     const pyrPngBytes = await renderSvgToPngBytes(makeHeinrichPyramidSvg(), 900, 675, options, true);
     const pyrImgX = pyrCardX + 0.10, pyrImgY = pyrCardY + 0.09, pyrImgW = 1.66, pyrImgH = 1.25;
     if (pyrPngBytes) {
-      s2.addImage({
-        data: 'image/png;base64,' + bytesToBase64(pyrPngBytes),
-        x: pyrImgX, y: pyrImgY, w: pyrImgW, h: pyrImgH
-      });
+      s2.addImage({ data: 'image/png;base64,' + bytesToBase64(pyrPngBytes), x: pyrImgX, y: pyrImgY, w: pyrImgW, h: pyrImgH });
     } else {
-      // PNG 렌더 불가 환경 안전 폴백 (깔끔한 3단 피라미드)
       s2.addShape(pptx.ShapeType.triangle, { x: pyrImgX + 0.52, y: pyrImgY + 0.04, w: 0.62, h: 0.36, fill: { color: C.RED }, line: { color: C.WHITE, width: 1 } });
       s2.addShape(pptx.ShapeType.trapezoid, { x: pyrImgX + 0.30, y: pyrImgY + 0.44, w: 1.06, h: 0.36, fill: { color: C.BLUE }, line: { color: C.WHITE, width: 1 } });
       s2.addShape(pptx.ShapeType.trapezoid, { x: pyrImgX + 0.08, y: pyrImgY + 0.84, w: 1.50, h: 0.36, fill: { color: '475569' }, line: { color: C.WHITE, width: 1 } });
     }
 
-    // 피라미드 우측 수평 리더선 + 편집 가능한 네이티브 수치/비중 콜아웃 (SVG 3단 수직 중앙과 1:1 정렬)
     const pctCrit = st.total > 0 ? Math.round((st.cntCrit * 100) / st.total) : 0;
     const pctMajor = st.total > 0 ? Math.round((st.cntMajor * 100) / st.total) : 0;
     const pctMinor = st.total > 0 ? Math.round((st.cntMinor * 100) / st.total) : 0;
-    const pyrTiers = [
+    [
       { label: '중대', count: st.cntCrit, pct: pctCrit, color: C.RED, yMid: pyrCardY + 0.33, lineStart: pyrCardX + 1.06 },
       { label: '중', count: st.cntMajor, pct: pctMajor, color: C.BLUE, yMid: pyrCardY + 0.70, lineStart: pyrCardX + 1.28 },
       { label: '경', count: st.cntMinor, pct: pctMinor, color: '475569', yMid: pyrCardY + 1.07, lineStart: pyrCardX + 1.50 }
-    ];
-    pyrTiers.forEach(t => {
-      const lineEnd = pyrCardX + 1.86;
-      // 수평 리더선 + 끝점 도트
+    ].forEach(t => {
+      const lineEnd = pyrCardX + 1.88;
       s2.addShape(pptx.ShapeType.rect, { x: t.lineStart, y: t.yMid, w: Math.max(0.15, lineEnd - t.lineStart), h: 0.015, fill: { color: C.LINE_STRONG } });
       s2.addShape(pptx.ShapeType.ellipse, { x: lineEnd - 0.03, y: t.yMid - 0.035, w: 0.08, h: 0.08, fill: { color: t.color } });
-      // 등급명
-      s2.addText(t.label, {
-        x: lineEnd + 0.10, y: t.yMid - 0.14, w: 0.44, h: 0.28,
-        fontFace: FONT, fontSize: 9.5, bold: true, color: t.color, valign: 'middle', margin: 0
-      });
-      // 건수
-      s2.addText(`${t.count}건`, {
-        x: lineEnd + 0.52, y: t.yMid - 0.14, w: 0.52, h: 0.28,
-        fontFace: FONT, fontSize: 11, bold: true, color: t.count > 0 ? C.DARK : C.LIGHT_TEXT, align: 'right', valign: 'middle', margin: 0
-      });
-      // 비중
-      s2.addText(`${t.pct}%`, {
-        x: lineEnd + 1.04, y: t.yMid - 0.14, w: 0.42, h: 0.28,
-        fontFace: FONT, fontSize: 8.5, bold: t.count > 0, color: t.count > 0 ? C.MUTED : C.LIGHT_TEXT, align: 'right', valign: 'middle', margin: 0
-      });
+      s2.addText(t.label, { x: lineEnd + 0.10, y: t.yMid - 0.14, w: 0.44, h: 0.28, fontFace: FONT, fontSize: 9.8, bold: true, color: t.color, valign: 'middle', margin: 0 });
+      s2.addText(`${t.count}건`, { x: lineEnd + 0.52, y: t.yMid - 0.14, w: 0.54, h: 0.28, fontFace: FONT, fontSize: 11.5, bold: true, color: t.count > 0 ? C.DARK : C.LIGHT_TEXT, align: 'right', valign: 'middle', margin: 0 });
+      s2.addText(`${t.pct}%`, { x: lineEnd + 1.06, y: t.yMid - 0.14, w: 0.42, h: 0.28, fontFace: FONT, fontSize: 8.8, bold: t.count > 0, color: t.count > 0 ? C.MUTED : C.LIGHT_TEXT, align: 'right', valign: 'middle', margin: 0 });
     });
 
-    // 좌측 하단: 회사별 발생현황 표 (수평 헤어라인 모던 테이블)
-    addSectionLabel(s2, pptx, '회사별 발생현황', 0.38, 3.16, 6.18, `상위 ${Math.min(7, st.companies.length)}개사 기준`);
+    // 좌측 하단: 회사별 발생현황 표 (말줄임 ZERO + 연한 헤더 + 하단 y=7.02" 정확 일치!)
+    const showComps = st.companies.slice(0, 7);
+    addSectionLabel(s2, pptx, '회사별 발생현황', 0.38, 3.16, 6.26, `상위 ${showComps.length}개사 기준`);
     const compRows = [
       [
-        { text: 'No', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } },
-        { text: '회사명', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } },
-        { text: '주요 공종', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } },
-        { text: '부적합 등급', options: { colspan: 4, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder('334155', 0.5) } },
-        { text: '조치율', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } }
+        hdrCell('No', { rowspan: 2 }),
+        hdrCell('회사명', { rowspan: 2 }),
+        hdrCell('주요 공종', { rowspan: 2 }),
+        hdrCell('부적합 등급', { colspan: 4, border: hBorder(C.LINE_STRONG, 0.5, C.NAVY, 1.4) }),
+        hdrCell('조치율', { rowspan: 2 })
       ],
-      ['계', '중대', '중', '경'].map(t => ({
-        text: t, options: { fill: C.NAVY_MID, color: C.WHITE, bold: true, fontSize: 8.5, border: hBorder(C.NAVY, 0.8) }
-      }))
+      ['계', '중대', '중', '경'].map(t => subHdrCell(t))
     ];
-    const showComps = st.companies.slice(0, 7);
-    for (let i = 0; i < 7; i++) {
-      const c = showComps[i];
-      const bg = i % 2 === 1 ? C.SURFACE : C.WHITE;
+    showComps.forEach((c, i) => {
+      const isFirst = i === 0;
+      const bg = isFirst ? C.RED_SOFT : (i % 2 === 1 ? C.SURFACE : C.WHITE);
       const bd = hBorder(C.LINE, 0.6);
-      compRows.push(c ? [
-        { text: String(i + 1), options: { fill: bg, color: C.MUTED, border: bd } },
-        { text: c.name.length > 11 ? c.name.slice(0, 11) + '…' : c.name, options: { fill: bg, bold: i === 0, align: 'left', border: bd } },
-        { text: c.wgLabel.length > 9 ? c.wgLabel.slice(0, 9) + '…' : c.wgLabel, options: { fill: bg, color: C.SLATE, border: bd } },
-        { text: String(c.total), options: { fill: bg, bold: true, color: i === 0 ? C.RED : C.NAVY, border: bd } },
+      const nameSz = c.name.length >= 11 ? 8.2 : 9.0;
+      const wgSz = c.wgLabel.length >= 9 ? 8.0 : 8.8;
+      compRows.push([
+        { text: String(i + 1), options: { fill: bg, bold: isFirst, color: isFirst ? C.RED : C.MUTED, border: bd } },
+        { text: c.name, options: { fill: bg, bold: isFirst, align: 'left', fontSize: nameSz, color: C.DARK, border: bd } },
+        { text: c.wgLabel, options: { fill: bg, fontSize: wgSz, color: C.SLATE, border: bd } },
+        { text: String(c.total), options: { fill: bg, bold: true, color: isFirst ? C.RED : C.NAVY, border: bd } },
         { text: String(c.crit), options: { fill: bg, color: c.crit > 0 ? C.RED : C.LIGHT_TEXT, border: bd } },
         { text: String(c.major), options: { fill: bg, color: C.DARK, border: bd } },
         { text: String(c.minor), options: { fill: bg, color: C.SLATE, border: bd } },
         { text: `${c.fixRate}%`, options: { fill: bg, bold: true, color: c.fixRate >= 80 ? C.GREEN : C.SLATE, border: bd } }
-      ] : Array(8).fill({ text: '', options: { fill: bg, border: bd } }));
-    }
-    const totBd = hBorder(C.NAVY, 1.2, C.NAVY, 0.8);
+      ]);
+    });
+    const totBd = hBorder(C.NAVY, 1.2, C.NAVY, 0.9);
     compRows.push([
       { text: '합 계', options: { colspan: 3, fill: C.SURFACE_ALT, bold: true, color: C.NAVY, border: totBd } },
       { text: String(st.total), options: { fill: C.SURFACE_ALT, bold: true, color: C.RED, border: totBd } },
@@ -1176,37 +1230,37 @@
       { text: String(st.cntMinor), options: { fill: C.SURFACE_ALT, bold: true, color: C.DARK, border: totBd } },
       { text: `${st.fixRate}%`, options: { fill: C.SURFACE_ALT, bold: true, color: C.BLUE, border: totBd } }
     ]);
+    // 동적 행 높이 계산: y=3.50 ~ y=7.02 (총 높이 3.52") 공란 ZERO!
+    const s2HdrH = 0.28 + 0.24, s2TotH = 0.36;
+    const s2DataRowH = showComps.length > 0 ? Number(((3.52 - s2HdrH - s2TotH) / showComps.length).toFixed(3)) : 0.42;
     s2.addTable(compRows, {
-      x: 0.38, y: 3.50, w: 6.18, colW: [0.40, 1.62, 1.32, 0.56, 0.54, 0.52, 0.48, 0.74],
-      rowH: [0.27, 0.25, 0.38, 0.38, 0.38, 0.38, 0.38, 0.38, 0.38, 0.36],
+      x: 0.38, y: 3.50, w: 6.26, colW: [0.44, 1.66, 1.54, 0.50, 0.48, 0.48, 0.44, 0.72],
+      rowH: [0.28, 0.24, ...Array(showComps.length).fill(s2DataRowH), s2TotH],
       fontFace: FONT, fontSize: 9, color: C.DARK, align: 'center', valign: 'middle'
     });
 
-    // 중앙 세로 헤어라인 구분선
-    s2.addShape(pptx.ShapeType.rect, { x: 6.72, y: 1.24, w: 0.012, h: 5.78, fill: { color: C.LINE } });
+    // 중앙 세로 헤어라인
+    s2.addShape(pptx.ShapeType.rect, { x: 6.78, y: 1.24, w: 0.012, h: 5.78, fill: { color: C.LINE } });
 
-    // 우측 컬럼: 연간 월별 발생 추이
-    addSectionLabel(s2, pptx, '월별 발생 및 조치 추이', 6.90, 1.22, 6.05);
-
-    // 1줄 핵심 인사이트 스트립
-    s2.addShape(pptx.ShapeType.rect, { x: 6.90, y: 1.56, w: 6.05, h: 0.48, fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.75 } });
-    s2.addShape(pptx.ShapeType.rect, { x: 6.90, y: 1.56, w: 0.055, h: 0.48, fill: { color: C.BLUE } });
+    // 우측 컬럼: 월별 발생 및 조치 추이 (하단 y=7.02" 좌측과 완벽 수평 정렬!)
+    addSectionLabel(s2, pptx, '월별 발생 및 조치 추이', 6.94, 1.24, 6.01);
+    s2.addShape(pptx.ShapeType.rect, { x: 6.94, y: 1.58, w: 6.01, h: 0.50, fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.75 } });
+    s2.addShape(pptx.ShapeType.rect, { x: 6.94, y: 1.58, w: 0.06, h: 0.50, fill: { color: C.BLUE } });
     s2.addText([
-      { text: `최다 발생  ${st.maxMonth.m}월 `, options: { fontFace: FONT, fontSize: 10, color: C.SLATE } },
-      { text: `${st.maxMonth.cnt}건`, options: { fontFace: FONT, fontSize: 10.5, bold: true, color: C.RED } },
-      { text: `   |   조치완료 `, options: { fontFace: FONT, fontSize: 10, color: C.SLATE } },
-      { text: `${st.cntFixed}건 (${st.fixRate}%)`, options: { fontFace: FONT, fontSize: 10.5, bold: true, color: C.BLUE } },
+      { text: `최다 발생  ${st.maxMonth.m}월 `, options: { fontFace: FONT, fontSize: 10.5, color: C.SLATE } },
+      { text: `${st.maxMonth.cnt}건`, options: { fontFace: FONT, fontSize: 12, bold: true, color: C.RED } },
+      { text: `   |   조치완료 `, options: { fontFace: FONT, fontSize: 10.5, color: C.SLATE } },
+      { text: `${st.cntFixed}건 (${st.fixRate}%)`, options: { fontFace: FONT, fontSize: 11.5, bold: true, color: C.BLUE } },
       { text: `   |   미조치 ${st.total - st.cntFixed}건`, options: { fontFace: FONT, fontSize: 10, color: C.MUTED } }
-    ], { x: 7.06, y: 1.56, w: 5.80, h: 0.48, valign: 'middle', margin: 0 });
+    ], { x: 7.10, y: 1.58, w: 5.76, h: 0.50, valign: 'middle', margin: 0 });
 
-    // 월별 막대 차트 (딥네이비 + 블루 조합, 깔끔한 화이트 캔버스)
     s2.addChart(pptx.ChartType.bar, [
       { name: '발생 건수', labels: ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'], values: st.monthlyCounts },
       { name: '조치 완료', labels: ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'], values: st.monthlyFixed }
     ], {
-      x: 6.86, y: 2.16, w: 6.10, h: 3.55,
-      barDir: 'col', chartColors: [C.NAVY, '60A5FA'],
-      showLegend: true, legendPos: 't', legendFontFace: FONT, legendFontSize: 9,
+      x: 6.90, y: 2.20, w: 6.05, h: 3.58,
+      barDir: 'col', chartColors: [C.BLUE, '93C5FD'],
+      showLegend: true, legendPos: 't', legendFontFace: FONT, legendFontSize: 9.2,
       catAxisLabelFontFace: FONT, catAxisLabelFontSize: 8.5, catAxisLabelColor: C.MUTED,
       valAxisLabelFontSize: 8.5, valAxisLabelColor: C.MUTED,
       valGridLine: { color: C.LINE, style: 'solid', size: 0.5 },
@@ -1215,86 +1269,96 @@
       plotArea: { fill: { color: C.WHITE } }
     });
 
-    // 1~12월 월별/누계 표
+    // 1~12월 표 (연한 헤더, y=5.90 ~ y=7.02 — 좌측 회사별 표와 바닥 완벽 일치!)
     let runSum = 0;
     const cumArr = st.monthlyCounts.map(v => { runSum += v; return String(runSum); });
-    const mHdr = ['구분', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '계'].map(t => ({
-      text: t, options: { fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) }
-    }));
+    const mHdr = ['구분', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '계'].map(t => hdrCell(t, { fontSize: 8.6 }));
     const mRow = [
       { text: '월별', options: { fill: C.SURFACE, bold: true, color: C.SLATE, border: hBorder(C.LINE, 0.6) } },
       ...st.monthlyCounts.map(v => ({ text: String(v), options: { fill: C.WHITE, bold: v > 0, color: v > 0 ? C.DARK : C.LIGHT_TEXT, border: hBorder(C.LINE, 0.6) } })),
       { text: String(st.total), options: { fill: C.SURFACE, bold: true, color: C.NAVY, border: hBorder(C.LINE, 0.6) } }
     ];
     const cRow = [
-      { text: '누계', options: { fill: C.SURFACE_ALT, bold: true, color: C.NAVY, border: hBorder(C.NAVY, 1.0) } },
-      ...cumArr.map(v => ({ text: v, options: { fill: C.SURFACE, color: C.SLATE, border: hBorder(C.NAVY, 1.0) } })),
-      { text: String(st.total), options: { fill: C.SURFACE_ALT, bold: true, color: C.BLUE, border: hBorder(C.NAVY, 1.0) } }
+      { text: '누계', options: { fill: C.SURFACE_ALT, bold: true, color: C.NAVY, border: hBorder(C.NAVY, 1.2) } },
+      ...cumArr.map(v => ({ text: v, options: { fill: C.SURFACE, color: C.SLATE, border: hBorder(C.NAVY, 1.2) } })),
+      { text: String(st.total), options: { fill: C.SURFACE_ALT, bold: true, color: C.BLUE, border: hBorder(C.NAVY, 1.2) } }
     ];
     s2.addTable([mHdr, mRow, cRow], {
-      x: 6.90, y: 5.84, w: 6.05, colW: [0.55, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.42, 0.39, 0.59],
-      rowH: [0.32, 0.36, 0.36], fontFace: FONT, fontSize: 8.6, align: 'center', valign: 'middle'
+      x: 6.94, y: 5.90, w: 6.01, colW: [0.54, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.42, 0.39, 0.56],
+      rowH: [0.34, 0.39, 0.39], fontFace: FONT, fontSize: 8.8, align: 'center', valign: 'middle'
     });
 
-    // ───────────────────────── SLIDE 3 & 4 공용 경향분석 렌더러 ─────────────────────────
-    function buildTrendSlide(slide, { sectionCode, title, leftTitle, rightTitle, colName, list, pageNum }) {
+    // ───────────────────────── SLIDE 3 & 4 공용 경향분석 렌더러 (스토리 ②) ─────────────────────────
+    function buildTrendSlide(slide, { title, leftTitle, rightTitle, colName, list, pageNum }) {
       const top4 = list.slice(0, 4);
       const t0 = top4[0] || { name: '-', total: 0, pctInt: 0, topAgents: [], topWg: '-' };
       const t1 = top4[1] || { name: '-', total: 0, pctInt: 0, topAgents: [], topWg: '-' };
       const top2Pct = Math.round(((t0.total + t1.total) * 100) / Math.max(1, st.total));
-      const headline = top4.map(x => `${x.name} ${x.total}건(${x.pctInt}%)`).join('  ·  ') + ' 순 발생';
 
-      addExecutiveChrome(slide, pptx, { sectionCode, title, headline, siteLabel, periodLabel, pageNum });
+      // ★ 4번·6번 요구사항: '~순 발생' 핵심 결론을 크고 강약 있게 강조!
+      const headlineRuns = [];
+      top4.forEach((x, idx) => {
+        if (idx > 0) headlineRuns.push({ text: '  ·  ', options: { fontFace: FONT, fontSize: 13.5, color: C.LIGHT_TEXT } });
+        headlineRuns.push({
+          text: `${x.name} ${x.total}건(${x.pctInt}%)`,
+          options: {
+            fontFace: FONT,
+            fontSize: idx === 0 ? 16.5 : (idx === 1 ? 15 : 13.5),
+            bold: true,
+            color: idx === 0 ? C.RED : (idx === 1 ? C.BLUE : C.NAVY)
+          }
+        });
+      });
+      headlineRuns.push({ text: ' 순 발생', options: { fontFace: FONT, fontSize: 14.5, bold: true, color: C.NAVY } });
 
-      // 좌측 컬럼: 핵심 요약 스트립 1개(중복 제거!) + 깔끔한 발생현황 표
-      addSectionLabel(slide, pptx, leftTitle, 0.38, 1.22, 5.95);
+      addExecutiveChrome(slide, pptx, { storyStep: 2, title, headlineParts: headlineRuns, siteLabel, periodLabel, pageNum });
+
+      // 좌측 컬럼: 핵심 요약 강조 박스 + 표 하단 공란 ZERO (y=7.02" 우측 카드 바닥과 정확 일치!)
+      addSectionLabel(slide, pptx, leftTitle, 0.38, 1.24, 5.95);
 
       const topAgentStr = t0.topAgents.length
-        ? t0.topAgents.slice(0, 2).map(a => `${a.name}(${a.count})`).join(', ')
+        ? t0.topAgents.slice(0, 2).map(a => `${a.name}(${a.count}건)`).join(', ')
         : '집계 내역 확인';
-      slide.addShape(pptx.ShapeType.rect, { x: 0.38, y: 1.56, w: 5.95, h: 0.62, fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.75 } });
-      slide.addShape(pptx.ShapeType.rect, { x: 0.38, y: 1.56, w: 0.06, h: 0.62, fill: { color: C.RED } });
+      slide.addShape(pptx.ShapeType.rect, { x: 0.38, y: 1.58, w: 5.95, h: 0.72, fill: { color: C.RED_SOFT }, line: { color: 'FECACA', width: 0.75 } });
+      slide.addShape(pptx.ShapeType.rect, { x: 0.38, y: 1.58, w: 0.07, h: 0.72, fill: { color: C.RED } });
       slide.addText([
-        { text: `TOP 2 비중 ${top2Pct}%`, options: { fontFace: FONT, fontSize: 11, bold: true, color: C.RED } },
-        { text: ` (${t0.name}·${t1.name}, ${t0.total + t1.total}/${st.total}건)\n`, options: { fontFace: FONT, fontSize: 10, bold: true, color: C.DARK } },
-        { text: `최다(${t0.name}) 핵심 기인물: ${topAgentStr}   |   주요 공종: ${t0.topWg}`, options: { fontFace: FONT, fontSize: 9, color: C.SLATE } }
-      ], { x: 0.54, y: 1.58, w: 5.70, h: 0.58, valign: 'middle', margin: 0, lineSpacingMultiple: 1.25 });
+        { text: `TOP 2 비중 ${top2Pct}%  `, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.RED } },
+        { text: `(${t0.name}·${t1.name}, ${t0.total + t1.total}/${st.total}건)\n`, options: { fontFace: FONT, fontSize: 10.5, bold: true, color: C.DARK } },
+        { text: `최다(${t0.name}) 핵심 기인물: ${topAgentStr}  |  공종: ${t0.topWg}`, options: { fontFace: FONT, fontSize: 9.2, color: C.SLATE } }
+      ], { x: 0.55, y: 1.60, w: 5.68, h: 0.68, valign: 'middle', margin: 0, lineSpacingMultiple: 1.22 });
 
-      // 발생현황 표 (여유로운 행간 + 수평 헤어라인)
+      // 발생현황 표 (연한 아이스블루 헤더 + 동적 행 높이로 y=2.42 ~ y=7.02 꽉 채워 공란 ZERO!)
+      const shown = list.slice(0, 8);
       const tblRows = [
         [
-          { text: 'No', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } },
-          { text: colName, options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } },
-          { text: '부적합 등급', options: { colspan: 4, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder('334155', 0.5) } },
-          { text: '비중', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } },
-          { text: '비고', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } }
+          hdrCell('No', { rowspan: 2 }),
+          hdrCell(colName, { rowspan: 2 }),
+          hdrCell('부적합 등급', { colspan: 4, border: hBorder(C.LINE_STRONG, 0.5, C.NAVY, 1.4) }),
+          hdrCell('비중', { rowspan: 2 }),
+          hdrCell('비고', { rowspan: 2 })
         ],
-        ['계', '중대', '중', '경'].map(t => ({
-          text: t, options: { fill: C.NAVY_MID, color: C.WHITE, bold: true, fontSize: 8.5, border: hBorder(C.NAVY, 0.8) }
-        }))
+        ['계', '중대', '중', '경'].map(t => subHdrCell(t))
       ];
 
-      const maxRows = 8;
-      const shown = list.slice(0, maxRows);
       shown.forEach((item, i) => {
         const isFirst = i === 0;
         const bg = isFirst ? C.RED_SOFT : (i % 2 === 1 ? C.SURFACE : C.WHITE);
         const bd = hBorder(C.LINE, 0.6);
         tblRows.push([
           { text: String(i + 1), options: { fill: bg, bold: isFirst, color: isFirst ? C.RED : C.MUTED, border: bd } },
-          { text: item.name, options: { fill: bg, bold: isFirst, align: 'left', color: C.DARK, border: bd } },
-          { text: String(item.total), options: { fill: bg, bold: true, color: isFirst ? C.RED : C.NAVY, border: bd } },
+          { text: item.name, options: { fill: bg, bold: isFirst, align: 'left', fontSize: isFirst ? 10.2 : 9.4, color: C.DARK, border: bd } },
+          { text: String(item.total), options: { fill: bg, bold: true, fontSize: isFirst ? 10.5 : 9.5, color: isFirst ? C.RED : C.NAVY, border: bd } },
           { text: String(item.crit), options: { fill: bg, color: item.crit > 0 ? C.RED : C.LIGHT_TEXT, border: bd } },
           { text: String(item.major), options: { fill: bg, color: C.DARK, border: bd } },
           { text: String(item.minor), options: { fill: bg, color: C.SLATE, border: bd } },
           { text: `${item.pct}%`, options: { fill: bg, bold: isFirst, color: isFirst ? C.RED : C.SLATE, border: bd } },
           isFirst
-            ? { text: '최다 발생', options: { fill: bg, bold: true, color: C.RED, fontSize: 8.5, border: bd } }
+            ? { text: '최다 발생', options: { fill: bg, bold: true, color: C.RED, fontSize: 9, border: bd } }
             : { text: '', options: { fill: bg, border: bd } }
         ]);
       });
 
-      const tBd = hBorder(C.NAVY, 1.2, C.NAVY, 0.8);
+      const tBd = hBorder(C.NAVY, 1.2, C.NAVY, 0.9);
       tblRows.push([
         { text: '합 계', options: { colspan: 2, fill: C.SURFACE_ALT, bold: true, color: C.NAVY, border: tBd } },
         { text: String(st.total), options: { fill: C.SURFACE_ALT, bold: true, color: C.NAVY, border: tBd } },
@@ -1305,21 +1369,21 @@
         { text: '-', options: { fill: C.SURFACE_ALT, color: C.MUTED, border: tBd } }
       ]);
 
-      const dataRowH = shown.length <= 6 ? 0.46 : (shown.length === 7 ? 0.42 : 0.39);
+      // 표 영역 y=2.42 ~ y=7.02 (총 높이 4.60") → 행 개수에 맞춰 동적 분배 (표 하단 공란 0!)
+      const hdrH1 = 0.28, hdrH2 = 0.25, totH = 0.42;
+      const dynRowH = shown.length > 0 ? Number(((4.60 - hdrH1 - hdrH2 - totH) / shown.length).toFixed(3)) : 0.46;
       slide.addTable(tblRows, {
-        x: 0.38, y: 2.32, w: 5.95, colW: [0.42, 1.46, 0.56, 0.50, 0.50, 0.46, 0.88, 1.17],
-        rowH: [0.28, 0.26, ...Array(shown.length).fill(dataRowH), 0.38],
-        fontFace: FONT, fontSize: 9.2, color: C.DARK, align: 'center', valign: 'middle'
+        x: 0.38, y: 2.42, w: 5.95, colW: [0.42, 1.48, 0.56, 0.48, 0.48, 0.44, 0.88, 1.21],
+        rowH: [hdrH1, hdrH2, ...Array(shown.length).fill(dynRowH), totH],
+        fontFace: FONT, fontSize: 9.4, color: C.DARK, align: 'center', valign: 'middle'
       });
 
-      // 우측 컬럼: 모던 2×2 기인물 카드
-      addSectionLabel(slide, pptx, rightTitle, 6.60, 1.22, 6.35, '구체 기인물 TOP 3');
-      renderTop4ExecutiveCards(slide, pptx, top4, 6.60, 1.56, 6.35, 5.44);
+      // 우측 컬럼: 모던 2×2 기인물 카드 (y=1.58 ~ y=7.02, 총 높이 5.44" — 좌측 표와 바닥 100% 일치!)
+      addSectionLabel(slide, pptx, rightTitle, 6.60, 1.24, 6.35, '구체 기인물 TOP 3');
+      renderTop4ExecutiveCards(slide, pptx, top4, 6.60, 1.58, 6.35, 5.44);
     }
 
-    // SLIDE 3: 유형별 경향분석
     buildTrendSlide(pptx.addSlide(), {
-      sectionCode: '02  TREND ANALYSIS · TYPE',
       title: '2. 부적합 경향분석(1) — 유형별',
       leftTitle: '유형별 발생현황',
       rightTitle: '유형별 핵심 기인물 (TOP 4)',
@@ -1328,9 +1392,7 @@
       pageNum: 3
     });
 
-    // SLIDE 4: 작업별 경향분석
     buildTrendSlide(pptx.addSlide(), {
-      sectionCode: '03  TREND ANALYSIS · WORK',
       title: '2. 부적합 경향분석(2) — 작업별',
       leftTitle: '작업별 발생현황',
       rightTitle: '작업별 핵심 기인물 (TOP 4)',
@@ -1339,207 +1401,272 @@
       pageNum: 4
     });
 
-    // ───────────────────────── SLIDE 5: 3. 부적합 원인분석 ─────────────────────────
+    // ───────────────────────── SLIDE 5: 3. 부적합 원인분석 (스토리 ③ — 2초 이해 직관화!) ─────────────────────────
     const s5 = pptx.addSlide();
     const cs = st.causes;
+    const pTot = Math.max(1, cs.planMissing + cs.planFail);
+    const pctPM = Math.round((cs.planMissing * 100) / pTot);
+    const pctPF = Math.round((cs.planFail * 100) / pTot);
+    const uTot = Math.max(1, cs.unsafeCond + cs.unsafeAct);
+    const pctUC = Math.round((cs.unsafeCond * 100) / uTot);
+    const pctUA = Math.round((cs.unsafeAct * 100) / uTot);
+
+    const domPlanName = cs.planFail >= cs.planMissing ? '계획 미이행' : '계획 미수립';
+    const domPlanPct = cs.planFail >= cs.planMissing ? pctPF : pctPM;
+    const domPlanCnt = cs.planFail >= cs.planMissing ? cs.planFail : cs.planMissing;
+    const domUnsafeName = cs.unsafeCond >= cs.unsafeAct ? '불안전 상태' : '불안전 행동';
+    const domUnsafePct = cs.unsafeCond >= cs.unsafeAct ? pctUC : pctUA;
+    const domUnsafeCnt = cs.unsafeCond >= cs.unsafeAct ? cs.unsafeCond : cs.unsafeAct;
+
+    // ★ 한눈에 이해되는 인과 결론 헤드라인 (15.5~16pt Bold 강조!)
     addExecutiveChrome(s5, pptx, {
-      sectionCode: '04  ROOT CAUSE ANALYSIS',
+      storyStep: 3,
       title: '3. 부적합 원인분석',
-      headline: `계획 미이행 ${cs.planFail}건(${cs.pctPlanFail}%) · 계획 미수립 ${cs.planMissing}건(${cs.pctPlanMissing}%)  |  불안전 상태 ${cs.unsafeCond}건(${cs.pctUnsafeCond}%) · 불안전 행동 ${cs.unsafeAct}건(${cs.pctUnsafeAct}%)`,
+      headlineParts: [
+        { text: `관리 원인의 `, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.NAVY } },
+        { text: `${domPlanPct}%는 '${domPlanName}'(${domPlanCnt}건)`, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.BLUE } },
+        { text: `,  현장 표출의 `, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.NAVY } },
+        { text: `${domUnsafePct}%는 '${domUnsafeName}'(${domUnsafeCnt}건)`, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.RED } },
+        { text: `로 집중`, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.NAVY } }
+      ],
       siteLabel, periodLabel, pageNum: 5
     });
 
-    // 좌/우 대칭 도넛 + 우측 수치 요약 카드 헬퍼
-    function renderCausePanel(x, w, { sectionTitle, chartName, labels, values, colors, totalCnt, legendItems, tableRows, summaryTitle, summaryLines }) {
-      addSectionLabel(s5, pptx, sectionTitle, x, 1.22, w);
+    const shortFactorLbl = (s) => String(s || '').replace(/\s*\([^)]{4,}\)/g, '').trim();
+    const condTop2 = st.condTop.length
+      ? st.condTop.slice(0, 2).map(([k, v]) => `${shortFactorLbl(k)}(${v}건)`).join(' · ')
+      : '방호장치 결함 · 물적 결함';
+    const actTop2 = st.actTop.length
+      ? st.actTop.slice(0, 2).map(([k, v]) => `${shortFactorLbl(k)}(${v}건)`).join(' · ')
+      : '부적절한 작업방법 · 보호구 미착용';
 
-      // 상단 차트 카드 (도넛 좌 + 깔끔한 수치 카드 우)
+    // 상단 좌/우: 2개의 명확한 진단 카드 (중복 표 완전 삭제! 대신 "왜 놓쳤나?" / "현장에 어떻게 나타났나?" 직관 설명!)
+    function renderDiagnosticCard(x, w, { stepTag, title, chartName, labels, values, colors, totalCnt, heroTitle, heroPct, heroCnt, heroColor, heroDesc, subTitle, subPct, subCnt, subColor, subDesc, takeaway }) {
       s5.addShape(pptx.ShapeType.roundRect, {
-        x, y: 1.56, w, h: 2.30, rectRadius: 0.03,
-        fill: { color: C.WHITE }, line: { color: C.LINE, width: 0.75 }
+        x, y: 1.28, w, h: 3.68, rectRadius: 0.035,
+        fill: { color: C.WHITE }, line: { color: C.LINE_STRONG, width: 0.85 }
+      });
+      s5.addShape(pptx.ShapeType.rect, { x: x + 0.01, y: 1.29, w: w - 0.02, h: 0.055, fill: { color: heroColor } });
+
+      // 카드 헤더 (STEP 1 · 왜 놓쳤는가?)
+      s5.addShape(pptx.ShapeType.roundRect, {
+        x: x + 0.18, y: 1.44, w: 0.92, h: 0.25, rectRadius: 0.25,
+        fill: { color: heroColor === C.RED ? C.RED_SOFT : C.BLUE_SOFT }
+      });
+      s5.addText(stepTag, {
+        x: x + 0.18, y: 1.44, w: 0.92, h: 0.25,
+        fontFace: FONT, fontSize: 8.5, bold: true, color: heroColor, align: 'center', valign: 'middle', margin: 0
+      });
+      s5.addText(title, {
+        x: x + 1.18, y: 1.42, w: w - 1.36, h: 0.29,
+        fontFace: FONT, fontSize: 12.5, bold: true, color: C.NAVY, valign: 'middle', margin: 0
       });
 
+      // 좌측 도넛 차트
       const safeVals = (values[0] === 0 && values[1] === 0) ? [1, 0] : values;
       s5.addChart(pptx.ChartType.doughnut, [{ name: chartName, labels, values: safeVals }], {
-        x: x + 0.14, y: 1.66, w: 2.45, h: 2.10,
+        x: x + 0.12, y: 1.82, w: 2.30, h: 2.15,
         chartColors: colors,
         showLegend: false,
         showPercent: true, dataLabelFontFace: FONT, dataLabelFontSize: 9.5, dataLabelColor: C.WHITE,
         holeSize: 56
       });
-
-      // 도넛 중앙 총계 KPI
       s5.addText([
-        { text: `${totalCnt}`, options: { fontFace: FONT, fontSize: 18, bold: true, color: C.NAVY } },
-        { text: '\n건 분석', options: { fontFace: FONT, fontSize: 8.5, color: C.MUTED } }
-      ], { x: x + 0.82, y: 2.38, w: 1.08, h: 0.66, align: 'center', valign: 'middle', margin: 0 });
+        { text: `${totalCnt}건`, options: { fontFace: FONT, fontSize: 17, bold: true, color: C.NAVY } },
+        { text: '\n분석 기준', options: { fontFace: FONT, fontSize: 8.2, color: C.MUTED } }
+      ], { x: x + 0.72, y: 2.58, w: 1.10, h: 0.64, align: 'center', valign: 'middle', margin: 0 });
 
-      // 우측 정돈된 범례 KPI 카드 2개
-      legendItems.forEach((lg, idx) => {
-        const ly = 1.78 + idx * 0.96;
-        const lx = x + 2.74;
-        const lw = w - 2.94;
-        s5.addShape(pptx.ShapeType.roundRect, {
-          x: lx, y: ly, w: lw, h: 0.80, rectRadius: 0.03,
-          fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.6 }
-        });
-        s5.addShape(pptx.ShapeType.rect, { x: lx, y: ly + 0.12, w: 0.06, h: 0.56, fill: { color: lg.color } });
-        s5.addText(lg.label, { x: lx + 0.16, y: ly + 0.10, w: lw - 0.24, h: 0.24, fontFace: FONT, fontSize: 9.5, bold: true, color: C.SLATE, margin: 0 });
-        s5.addText([
-          { text: `${lg.count}건`, options: { fontFace: FONT, fontSize: 15, bold: true, color: lg.color } },
-          { text: `   (${lg.pct}%)`, options: { fontFace: FONT, fontSize: 10.5, bold: true, color: C.MUTED } }
-        ], { x: lx + 0.16, y: ly + 0.36, w: lw - 0.24, h: 0.34, valign: 'middle', margin: 0 });
+      // 우측 1순위 핵심 원인 대형 강조 카드 + 2순위 보조 카드
+      const rx = x + 2.52, rw = w - 2.70;
+      s5.addShape(pptx.ShapeType.roundRect, {
+        x: rx, y: 1.86, w: rw, h: 1.12, rectRadius: 0.035,
+        fill: { color: heroColor === C.RED ? C.RED_SOFT : C.BLUE_SOFT }, line: { color: heroColor, width: 0.9 }
+      });
+      s5.addText([
+        { text: `${heroTitle}  `, options: { fontFace: FONT, fontSize: 12.5, bold: true, color: heroColor } },
+        { text: `${heroPct}%`, options: { fontFace: FONT, fontSize: 20, bold: true, color: heroColor } },
+        { text: ` (${heroCnt}건)`, options: { fontFace: FONT, fontSize: 10.5, bold: true, color: C.DARK } }
+      ], { x: rx + 0.14, y: 1.94, w: rw - 0.24, h: 0.42, valign: 'middle', margin: 0 });
+      s5.addText(heroDesc, {
+        x: rx + 0.14, y: 2.40, w: rw - 0.24, h: 0.50,
+        fontFace: FONT, fontSize: 9.4, bold: true, color: C.DARK, valign: 'top', margin: 0, lineSpacingMultiple: 1.2
       });
 
-      // 중단 2행 요약 표
-      s5.addTable(tableRows, {
-        x, y: 4.02, w, colW: [1.20, 0.60, 0.66, w - 2.46],
-        rowH: [0.32, 0.48, 0.48], fontFace: FONT, fontSize: 9.2, color: C.DARK, align: 'center', valign: 'middle'
+      s5.addShape(pptx.ShapeType.roundRect, {
+        x: rx, y: 3.10, w: rw, h: 0.88, rectRadius: 0.035,
+        fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.7 }
+      });
+      s5.addText([
+        { text: `${subTitle}  `, options: { fontFace: FONT, fontSize: 11, bold: true, color: subColor } },
+        { text: `${subPct}%`, options: { fontFace: FONT, fontSize: 14, bold: true, color: subColor } },
+        { text: ` (${subCnt}건)`, options: { fontFace: FONT, fontSize: 9.5, color: C.MUTED } }
+      ], { x: rx + 0.14, y: 3.16, w: rw - 0.24, h: 0.32, valign: 'middle', margin: 0 });
+      s5.addText(subDesc, {
+        x: rx + 0.14, y: 3.50, w: rw - 0.24, h: 0.42,
+        fontFace: FONT, fontSize: 9.0, color: C.SLATE, valign: 'top', margin: 0
       });
 
-      // 하단 인사이트/제안 콜아웃 박스
-      s5.addShape(pptx.ShapeType.rect, { x, y: 5.46, w, h: 1.54, fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.75 } });
-      s5.addShape(pptx.ShapeType.rect, { x, y: 5.46, w: 0.065, h: 1.54, fill: { color: C.NAVY } });
-      s5.addText([
-        { text: `${summaryTitle}\n`, options: { fontFace: FONT, fontSize: 10.5, bold: true, color: C.NAVY } },
-        ...summaryLines
-      ], { x: x + 0.18, y: 5.56, w: w - 0.30, h: 1.34, valign: 'top', margin: 0, lineSpacingMultiple: 1.32 });
+      // 카드 하단 1줄 핵심 해석 바
+      s5.addShape(pptx.ShapeType.rect, { x: x + 0.18, y: 4.18, w: w - 0.36, h: 0.62, fill: { color: C.SURFACE_ALT } });
+      s5.addShape(pptx.ShapeType.rect, { x: x + 0.18, y: 4.18, w: 0.06, h: 0.62, fill: { color: C.NAVY } });
+      s5.addText(takeaway, {
+        x: x + 0.34, y: 4.20, w: w - 0.60, h: 0.58,
+        fontFace: FONT, fontSize: 10.2, bold: true, color: C.NAVY, valign: 'middle', margin: 0
+      });
     }
 
-    const pTot = Math.max(1, cs.planMissing + cs.planFail);
-    const pctPM = Math.round((cs.planMissing * 100) / pTot);
-    const pctPF = Math.round((cs.planFail * 100) / pTot);
-
-    renderCausePanel(0.38, 6.10, {
-      sectionTitle: '관리적 요인 (계획 수립 · 이행)',
+    const planLeadFail = cs.planFail >= cs.planMissing;
+    renderDiagnosticCard(0.38, 6.08, {
+      stepTag: 'STEP 1 · 관리',
+      title: '왜 놓쳤는가? (계획 수립 · 이행)',
       chartName: '계획 요인',
       labels: ['계획 미이행', '계획 미수립'],
       values: [cs.planFail, cs.planMissing],
-      colors: [C.NAVY, C.RED],
+      colors: [C.BLUE, C.RED],
       totalCnt: cs.planFail + cs.planMissing,
-      legendItems: [
-        { label: '계획 미이행', count: cs.planFail, pct: pctPF, color: C.NAVY },
-        { label: '계획 미수립', count: cs.planMissing, pct: pctPM, color: C.RED }
-      ],
-      tableRows: [
-        ['구분', '건수', '비중', '핵심 문제 요약'].map(t => ({
-          text: t, options: { fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) }
-        })),
-        [
-          { text: '계획 미수립', options: { bold: true, color: C.RED, fill: C.WHITE, border: hBorder(C.LINE, 0.6) } },
-          { text: String(cs.planMissing), options: { fill: C.WHITE, border: hBorder(C.LINE, 0.6) } },
-          { text: `${pctPM}%`, options: { fill: C.WHITE, border: hBorder(C.LINE, 0.6) } },
-          { text: '작업계획서·구조검토·위험성평가 사전 수립 누락', options: { align: 'left', fill: C.WHITE, color: C.SLATE, border: hBorder(C.LINE, 0.6) } }
-        ],
-        [
-          { text: '계획 미이행', options: { bold: true, color: C.NAVY, fill: C.SURFACE, border: hBorder(C.NAVY, 1.0) } },
-          { text: String(cs.planFail), options: { fill: C.SURFACE, border: hBorder(C.NAVY, 1.0) } },
-          { text: `${pctPF}%`, options: { fill: C.SURFACE, border: hBorder(C.NAVY, 1.0) } },
-          { text: '수립된 조립도·안전계획 현장 미준수 및 임의해체', options: { align: 'left', fill: C.SURFACE, color: C.SLATE, border: hBorder(C.NAVY, 1.0) } }
-        ]
-      ],
-      summaryTitle: '점검단 제안 분포 및 핵심 방향',
-      summaryLines: [
-        { text: `시스템 개선 ${st.propTypes.system}건  ·  교육 ${st.propTypes.edu}건  ·  페널티 ${st.propTypes.penalty}건\n`, options: { fontFace: FONT, fontSize: 10, bold: true, color: C.BLUE } },
-        { text: '• [시스템] 타설·비계·장비 진입 전 Hold Point 합동검측 및 승인 후 상시 모니터링\n', options: { fontFace: FONT, fontSize: 9.2, color: C.SLATE } },
-        { text: '• [교육/제재] 반복 위반 작업팀 특별교육·1-Out 적용 및 작업구체화 현장 일치화', options: { fontFace: FONT, fontSize: 9.2, color: C.SLATE } }
-      ]
+      heroTitle: planLeadFail ? '계획 미이행' : '계획 미수립',
+      heroPct: planLeadFail ? pctPF : pctPM,
+      heroCnt: planLeadFail ? cs.planFail : cs.planMissing,
+      heroColor: C.BLUE,
+      heroDesc: planLeadFail
+        ? '조립도·안전계획은 있으나 현장 미준수·임의해체 반복'
+        : '작업계획서·구조검토·위험성평가 사전 수립 누락',
+      subTitle: planLeadFail ? '계획 미수립' : '계획 미이행',
+      subPct: planLeadFail ? pctPM : pctPF,
+      subCnt: planLeadFail ? cs.planMissing : cs.planFail,
+      subColor: C.RED,
+      subDesc: planLeadFail
+        ? '작업계획서·구조검토·위험성평가 사전 수립 누락'
+        : '수립된 조립도·안전계획 현장 미준수 및 임의해체',
+      takeaway: planLeadFail
+        ? '핵심 진단: 계획 수립보다 현장 이행 확인·Hold Point 검측 부재가 주원인'
+        : '핵심 진단: 작업 착수 전 사전 안전계획·위험성평가 수립 체계 보완 시급'
     });
 
-    // 중앙 세로 헤어라인 구분선
-    s5.addShape(pptx.ShapeType.rect, { x: 6.66, y: 1.24, w: 0.012, h: 5.76, fill: { color: C.LINE } });
+    // 중앙 인과 연결 화살표 (관리 원인 → 현장 표출)
+    s5.addShape(pptx.ShapeType.rightArrow, {
+      x: 6.53, y: 2.92, w: 0.28, h: 0.34, fill: { color: C.BLUE }
+    });
 
-    const uTot = Math.max(1, cs.unsafeCond + cs.unsafeAct);
-    const pctUC = Math.round((cs.unsafeCond * 100) / uTot);
-    const pctUA = Math.round((cs.unsafeAct * 100) / uTot);
-    const shortFactorLbl = (s) => String(s || '').replace(/\s*\([^)]{4,}\)/g, '').trim();
-    const fmtTop2Factors = (arr, fallback) => (!arr || !arr.length) ? fallback : arr.slice(0, 2).map(([k, v]) => `${shortFactorLbl(k)}(${v}건)`).join(', ');
-    const cleanSample = (arr, fallback) => {
-      const raw = String((arr && arr[0]) || fallback).replace(/^\s*\d+\)\s*/, '').replace(/\s+/g, ' ').trim();
-      return raw.length > 23 ? raw.slice(0, 23) + '…' : raw;
-    };
-    const topCondStr = st.condTop[0] ? `${shortFactorLbl(st.condTop[0][0])}(${st.condTop[0][1]}건)` : '방호장치 결함';
-    const topActStr = st.actTop[0] ? `${shortFactorLbl(st.actTop[0][0])}(${st.actTop[0][1]}건)` : '위험구역 접근';
-
-    renderCausePanel(6.85, 6.10, {
-      sectionTitle: '직접 요인 (불안전 상태 · 행동)',
+    const unsafeLeadCond = cs.unsafeCond >= cs.unsafeAct;
+    renderDiagnosticCard(6.88, 6.07, {
+      stepTag: 'STEP 2 · 현장',
+      title: '현장에 어떻게 나타났나? (상태 · 행동)',
       chartName: '불안전 요인',
       labels: ['불안전 상태', '불안전 행동'],
       values: [cs.unsafeCond, cs.unsafeAct],
       colors: [C.RED, C.BLUE],
       totalCnt: cs.unsafeCond + cs.unsafeAct,
-      legendItems: [
-        { label: '불안전 상태', count: cs.unsafeCond, pct: pctUC, color: C.RED },
-        { label: '불안전 행동', count: cs.unsafeAct, pct: pctUA, color: C.BLUE }
-      ],
-      tableRows: [
-        ['구분', '건수', '비중', '주요 세부요인 (TOP 2)'].map(t => ({
-          text: t, options: { fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) }
-        })),
-        [
-          { text: '불안전 상태', options: { bold: true, color: C.RED, fill: C.WHITE, border: hBorder(C.LINE, 0.6) } },
-          { text: String(cs.unsafeCond), options: { fill: C.WHITE, border: hBorder(C.LINE, 0.6) } },
-          { text: `${pctUC}%`, options: { fill: C.WHITE, border: hBorder(C.LINE, 0.6) } },
-          { text: fmtTop2Factors(st.condTop, '방호장치 결함, 자재·부재 결함'), options: { align: 'left', fill: C.WHITE, color: C.SLATE, border: hBorder(C.LINE, 0.6) } }
-        ],
-        [
-          { text: '불안전 행동', options: { bold: true, color: C.BLUE, fill: C.SURFACE, border: hBorder(C.NAVY, 1.0) } },
-          { text: String(cs.unsafeAct), options: { fill: C.SURFACE, border: hBorder(C.NAVY, 1.0) } },
-          { text: `${pctUA}%`, options: { fill: C.SURFACE, border: hBorder(C.NAVY, 1.0) } },
-          { text: fmtTop2Factors(st.actTop, '위험구역 접근, 부적절한 작업방법'), options: { align: 'left', fill: C.SURFACE, color: C.SLATE, border: hBorder(C.NAVY, 1.0) } }
-        ]
-      ],
-      summaryTitle: '대표 현장 사례 및 핵심 개선 대책',
-      summaryLines: [
-        { text: '• [상태] ', options: { fontFace: FONT, fontSize: 9.2, bold: true, color: C.RED } },
-        { text: `${cleanSample(st.condSamples, '가시설·방호장치 미설치')} → 방호 완료 후 작업승인(PTW)\n`, options: { fontFace: FONT, fontSize: 9.2, color: C.SLATE } },
-        { text: '• [행동] ', options: { fontFace: FONT, fontSize: 9.2, bold: true, color: C.BLUE } },
-        { text: `${cleanSample(st.actSamples, '위험구역 무단 접근')} → 10분 TBM·작업구체화·보호구 점검\n`, options: { fontFace: FONT, fontSize: 9.2, color: C.SLATE } },
-        { text: '• [중점] ', options: { fontFace: FONT, fontSize: 9.2, bold: true, color: C.NAVY } },
-        { text: `최다 요인(${topCondStr} · ${topActStr}) 작업 전 합동검측`, options: { fontFace: FONT, fontSize: 9.2, color: C.SLATE } }
-      ]
+      heroTitle: unsafeLeadCond ? '불안전 상태' : '불안전 행동',
+      heroPct: unsafeLeadCond ? pctUC : pctUA,
+      heroCnt: unsafeLeadCond ? cs.unsafeCond : cs.unsafeAct,
+      heroColor: C.RED,
+      heroDesc: unsafeLeadCond
+        ? `주요 결함: ${condTop2}`
+        : `주요 행동: ${actTop2}`,
+      subTitle: unsafeLeadCond ? '불안전 행동' : '불안전 상태',
+      subPct: unsafeLeadCond ? pctUA : pctUC,
+      subCnt: unsafeLeadCond ? cs.unsafeAct : cs.unsafeCond,
+      subColor: C.BLUE,
+      subDesc: unsafeLeadCond
+        ? `주요 행동: ${actTop2}`
+        : `주요 결함: ${condTop2}`,
+      takeaway: unsafeLeadCond
+        ? '핵심 진단: 개인 실수보다 시설·방호장치 결함이 압도적 → 작업 전 물리적 방호 필수'
+        : '핵심 진단: 작업자 안전수칙 미준수 비중 높음 → TBM·현장 밀착관리 강화 필수'
     });
 
-    // ───────────────────────── SLIDE 6: 4. 부적합 감소대책(안전점검) + 내장 체크리스트 OLE ─────────────────────────
+    // 하단 전체 폭: STEP 3 핵심 진단 결론 → 점검단 처방 & 다음 액션(Slide 6 연계)
+    s5.addShape(pptx.ShapeType.roundRect, {
+      x: 0.38, y: 5.14, w: 12.57, h: 1.88, rectRadius: 0.035,
+      fill: { color: C.SURFACE }, line: { color: C.LINE_STRONG, width: 0.85 }
+    });
+    s5.addShape(pptx.ShapeType.rect, { x: 0.38, y: 5.14, w: 0.09, h: 1.88, fill: { color: C.NAVY } });
+
+    // 하단 좌측: 점검단 제안 분포 KPI
+    const propSum = Math.max(1, st.propTypes.system + st.propTypes.edu + st.propTypes.penalty);
+    const sysPct = Math.round((st.propTypes.system * 100) / propSum);
+    s5.addText('STEP 3 · 원인 기반 점검단 처방 방향', {
+      x: 0.62, y: 5.26, w: 5.20, h: 0.28,
+      fontFace: FONT, fontSize: 11.5, bold: true, color: C.NAVY, valign: 'middle', margin: 0
+    });
+    s5.addText([
+      { text: `시스템 개선 ${st.propTypes.system}건 (${sysPct}%)`, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.BLUE } },
+      { text: `\n교육 ${st.propTypes.edu}건  ·  페널티 ${st.propTypes.penalty}건`, options: { fontFace: FONT, fontSize: 11, bold: true, color: C.SLATE } }
+    ], { x: 0.62, y: 5.62, w: 4.30, h: 0.84, valign: 'middle', margin: 0, lineSpacingMultiple: 1.35 });
+    s5.addText('→ 다음 장 협력사별 체크리스트 집중점검 및 3E 대책에 반영', {
+      x: 0.62, y: 6.56, w: 4.80, h: 0.30,
+      fontFace: FONT, fontSize: 9.2, bold: true, color: C.MUTED, valign: 'middle', margin: 0
+    });
+
+    // 세로 구분선
+    s5.addShape(pptx.ShapeType.rect, { x: 5.38, y: 5.32, w: 0.012, h: 1.52, fill: { color: C.LINE_STRONG } });
+
+    // 하단 우측: 대표 현장 사례 + 즉시 실행 처방 3줄 (말줄임표 ZERO!)
+    const repCond = st.condSamples[0] || '방호장치·가시설 결함 발생';
+    const repAct = st.actSamples[0] || '위험작업 구간 안전수칙 미준수';
+    s5.addText('대표 현장 사례 및 즉시 처방', {
+      x: 5.62, y: 5.26, w: 7.00, h: 0.28,
+      fontFace: FONT, fontSize: 11.5, bold: true, color: C.NAVY, valign: 'middle', margin: 0
+    });
+    s5.addText([
+      { text: '① [시스템]  ', options: { fontFace: FONT, fontSize: 10.2, bold: true, color: C.BLUE } },
+      { text: '타설·비계·장비 투입 전 Hold Point 합동검측 및 승인 후 상시 모니터링\n', options: { fontFace: FONT, fontSize: 10, color: C.DARK } },
+      { text: '② [상태개선]  ', options: { fontFace: FONT, fontSize: 10.2, bold: true, color: C.RED } },
+      { text: `${repCond}  →  물리적 방호 완료 후 작업승인(PTW)\n`, options: { fontFace: FONT, fontSize: 10, color: C.DARK } },
+      { text: '③ [행동개선]  ', options: { fontFace: FONT, fontSize: 10.2, bold: true, color: C.TEAL } },
+      { text: `${repAct}  →  작업 전 10분 TBM·반복위반 팀 특별교육`, options: { fontFace: FONT, fontSize: 10, color: C.DARK } }
+    ], { x: 5.62, y: 5.62, w: 7.12, h: 1.28, valign: 'top', margin: 0, lineSpacingMultiple: 1.45 });
+
+    // ───────────────────────── SLIDE 6: 4. 부적합 감소대책(안전점검) (스토리 ④) ─────────────────────────
     const s6 = pptx.addSlide();
+    const top4Comps = st.companies.slice(0, 4);
+    const top4Sum = top4Comps.reduce((a, b) => a + b.total, 0);
+    const top4Share = st.total > 0 ? Math.round((top4Sum * 100) / st.total) : 0;
+
     addExecutiveChrome(s6, pptx, {
-      sectionCode: '05  COUNTERMEASURE · INSPECTION',
+      storyStep: 4,
       title: '4. 부적합 감소대책(안전점검)',
-      headline: '협력사별 핵심 부적합 현황 및 맞춤형 안전점검표 연계 (우측 안전점검표 배지 더블클릭 시 1페이지 엑셀 바로 열림)',
+      headlineParts: [
+        { text: `상위 ${top4Comps.length}개사 비중 ${top4Share}% (${top4Sum}/${st.total}건) `, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.RED } },
+        { text: `— 협력사별 맞춤형 안전점검표 집중 적용 `, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.NAVY } },
+        { text: `(우측 배지 더블클릭 시 1페이지 엑셀 열림)`, options: { fontFace: FONT, fontSize: 11.5, color: C.BLUE } }
+      ],
       siteLabel, periodLabel, pageNum: 6
     });
 
-    const top4Comps = st.companies.slice(0, 4);
     const s6Rows = [
       [
-        { text: '회사별', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } },
-        { text: '기인물', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } },
-        { text: '대상 (주요 부적합 내역)', options: { colspan: 3, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder('334155', 0.5) } },
-        { text: '상태', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } },
-        { text: '안전점검표\n(더블클릭)', options: { rowspan: 2, fill: C.NAVY_MID, color: '93C5FD', bold: true, border: hBorder(C.NAVY, 0.8) } }
+        hdrCell('회사별', { rowspan: 2 }),
+        hdrCell('기인물', { rowspan: 2 }),
+        hdrCell('대상 (주요 부적합 내역)', { colspan: 3, border: hBorder(C.LINE_STRONG, 0.5, C.NAVY, 1.4) }),
+        hdrCell('상태', { rowspan: 2 }),
+        hdrCell('안전점검표\n(더블클릭)', { rowspan: 2, fill: C.BLUE_SOFT, color: C.BLUE })
       ],
-      ['작업명', '공종 · 장소', '주요 지적내용'].map(t => ({
-        text: t, options: { fill: C.NAVY_MID, color: C.WHITE, bold: true, fontSize: 8.5, border: hBorder(C.NAVY, 0.8) }
-      }))
+      ['작업명', '공종 · 장소', '주요 지적내용'].map(t => subHdrCell(t))
     ];
 
     const oleSlots = [];
-    const tblX = 0.38, tblY = 1.24;
-    const colWs = [1.58, 1.38, 1.28, 1.94, 3.65, 0.96, 1.78]; // sum = 12.57
-    const hdrH1 = 0.30, hdrH2 = 0.28;
-    const itemRowH = 0.43; // 3 rows × 4 companies = 5.16" (+0.58 hdr = 5.74", bottom y=6.98")
+    const tblX = 0.38, tblY = 1.28;
+    const colWs = [1.56, 1.34, 1.24, 1.98, 3.71, 0.94, 1.80]; // sum = 12.57
+    const hdrH1 = 0.30, hdrH2 = 0.26;
+    // 동적 행 높이: y=1.28 ~ y=7.02 (총 높이 5.74") 공란 ZERO!
+    const totalItemRows = Math.max(1, top4Comps.length * 3);
+    const itemRowH = Number(((5.74 - hdrH1 - hdrH2) / totalItemRows).toFixed(3));
 
     top4Comps.forEach((comp, cIdx) => {
       const repItems = comp.items.slice(0, 3);
       while (repItems.length < 3) repItems.push(null);
       const blockTopY = tblY + hdrH1 + hdrH2 + cIdx * (itemRowH * 3);
       const compBg = cIdx % 2 === 1 ? C.SURFACE : C.WHITE;
+      const blockH = itemRowH * 3;
+      const badgeH = Math.min(0.86, blockH - 0.36);
       oleSlots.push({
         company: comp,
         xIn: tblX + colWs.slice(0, 6).reduce((a, b) => a + b, 0) + 0.08,
-        yIn: blockTopY + 0.22,
+        yIn: blockTopY + (blockH - badgeH) / 2,
         wIn: colWs[6] - 0.16,
-        hIn: itemRowH * 3 - 0.44
+        hIn: badgeH
       });
 
       repItems.forEach((it, rIdx) => {
@@ -1549,17 +1676,20 @@
         if (rIdx === 0) {
           row.push({
             text: `${comp.name}\n(${comp.total}건)`,
-            options: { rowspan: 3, bold: true, color: C.NAVY, fill: C.SURFACE, border: hBorder(C.LINE_STRONG, 1.0) }
+            options: { rowspan: 3, bold: true, fontSize: comp.name.length >= 10 ? 8.4 : 9.0, color: C.NAVY, fill: C.SURFACE, border: hBorder(C.LINE_STRONG, 1.0) }
           });
         }
         if (it) {
-          const shortCnt = it.content.length > 31 ? it.content.slice(0, 31) + '…' : it.content;
+          const cleanCnt = (it.banner && it.banner.length >= 6 && it.banner.length <= 42)
+            ? it.banner
+            : summarizeCleanPhrase(it.content, 48);
+          const locClean = summarizeCleanPhrase(it.location, 14);
           row.push(
-            { text: it.agent || '-', options: { fill: compBg, bold: Boolean(it.agent), color: C.DARK, border: bd } },
-            { text: it.workMethod, options: { fill: compBg, color: C.SLATE, border: bd } },
-            { text: `${it.wg}\n(${it.location.slice(0, 14)})`, options: { fill: compBg, color: C.SLATE, border: bd } },
-            { text: shortCnt, options: { align: 'left', fill: compBg, color: C.DARK, border: bd } },
-            { text: `${it.sev} · ${it.isFixed ? '완료' : '미조치'}`, options: { fill: compBg, bold: !it.isFixed, color: it.isFixed ? C.GREEN : C.RED, border: bd } }
+            { text: it.agent || '-', options: { fill: compBg, bold: Boolean(it.agent), fontSize: 8.6, color: C.DARK, border: bd } },
+            { text: it.workMethod, options: { fill: compBg, fontSize: 8.5, color: C.SLATE, border: bd } },
+            { text: `${it.wg}\n(${locClean})`, options: { fill: compBg, fontSize: 8.2, color: C.SLATE, border: bd } },
+            { text: cleanCnt, options: { align: 'left', fill: compBg, fontSize: cleanCnt.length > 34 ? 8.1 : 8.6, color: C.DARK, border: bd } },
+            { text: `${it.sev}·${it.isFixed ? '완료' : '미조치'}`, options: { fill: compBg, bold: !it.isFixed, fontSize: 8.5, color: it.isFixed ? C.GREEN : C.RED, border: bd } }
           );
         } else {
           row.push(
@@ -1579,33 +1709,57 @@
 
     s6.addTable(s6Rows, {
       x: tblX, y: tblY, w: 12.57, colW: colWs,
-      rowH: [hdrH1, hdrH2, ...Array(top4Comps.length * 3).fill(itemRowH)],
+      rowH: [hdrH1, hdrH2, ...Array(totalItemRows).fill(itemRowH)],
       fontFace: FONT, fontSize: 8.6, color: C.DARK, align: 'center', valign: 'middle'
     });
 
-    // ───────────────────────── SLIDE 7: 5. 부적합 감소대책(안전활동) — 3E Action Plan ─────────────────────────
+    // ───────────────────────── SLIDE 7: 5. 리더십 의사결정 및 안전활동 (스토리 ⑤) ─────────────────────────
     const s7 = pptx.addSlide();
+    const topHazard0 = st.types[0]?.name || '추락';
+    const topWork0 = st.works[0]?.name || '설치해체작업';
+
     addExecutiveChrome(s7, pptx, {
-      sectionCode: '06  COUNTERMEASURE · 3E PLAN',
-      title: '5. 부적합 감소대책(안전활동)',
-      headline: '3E(기술적·관리적·교육적) 협력사별 실행계획 1차 초안 — 안전보건협의체 회의에서 최종 확정',
+      storyStep: 5,
+      title: '5. 리더십 의사결정 및 감소대책(3E)',
+      headlineParts: [
+        { text: `리더십 확정 사항  `, options: { fontFace: FONT, fontSize: 15.5, bold: true, color: C.RED } },
+        { text: `① ${topHazard0}·${topWork0} 집중관리 승인   ② 협력사별 3E 실행계획·일정 확정   ③ 반복위반 제재·우수팀 포상 결정`, options: { fontFace: FONT, fontSize: 13, bold: true, color: C.NAVY } }
+      ],
       siteLabel, periodLabel, pageNum: 7
     });
 
+    // 상단 리더십 의사결정 3단 안건 스트립 (y: 1.24 ~ 2.02)
+    const decisions = [
+      { no: 'DECISION 01', title: '집중관리 · Hold Point 지정', desc: `${topComp0 ? topComp0.name : '주요 협력사'} 및 ${topHazard0} 구간 작업 전 합동검측 의무화`, accent: C.RED, bg: C.RED_SOFT },
+      { no: 'DECISION 02', title: '3E 실행계획 · 일정 확정', desc: '하단 회사별 기술·관리·교육 1차 초안 검토 후 담당·기한 확정', accent: C.BLUE, bg: C.BLUE_SOFT },
+      { no: 'DECISION 03', title: '신상필벌 · 동기부여 결정', desc: `반복 위반팀 1-Out·특별교육 적용 및 무결함 우수작업팀 포상`, accent: C.TEAL, bg: C.GREEN_SOFT }
+    ];
+    decisions.forEach((d, idx) => {
+      const dx = 0.38 + idx * 4.24;
+      s7.addShape(pptx.ShapeType.roundRect, {
+        x: dx, y: 1.24, w: 4.09, h: 0.78, rectRadius: 0.03,
+        fill: { color: d.bg }, line: { color: C.LINE, width: 0.75 }
+      });
+      s7.addShape(pptx.ShapeType.rect, { x: dx, y: 1.24, w: 0.065, h: 0.78, fill: { color: d.accent } });
+      s7.addText([
+        { text: `${d.no}  `, options: { fontFace: FONT, fontSize: 8.2, bold: true, color: d.accent } },
+        { text: `${d.title}\n`, options: { fontFace: FONT, fontSize: 10.5, bold: true, color: C.NAVY } },
+        { text: d.desc, options: { fontFace: FONT, fontSize: 8.6, color: C.SLATE } }
+      ], { x: dx + 0.14, y: 1.26, w: 3.88, h: 0.74, valign: 'middle', margin: 0, lineSpacingMultiple: 1.22 });
+    });
+
+    // 하단 3E Action Plan 표 (연한 아이스블루 헤더 + y=2.14 ~ y=7.02 바닥 완벽 정렬!)
     const planComps = [0, 1, 2, 3].map(i => top4Comps[i] || { name: `협력사 ${['A','B','C','D'][i]}`, wgLabel: '공통', topAgents: [{ name: '가시설' }], topHazard: '추락' });
     const plans = planComps.map(c => build3EActionPlan(c));
 
     const s7Rows = [
       [
-        { text: '3E 구분', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } },
-        { text: '세부 대책', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } },
-        { text: '회사별 Safety Action Plan (AI 1차 초안 · 회의 최종 확정)', options: { colspan: 4, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder('334155', 0.5) } },
-        { text: '추진 일정', options: { rowspan: 2, fill: C.NAVY, color: C.WHITE, bold: true, border: hBorder(C.NAVY, 0.8) } }
+        hdrCell('3E 구분', { rowspan: 2 }),
+        hdrCell('세부 대책', { rowspan: 2 }),
+        hdrCell('회사별 Safety Action Plan (1차 초안 · 회의 최종 확정)', { colspan: 4, border: hBorder(C.LINE_STRONG, 0.5, C.NAVY, 1.4) }),
+        hdrCell('추진 일정', { rowspan: 2 })
       ],
-      planComps.map(c => ({
-        text: c.name.length > 12 ? c.name.slice(0, 12) + '…' : c.name,
-        options: { fill: C.NAVY_MID, bold: true, color: C.WHITE, fontSize: 8.8, border: hBorder(C.NAVY, 0.8) }
-      }))
+      planComps.map(c => subHdrCell(c.name, { fontSize: c.name.length >= 10 ? 8.2 : 8.8 }))
     ];
 
     const add3EBlock = (groupTitle, items, key, schedules, tint, accentColor) => {
@@ -1627,13 +1781,13 @@
       });
     };
 
-    add3EBlock('기술적\n대  책', ['작업방법·내용 개선', '장비·공도구 개선', '시설·장치 보강'], 'tech', ['즉시~상시', '금주 완료', '타설·투입 전'], C.BLUE_SOFT, C.NAVY);
-    add3EBlock('관리적\n대  책', ['안전점검 강화', '위반사항 조치', '관리기준 수립'], 'mgmt', ['주 2회(화·목)', '적발 즉시', '월말 확정'], 'FEF3C7', C.AMBER);
-    add3EBlock('교육적\n대  책', ['위험교육 실시', '위험성평가 실시', '안전우수자 포상'], 'edu', ['작업 전 TBM', '격주 재검토', '월말 포상'], 'ECFDF5', C.GREEN);
-    const etcBd = hBorder(C.NAVY, 1.0);
+    add3EBlock('기술적\n대  책', ['작업방법·내용 개선', '장비·공도구 개선', '시설·장치 보강'], 'tech', ['즉시~상시', '금주 완료', '타설·투입 전'], C.BLUE_SOFT, C.BLUE);
+    add3EBlock('관리적\n대  책', ['안전점검 강화', '위반사항 조치', '관리기준 수립'], 'mgmt', ['주 2회(화·목)', '적발 즉시', '월말 확정'], C.AMBER_SOFT, C.AMBER);
+    add3EBlock('교육적\n대  책', ['위험교육 실시', '위험성평가 실시', '안전우수자 포상'], 'edu', ['작업 전 TBM', '격주 재검토', '월말 포상'], C.GREEN_SOFT, C.GREEN);
+    const etcBd = hBorder(C.NAVY, 1.2);
     s7Rows.push([
-      { text: '기 타', options: { bold: true, color: C.MUTED, fill: C.SURFACE_ALT, border: etcBd } },
-      { text: '회의 추가 안건', options: { color: C.MUTED, fill: C.SURFACE, border: etcBd } },
+      { text: '의결 사항', options: { bold: true, color: C.NAVY, fill: C.TBL_HDR, border: etcBd } },
+      { text: '리더십 최종 지시', options: { bold: true, color: C.NAVY_MID, fill: C.SURFACE, border: etcBd } },
       { text: '', options: { fill: C.WHITE, border: etcBd } },
       { text: '', options: { fill: C.WHITE, border: etcBd } },
       { text: '', options: { fill: C.WHITE, border: etcBd } },
@@ -1641,9 +1795,10 @@
       { text: '', options: { fill: C.WHITE, border: etcBd } }
     ]);
 
+    // 총 높이 4.88" (y: 2.14 ~ 7.02)
     s7.addTable(s7Rows, {
-      x: 0.38, y: 1.24, w: 12.57, colW: [0.96, 1.66, 2.18, 2.18, 2.18, 2.18, 1.23],
-      rowH: [0.30, 0.30, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.54],
+      x: 0.38, y: 2.14, w: 12.57, colW: [0.96, 1.66, 2.18, 2.18, 2.18, 2.18, 1.23],
+      rowH: [0.28, 0.28, 0.42, 0.42, 0.42, 0.42, 0.42, 0.42, 0.42, 0.42, 0.42, 0.54],
       fontFace: FONT, fontSize: 8.6, color: C.DARK, align: 'center', valign: 'middle'
     });
 
@@ -1668,7 +1823,6 @@
       let s6Xml = await zip.file('ppt/slides/slide6.xml').async('string');
       const EMU = 914400;
 
-      // 1x1 완전 투명 PNG (OLE 히트박스 초기 이미지 — 더블클릭 후 Excel 기본 EMF 아이콘 영구 숨김)
       const transparentPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQI12NgAAIAAAUAAeImBZsAAAAASUVORK5CYII=';
       const transparentPngBytes = typeof Buffer !== 'undefined'
         ? Buffer.from(transparentPngB64, 'base64')
@@ -1708,10 +1862,7 @@
         const cy = Math.round(slot.hIn * EMU);
         const oleName = `안전점검표_${idx}`;
 
-        // 1) 영구 표시 배지 레이어 (Excel 실행·종료 후에도 유지)
         const visPicXml = `<p:pic><p:nvPicPr><p:cNvPr id="${940 + idx}" name="안전점검표_배지_${idx}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rIdVis}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
-
-        // 2) 상단 완전 투명 OLE 히트박스 (v123: imgW="380778" imgH="781094"로 더블클릭 히트박스 축소 방지)
         const oleXml = `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${920 + idx}" name="${oleName}"/><p:cNvGraphicFramePr><a:graphicFrameLocks/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:v="urn:schemas-microsoft-com:vml" Requires="v"><p:oleObj name="${oleName}" r:id="${rIdOle}" imgW="380778" imgH="781094" progId="Excel.Sheet.12" showAsIcon="1"><p:embed/></p:oleObj></mc:Choice><mc:Fallback><p:oleObj name="${oleName}" r:id="${rIdOle}" imgW="380778" imgH="781094" progId="Excel.Sheet.12" showAsIcon="1"><p:embed/><p:pic><p:nvPicPr><p:cNvPr id="0" name=""/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rIdChkOleHit"><a:alphaModFix amt="0"/></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${ox}" y="${oy}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:oleObj></mc:Fallback></mc:AlternateContent></a:graphicData></a:graphic></p:graphicFrame>`;
 
         s6Xml = s6Xml.replace('</p:spTree>', visPicXml + oleXml + '</p:spTree>');
