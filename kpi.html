@@ -640,9 +640,9 @@
       </div>
     </section>
 
-    <!-- Tier 1: 3 Minimalist Hero KPI Cards -->
+    <!-- Tier 1: 3 Focused Executive KPI Cards (전 차수 대비 효과 · 조치 이행 · 증가 주의) -->
     <section class="hero-grid">
-      <!-- Card 1: Primary KPI -->
+      <!-- Card 1: Primary KPI (Prev -> Current Major Defect Reduction Rate) -->
       <div class="kpi-card featured">
         <div class="card-top">
           <span class="card-title">전 차수 대비 중부적합 감소율</span>
@@ -663,28 +663,30 @@
         </div>
       </div>
 
-      <!-- Card 2: Cumulative KPI -->
+      <!-- Card 2: Selected Round Action / Fix Rate -->
       <div class="kpi-card">
         <div class="card-top">
-          <span class="card-title">최초 차수 대비 누적</span>
-          <span id="badgeCumKpi" class="pill flat">-</span>
-        </div>
-        <div id="valCumRate" class="hero-num flat" style="font-size: 2rem;">--%</div>
-        <div id="lblCumCompare" class="hero-meta">-</div>
-        <div id="cumSparkWrap" style="height: 36px;"></div>
-      </div>
-
-      <!-- Card 3: Totals + Immediate Increase Alert -->
-      <div class="kpi-card">
-        <div class="card-top">
-          <span class="card-title">중부적합 현황 · 증가 주의</span>
+          <span class="card-title" id="lblFixCardTitle">선택 차수 조치 이행률</span>
           <span id="badgeUnfixed" class="pill flat">미조치 0건</span>
         </div>
         <div style="display: flex; align-items: baseline; gap: 10px;">
-          <span id="valTotalMajor" style="font-size: 1.95rem; font-weight: 900; color: var(--primary-dark);">0건</span>
-          <span id="valFixRate" style="font-size: 0.9rem; font-weight: 800; color: var(--emerald);">조치율 0%</span>
+          <span id="valFixRateBig" class="hero-num good" style="font-size: 2.1rem;">0%</span>
+          <span id="valRoundMajor" style="font-size: 0.92rem; font-weight: 800; color: var(--ink-2);">0건 중 0건 완료</span>
+        </div>
+        <div class="goal-track" style="height: 8px; overflow: hidden;">
+          <div id="barRoundFix" class="goal-fill" style="width: 0%; background: linear-gradient(90deg, #2563eb, #10b981);"></div>
+        </div>
+        <div id="lblAllFixMeta" class="hero-meta">전체 누적 중부적합 0건</div>
+      </div>
+
+      <!-- Card 3: Immediate Increase Alert (Prev -> Current) -->
+      <div class="kpi-card">
+        <div class="card-top">
+          <span class="card-title" id="lblAlertCardTitle">전 차수 대비 증가 주의</span>
+          <span id="badgeAlertState" class="pill flat">-</span>
         </div>
         <div id="quickAlertsWrap" class="quick-alerts"></div>
+        <div id="lblAlertSub" class="hero-meta">막대를 클릭하면 해당 차수의 증감 요인이 표시됩니다</div>
       </div>
     </section>
 
@@ -695,7 +697,11 @@
         <div class="panel-hdr">
           <div>
             <div class="panel-title">차수별 중부적합 추이</div>
-            <div id="lblTrendSub" class="panel-hint">막대 클릭 시 해당 차수 즉시 비교 · 녹색 영역 = 목표(10%↓) 달성 구간</div>
+            <div id="lblTrendSub" class="panel-hint" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:3px;">
+              <span><b style="color:#10b981;">●</b> 전차수 대비 10%↑ 감소(달성)</span>
+              <span><b style="color:#2563eb;">●</b> 소폭감소·보합·최초</span>
+              <span><b style="color:#ef4444;">●</b> 증가(주의)</span>
+            </div>
           </div>
           <span id="badgeTrendVerdict" class="pill flat">-</span>
         </div>
@@ -709,8 +715,8 @@
       <div class="panel">
         <div class="panel-hdr">
           <div>
-            <div class="panel-title">증가 · 감소 항목 비교</div>
-            <div id="lblBfSub" class="panel-hint">직전 대비 변동</div>
+            <div class="panel-title" id="lblBfTitle">증가 · 감소 항목 비교</div>
+            <div id="lblBfSub" class="panel-hint">전 차수 대비 변동</div>
           </div>
           <div class="seg-group" id="bfDimSeg">
             <button type="button" class="seg-btn active" data-dim="type">사고유형</button>
@@ -719,7 +725,7 @@
             <button type="button" class="seg-btn" data-dim="agent">기인물</button>
           </div>
         </div>
-        <div class="bf-header-legend">
+        <div class="bf-header-legend" id="bfHeaderLegend">
           <span style="text-align: right; color: var(--emerald);">◀ 감소 (개선)</span>
           <span style="text-align: center; color: var(--muted);">항목</span>
           <span style="text-align: left; color: var(--coral);">증가 (주의) ▶</span>
@@ -747,7 +753,7 @@
     </section>
   </main>
 
-  <script type="module" src="js/kpi-dashboard.js?v=20261220_v149"></script>
+  <script type="module" src="js/kpi-dashboard.js?v=20261220_v150"></script>
 </body>
 
 </html>
