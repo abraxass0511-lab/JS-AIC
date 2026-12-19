@@ -740,13 +740,11 @@
     const safe = String(label || '안전점검표').replace(/&/g, '&amp;').replace(/</g, '&lt;').slice(0, 12);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="148" viewBox="0 0 320 148">
       <rect x="4" y="4" width="312" height="140" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
-      <rect x="4" y="4" width="12" height="140" rx="6" fill="#1D4ED8"/>
-      <rect x="28" y="24" width="60" height="76" rx="10" fill="#15803D"/>
-      <text x="58" y="72" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="32" font-weight="900" fill="#FFFFFF">X</text>
-      <text x="198" y="52" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="22" font-weight="900" fill="#102A43">안전점검표</text>
-      <text x="198" y="80" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="14.5" font-weight="700" fill="#475569">${safe}</text>
-      <rect x="108" y="98" width="180" height="28" rx="14" fill="#EBF1F8" stroke="#93C5FD" stroke-width="1.5"/>
-      <text x="198" y="117" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="13" font-weight="900" fill="#1D4ED8">더블클릭하여 열기</text>
+      <rect x="4" y="4" width="12" height="140" rx="6" fill="#2563EB"/>
+      <rect x="28" y="34" width="60" height="80" rx="10" fill="#15803D"/>
+      <text x="58" y="84" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="34" font-weight="900" fill="#FFFFFF">X</text>
+      <text x="198" y="62" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="23" font-weight="900" fill="#102A43">안전점검표</text>
+      <text x="198" y="96" text-anchor="middle" font-family="Malgun Gothic, sans-serif" font-size="15.5" font-weight="700" fill="#2563EB">${safe}</text>
     </svg>`;
   }
 
@@ -842,7 +840,7 @@
    * headlineParts: 문자열 또는 PptxGenJS rich-text run 배열 ([{ text, options }, ...])
    * — 핵심 결론('~순 발생', 주요 수치 등)을 15~16.5pt Bold로 크게 강조!
    */
-  function addExecutiveChrome(slide, pptx, { storyStep, title, headlineParts, siteLabel, periodLabel, pageNum, totalPages = 7 }) {
+  function addExecutiveChrome(slide, pptx, { storyStep, title, headlineParts, nextStoryCue = '', siteLabel, periodLabel, pageNum, totalPages = 7 }) {
     slide.background = { color: C.WHITE };
 
     // 최상단 슬림 브랜드 라인
@@ -891,14 +889,20 @@
       });
     }
 
-    // 하단 푸터
+    // 하단 푸터 + 다음 장 스토리 연결 브릿지
     slide.addShape(pptx.ShapeType.rect, { x: 0.38, y: 7.16, w: 12.57, h: 0.01, fill: { color: C.LINE } });
     slide.addText(`${siteLabel}  ·  ${periodLabel}   |   SafePatrol Safety Analytics`, {
-      x: 0.38, y: 7.20, w: 8.8, h: 0.22,
+      x: 0.38, y: 7.20, w: 5.2, h: 0.22,
       fontFace: FONT, fontSize: 8.2, color: C.LIGHT_TEXT, valign: 'middle', margin: 0
     });
+    if (nextStoryCue) {
+      slide.addText(nextStoryCue, {
+        x: 5.65, y: 7.20, w: 6.15, h: 0.22,
+        fontFace: FONT, fontSize: 8.4, bold: true, color: C.BLUE, align: 'right', valign: 'middle', margin: 0
+      });
+    }
     slide.addText(`${pageNum} / ${totalPages}`, {
-      x: 11.55, y: 7.20, w: 1.40, h: 0.22,
+      x: 11.95, y: 7.20, w: 1.00, h: 0.22,
       fontFace: FONT, fontSize: 8.5, bold: true, color: C.MUTED, align: 'right', valign: 'middle', margin: 0
     });
   }
@@ -1131,6 +1135,7 @@
         { text: `  |  ${st.workGroupCount}개 공종 · ${st.companyCount}개사  |  `, options: { fontFace: FONT, fontSize: 13, color: C.SLATE } },
         { text: topComp0 ? `최다 ${topComp0.name}(${topComp0.total}건)` : `조치율 ${st.fixRate}%`, options: { fontFace: FONT, fontSize: 14.5, bold: true, color: C.BLUE } }
       ],
+      nextStoryCue: 'Next ▶ ② 유형별 경향분석 : 어떤 사고유형·기인물이 집중 발생했는가?',
       siteLabel, periodLabel, pageNum: 2
     });
 
@@ -1206,13 +1211,13 @@
     ];
     showComps.forEach((c, i) => {
       const isFirst = i === 0;
-      const bg = isFirst ? C.RED_SOFT : (i % 2 === 1 ? C.SURFACE : C.WHITE);
+      const bg = C.WHITE;
       const bd = hBorder(C.LINE, 0.6);
       const nameSz = c.name.length >= 11 ? 8.2 : 9.0;
       const wgSz = c.wgLabel.length >= 9 ? 8.0 : 8.8;
       compRows.push([
         { text: String(i + 1), options: { fill: bg, bold: isFirst, color: isFirst ? C.RED : C.MUTED, border: bd } },
-        { text: c.name, options: { fill: bg, bold: isFirst, align: 'left', fontSize: nameSz, color: C.DARK, border: bd } },
+        { text: c.name, options: { fill: bg, bold: isFirst, align: 'left', fontSize: nameSz, color: isFirst ? C.NAVY : C.DARK, border: bd } },
         { text: c.wgLabel, options: { fill: bg, fontSize: wgSz, color: C.SLATE, border: bd } },
         { text: String(c.total), options: { fill: bg, bold: true, color: isFirst ? C.RED : C.NAVY, border: bd } },
         { text: String(c.crit), options: { fill: bg, color: c.crit > 0 ? C.RED : C.LIGHT_TEXT, border: bd } },
@@ -1289,13 +1294,13 @@
     });
 
     // ───────────────────────── SLIDE 3 & 4 공용 경향분석 렌더러 (스토리 ②) ─────────────────────────
-    function buildTrendSlide(slide, { title, leftTitle, rightTitle, colName, list, pageNum }) {
+    function buildTrendSlide(slide, { title, leftTitle, rightTitle, colName, list, pageNum, nextStoryCue }) {
       const top4 = list.slice(0, 4);
       const t0 = top4[0] || { name: '-', total: 0, pctInt: 0, topAgents: [], topWg: '-' };
       const t1 = top4[1] || { name: '-', total: 0, pctInt: 0, topAgents: [], topWg: '-' };
       const top2Pct = Math.round(((t0.total + t1.total) * 100) / Math.max(1, st.total));
 
-      // ★ 4번·6번 요구사항: '~순 발생' 핵심 결론을 크고 강약 있게 강조!
+      // ★ '~순 발생' 핵심 결론을 크고 강약 있게 강조!
       const headlineRuns = [];
       top4.forEach((x, idx) => {
         if (idx > 0) headlineRuns.push({ text: '  ·  ', options: { fontFace: FONT, fontSize: 13.5, color: C.LIGHT_TEXT } });
@@ -1311,7 +1316,7 @@
       });
       headlineRuns.push({ text: ' 순 발생', options: { fontFace: FONT, fontSize: 14.5, bold: true, color: C.NAVY } });
 
-      addExecutiveChrome(slide, pptx, { storyStep: 2, title, headlineParts: headlineRuns, siteLabel, periodLabel, pageNum });
+      addExecutiveChrome(slide, pptx, { storyStep: 2, title, headlineParts: headlineRuns, nextStoryCue, siteLabel, periodLabel, pageNum });
 
       // 좌측 컬럼: 핵심 요약 강조 박스 + 표 하단 공란 ZERO (y=7.02" 우측 카드 바닥과 정확 일치!)
       addSectionLabel(slide, pptx, leftTitle, 0.38, 1.24, 5.95);
@@ -1327,7 +1332,7 @@
         { text: `최다(${t0.name}) 핵심 기인물: ${topAgentStr}  |  공종: ${t0.topWg}`, options: { fontFace: FONT, fontSize: 9.2, color: C.SLATE } }
       ], { x: 0.55, y: 1.60, w: 5.68, h: 0.68, valign: 'middle', margin: 0, lineSpacingMultiple: 1.22 });
 
-      // 발생현황 표 (연한 아이스블루 헤더 + 동적 행 높이로 y=2.42 ~ y=7.02 꽉 채워 공란 ZERO!)
+      // 발생현황 표 (깔끔한 순백 데이터 행 · 음영 혼란 제거!)
       const shown = list.slice(0, 8);
       const tblRows = [
         [
@@ -1342,11 +1347,11 @@
 
       shown.forEach((item, i) => {
         const isFirst = i === 0;
-        const bg = isFirst ? C.RED_SOFT : (i % 2 === 1 ? C.SURFACE : C.WHITE);
+        const bg = C.WHITE;
         const bd = hBorder(C.LINE, 0.6);
         tblRows.push([
           { text: String(i + 1), options: { fill: bg, bold: isFirst, color: isFirst ? C.RED : C.MUTED, border: bd } },
-          { text: item.name, options: { fill: bg, bold: isFirst, align: 'left', fontSize: isFirst ? 10.2 : 9.4, color: C.DARK, border: bd } },
+          { text: item.name, options: { fill: bg, bold: isFirst, align: 'left', fontSize: isFirst ? 10.2 : 9.4, color: isFirst ? C.NAVY : C.DARK, border: bd } },
           { text: String(item.total), options: { fill: bg, bold: true, fontSize: isFirst ? 10.5 : 9.5, color: isFirst ? C.RED : C.NAVY, border: bd } },
           { text: String(item.crit), options: { fill: bg, color: item.crit > 0 ? C.RED : C.LIGHT_TEXT, border: bd } },
           { text: String(item.major), options: { fill: bg, color: C.DARK, border: bd } },
@@ -1389,7 +1394,8 @@
       rightTitle: '유형별 핵심 기인물 (TOP 4)',
       colName: '사고유형',
       list: st.types,
-      pageNum: 3
+      pageNum: 3,
+      nextStoryCue: 'Next ▶ ② 작업별 경향분석 : 어느 작업 단계에서 집중 발생하는가?'
     });
 
     buildTrendSlide(pptx.addSlide(), {
@@ -1398,7 +1404,8 @@
       rightTitle: '작업별 핵심 기인물 (TOP 4)',
       colName: '작업구분',
       list: st.works,
-      pageNum: 4
+      pageNum: 4,
+      nextStoryCue: 'Next ▶ ③ 원인분석 : 왜 이 작업에서 부적합이 반복되는가?'
     });
 
     // ───────────────────────── SLIDE 5: 3. 부적합 원인분석 (스토리 ③ — 2초 이해 직관화!) ─────────────────────────
@@ -1418,17 +1425,28 @@
     const domUnsafePct = cs.unsafeCond >= cs.unsafeAct ? pctUC : pctUA;
     const domUnsafeCnt = cs.unsafeCond >= cs.unsafeAct ? cs.unsafeCond : cs.unsafeAct;
 
-    // ★ 한눈에 이해되는 인과 결론 헤드라인 (15.5~16pt Bold 강조!)
+    const propSum = Math.max(1, st.propTypes.system + st.propTypes.edu + st.propTypes.penalty);
+    const sysPct = Math.round((st.propTypes.system * 100) / propSum);
+    const eduPct = Math.round((st.propTypes.edu * 100) / propSum);
+    const penPct = Math.round((st.propTypes.penalty * 100) / propSum);
+    const topHazard0 = st.types[0]?.name || '추락';
+    const topWork0 = st.works[0]?.name || '설치해체작업';
+    const top4Comps = st.companies.slice(0, 4);
+
+    // ★ 한눈에 이해되는 인과 스토리 헤드라인 (STEP 1 → STEP 2 → STEP 3 한 줄 결론!)
     addExecutiveChrome(s5, pptx, {
       storyStep: 3,
       title: '3. 부적합 원인분석',
       headlineParts: [
-        { text: `관리 원인의 `, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.NAVY } },
-        { text: `${domPlanPct}%는 '${domPlanName}'(${domPlanCnt}건)`, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.BLUE } },
-        { text: `,  현장 표출의 `, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.NAVY } },
-        { text: `${domUnsafePct}%는 '${domUnsafeName}'(${domUnsafeCnt}건)`, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.RED } },
-        { text: `로 집중`, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.NAVY } }
+        { text: `${domPlanName} `, options: { fontFace: FONT, fontSize: 15.5, bold: true, color: C.BLUE } },
+        { text: `${domPlanPct}%`, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.BLUE } },
+        { text: `  →  `, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.LIGHT_TEXT } },
+        { text: `${domUnsafeName} `, options: { fontFace: FONT, fontSize: 15.5, bold: true, color: C.RED } },
+        { text: `${domUnsafePct}%`, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.RED } },
+        { text: `  →  `, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.LIGHT_TEXT } },
+        { text: `시스템 개선 처방 ${sysPct}% (${st.propTypes.system}건) 최우선`, options: { fontFace: FONT, fontSize: 15.5, bold: true, color: C.NAVY } }
       ],
+      nextStoryCue: 'Next ▶ ④ 협력사 안전점검 : 원인 처방을 협력사별 맞춤 체크리스트로 실행',
       siteLabel, periodLabel, pageNum: 5
     });
 
@@ -1576,51 +1594,120 @@
         : '핵심 진단: 작업자 안전수칙 미준수 비중 높음 → TBM·현장 밀착관리 강화 필수'
     });
 
-    // 하단 전체 폭: STEP 3 핵심 진단 결론 → 점검단 처방 & 다음 액션(Slide 6 연계)
-    s5.addShape(pptx.ShapeType.roundRect, {
-      x: 0.38, y: 5.14, w: 12.57, h: 1.88, rectRadius: 0.035,
-      fill: { color: C.SURFACE }, line: { color: C.LINE_STRONG, width: 0.85 }
+    // 상단(STEP 1·2) → 하단(STEP 3) 인과 연결 화살표
+    s5.addShape(pptx.ShapeType.downArrow, {
+      x: 6.51, y: 4.97, w: 0.32, h: 0.19, fill: { color: C.BLUE }
     });
-    s5.addShape(pptx.ShapeType.rect, { x: 0.38, y: 5.14, w: 0.09, h: 1.88, fill: { color: C.NAVY } });
 
-    // 하단 좌측: 점검단 제안 분포 KPI
-    const propSum = Math.max(1, st.propTypes.system + st.propTypes.edu + st.propTypes.penalty);
-    const sysPct = Math.round((st.propTypes.system * 100) / propSum);
-    s5.addText('STEP 3 · 원인 기반 점검단 처방 방향', {
-      x: 0.62, y: 5.26, w: 5.20, h: 0.28,
-      fontFace: FONT, fontSize: 11.5, bold: true, color: C.NAVY, valign: 'middle', margin: 0
+    // ★ 하단 전체 폭: STEP 3 — 수평 막대그래프 시각화 + 현장 실행 처방 (v140 전면 고도화!)
+    s5.addShape(pptx.ShapeType.roundRect, {
+      x: 0.38, y: 5.18, w: 12.57, h: 1.86, rectRadius: 0.035,
+      fill: { color: C.WHITE }, line: { color: C.LINE_STRONG, width: 0.9 }
     });
-    s5.addText([
-      { text: `시스템 개선 ${st.propTypes.system}건 (${sysPct}%)`, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.BLUE } },
-      { text: `\n교육 ${st.propTypes.edu}건  ·  페널티 ${st.propTypes.penalty}건`, options: { fontFace: FONT, fontSize: 11, bold: true, color: C.SLATE } }
-    ], { x: 0.62, y: 5.62, w: 4.30, h: 0.84, valign: 'middle', margin: 0, lineSpacingMultiple: 1.35 });
-    s5.addText('→ 다음 장 협력사별 체크리스트 집중점검 및 3E 대책에 반영', {
-      x: 0.62, y: 6.56, w: 4.80, h: 0.30,
-      fontFace: FONT, fontSize: 9.2, bold: true, color: C.MUTED, valign: 'middle', margin: 0
+    s5.addShape(pptx.ShapeType.rect, { x: 0.38, y: 5.18, w: 0.09, h: 1.86, fill: { color: C.BLUE } });
+
+    // 좌측: STEP 3 배지 + 3대 처방 수평 막대그래프 (한눈에 비중 파악!)
+    s5.addShape(pptx.ShapeType.roundRect, {
+      x: 0.58, y: 5.30, w: 0.92, h: 0.25, rectRadius: 0.25,
+      fill: { color: C.BLUE_SOFT }
+    });
+    s5.addText('STEP 3 · 처방', {
+      x: 0.58, y: 5.30, w: 0.92, h: 0.25,
+      fontFace: FONT, fontSize: 8.5, bold: true, color: C.BLUE, align: 'center', valign: 'middle', margin: 0
+    });
+    s5.addText('원인 기반 처방 비중', {
+      x: 1.58, y: 5.28, w: 3.40, h: 0.29,
+      fontFace: FONT, fontSize: 11.8, bold: true, color: C.NAVY, valign: 'middle', margin: 0
+    });
+
+    const step3Bars = [
+      { label: '시스템 개선', cnt: st.propTypes.system, pct: sysPct, color: C.BLUE, bg: C.BLUE_SOFT },
+      { label: '현장 교육', cnt: st.propTypes.edu, pct: eduPct, color: C.TEAL, bg: C.GREEN_SOFT },
+      { label: '페널티·제재', cnt: st.propTypes.penalty, pct: penPct, color: C.RED, bg: C.RED_SOFT }
+    ];
+    const maxPropCnt = Math.max(1, ...step3Bars.map(b => b.cnt));
+    step3Bars.forEach((b, idx) => {
+      const by = 5.70 + idx * 0.41;
+      const isLead = idx === 0;
+      s5.addText(b.label, {
+        x: 0.58, y: by, w: 1.04, h: 0.30,
+        fontFace: FONT, fontSize: isLead ? 10.0 : 9.4, bold: isLead, color: isLead ? C.NAVY : C.SLATE, valign: 'middle', margin: 0
+      });
+      // 막대 트랙 + 비례 막대
+      const trackX = 1.66, trackW = 2.38, trackH = 0.16;
+      const fillW = b.cnt > 0 ? Math.max(0.24, (b.cnt / maxPropCnt) * trackW) : 0.08;
+      s5.addShape(pptx.ShapeType.roundRect, {
+        x: trackX, y: by + 0.07, w: trackW, h: trackH, rectRadius: 0.45,
+        fill: { color: C.SURFACE_ALT }
+      });
+      s5.addShape(pptx.ShapeType.roundRect, {
+        x: trackX, y: by + 0.07, w: fillW, h: trackH, rectRadius: 0.45,
+        fill: { color: b.color }
+      });
+      // 우측 건수·비중 필 배지
+      s5.addShape(pptx.ShapeType.roundRect, {
+        x: 4.14, y: by + 0.03, w: 1.06, h: 0.24, rectRadius: 0.3,
+        fill: { color: isLead ? b.bg : C.SURFACE }
+      });
+      s5.addText(`${b.cnt}건 (${b.pct}%)`, {
+        x: 4.14, y: by + 0.03, w: 1.06, h: 0.24,
+        fontFace: FONT, fontSize: 8.8, bold: true, color: isLead ? b.color : C.SLATE, align: 'center', valign: 'middle', margin: 0
+      });
     });
 
     // 세로 구분선
-    s5.addShape(pptx.ShapeType.rect, { x: 5.38, y: 5.32, w: 0.012, h: 1.52, fill: { color: C.LINE_STRONG } });
+    s5.addShape(pptx.ShapeType.rect, { x: 5.38, y: 5.32, w: 0.012, h: 1.56, fill: { color: C.LINE_STRONG } });
 
-    // 하단 우측: 대표 현장 사례 + 즉시 실행 처방 3줄 (말줄임표 ZERO!)
-    const repCond = st.condSamples[0] || '방호장치·가시설 결함 발생';
-    const repAct = st.actSamples[0] || '위험작업 구간 안전수칙 미준수';
-    s5.addText('대표 현장 사례 및 즉시 처방', {
-      x: 5.62, y: 5.26, w: 7.00, h: 0.28,
-      fontFace: FONT, fontSize: 11.5, bold: true, color: C.NAVY, valign: 'middle', margin: 0
+    // 우측: 현장에 바로 와닿는 "문제 → 즉시 실행 처방" 3단 스트립
+    const repCond = summarizeCleanPhrase(st.condSamples[0] || '방호장치·가시설 결함 발생', 26);
+    const repAct = summarizeCleanPhrase(st.actSamples[0] || '위험작업 구간 안전수칙 미준수', 26);
+    const topAg0 = st.types[0]?.topAgents?.[0]?.name || '핵심 기인물';
+
+    s5.addText('현장 실행 처방 — 무엇을, 어떻게 바꾸는가?', {
+      x: 5.58, y: 5.28, w: 7.15, h: 0.29,
+      fontFace: FONT, fontSize: 11.8, bold: true, color: C.NAVY, valign: 'middle', margin: 0
     });
-    s5.addText([
-      { text: '① [시스템]  ', options: { fontFace: FONT, fontSize: 10.2, bold: true, color: C.BLUE } },
-      { text: '타설·비계·장비 투입 전 Hold Point 합동검측 및 승인 후 상시 모니터링\n', options: { fontFace: FONT, fontSize: 10, color: C.DARK } },
-      { text: '② [상태개선]  ', options: { fontFace: FONT, fontSize: 10.2, bold: true, color: C.RED } },
-      { text: `${repCond}  →  물리적 방호 완료 후 작업승인(PTW)\n`, options: { fontFace: FONT, fontSize: 10, color: C.DARK } },
-      { text: '③ [행동개선]  ', options: { fontFace: FONT, fontSize: 10.2, bold: true, color: C.TEAL } },
-      { text: `${repAct}  →  작업 전 10분 TBM·반복위반 팀 특별교육`, options: { fontFace: FONT, fontSize: 10, color: C.DARK } }
-    ], { x: 5.62, y: 5.62, w: 7.12, h: 1.28, valign: 'top', margin: 0, lineSpacingMultiple: 1.45 });
+
+    const actionRows = [
+      {
+        tag: '시스템', color: C.BLUE, bg: C.BLUE_SOFT,
+        problem: `${topHazard0}·${topWork0}(${topAg0}) 사전 검측 누락`,
+        action: '작업 착수 전 Hold Point 미승인 시 작업 즉시 중지'
+      },
+      {
+        tag: '상태방호', color: C.RED, bg: C.RED_SOFT,
+        problem: repCond,
+        action: '덮개·난간·절연 방호 선완료 확인 후 투입 승인'
+      },
+      {
+        tag: '행동교육', color: C.TEAL, bg: C.GREEN_SOFT,
+        problem: repAct,
+        action: '작업 전 10분 TBM + 반복 위반팀 전담 특별교육'
+      }
+    ];
+    actionRows.forEach((ar, idx) => {
+      const ay = 5.66 + idx * 0.42;
+      s5.addShape(pptx.ShapeType.roundRect, {
+        x: 5.58, y: ay, w: 7.18, h: 0.35, rectRadius: 0.06,
+        fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.6 }
+      });
+      s5.addShape(pptx.ShapeType.roundRect, {
+        x: 5.66, y: ay + 0.06, w: 0.78, h: 0.23, rectRadius: 0.25,
+        fill: { color: ar.color }
+      });
+      s5.addText(ar.tag, {
+        x: 5.66, y: ay + 0.06, w: 0.78, h: 0.23,
+        fontFace: FONT, fontSize: 8.2, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
+      });
+      s5.addText([
+        { text: ar.problem, options: { fontFace: FONT, fontSize: 9.2, color: C.SLATE } },
+        { text: '   ▶   ', options: { fontFace: FONT, fontSize: 8.5, bold: true, color: ar.color } },
+        { text: ar.action, options: { fontFace: FONT, fontSize: 9.5, bold: true, color: C.NAVY } }
+      ], { x: 6.52, y: ay, w: 6.18, h: 0.35, valign: 'middle', margin: 0 });
+    });
 
     // ───────────────────────── SLIDE 6: 4. 부적합 감소대책(안전점검) (스토리 ④) ─────────────────────────
     const s6 = pptx.addSlide();
-    const top4Comps = st.companies.slice(0, 4);
     const top4Sum = top4Comps.reduce((a, b) => a + b.total, 0);
     const top4Share = st.total > 0 ? Math.round((top4Sum * 100) / st.total) : 0;
 
@@ -1629,9 +1716,9 @@
       title: '4. 부적합 감소대책(안전점검)',
       headlineParts: [
         { text: `상위 ${top4Comps.length}개사 비중 ${top4Share}% (${top4Sum}/${st.total}건) `, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.RED } },
-        { text: `— 협력사별 맞춤형 안전점검표 집중 적용 `, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.NAVY } },
-        { text: `(우측 배지 더블클릭 시 1페이지 엑셀 열림)`, options: { fontFace: FONT, fontSize: 11.5, color: C.BLUE } }
+        { text: `— 핵심 원인 처방을 협력사별 맞춤 안전점검표로 현장 집중 적용`, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.NAVY } }
       ],
+      nextStoryCue: 'Next ▶ ⑤ 리더십 의사결정 : 3E 개선대책 및 실행 일정 최종 확정',
       siteLabel, periodLabel, pageNum: 6
     });
 
@@ -1641,42 +1728,52 @@
         hdrCell('기인물', { rowspan: 2 }),
         hdrCell('대상 (주요 부적합 내역)', { colspan: 3, border: hBorder(C.LINE_STRONG, 0.5, C.NAVY, 1.4) }),
         hdrCell('상태', { rowspan: 2 }),
-        hdrCell('안전점검표\n(더블클릭)', { rowspan: 2, fill: C.BLUE_SOFT, color: C.BLUE })
+        hdrCell('안전점검표', { rowspan: 2 })
       ],
       ['작업명', '공종 · 장소', '주요 지적내용'].map(t => subHdrCell(t))
     ];
 
+    // ★ v140: 음영 혼란 전면 제거(전 데이터 셀 순백 #FFFFFF) + 빈 '-' 행 제거(실제 발생 건수 기반 동적 높이)!
     const oleSlots = [];
     const tblX = 0.38, tblY = 1.28;
     const colWs = [1.56, 1.34, 1.24, 1.98, 3.71, 0.94, 1.80]; // sum = 12.57
     const hdrH1 = 0.30, hdrH2 = 0.26;
-    // 동적 행 높이: y=1.28 ~ y=7.02 (총 높이 5.74") 공란 ZERO!
-    const totalItemRows = Math.max(1, top4Comps.length * 3);
-    const itemRowH = Number(((5.74 - hdrH1 - hdrH2) / totalItemRows).toFixed(3));
+    const bodyAvailH = 5.74 - hdrH1 - hdrH2; // 5.18"
 
-    top4Comps.forEach((comp, cIdx) => {
-      const repItems = comp.items.slice(0, 3);
-      while (repItems.length < 3) repItems.push(null);
-      const blockTopY = tblY + hdrH1 + hdrH2 + cIdx * (itemRowH * 3);
-      const compBg = cIdx % 2 === 1 ? C.SURFACE : C.WHITE;
-      const blockH = itemRowH * 3;
-      const badgeH = Math.min(0.86, blockH - 0.36);
+    // 각 회사별 실제 항목(최대 3건, 0건이면 1행) 기준으로 높이 가중 분배 (1건 회사도 점검표 배지가 예쁘게 들어가도록 최소 0.90" 보장)
+    const compSlices = top4Comps.map(comp => {
+      const items = comp.items.slice(0, 3);
+      return { comp, items: items.length ? items : [null] };
+    });
+    const rawWeights = compSlices.map(s => Math.max(1.65, s.items.length));
+    const sumWeights = rawWeights.reduce((a, b) => a + b, 0) || 1;
+    const dataRowHeights = [];
+    let curBlockY = tblY + hdrH1 + hdrH2;
+
+    compSlices.forEach(({ comp, items }, cIdx) => {
+      const blockH = Number(((rawWeights[cIdx] / sumWeights) * bodyAvailH).toFixed(3));
+      const perRowH = Number((blockH / items.length).toFixed(3));
+      const badgeH = Math.min(0.84, Math.max(0.66, blockH - 0.22));
       oleSlots.push({
         company: comp,
         xIn: tblX + colWs.slice(0, 6).reduce((a, b) => a + b, 0) + 0.08,
-        yIn: blockTopY + (blockH - badgeH) / 2,
+        yIn: curBlockY + (blockH - badgeH) / 2,
         wIn: colWs[6] - 0.16,
         hIn: badgeH
       });
+      curBlockY += perRowH * items.length;
 
-      repItems.forEach((it, rIdx) => {
-        const isLastOfComp = rIdx === 2;
-        const bd = hBorder(isLastOfComp ? C.LINE_STRONG : C.LINE, isLastOfComp ? 1.0 : 0.5);
+      items.forEach((it, rIdx) => {
+        dataRowHeights.push(perRowH);
+        const isLastOfComp = rIdx === items.length - 1;
+        const isVeryLast = (cIdx === compSlices.length - 1) && isLastOfComp;
+        const bd = hBorder(isVeryLast ? C.NAVY : (isLastOfComp ? '94A3B8' : C.LINE), isVeryLast ? 1.2 : (isLastOfComp ? 1.0 : 0.5));
+        const grpBd = hBorder(isVeryLast ? C.NAVY : '94A3B8', isVeryLast ? 1.2 : 1.0);
         const row = [];
         if (rIdx === 0) {
           row.push({
             text: `${comp.name}\n(${comp.total}건)`,
-            options: { rowspan: 3, bold: true, fontSize: comp.name.length >= 10 ? 8.4 : 9.0, color: C.NAVY, fill: C.SURFACE, border: hBorder(C.LINE_STRONG, 1.0) }
+            options: { rowspan: items.length, bold: true, fontSize: comp.name.length >= 10 ? 8.5 : 9.2, color: C.NAVY, fill: C.WHITE, border: grpBd }
           });
         }
         if (it) {
@@ -1685,23 +1782,23 @@
             : summarizeCleanPhrase(it.content, 48);
           const locClean = summarizeCleanPhrase(it.location, 14);
           row.push(
-            { text: it.agent || '-', options: { fill: compBg, bold: Boolean(it.agent), fontSize: 8.6, color: C.DARK, border: bd } },
-            { text: it.workMethod, options: { fill: compBg, fontSize: 8.5, color: C.SLATE, border: bd } },
-            { text: `${it.wg}\n(${locClean})`, options: { fill: compBg, fontSize: 8.2, color: C.SLATE, border: bd } },
-            { text: cleanCnt, options: { align: 'left', fill: compBg, fontSize: cleanCnt.length > 34 ? 8.1 : 8.6, color: C.DARK, border: bd } },
-            { text: `${it.sev}·${it.isFixed ? '완료' : '미조치'}`, options: { fill: compBg, bold: !it.isFixed, fontSize: 8.5, color: it.isFixed ? C.GREEN : C.RED, border: bd } }
+            { text: it.agent || '-', options: { fill: C.WHITE, bold: Boolean(it.agent), fontSize: 8.8, color: C.DARK, border: bd } },
+            { text: it.workMethod, options: { fill: C.WHITE, fontSize: 8.6, color: C.SLATE, border: bd } },
+            { text: `${it.wg}\n(${locClean})`, options: { fill: C.WHITE, fontSize: 8.3, color: C.SLATE, border: bd } },
+            { text: cleanCnt, options: { align: 'left', fill: C.WHITE, fontSize: cleanCnt.length > 34 ? 8.2 : 8.8, color: C.DARK, border: bd } },
+            { text: `${it.sev}·${it.isFixed ? '완료' : '미조치'}`, options: { fill: C.WHITE, bold: !it.isFixed, fontSize: 8.6, color: it.isFixed ? C.GREEN : C.RED, border: bd } }
           );
         } else {
           row.push(
-            { text: '-', options: { fill: compBg, color: C.LIGHT_TEXT, border: bd } },
-            { text: '-', options: { fill: compBg, color: C.LIGHT_TEXT, border: bd } },
-            { text: '-', options: { fill: compBg, color: C.LIGHT_TEXT, border: bd } },
-            { text: '', options: { fill: compBg, border: bd } },
-            { text: '', options: { fill: compBg, border: bd } }
+            { text: '-', options: { fill: C.WHITE, color: C.LIGHT_TEXT, border: bd } },
+            { text: '-', options: { fill: C.WHITE, color: C.LIGHT_TEXT, border: bd } },
+            { text: '-', options: { fill: C.WHITE, color: C.LIGHT_TEXT, border: bd } },
+            { text: '특이 지적사항 없음', options: { align: 'left', fill: C.WHITE, color: C.LIGHT_TEXT, border: bd } },
+            { text: '-', options: { fill: C.WHITE, color: C.LIGHT_TEXT, border: bd } }
           );
         }
         if (rIdx === 0) {
-          row.push({ text: '', options: { rowspan: 3, fill: C.SURFACE, border: hBorder(C.LINE_STRONG, 1.0) } });
+          row.push({ text: '', options: { rowspan: items.length, fill: C.WHITE, border: grpBd } });
         }
         s6Rows.push(row);
       });
@@ -1709,14 +1806,12 @@
 
     s6.addTable(s6Rows, {
       x: tblX, y: tblY, w: 12.57, colW: colWs,
-      rowH: [hdrH1, hdrH2, ...Array(totalItemRows).fill(itemRowH)],
-      fontFace: FONT, fontSize: 8.6, color: C.DARK, align: 'center', valign: 'middle'
+      rowH: [hdrH1, hdrH2, ...dataRowHeights],
+      fontFace: FONT, fontSize: 8.7, color: C.DARK, align: 'center', valign: 'middle'
     });
 
     // ───────────────────────── SLIDE 7: 5. 리더십 의사결정 및 안전활동 (스토리 ⑤) ─────────────────────────
     const s7 = pptx.addSlide();
-    const topHazard0 = st.types[0]?.name || '추락';
-    const topWork0 = st.works[0]?.name || '설치해체작업';
 
     addExecutiveChrome(s7, pptx, {
       storyStep: 5,
@@ -1725,6 +1820,7 @@
         { text: `리더십 확정 사항  `, options: { fontFace: FONT, fontSize: 15.5, bold: true, color: C.RED } },
         { text: `① ${topHazard0}·${topWork0} 집중관리 승인   ② 협력사별 3E 실행계획·일정 확정   ③ 반복위반 제재·우수팀 포상 결정`, options: { fontFace: FONT, fontSize: 13, bold: true, color: C.NAVY } }
       ],
+      nextStoryCue: 'Action ▶ 의결 사항 확정 즉시 현장 전파 · 차주 이행점검 실시',
       siteLabel, periodLabel, pageNum: 7
     });
 
@@ -1765,18 +1861,17 @@
     const add3EBlock = (groupTitle, items, key, schedules, tint, accentColor) => {
       items.forEach((lbl, idx) => {
         const isLast = idx === items.length - 1;
-        const bd = hBorder(isLast ? C.LINE_STRONG : C.LINE, isLast ? 1.0 : 0.5);
-        const rowBg = idx % 2 === 1 ? C.SURFACE : C.WHITE;
+        const bd = hBorder(isLast ? '94A3B8' : C.LINE, isLast ? 1.0 : 0.5);
         const row = [];
         if (idx === 0) {
           row.push({
             text: groupTitle,
-            options: { rowspan: 3, bold: true, color: accentColor, fill: tint, border: hBorder(C.LINE_STRONG, 1.0) }
+            options: { rowspan: 3, bold: true, color: accentColor, fill: C.WHITE, border: hBorder('94A3B8', 1.0) }
           });
         }
-        row.push({ text: lbl, options: { bold: true, color: C.DARK, fill: C.SURFACE, border: bd } });
-        plans.forEach(p => row.push({ text: p[key][idx], options: { align: 'left', color: C.SLATE, fill: rowBg, border: bd } }));
-        row.push({ text: schedules[idx], options: { color: C.NAVY, bold: true, fontSize: 8.4, fill: rowBg, border: bd } });
+        row.push({ text: lbl, options: { bold: true, color: C.DARK, fill: C.WHITE, border: bd } });
+        plans.forEach(p => row.push({ text: p[key][idx], options: { align: 'left', color: C.SLATE, fill: C.WHITE, border: bd } }));
+        row.push({ text: schedules[idx], options: { color: C.NAVY, bold: true, fontSize: 8.4, fill: C.WHITE, border: bd } });
         s7Rows.push(row);
       });
     };
