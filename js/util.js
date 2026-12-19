@@ -340,15 +340,20 @@ if (typeof window !== 'undefined') {
  */
 export function saveAndEmail(blob, filename, subject, body) {
   const env = getEnv();
-  const fixed = normalizeBlob(blob, filename);
-  const url = URL.createObjectURL(fixed);
+  const safeOrig = sanitizeDownloadFilename(filename);
+  const fixed = normalizeBlob(blob, safeOrig);
+  const extLower = (safeOrig.split('.').pop() || '').toLowerCase();
+  const dlBlob = (!env.isMobile && ['pptx', 'xlsx', 'html', 'docx'].includes(extLower))
+    ? new Blob([fixed], { type: 'application/octet-stream' })
+    : fixed;
+  const url = URL.createObjectURL(dlBlob);
   const mailto = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
   // 고유 파일명: 이름_HHMMSS.ext
   const d = new Date();
   const stamp = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join('');
-  const dot = filename.lastIndexOf('.');
-  const saveName = dot > 0 ? `${filename.slice(0, dot)}_${stamp}${filename.slice(dot)}` : `${filename}_${stamp}`;
+  const dot = safeOrig.lastIndexOf('.');
+  const saveName = dot > 0 ? `${safeOrig.slice(0, dot)}_${stamp}${safeOrig.slice(dot)}` : `${safeOrig}_${stamp}`;
 
   document.getElementById('dlSaveSheet')?.remove();
   const overlay = document.createElement('div');
@@ -358,8 +363,12 @@ export function saveAndEmail(blob, filename, subject, body) {
   sheet.style.cssText = 'width:100%;max-width:480px;background:#fff;border-radius:18px 18px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,0.2);font-family:inherit;';
   overlay.appendChild(sheet);
   const btnCss = 'display:block;width:100%;padding:14px;margin-top:10px;border-radius:12px;font-size:1rem;font-weight:700;border:none;cursor:pointer;';
-  const ext = (filename.split('.').pop() || '').toUpperCase();
+  const ext = (safeOrig.split('.').pop() || '').toUpperCase();
   const sizeKB = Math.max(1, Math.round(fixed.size / 1024));
+  const saveTargetLabel = env.isMobile ? '휴대폰에 저장' : 'PC에 저장';
+  const attachGuide = env.isMobile
+    ? '메일 앱의 <b>클립(📎) → 파일 → 다운로드</b>에서 위 파일을 첨부하세요.'
+    : '메일 작성창에서 <b>파일 첨부(📎) → 다운로드 폴더</b>의 위 파일을 선택하세요.';
 
   const close = () => {
     overlay.remove();
@@ -371,8 +380,8 @@ export function saveAndEmail(blob, filename, subject, body) {
   header.innerHTML = `<div style="font-size:1.05rem;font-weight:800;color:#1e293b;margin-bottom:4px;">📧 메일 발송 (2단계)</div>
     <div style="font-size:0.85rem;color:#64748b;word-break:break-all;margin-bottom:10px;">${saveName} · ${sizeKB}KB</div>
     <div style="font-size:0.84rem;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;line-height:1.6;">
-      <b>①</b> [휴대폰에 저장]을 누르고, 화면 하단에 <b>다운로드 완료</b> 알림이 뜨는지 확인하세요.<br>
-      <b>②</b> [메일 앱 열기] → 메일 앱의 <b>클립(📎) → 파일 → 다운로드</b>에서 위 파일을 첨부하세요.<br>
+      <b>①</b> [${saveTargetLabel}]을 눌러 파일을 다운로드하세요.<br>
+      <b>②</b> [메일 앱 열기] → ${attachGuide}<br>
       <span style="color:#94a3b8;">※ 브라우저 보안 정책상 ${ext} 파일은 메일에 자동 첨부할 수 없습니다.</span>
     </div>`;
   sheet.appendChild(header);
@@ -386,7 +395,7 @@ export function saveAndEmail(blob, filename, subject, body) {
 
   const btnSave = document.createElement('button');
   btnSave.style.cssText = btnCss + 'background:#2d3a8c;color:#fff;';
-  btnSave.textContent = '① 💾 휴대폰에 저장';
+  btnSave.textContent = `① 💾 ${saveTargetLabel}`;
 
   const btnMail = document.createElement('button');
   btnMail.style.cssText = btnCss + 'background:#cbd5e1;color:#fff;';
