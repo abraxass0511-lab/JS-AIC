@@ -348,8 +348,8 @@ function renderSparkline(values, color = '#2563eb', w = 220, h = 34) {
     </svg>`;
 }
 
-// ── Clean 2D Executive Motion Trend Chart (Zero Overlaps, Green Target Zone, Hover Tooltip) ──
-function renderTrendChart(series, selectedCurrBucket) {
+// ── Clean 2D Executive Motion Trend Chart (Zero Overlaps, Prev-Round Baseline Highlight, First-Round Clickable) ──
+function renderTrendChart(series, selectedBaseBucket, selectedCurrBucket) {
   const wrap = $('#trendChartWrap');
   const tooltip = $('#trendTooltip');
   const stage = $('#trendChartStage');
@@ -359,28 +359,29 @@ function renderTrendChart(series, selectedCurrBucket) {
     return;
   }
 
-  const W = 680, H = 325;
-  const padL = 40, padR = 26, padT = 56, padB = 46;
+  const W = 700, H = 330;
+  const padL = 38, padR = 92, padT = 56, padB = 50;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
-  const maxCnt = Math.max(4, ...series.map((s) => s.count)) * 1.15;
+  const maxCnt = Math.max(4, ...series.map((s) => s.count)) * 1.16;
   const n = series.length;
   const slotW = plotW / Math.max(1, n);
-  const barW = Math.min(50, Math.max(20, slotW * 0.46));
+  const barW = Math.min(48, Math.max(20, slotW * 0.46));
 
-  // Green Goal Achievement Zone (<= prev * 0.9)
+  // Green Goal Achievement Zone (<= selectedBaseBucket * 0.9) — Label cleanly placed in right margin (zero bar overlap!)
   let goalZoneHtml = '';
-  const selIdx = series.findIndex((s) => s.bucket === selectedCurrBucket);
-  if (selIdx > 0) {
-    const prevCnt = series[selIdx - 1].count;
-    const goalCnt = prevCnt * (1 - GOAL_REDUCTION_PCT / 100);
+  const baseObj = (selectedBaseBucket && selectedBaseBucket !== selectedCurrBucket)
+    ? series.find((s) => s.bucket === selectedBaseBucket)
+    : null;
+  if (baseObj && baseObj.count > 0) {
+    const goalCnt = baseObj.count * (1 - GOAL_REDUCTION_PCT / 100);
     const gy = padT + plotH - (goalCnt / maxCnt) * plotH;
     const zoneH = Math.max(0, (padT + plotH) - gy);
     goalZoneHtml = `
       <rect x="${padL}" y="${gy.toFixed(1)}" width="${plotW}" height="${zoneH.toFixed(1)}" fill="rgba(16, 185, 129, 0.065)"/>
-      <line x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR}" y2="${gy.toFixed(1)}" stroke="#059669" stroke-width="1.6" stroke-dasharray="6,4"/>
-      <rect x="${W - padR - 102}" y="${(gy - 19).toFixed(1)}" width="100" height="17" rx="5" fill="#ecfdf5" stroke="#a7f3d0"/>
-      <text x="${W - padR - 52}" y="${(gy - 7.5).toFixed(1)}" font-size="9.5" font-weight="800" fill="#059669" text-anchor="middle">목표선 ${goalCnt.toFixed(1)}건</text>`;
+      <line x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR + 4}" y2="${gy.toFixed(1)}" stroke="#059669" stroke-width="1.6" stroke-dasharray="6,4"/>
+      <rect x="${W - padR + 6}" y="${(gy - 10).toFixed(1)}" width="82" height="20" rx="6" fill="#ecfdf5" stroke="#a7f3d0"/>
+      <text x="${W - padR + 47}" y="${(gy + 3.5).toFixed(1)}" font-size="9.5" font-weight="800" fill="#059669" text-anchor="middle">목표 ${goalCnt.toFixed(1)}건</text>`;
   }
 
   // Horizontal grid lines
@@ -392,7 +393,7 @@ function renderTrendChart(series, selectedCurrBucket) {
     gridHtml += `<text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" font-size="10.5" font-weight="700" fill="#94a3b8" text-anchor="end">${v}</text>`;
   }
 
-  // Smooth spline trend line BEHIND labels (soft translucent cobalt curve)
+  // Smooth spline trend line BEHIND labels
   const pts = series.map((s, idx) => [
     padL + slotW * (idx + 0.5),
     padT + plotH - (s.count / maxCnt) * plotH
@@ -406,39 +407,43 @@ function renderTrendChart(series, selectedCurrBucket) {
       const mx = (x0 + x1) / 2;
       d += ` C ${mx.toFixed(1)} ${y0.toFixed(1)}, ${mx.toFixed(1)} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
     }
-    curveHtml = `<path class="svg-line-anim" d="${d}" fill="none" stroke="#1e40af" stroke-width="2.4" stroke-linecap="round" opacity="0.38"/>`;
+    curveHtml = `<path class="svg-line-anim" d="${d}" fill="none" stroke="#1e40af" stroke-width="2.4" stroke-linecap="round" opacity="0.35"/>`;
   }
 
-  // Bars + Clean Non-Overlapping Labels
+  // Bars + Clean Non-Overlapping Labels (전 차수 대비 색상 + 바로 전 차수에 '비교 기준' 표시!)
   let barsHtml = '';
   series.forEach((s, idx) => {
     const cx = pts[idx][0];
     const by = pts[idx][1];
     const bh = Math.max(4, (padT + plotH) - by);
     const isSel = s.bucket === selectedCurrBucket;
+    const isBase = Boolean(selectedBaseBucket && selectedBaseBucket !== selectedCurrBucket && s.bucket === selectedBaseBucket);
 
     let gradId = 'gBlue', txtCol = '#2563eb', badgeBg = '#eff6ff', badgeBorder = '#bfdbfe';
     if (s.delta?.status === 'good') { gradId = 'gGreen'; txtCol = '#059669'; badgeBg = '#ecfdf5'; badgeBorder = '#a7f3d0'; }
     else if (s.delta?.status === 'bad') { gradId = 'gRed'; txtCol = '#dc2626'; badgeBg = '#fef2f2'; badgeBorder = '#fecaca'; }
 
-    const deltaStr = s.delta ? formatRate(s.delta) : '기준';
-    // Count inside/top of bar cleanly separated from delta pill above
+    // 맨 앞(최초) 막대는 '최초'로 표시, 실제 비교 대상의 바로 전 차수에 하단 [기준] 배지 표시!
+    const deltaStr = s.delta ? formatRate(s.delta) : '최초';
     const countY = Math.max(padT - 10, by - 9);
     const pillY = Math.max(8, countY - 29);
 
     barsHtml += `
       <g class="trend-col" data-idx="${idx}" data-bucket="${escHtml(s.bucket)}" style="cursor:pointer;">
-        ${isSel ? `<rect x="${(cx - barW / 2 - 7).toFixed(1)}" y="${padT - 38}" width="${(barW + 14).toFixed(1)}" height="${plotH + 42}" rx="10" fill="rgba(37,99,235,0.06)" stroke="#93c5fd" stroke-width="1.2"/>` : ''}
+        ${isSel ? `<rect x="${(cx - barW / 2 - 7).toFixed(1)}" y="${padT - 38}" width="${(barW + 14).toFixed(1)}" height="${plotH + 42}" rx="10" fill="rgba(37,99,235,0.06)" stroke="#2563eb" stroke-width="1.4"/>` : ''}
+        ${isBase ? `<rect x="${(cx - barW / 2 - 6).toFixed(1)}" y="${padT - 38}" width="${(barW + 12).toFixed(1)}" height="${plotH + 42}" rx="10" fill="rgba(100,116,139,0.05)" stroke="#64748b" stroke-width="1.1" stroke-dasharray="4,3"/>` : ''}
         <rect class="svg-bar-anim" style="animation-delay:${(idx * 0.05).toFixed(2)}s;" x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="7" fill="url(#${gradId})"/>
         <rect x="${(cx - 28).toFixed(1)}" y="${pillY.toFixed(1)}" width="56" height="17" rx="8.5" fill="${badgeBg}" stroke="${badgeBorder}" stroke-width="0.9"/>
         <text x="${cx.toFixed(1)}" y="${(pillY + 11.8).toFixed(1)}" font-size="9.2" font-weight="800" fill="${txtCol}" text-anchor="middle">${escHtml(deltaStr)}</text>
         <text x="${cx.toFixed(1)}" y="${countY.toFixed(1)}" font-size="12" font-weight="900" fill="#0f172a" text-anchor="middle">${s.count}건</text>
-        <text x="${cx.toFixed(1)}" y="${H - 16}" font-size="11" font-weight="${isSel ? '900' : '700'}" fill="${isSel ? '#1d4ed8' : '#334155'}" text-anchor="middle">${escHtml(s.bucket)}</text>
+        <text x="${cx.toFixed(1)}" y="${H - 22}" font-size="10.8" font-weight="${isSel ? '900' : '700'}" fill="${isSel ? '#1d4ed8' : isBase ? '#0f172a' : '#475569'}" text-anchor="middle">${escHtml(s.bucket)}</text>
+        ${isBase ? `<text x="${cx.toFixed(1)}" y="${H - 7}" font-size="8.6" font-weight="800" fill="#475569" text-anchor="middle">▲ 비교 기준</text>` : ''}
+        ${isSel ? `<text x="${cx.toFixed(1)}" y="${H - 7}" font-size="8.6" font-weight="900" fill="#2563eb" text-anchor="middle">● 선택</text>` : ''}
       </g>`;
   });
 
   wrap.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" style="max-height:335px;">
+    <svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" style="max-height:338px;">
       <defs>
         <linearGradient id="gGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#34d399"/></linearGradient>
         <linearGradient id="gBlue"  x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2563eb"/><stop offset="100%" stop-color="#60a5fa"/></linearGradient>
@@ -454,7 +459,7 @@ function renderTrendChart(series, selectedCurrBucket) {
     const idx = Number(g.dataset.idx);
     const item = series[idx];
     g.addEventListener('mouseenter', (ev) => {
-      const dTxt = item.delta ? `${formatRate(item.delta)} (${item.delta.label})` : '기준 차수';
+      const dTxt = item.delta ? `전 차수 대비 ${formatRate(item.delta)} (${item.delta.label})` : '최초 차수 (클릭 시 상세 분포 보기)';
       tooltip.innerHTML = `
         <div style="font-weight:900;font-size:0.84rem;margin-bottom:4px;">${escHtml(item.bucket)}</div>
         <div>중부적합: <strong style="color:#60a5fa;">${item.count}건</strong> (미조치 ${item.unfixed}건)</div>
@@ -472,23 +477,67 @@ function renderTrendChart(series, selectedCurrBucket) {
       if (idx > 0) {
         state.baseBucket = series[idx - 1].bucket;
         state.currBucket = series[idx].bucket;
-        renderAll();
+      } else {
+        // 최초 차수(예: 26년上1차) 클릭 시에도 해당 차수 상세 분포 즉시 표시!
+        state.baseBucket = '';
+        state.currBucket = series[0].bucket;
       }
+      renderAll();
     });
   });
 }
 
-// ── Diverging Butterfly Chart (Left = 감소 Green, Right = 증가 Red) ──
+// ── Diverging Butterfly Chart (전 차수 대비 증감) OR Single-Round Detail Breakdown (최초 차수 클릭 시!) ──
 function renderButterfly(baseRecs, currRecs, baseLabel, currLabel) {
   const wrap = $('#butterflyWrap');
-  $('#lblBfSub').textContent = (baseLabel && currLabel && baseLabel !== currLabel)
-    ? `${baseLabel} → ${currLabel} 변동`
-    : '비교할 2개 이상 차수 필요';
+  const titleEl = $('#lblBfTitle');
+  const legendEl = $('#bfHeaderLegend');
 
-  if (!baseLabel || !currLabel || baseLabel === currLabel) {
-    wrap.innerHTML = `<div style="padding:36px 12px;text-align:center;color:#94a3b8;font-size:0.83rem;font-weight:700;">비교할 직전 차수가 없습니다.<br>상단에서 [월별]로 전환하거나 다른 현장을 선택해 보세요.</div>`;
+  const isSingleInspect = Boolean(currLabel && (!baseLabel || baseLabel === currLabel));
+
+  if (!currLabel) {
+    titleEl.textContent = '증가 · 감소 항목 비교';
+    $('#lblBfSub').textContent = '데이터 없음';
+    legendEl.style.display = 'none';
+    wrap.innerHTML = `<div style="padding:36px 12px;text-align:center;color:#94a3b8;font-size:0.83rem;font-weight:700;">표시할 중부적합 데이터가 없습니다.</div>`;
     return;
   }
+
+  if (isSingleInspect) {
+    // 최초 차수(26년上1차 등) 클릭 시: 해당 차수의 상세 분포(유형·작업방법·공종·기인물)를 바로 표시!
+    titleEl.textContent = `${currLabel} 상세 분포`;
+    $('#lblBfSub').textContent = `최초 ${state.axisMode === 'month' ? '월' : '차수'} · 총 ${currRecs.length}건 (이전 비교 구간 없음)`;
+    legendEl.style.display = 'none';
+
+    const counts = {};
+    currRecs.forEach((r) => {
+      const k = getDimValue(r, state.bfDim);
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    if (!rows.length) {
+      wrap.innerHTML = `<div style="padding:36px 12px;text-align:center;color:#94a3b8;font-size:0.83rem;">데이터 없음</div>`;
+      return;
+    }
+    const maxCnt = Math.max(1, rows[0][1]);
+    wrap.innerHTML = rows.map(([name, cnt], i) => {
+      const pctW = Math.max(14, Math.round((cnt / maxCnt) * 100));
+      const share = currRecs.length ? Math.round((cnt / currRecs.length) * 100) : 0;
+      return `
+        <div style="display:grid;grid-template-columns:110px 1fr 78px;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid var(--border);">
+          <span style="font-size:0.81rem;font-weight:800;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(name)}">${escHtml(name)}</span>
+          <div style="height:14px;background:#eef2f7;border-radius:999px;overflow:hidden;">
+            <div style="height:100%;width:${pctW}%;border-radius:999px;background:linear-gradient(90deg,#2563eb,#60a5fa);animation:barGrowX 0.5s ease ${(i * 0.04).toFixed(2)}s both;transform-origin:left center;"></div>
+          </div>
+          <span style="font-size:0.79rem;font-weight:900;color:var(--primary-dark);text-align:right;">${cnt}건 <span style="color:var(--muted);font-weight:700;">(${share}%)</span></span>
+        </div>`;
+    }).join('');
+    return;
+  }
+
+  titleEl.textContent = '증가 · 감소 항목 비교';
+  $('#lblBfSub').textContent = `${baseLabel} (기준) → ${currLabel} 변동`;
+  legendEl.style.display = 'grid';
 
   const res = computeDimDeltas(baseRecs, currRecs, state.bfDim);
   const rows = res.changed.slice(0, 8);
@@ -537,16 +586,17 @@ function renderMatrix(series, periodRecords) {
           sortVal: -9999
         };
       }
-      const first = s[0], prev = s[s.length - 2], curr = s[s.length - 1];
+      const prev = s[s.length - 2], curr = s[s.length - 1];
       const prevRes = calcReduction(prev.count, curr.count);
-      const cumRes = calcReduction(first.count, curr.count);
+      const fixDone = curr.count - curr.unfixed;
+      const currFixPct = curr.count > 0 ? Math.round((fixDone / curr.count) * 100) : 100;
       const incT = computeDimDeltas(prev.records, curr.records, 'type').increased[0];
       const incM = computeDimDeltas(prev.records, curr.records, 'workMethod').increased[0];
       const topRisk = incT ? `${incT.name}(+${incT.diff})${incM ? ` · ${incM.name}(+${incM.diff})` : ''}` : '증가 없음 ✓';
       return {
-        siteName, total: recs.length, unfixed,
+        siteName, total: recs.length, unfixed, currFixPct,
         flow: `${prev.bucket}(${prev.count}) → ${curr.bucket}(${curr.count})`,
-        prevRes, cumRes, topRisk,
+        prevRes, topRisk,
         sortVal: prevRes.valid ? prevRes.reductionPct : -999
       };
     }).sort((a, b) => b.sortVal - a.sortVal || b.total - a.total);
@@ -556,11 +606,11 @@ function renderMatrix(series, periodRecords) {
         <thead>
           <tr>
             <th>현장명 (클릭 시 이동)</th>
-            <th>중부적합</th>
-            <th>비교 구간</th>
-            <th>전 차수 대비 (KPI)</th>
-            <th>1차 대비 누적</th>
-            <th>판정</th>
+            <th>총 중부적합</th>
+            <th>직전 → 최신 차수</th>
+            <th>전 차수 대비 감소율 (KPI)</th>
+            <th>최신 차수 조치율</th>
+            <th>KPI 판정</th>
             <th>최다 증가 요인</th>
           </tr>
         </thead>
@@ -568,13 +618,14 @@ function renderMatrix(series, periodRecords) {
           ${rows.map((r) => {
             const cur = state.siteFilter === r.siteName;
             const kpiCol = r.prevRes?.status === 'good' ? '#059669' : r.prevRes?.status === 'bad' ? '#dc2626' : '#2563eb';
+            const fixTxt = r.currFixPct !== undefined ? `${r.currFixPct}%` : '-';
             return `
               <tr class="clickable" data-site="${escHtml(r.siteName)}" style="${cur ? 'background:#eff6ff;' : ''}">
                 <td>${cur ? '▶ ' : ''}${escHtml(r.siteName)}</td>
                 <td>${r.total}건 ${r.unfixed > 0 ? `<span style="color:#dc2626;font-size:0.72rem;">(미조치 ${r.unfixed})</span>` : ''}</td>
                 <td>${escHtml(r.flow)}</td>
                 <td><strong style="color:${kpiCol};">${r.prevRes ? escHtml(formatRate(r.prevRes)) : '-'}</strong></td>
-                <td>${r.cumRes ? escHtml(formatRate(r.cumRes)) : '-'}</td>
+                <td><strong>${fixTxt}</strong></td>
                 <td>${r.prevRes ? `<span class="pill ${r.prevRes.status}">${escHtml(r.prevRes.label)}</span>` : `<span class="pill flat">단일 차수</span>`}</td>
                 <td style="text-align:left;">${escHtml(r.topRisk)}</td>
               </tr>`;
@@ -697,32 +748,38 @@ function renderAll() {
   selCurr.innerHTML = opts;
 
   if (buckets.length >= 2) {
-    if (!state.currBucket || !buckets.includes(state.currBucket)) state.currBucket = buckets[buckets.length - 1];
-    const cIdx = buckets.indexOf(state.currBucket);
-    if (!state.baseBucket || !buckets.includes(state.baseBucket) || state.baseBucket === state.currBucket) {
-      state.baseBucket = buckets[Math.max(0, cIdx > 0 ? cIdx - 1 : 0)];
-      if (state.baseBucket === state.currBucket) {
-        state.baseBucket = buckets[0];
-        state.currBucket = buckets[buckets.length - 1];
-      }
+    if (!state.currBucket || !buckets.includes(state.currBucket)) {
+      state.currBucket = buckets[buckets.length - 1];
+      state.baseBucket = buckets[buckets.length - 2];
     }
-    selBase.value = state.baseBucket;
+    const cIdx = buckets.indexOf(state.currBucket);
+    if (cIdx === 0) {
+      // 최초 차수 직접 선택 시: 비교 기준 없음(상세 분포 모드)
+      state.baseBucket = '';
+      selBase.innerHTML = `<option value="">이전 없음 (최초)</option>` + opts;
+      selBase.value = '';
+    } else {
+      if (!state.baseBucket || !buckets.includes(state.baseBucket) || state.baseBucket === state.currBucket) {
+        state.baseBucket = buckets[cIdx - 1];
+      }
+      selBase.value = state.baseBucket;
+    }
     selCurr.value = state.currBucket;
     selBase.disabled = false;
     selCurr.disabled = false;
   } else {
-    state.baseBucket = buckets[0] || '';
+    state.baseBucket = '';
     state.currBucket = buckets[0] || '';
     selBase.disabled = true;
     selCurr.disabled = true;
   }
 
-  const baseObj = series.find((s) => s.bucket === state.baseBucket) || null;
+  const baseObj = state.baseBucket ? (series.find((s) => s.bucket === state.baseBucket) || null) : null;
   const currObj = series.find((s) => s.bucket === state.currBucket) || null;
-  const firstObj = series[0] || null;
   const hasCmp = Boolean(baseObj && currObj && baseObj.bucket !== currObj.bucket);
+  const unitName = state.axisMode === 'month' ? '월' : '차수';
 
-  // Card 1: Primary KPI
+  // Card 1: Primary KPI (바로 전 차수 / 전월 대비 중부적합 감소율)
   const primaryRes = hasCmp ? calcReduction(baseObj.count, currObj.count) : null;
   const badgeP = $('#badgePrimaryKpi');
   const valP = $('#valPrimaryRate');
@@ -746,50 +803,51 @@ function renderAll() {
     barP.style.background = primaryRes.status === 'good' ? 'var(--emerald-bright)' : primaryRes.status === 'bad' ? 'var(--coral-bright)' : 'var(--primary)';
     const sign = primaryRes.diff > 0 ? `+${primaryRes.diff}` : `${primaryRes.diff}`;
     $('#lblPrimaryCompare').textContent = `${baseObj.bucket} ${baseObj.count}건 → ${currObj.bucket} ${currObj.count}건 (${sign}건)`;
+  } else if (currObj) {
+    badgeP.className = 'pill mid';
+    badgeP.textContent = `최초 ${unitName}`;
+    trendBadge.className = 'pill mid';
+    trendBadge.textContent = `${currObj.bucket} · ${currObj.count}건 (최초)`;
+    valP.className = 'hero-num mid';
+    valP.textContent = `${currObj.count}건`;
+    $('#lblPrimaryCompare').textContent = `${currObj.bucket}은 최초 ${unitName}로 우측에서 상세 분포를 확인하세요`;
+    barP.style.width = '50%';
+    barP.style.background = 'var(--primary)';
   } else {
     badgeP.className = 'pill flat';
-    badgeP.textContent = series.length === 1 ? '단일 차수' : '데이터 없음';
+    badgeP.textContent = '데이터 없음';
     trendBadge.className = 'pill flat';
-    trendBadge.textContent = series.length === 1 ? `${series[0].bucket} ${series[0].count}건` : '-';
+    trendBadge.textContent = '-';
     valP.className = 'hero-num flat';
-    valP.textContent = series.length === 1 ? `${series[0].count}건` : '--%';
-    $('#lblPrimaryCompare').textContent = series.length === 1 ? '비교할 이전 차수가 없습니다' : '중부적합 데이터가 없습니다';
+    valP.textContent = '--%';
+    $('#lblPrimaryCompare').textContent = '중부적합 데이터가 없습니다';
     barP.style.width = '0%';
   }
 
-  // Card 2: Cumulative KPI
-  const cumRes = (firstObj && currObj && firstObj.bucket !== currObj.bucket)
-    ? calcReduction(firstObj.count, currObj.count) : null;
-  const badgeC = $('#badgeCumKpi');
-  const valC = $('#valCumRate');
-  if (cumRes) {
-    badgeC.className = `pill ${cumRes.status}`;
-    badgeC.textContent = `${firstObj.bucket} 대비`;
-    valC.className = `hero-num ${cumRes.status}`;
-    valC.textContent = formatRate(cumRes);
-    $('#lblCumCompare').textContent = `${firstObj.count}건 → ${currObj.count}건 (${cumRes.diff > 0 ? '+' : ''}${cumRes.diff}건)`;
-  } else {
-    badgeC.className = 'pill flat';
-    badgeC.textContent = '-';
-    valC.className = 'hero-num flat';
-    valC.textContent = '--%';
-    $('#lblCumCompare').textContent = '2개 이상 차수 누적 시 표시';
-  }
-  const spCol = cumRes?.status === 'good' ? '#10b981' : cumRes?.status === 'bad' ? '#ef4444' : '#2563eb';
-  $('#cumSparkWrap').innerHTML = renderSparkline(series.map((s) => s.count), spCol);
+  // Card 2: 선택 차수 조치 이행률 (현장 조치 여부 확인)
+  const targetRecs = currObj ? currObj.records : majorRecords;
+  const targetTotal = targetRecs.length;
+  const targetUnfixed = targetRecs.filter((r) => r.status !== '조치완료').length;
+  const targetDone = targetTotal - targetUnfixed;
+  const targetFixPct = targetTotal > 0 ? Math.round((targetDone / targetTotal) * 100) : 0;
+  const allUnfixed = majorRecords.filter((r) => r.status !== '조치완료').length;
 
-  // Card 3: Totals + Quick Alerts
-  const totalMajor = majorRecords.length;
-  const unfixed = majorRecords.filter((r) => r.status !== '조치완료').length;
-  const fixRate = totalMajor > 0 ? Math.round(((totalMajor - unfixed) / totalMajor) * 100) : 0;
-  animateNum($('#valTotalMajor'), totalMajor, (v) => `${Math.round(v)}건`, 420);
-  $('#valFixRate').textContent = `조치율 ${fixRate}%`;
+  $('#lblFixCardTitle').textContent = currObj ? `${currObj.bucket} 조치 이행률` : '조치 이행률';
+  const valFixBig = $('#valFixRateBig');
+  valFixBig.className = `hero-num ${targetFixPct >= 90 ? 'good' : targetFixPct >= 70 ? 'mid' : 'bad'}`;
+  animateNum(valFixBig, targetFixPct, (v) => `${Math.round(v)}%`, 460);
+  $('#valRoundMajor').textContent = `${targetTotal}건 중 ${targetDone}건 완료`;
+  $('#barRoundFix').style.width = `${targetFixPct}%`;
   const bUnf = $('#badgeUnfixed');
-  bUnf.className = `pill ${unfixed > 0 ? 'bad' : 'good'}`;
-  bUnf.textContent = unfixed > 0 ? `미조치 ${unfixed}건` : '전건 완료';
+  bUnf.className = `pill ${targetUnfixed > 0 ? 'bad' : 'good'}`;
+  bUnf.textContent = targetUnfixed > 0 ? `미조치 ${targetUnfixed}건` : '전건 조치완료';
+  $('#lblAllFixMeta').textContent = `선택 기간 전체 중부적합 ${majorRecords.length}건 (미조치 ${allUnfixed}건)`;
 
+  // Card 3: 전 차수 대비 증가 주의 (최초 차수 선택 시에는 상위 위험요인 TOP 3 표시)
   const qaWrap = $('#quickAlertsWrap');
+  const bAlert = $('#badgeAlertState');
   if (hasCmp) {
+    $('#lblAlertCardTitle').textContent = `전 ${unitName} 대비 증가 주의`;
     const topType = computeDimDeltas(baseObj.records, currObj.records, 'type').increased[0];
     const topMethod = computeDimDeltas(baseObj.records, currObj.records, 'workMethod').increased[0];
     const topAgent = computeDimDeltas(baseObj.records, currObj.records, 'agent').increased[0];
@@ -798,15 +856,35 @@ function renderAll() {
       topMethod && `작업 · ${topMethod.name} +${topMethod.diff}`,
       topAgent && `기인물 · ${topAgent.name} +${topAgent.diff}`
     ].filter(Boolean);
-    qaWrap.innerHTML = items.length
-      ? items.map((t) => `<span class="qa-pill">▲ ${escHtml(t)}</span>`).join('')
-      : `<span class="qa-pill safe">✓ 증가 항목 없음</span>`;
+    if (items.length) {
+      bAlert.className = 'pill bad';
+      bAlert.textContent = `주의 ${items.length}건`;
+      qaWrap.innerHTML = items.map((t) => `<span class="qa-pill">▲ ${escHtml(t)}</span>`).join('');
+    } else {
+      bAlert.className = 'pill good';
+      bAlert.textContent = '증가 없음 ✓';
+      qaWrap.innerHTML = `<span class="qa-pill safe">✓ 유형·작업·기인물 전 항목 감소 또는 유지</span>`;
+    }
+    $('#lblAlertSub').textContent = `${baseObj.bucket} → ${currObj.bucket} 기준`;
+  } else if (currObj) {
+    $('#lblAlertCardTitle').textContent = `${currObj.bucket} 최다 발생 요인`;
+    bAlert.className = 'pill mid';
+    bAlert.textContent = `최초 ${unitName}`;
+    qaWrap.innerHTML = [
+      `유형 · ${currObj.topType}`,
+      `작업 · ${currObj.topMethod}`,
+      `기인물 · ${currObj.topAgent}`
+    ].map((t) => `<span class="pill mid">${escHtml(t)}</span>`).join('');
+    $('#lblAlertSub').textContent = '다음 차수부터 전 차수 대비 증감이 자동 산출됩니다';
   } else {
-    qaWrap.innerHTML = `<span class="pill flat">비교 차수 선택 시 증가 요인 표시</span>`;
+    bAlert.className = 'pill flat';
+    bAlert.textContent = '-';
+    qaWrap.innerHTML = `<span class="pill flat">데이터 없음</span>`;
+    $('#lblAlertSub').textContent = '';
   }
 
   // Tier 2 Charts
-  renderTrendChart(series, state.currBucket);
+  renderTrendChart(series, state.baseBucket, state.currBucket);
   renderButterfly(
     baseObj ? baseObj.records : [],
     currObj ? currObj.records : [],
@@ -876,7 +954,14 @@ function bindUI() {
   $('#txtStartDate').addEventListener('change', (e) => { state.startDate = e.target.value; renderAll(); });
   $('#txtEndDate').addEventListener('change', (e) => { state.endDate = e.target.value; renderAll(); });
   $('#selBaseBucket').addEventListener('change', (e) => { state.baseBucket = e.target.value; renderAll(); });
-  $('#selCurrBucket').addEventListener('change', (e) => { state.currBucket = e.target.value; renderAll(); });
+  $('#selCurrBucket').addEventListener('change', (e) => {
+    state.currBucket = e.target.value;
+    // 비교 차수를 바꾸면 자동으로 바로 직전 차수/전월을 비교 기준으로 맞춤!
+    const opts = [...$('#selCurrBucket').options].map((o) => o.value).filter(Boolean);
+    const idx = opts.indexOf(state.currBucket);
+    state.baseBucket = idx > 0 ? opts[idx - 1] : '';
+    renderAll();
+  });
 
   $$('#bfDimSeg .seg-btn').forEach((btn) => btn.addEventListener('click', () => {
     $$('#bfDimSeg .seg-btn').forEach((b) => b.classList.remove('active'));
