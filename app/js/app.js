@@ -1143,6 +1143,7 @@ function selectSiteAndStart(siteName, progressRate, productType, inspectRound) {
   const normProd = normalizeProductType5(prod);
 
   saveSiteMetaCache(name, prog, normProd, round);
+  try { if (round) localStorage.setItem('sp_active_round', round); } catch (_) {}
 
   if ($('#txtSite')) $('#txtSite').value = name;
   if ($('#txtProgressRate')) $('#txtProgressRate').value = prog;
