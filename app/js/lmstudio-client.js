@@ -2222,9 +2222,9 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
     };
 
-    // [v128] 초압축 프롬프트(75% 축소) 기반 5건 묶음 × 동시 3병렬 풀 (21건 기준 5회 호출 · 약 10~15초 완료, 실패 시 2건 자동 분할 재시도!)
+    // [v155] 초압축 프롬프트 기반 5건 묶음 × 동시 4병렬 풀 (실패 시 2건 자동 분할 재시도 안전망 유지)
     const MAX_PER_REQ = 5;
-    const CONCURRENCY = 3;
+    const CONCURRENCY = 4;
     const chunks = [];
     for (let i = 0; i < records.length; i += MAX_PER_REQ) {
       chunks.push(records.slice(i, i + MAX_PER_REQ));
