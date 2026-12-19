@@ -913,6 +913,291 @@ function renderAll() {
 
   // Tier 3 Matrix
   renderMatrix(series, periodRecords);
+
+  // Mobile Native View (<= 768px 전용 초고시인성 카드·세로 막대·3탭 UI)
+  renderMobileNativeView({
+    series,
+    periodRecords,
+    baseObj,
+    currObj,
+    primaryRes,
+    hasCmp,
+    unitName,
+    targetFixPct,
+    targetDone,
+    targetTotal,
+    targetUnfixed
+  });
+}
+
+let lastSeriesBuckets = [];
+
+function renderMobileNativeView(ctx) {
+  const {
+    series, periodRecords, baseObj, currObj, primaryRes, hasCmp,
+    unitName, targetFixPct, targetDone, targetTotal, targetUnfixed
+  } = ctx;
+  lastSeriesBuckets = series.map((s) => s.bucket);
+
+  // 1) 모바일 한 손 차수 이동 스테퍼 (◀ 26년下3차 → 26년下4차 ▶)
+  const curIdx = currObj ? lastSeriesBuckets.indexOf(currObj.bucket) : -1;
+  const btnPrev = $('#btnMobPrevRound');
+  const btnNext = $('#btnMobNextRound');
+  const lblStep = $('#lblMobStepper');
+  if (btnPrev) btnPrev.disabled = curIdx <= 0;
+  if (btnNext) btnNext.disabled = curIdx < 0 || curIdx >= lastSeriesBuckets.length - 1;
+  if (lblStep) {
+    if (hasCmp) lblStep.textContent = `${baseObj.bucket} → ${currObj.bucket}`;
+    else if (currObj) lblStep.textContent = `${currObj.bucket} (최초 ${unitName})`;
+    else lblStep.textContent = '조회된 데이터 없음';
+  }
+
+  // 2) 모바일 통합 핵심 요약 카드 (1화면에 결론 끝!)
+  const mBadge = $('#mobHeroBadge');
+  const mRate = $('#mobHeroRate');
+  const mFlow = $('#mobHeroFlow');
+  const mFill = $('#mobGoalFill');
+  if (primaryRes) {
+    mBadge.className = `pill ${primaryRes.status}`;
+    mBadge.textContent = primaryRes.label;
+    mRate.className = `hero-num ${primaryRes.status}`;
+    mRate.textContent = formatRate(primaryRes);
+    const sign = primaryRes.diff > 0 ? `+${primaryRes.diff}` : `${primaryRes.diff}`;
+    mFlow.textContent = `${baseObj.count}건 → ${currObj.count}건 (${sign}건)`;
+    const clamped = primaryRes.valid ? Math.max(-40, Math.min(40, primaryRes.reductionPct)) : -35;
+    mFill.style.width = `${Math.max(8, Math.round(((clamped + 40) / 80) * 100))}%`;
+    mFill.style.background = primaryRes.status === 'good' ? 'var(--emerald-bright)' : primaryRes.status === 'bad' ? 'var(--coral-bright)' : 'var(--primary)';
+  } else if (currObj) {
+    mBadge.className = 'pill mid';
+    mBadge.textContent = `최초 ${unitName}`;
+    mRate.className = 'hero-num mid';
+    mRate.textContent = `${currObj.count}건`;
+    mFlow.textContent = `${currObj.bucket} (이전 비교 없음)`;
+    mFill.style.width = '50%';
+    mFill.style.background = 'var(--primary)';
+  } else {
+    mBadge.className = 'pill flat';
+    mBadge.textContent = '-';
+    mRate.className = 'hero-num flat';
+    mRate.textContent = '--%';
+    mFlow.textContent = '데이터 없음';
+    mFill.style.width = '0%';
+  }
+
+  $('#mobFixLbl').textContent = currObj ? `${currObj.bucket} 조치율` : '조치율';
+  $('#mobFixVal').textContent = `${targetFixPct}%`;
+  $('#mobFixVal').style.color = targetFixPct >= 90 ? 'var(--emerald)' : targetFixPct >= 70 ? 'var(--primary)' : 'var(--coral)';
+  $('#mobFixSub').textContent = targetUnfixed > 0 ? `미조치 ${targetUnfixed}건 / ${targetTotal}건` : `${targetDone}건 전건 완료`;
+
+  const mAlertVal = $('#mobAlertVal');
+  if (hasCmp) {
+    $('#mobAlertLbl').textContent = `전 ${unitName} 대비 증가`;
+    const tUp = computeDimDeltas(baseObj.records, currObj.records, 'type').increased[0];
+    const mUp = computeDimDeltas(baseObj.records, currObj.records, 'workMethod').increased[0];
+    const aUp = computeDimDeltas(baseObj.records, currObj.records, 'agent').increased[0];
+    const pills = [
+      tUp && `${tUp.name} +${tUp.diff}`,
+      mUp && `${mUp.name} +${mUp.diff}`,
+      aUp && `${aUp.name} +${aUp.diff}`
+    ].filter(Boolean).slice(0, 2);
+    mAlertVal.innerHTML = pills.length
+      ? pills.map((p) => `<span class="qa-pill" style="font-size:0.71rem;padding:2px 6px;">▲ ${escHtml(p)}</span>`).join('')
+      : `<span class="qa-pill safe" style="font-size:0.71rem;padding:2px 6px;">✓ 증가 없음</span>`;
+  } else if (currObj) {
+    $('#mobAlertLbl').textContent = '최다 유형·기인물';
+    mAlertVal.innerHTML = `<span class="pill mid" style="font-size:0.7rem;padding:2px 6px;">${escHtml(currObj.topType)}</span><span class="pill mid" style="font-size:0.7rem;padding:2px 6px;">${escHtml(currObj.topAgent)}</span>`;
+  } else {
+    mAlertVal.innerHTML = `<span class="pill flat">-</span>`;
+  }
+
+  // 3) 탭 1: 모바일 세로 카드형 가로 막대 추이 (최신 차수가 맨 위! 가로 스크롤 0!)
+  const mobTrend = $('#mobileTrendList');
+  if (!series.length) {
+    mobTrend.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:0.84rem;">선택한 조건에 중부적합 데이터가 없습니다.</div>`;
+  } else {
+    const maxCnt = Math.max(1, ...series.map((s) => s.count));
+    const rev = [...series].reverse();
+    mobTrend.innerHTML = rev.map((s) => {
+      const isSel = currObj && s.bucket === currObj.bucket;
+      const isBase = hasCmp && s.bucket === baseObj.bucket;
+      const pctW = Math.max(8, Math.round((s.count / maxCnt) * 100));
+      let barBg = 'linear-gradient(90deg,#2563eb,#60a5fa)';
+      let pillCls = 'mid';
+      if (s.delta?.status === 'good') { barBg = 'linear-gradient(90deg,#10b981,#34d399)'; pillCls = 'good'; }
+      else if (s.delta?.status === 'bad') { barBg = 'linear-gradient(90deg,#ef4444,#f87171)'; pillCls = 'bad'; }
+      const dStr = s.delta ? formatRate(s.delta) : '최초';
+      const roleTag = isSel
+        ? `<span style="font-size:0.68rem;font-weight:900;color:#2563eb;background:#eff6ff;padding:2px 6px;border-radius:6px;">● 선택</span>`
+        : (isBase ? `<span style="font-size:0.68rem;font-weight:800;color:#475569;background:#f1f5f9;padding:2px 6px;border-radius:6px;">▲ 비교 기준</span>` : '');
+
+      return `
+        <div class="mob-trend-item${isSel ? ' selected' : isBase ? ' baseline' : ''}" data-bucket="${escHtml(s.bucket)}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <strong style="font-size:0.9rem;color:var(--ink);">${escHtml(s.bucket)}</strong>
+              ${roleTag}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <strong style="font-size:0.95rem;color:var(--ink);">${s.count}건</strong>
+              <span class="pill ${pillCls}" style="font-size:0.72rem;padding:2px 8px;">${escHtml(dStr)}</span>
+            </div>
+          </div>
+          <div class="mob-bar-bg">
+            <div class="mob-bar-fill" style="width:${pctW}%;background:${barBg};"></div>
+          </div>
+          ${isSel ? `<div style="font-size:0.73rem;font-weight:700;color:var(--muted);">유형 ${escHtml(s.topType)} · 작업 ${escHtml(s.topMethod)} · 기인물 ${escHtml(s.topAgent)}</div>` : ''}
+        </div>`;
+    }).join('');
+
+    mobTrend.querySelectorAll('.mob-trend-item').forEach((el) => {
+      el.addEventListener('click', () => {
+        const b = el.dataset.bucket;
+        const idx = lastSeriesBuckets.indexOf(b);
+        state.currBucket = b;
+        state.baseBucket = idx > 0 ? lastSeriesBuckets[idx - 1] : '';
+        renderAll();
+      });
+    });
+  }
+
+  // 4) 탭 2: 모바일 전용 전체폭 증가/감소 스택 카드 (좁은 3열 버터플라이 대신 큼직한 전체폭!)
+  const mobDelta = $('#mobileDeltaList');
+  if (!currObj) {
+    mobDelta.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:0.84rem;">데이터가 없습니다.</div>`;
+  } else if (!hasCmp) {
+    const counts = {};
+    currObj.records.forEach((r) => { const k = getDimValue(r, state.bfDim); counts[k] = (counts[k] || 0) + 1; });
+    const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const maxC = Math.max(1, rows[0]?.[1] || 1);
+    mobDelta.innerHTML = rows.map(([name, cnt]) => {
+      const w = Math.max(12, Math.round((cnt / maxC) * 100));
+      const share = currObj.count ? Math.round((cnt / currObj.count) * 100) : 0;
+      return `
+        <div class="mob-delta-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:0.88rem;color:var(--ink);">${escHtml(name)}</strong>
+            <strong style="font-size:0.86rem;color:var(--primary-dark);">${cnt}건 <span style="color:var(--muted);font-weight:700;">(${share}%)</span></strong>
+          </div>
+          <div class="mob-bar-bg"><div class="mob-bar-fill" style="width:${w}%;background:linear-gradient(90deg,#2563eb,#60a5fa);"></div></div>
+        </div>`;
+    }).join('');
+  } else {
+    const res = computeDimDeltas(baseObj.records, currObj.records, state.bfDim);
+    const maxAbs = Math.max(1, ...res.changed.map((x) => Math.abs(x.diff)));
+    const mkCards = (list, isUp) => {
+      if (!list.length) return `<div style="font-size:0.78rem;color:var(--muted);text-align:center;padding:8px;">${isUp ? '증가 항목 없음 ✓' : '감소 항목 없음'}</div>`;
+      return list.slice(0, 6).map((x) => {
+        const w = Math.max(14, Math.round((Math.abs(x.diff) / maxAbs) * 100));
+        const col = isUp ? 'var(--coral)' : 'var(--emerald)';
+        const bg = isUp ? 'linear-gradient(90deg,#f87171,#dc2626)' : 'linear-gradient(90deg,#34d399,#059669)';
+        return `
+          <div class="mob-delta-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong style="font-size:0.88rem;color:var(--ink);">${escHtml(x.name)}</strong>
+              <span style="font-size:0.84rem;font-weight:900;color:${col};">${isUp ? '+' : ''}${x.diff}건 <span style="color:var(--muted);font-weight:700;font-size:0.75rem;">(${x.base}→${x.curr})</span></span>
+            </div>
+            <div class="mob-bar-bg"><div class="mob-bar-fill" style="width:${w}%;background:${bg};"></div></div>
+          </div>`;
+      }).join('');
+    };
+    mobDelta.innerHTML = `
+      <div class="mob-delta-group up">
+        <div style="font-size:0.82rem;font-weight:900;color:var(--coral);">▲ 증가 주의 (${res.increased.length}개)</div>
+        ${mkCards(res.increased, true)}
+      </div>
+      <div class="mob-delta-group dn">
+        <div style="font-size:0.82rem;font-weight:900;color:var(--emerald);">▼ 감소 개선 (${res.decreased.length}개)</div>
+        ${mkCards(res.decreased, false)}
+      </div>`;
+  }
+
+  // 5) 탭 3: 모바일 카드형 상세 추이 / 현장별 비교 (가로 스크롤 표 ZERO!)
+  const mobMat = $('#mobileMatrixList');
+  if (state.matrixDim === 'site') {
+    const majorAll = periodRecords.filter(isMajorDefect);
+    const siteNames = getManagedSiteNames(periodRecords);
+    const rows = siteNames.map((siteName) => {
+      const recs = majorAll.filter((r) => matchesSiteFilter(r.site, siteName));
+      const s = buildBucketSeries(recs, state.axisMode);
+      const unfixed = recs.filter((r) => r.status !== '조치완료').length;
+      if (s.length < 2) {
+        return { siteName, total: recs.length, unfixed, flow: s[0] ? `${s[0].bucket} (${s[0].count}건)` : '데이터 없음', prevRes: null, sortVal: -9999 };
+      }
+      const prev = s[s.length - 2], curr = s[s.length - 1];
+      const prevRes = calcReduction(prev.count, curr.count);
+      return { siteName, total: recs.length, unfixed, flow: `${prev.bucket}(${prev.count}) → ${curr.bucket}(${curr.count})`, prevRes, sortVal: prevRes.valid ? prevRes.reductionPct : -999 };
+    }).sort((a, b) => b.sortVal - a.sortVal || b.total - a.total);
+
+    mobMat.innerHTML = rows.map((r) => {
+      const cur = state.siteFilter === r.siteName;
+      return `
+        <div class="mob-matrix-card clickable${cur ? ' is-cur' : ''}" data-site="${escHtml(r.siteName)}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:0.94rem;color:var(--ink);">${cur ? '▶ ' : ''}${escHtml(r.siteName)}</strong>
+            ${r.prevRes ? `<span class="pill ${r.prevRes.status}">${escHtml(formatRate(r.prevRes))} · ${escHtml(r.prevRes.label)}</span>` : `<span class="pill flat">단일 차수</span>`}
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:700;color:var(--muted);">
+            <span>${escHtml(r.flow)}</span>
+            <span>총 ${r.total}건${r.unfixed > 0 ? ` · 미조치 ${r.unfixed}` : ''}</span>
+          </div>
+        </div>`;
+    }).join('');
+
+    mobMat.querySelectorAll('.mob-matrix-card.clickable').forEach((card) => {
+      card.addEventListener('click', () => {
+        state.siteFilter = card.dataset.site;
+        state.baseBucket = ''; state.currBucket = '';
+        switchMobileTab('trend');
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+  } else {
+    const dim = state.matrixDim;
+    const totals = {}, grid = {};
+    series.forEach((s) => {
+      s.records.forEach((r) => {
+        const k = getDimValue(r, dim);
+        totals[k] = (totals[k] || 0) + 1;
+        if (!grid[k]) grid[k] = {};
+        grid[k][s.bucket] = (grid[k][s.bucket] || 0) + 1;
+      });
+    });
+    const items = Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k]) => k);
+    const recentSeries = series.slice(-4);
+    if (!items.length) {
+      mobMat.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);font-size:0.84rem;">데이터가 없습니다.</div>`;
+    } else {
+      mobMat.innerHTML = items.map((name) => {
+        const vals = series.map((s) => grid[name][s.bucket] || 0);
+        const last = vals[vals.length - 1];
+        const prev = vals.length >= 2 ? vals[vals.length - 2] : null;
+        const diff = prev !== null ? last - prev : null;
+        let badge = `<span class="pill flat">-</span>`;
+        if (diff !== null) {
+          badge = diff > 0 ? `<span class="pill bad">▲ +${diff}</span>` : diff < 0 ? `<span class="pill good">▼ ${diff}</span>` : `<span class="pill flat">유지</span>`;
+        }
+        const pills = recentSeries.map((s, idx) => {
+          const v = grid[name][s.bucket] || 0;
+          const isLast = idx === recentSeries.length - 1;
+          return `<span class="mob-rp" style="${isLast ? 'background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:900;' : ''}">${escHtml(s.bucket)}: ${v}</span>`;
+        }).join('');
+        return `
+          <div class="mob-matrix-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong style="font-size:0.9rem;color:var(--ink);">${escHtml(name)} <span style="color:var(--muted);font-weight:700;font-size:0.78rem;">(${totals[name]}건)</span></strong>
+              ${badge}
+            </div>
+            <div class="mob-round-pills">${pills}</div>
+          </div>`;
+      }).join('');
+    }
+  }
+}
+
+function switchMobileTab(tabKey) {
+  $$('#mobTabBar .mob-tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.mtab === tabKey));
+  $$('.mob-panel-tab').forEach((p) => p.classList.toggle('mob-active', p.dataset.mpanel === tabKey));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1072,6 +1357,34 @@ function bindUI() {
     state.matrixDim = btn.dataset.mdim;
     renderAll();
   }));
+
+  // 모바일 3탭 전환, 필터 접기/펼치기, 한 손 차수 스테퍼
+  $$('#mobTabBar .mob-tab-btn').forEach((btn) => btn.addEventListener('click', () => {
+    switchMobileTab(btn.dataset.mtab);
+  }));
+  $('#btnMobFilterToggle')?.addEventListener('click', () => {
+    const row = $('#filterAdvancedRow');
+    const btn = $('#btnMobFilterToggle');
+    const isOpen = row.classList.toggle('mob-open');
+    btn.classList.toggle('open', isOpen);
+    btn.textContent = isOpen ? '✕ 닫기' : '⚙️ 필터';
+  });
+  $('#btnMobPrevRound')?.addEventListener('click', () => {
+    const idx = lastSeriesBuckets.indexOf(state.currBucket);
+    if (idx > 0) {
+      state.currBucket = lastSeriesBuckets[idx - 1];
+      state.baseBucket = idx - 1 > 0 ? lastSeriesBuckets[idx - 2] : '';
+      renderAll();
+    }
+  });
+  $('#btnMobNextRound')?.addEventListener('click', () => {
+    const idx = lastSeriesBuckets.indexOf(state.currBucket);
+    if (idx >= 0 && idx < lastSeriesBuckets.length - 1) {
+      state.currBucket = lastSeriesBuckets[idx + 1];
+      state.baseBucket = lastSeriesBuckets[idx];
+      renderAll();
+    }
+  });
 
   $('#btnRefreshLive').addEventListener('click', () => loadLiveData(true));
   $('#btnPrintReport').addEventListener('click', () => window.print());
