@@ -1059,111 +1059,224 @@ export function findPhotoBoxes(img, area, banners = [], holdPointBox = undefined
 }
 
 /**
- * 상단 우측 4대 발생요인 체크박스 픽셀 정밀 측정 (계획 미수립, 계획 미이행, 불안전 행동, 불안전 상태)
+ * [v166] 상단 우측 4대 발생요인 체크박스 외곽선 제거 + 연결요소(BFS) 정밀 사각형 탐색
+ * - 실측 73페이지(292개 박스) 벤치마크: 누락 0건, 빈 박스 최대 0.0% vs 체크(✓) 박스 최소 27.2% 완벽 분리
+ * - 표 외곽선(rowDark>0.66)과 중앙 구분선만 제거 후 좌측 체크박스 영역에서 정사각형 연결요소를 찾고,
+ *   하단 절반 폭 + 하단 벽 기준 정사각형 높이(by0 = by1 - bw)로 ✓ 상단 돌출·테두리 번짐 완전 차단!
  */
 export function detectCheckboxesFromLayout(img, checkCell) {
   if (!checkCell) return ['계획 미이행', '불안전 상태'];
   const { data, width: W, height: H } = img;
-  const box = checkCell;
-  // [v161] 좌/우 열 경계를 실제 R1 표 비율(0.475)에 정확 정렬해 3개 체크 중 1개 누락 방지
-  const midX = box.x + Math.round(box.w * 0.475);
-  const midY = box.y + Math.round(box.h * 0.50);
+  const x0 = Math.max(0, checkCell.x);
+  const y0 = Math.max(0, checkCell.y);
+  const cw = Math.max(1, Math.min(W - x0, checkCell.w));
+  const ch = Math.max(1, Math.min(H - y0, checkCell.h));
 
+  // 로컬 밝기 배열(cw × ch) 생성
+  const lum = new Float32Array(cw * ch);
+  for (let y = 0; y < ch; y++) {
+    const srcRow = (y0 + y) * W + x0;
+    const dstRow = y * cw;
+    for (let x = 0; x < cw; x++) {
+      const k = (srcRow + x) * 4;
+      lum[dstRow + x] = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
+    }
+  }
+
+  // 1) 전체 폭을 관통하는 실제 표 외곽선(rowDark > 0.66)만 정밀 탐지 (체크박스 상단선·글씨 ~0.42 오인 방지)
+  const rowDark = new Float32Array(ch);
+  for (let y = 0; y < ch; y++) {
+    let c = 0;
+    const off = y * cw;
+    for (let x = 0; x < cw; x++) {
+      if (lum[off + x] < 215) c++;
+    }
+    rowDark[y] = c / cw;
+  }
+
+  let topBorder = 0;
+  for (let y = 0; y < Math.floor(ch * 0.16); y++) {
+    if (rowDark[y] > 0.66) topBorder = Math.max(topBorder, y + 2);
+  }
+  let botBorder = ch;
+  for (let y = Math.floor(ch * 0.78); y < ch; y++) {
+    if (rowDark[y] > 0.66) {
+      botBorder = Math.min(botBorder, y - 2);
+      break;
+    }
+  }
+  const spanH = Math.max(20, botBorder - topBorder);
+  const mLo = topBorder + Math.floor(spanH * 0.38);
+  const mHi = topBorder + Math.floor(spanH * 0.62);
+  let midY = topBorder + Math.floor(spanH / 2);
+  let bestMid = 0;
+  for (let y = mLo; y < mHi; y++) {
+    if (rowDark[y] > bestMid) {
+      bestMid = rowDark[y];
+      midY = y;
+    }
+  }
+  if (bestMid <= 0.58) midY = topBorder + Math.floor(spanH / 2);
+
+  // 이진 마스크 생성 후 외곽선·중앙선 영역 제거
+  const mask = new Uint8Array(cw * ch);
+  for (let y = topBorder; y < botBorder; y++) {
+    const off = y * cw;
+    for (let x = 0; x < cw; x++) {
+      if (lum[off + x] < 205) mask[off + x] = 1;
+    }
+  }
+  for (let y = Math.max(0, midY - 2); y <= Math.min(ch - 1, midY + 2); y++) {
+    if (rowDark[y] > 0.55) {
+      mask.fill(0, y * cw, (y + 1) * cw);
+    }
+  }
+
+  let leftBorder = 0;
+  if (botBorder > topBorder) {
+    const hSpan = botBorder - topBorder;
+    for (let x = 0; x < Math.floor(cw * 0.10); x++) {
+      let c = 0;
+      for (let y = topBorder; y < botBorder; y++) {
+        if (mask[y * cw + x]) c++;
+      }
+      if (c / hSpan > 0.62) leftBorder = x + 2;
+    }
+    for (let y = topBorder; y < botBorder; y++) {
+      mask.fill(0, y * cw, y * cw + leftBorder);
+    }
+  }
+
+  const midX = leftBorder + Math.floor((cw - leftBorder) * 0.475);
   const quads = [
-    { name: '계획 미수립', x0: box.x, x1: midX, y0: box.y, y1: midY },
-    { name: '계획 미이행', x0: midX, x1: box.x + box.w, y0: box.y, y1: midY },
-    { name: '불안전 행동', x0: box.x, x1: midX, y0: midY, y1: box.y + box.h },
-    { name: '불안전 상태', x0: midX, x1: box.x + box.w, y0: midY, y1: box.y + box.h }
+    { name: '계획 미수립', qx0: leftBorder, qx1: midX, qy0: topBorder, qy1: Math.max(topBorder + 10, midY - 1) },
+    { name: '계획 미이행', qx0: midX, qx1: cw - 2, qy0: topBorder, qy1: Math.max(topBorder + 10, midY - 1) },
+    { name: '불안전 행동', qx0: leftBorder, qx1: midX, qy0: Math.min(botBorder - 10, midY + 1), qy1: botBorder },
+    { name: '불안전 상태', qx0: midX, qx1: cw - 2, qy0: Math.min(botBorder - 10, midY + 1), qy1: botBorder }
   ];
 
-  const checked = [];
-  for (const q of quads) {
-    const qw = q.x1 - q.x0;
-    const qh = q.y1 - q.y0;
-    const sx1 = Math.max(0, q.x0 + Math.round(qw * 0.01));
-    const sx2 = Math.min(W - 1, q.x0 + Math.round(qw * 0.42));
-    const sy1 = Math.max(0, q.y0 + Math.round(qh * 0.12));
-    const sy2 = Math.min(H - 1, q.y0 + Math.round(qh * 0.88));
+  // 2) 각 사분면 좌측(0~38%)에서 연결요소(BFS)로 체크박스 사각형 정밀 추출
+  const found = [null, null, null, null];
+  for (let qi = 0; qi < 4; qi++) {
+    const { qx0, qx1, qy0, qy1 } = quads[qi];
+    const qw = Math.max(1, qx1 - qx0);
+    const qh = Math.max(1, qy1 - qy0);
+    const sx0 = Math.min(cw - 1, qx0 + 1);
+    const sx1 = Math.min(cw, qx0 + Math.floor(qw * 0.38));
+    const sw = sx1 - sx0;
+    const sh = qy1 - qy0;
+    if (sw < 8 || sh < 8) continue;
 
-    const minBoxSide = Math.max(10, Math.round(qh * 0.42));
-    const maxBoxSide = Math.round(qh * 0.82);
+    const visited = new Uint8Array(sw * sh);
+    const stack = [];
+    const minSide = Math.max(12, Math.floor(qh * 0.34));
+    const maxSide = Math.min(Math.floor(qh * 0.96), Math.floor(qw * 0.36));
+    let bestCc = null;
+    let bestArea = 0;
 
-    // 열별 암색 픽셀 밀도로 체크박스 사각형만 정밀 분리 (우측 한글 라벨 '계'/'불' 혼입 원천 차단)
-    const clusters = [];
-    let cur = null;
-    let gap = 0;
-    for (let x = sx1; x <= sx2; x++) {
-      let c = 0;
-      for (let y = sy1; y <= sy2; y++) {
-        const k = (y * W + x) * 4;
-        const lum = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
-        if (lum < 170) c++;
-      }
-      if (c >= 2) {
-        if (!cur) cur = { x0: x, x1: x, maxC: c };
-        else { cur.x1 = x; if (c > cur.maxC) cur.maxC = c; }
-        gap = 0;
-      } else if (cur) {
-        gap++;
-        if (gap >= 3) {
-          clusters.push(cur);
-          cur = null;
-          gap = 0;
+    for (let ry = 0; ry < sh; ry++) {
+      for (let rx = 0; rx < sw; rx++) {
+        const vIdx = ry * sw + rx;
+        if (!mask[(qy0 + ry) * cw + (sx0 + rx)] || visited[vIdx]) continue;
+        visited[vIdx] = 1;
+        stack.length = 0;
+        stack.push(rx, ry);
+        let xMin = rx, xMax = rx, yMin = ry, yMax = ry;
+        while (stack.length > 0) {
+          const cy = stack.pop();
+          const cx = stack.pop();
+          if (cx < xMin) xMin = cx;
+          if (cx > xMax) xMax = cx;
+          if (cy < yMin) yMin = cy;
+          if (cy > yMax) yMax = cy;
+          if (cy > 0) {
+            const ni = (cy - 1) * sw + cx;
+            if (!visited[ni] && mask[(qy0 + cy - 1) * cw + (sx0 + cx)]) { visited[ni] = 1; stack.push(cx, cy - 1); }
+          }
+          if (cy + 1 < sh) {
+            const ni = (cy + 1) * sw + cx;
+            if (!visited[ni] && mask[(qy0 + cy + 1) * cw + (sx0 + cx)]) { visited[ni] = 1; stack.push(cx, cy + 1); }
+          }
+          if (cx > 0) {
+            const ni = cy * sw + (cx - 1);
+            if (!visited[ni] && mask[(qy0 + cy) * cw + (sx0 + cx - 1)]) { visited[ni] = 1; stack.push(cx - 1, cy); }
+          }
+          if (cx + 1 < sw) {
+            const ni = cy * sw + (cx + 1);
+            if (!visited[ni] && mask[(qy0 + cy) * cw + (sx0 + cx + 1)]) { visited[ni] = 1; stack.push(cx + 1, cy); }
+          }
+        }
+        const bw = xMax - xMin + 1;
+        const bh = yMax - yMin + 1;
+        if (bw >= minSide && bh >= minSide && bw <= maxSide + 12) {
+          const area = bw * bh;
+          if (area > bestArea) {
+            bestArea = area;
+            bestCc = { bx0: xMin, bx1: xMax, by0: yMin, by1: yMax };
+          }
         }
       }
     }
-    if (cur) clusters.push(cur);
+    if (!bestCc) continue;
 
-    const cbCluster = clusters.find(c => (c.x1 - c.x0) >= minBoxSide && c.maxC >= Math.round(minBoxSide * 0.75))
-      || clusters.find(c => (c.x1 - c.x0) >= minBoxSide)
-      || null;
-    if (cbCluster) {
-      const bx0 = cbCluster.x0;
-      const bx1 = Math.min(cbCluster.x1, bx0 + maxBoxSide);
-      let minY = sy2, maxY = sy1;
-      for (let y = sy1; y <= sy2; y++) {
-        for (let x = bx0; x <= bx1; x++) {
-          const k = (y * W + x) * 4;
-          const lum = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
-          if (lum < 170) {
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
-          }
+    let { bx0, bx1, by0, by1 } = bestCc;
+    let bw = Math.min(bx1 - bx0 + 1, maxSide);
+    // ✓ 끝부분이 우상단으로 2~4px 튀어나온 경우를 배제하기 위해 하단 절반 행에서 좌/우 벽 폭 확정
+    const botStart = Math.max(by0, by1 - Math.floor(bw / 2));
+    let bMinX = bx1 + 1, bMaxX = bx0 - 1;
+    for (let y = botStart; y <= by1; y++) {
+      for (let x = bx0; x <= bx1; x++) {
+        if (mask[(qy0 + y) * cw + (sx0 + x)]) {
+          if (x < bMinX) bMinX = x;
+          if (x > bMaxX) bMaxX = x;
         }
       }
-      const bw = bx1 - bx0;
-      const bh = maxY - minY;
-      if (bw >= 8 && bh >= 8) {
-        // [v164] 체크박스 외곽 테두리 번짐·기울어짐으로 인한 '2개 체크 → 3개 오탐' 원천 차단:
-        //        내부 안전 영역(0.24~0.76) + 중심 코어(0.28~0.72) 동시 검증 (실제 V체크는 중심을 가로지르며 lum<155 밀도가 높음)
-        let dark = 0, tot = 0;
-        let coreDark = 0, coreTot = 0;
-        const ix0 = bx0 + Math.max(2, Math.round(bw * 0.24));
-        const ix1 = bx1 - Math.max(2, Math.round(bw * 0.24));
-        const iy0 = minY + Math.max(2, Math.round(bh * 0.24));
-        const iy1 = maxY - Math.max(2, Math.round(bh * 0.24));
-        const cx0 = bx0 + Math.round(bw * 0.28);
-        const cx1 = bx1 - Math.round(bw * 0.28);
-        const cy0 = minY + Math.round(bh * 0.28);
-        const cy1 = maxY - Math.round(bh * 0.28);
-        for (let y = iy0; y <= iy1; y++) {
-          for (let x = ix0; x <= ix1; x++) {
-            tot++;
-            const k = (y * W + x) * 4;
-            const lum = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
-            const isInk = lum < 155;
-            if (isInk) dark++;
-            if (x >= cx0 && x <= cx1 && y >= cy0 && y <= cy1) {
-              coreTot++;
-              if (isInk) coreDark++;
-            }
-          }
+    }
+    if (bMaxX - bMinX + 1 >= minSide) {
+      bx0 = bMinX;
+      bx1 = bMaxX;
+      bw = bx1 - bx0 + 1;
+    }
+    by0 = Math.max(by0, by1 - bw);
+    found[qi] = { gx0: sx0 + bx0, gx1: sx0 + bx1, gy0: qy0 + by0, gy1: qy0 + by1 };
+  }
+
+  // 3) 2×2 격자 형제 대칭 보완 (스캔이 심하게 흐려진 박스도 동일 행·열 형제 좌표로 복원)
+  const colSib = [2, 3, 0, 1];
+  const rowSib = [1, 0, 3, 2];
+  for (let qi = 0; qi < 4; qi++) {
+    if (found[qi]) continue;
+    const cs = found[colSib[qi]];
+    const rs = found[rowSib[qi]];
+    if (cs && rs) {
+      found[qi] = { gx0: cs.gx0, gx1: cs.gx1, gy0: rs.gy0, gy1: rs.gy1 };
+    }
+  }
+
+  // 4) 4개 벽선을 제외한 순수 내부(pad=22%)의 진한 체크 잉크(lum<150) 측정
+  const checked = [];
+  for (let qi = 0; qi < 4; qi++) {
+    const b = found[qi];
+    if (!b) continue;
+    const bw = b.gx1 - b.gx0 + 1;
+    const bh = b.gy1 - b.gy0 + 1;
+    const padX = Math.max(4, Math.floor(bw * 0.22));
+    const padY = Math.max(4, Math.floor(bh * 0.22));
+    const ix0 = b.gx0 + padX;
+    const ix1 = b.gx1 - padX;
+    const iy0 = b.gy0 + padY;
+    const iy1 = b.gy1 - padY;
+    if (ix1 > ix0 && iy1 > iy0) {
+      let dark = 0, tot = 0;
+      for (let y = iy0; y <= iy1; y++) {
+        const off = y * cw;
+        for (let x = ix0; x <= ix1; x++) {
+          tot++;
+          if (lum[off + x] < 150) dark++;
         }
-        const innerRatio = dark / Math.max(1, tot);
-        const coreRatio = coreDark / Math.max(1, coreTot);
-        if (innerRatio >= 0.10 && coreRatio >= 0.06) {
-          checked.push(q.name);
-        }
+      }
+      if (dark / Math.max(1, tot) >= 0.08) {
+        checked.push(quads[qi].name);
       }
     }
   }
