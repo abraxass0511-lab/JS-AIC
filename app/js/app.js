@@ -1017,50 +1017,30 @@ function resolveLatestSiteMeta(siteName) {
     ? store.sites.find(s => s && s.name === name)
     : null;
 
-  const allServerRecs = getAllKnownServerRecords();
-  const siteRecs = allServerRecs
-    .filter(r => r && matchesSiteFilter(r.site, name))
-    .sort((a, b) => String(b.inspectedDate || b.updatedAt || b.createdAt || '').localeCompare(String(a.inspectedDate || a.updatedAt || a.createdAt || '')));
-  const latestRec = siteRecs[0] || null;
-  const latestRoundRec = siteRecs.find(r => Boolean(isValidSyncRoundLabel(r.inspectRound || r.round || r.inspectionRound))) || null;
-
   const parseProg = (val) => {
     if (val === undefined || val === null || val === '') return '';
     const num = typeof val === 'number' ? val : parseFloat(String(val).replace(/[^0-9.\-]/g, ''));
     return Number.isFinite(num) ? num : '';
   };
 
-  // 1순위: 서버 config/sites.json (명시적 동기화 값 — PC·모바일 공통 단일 원본)
+  // [v167] 단일 원본 원칙: 사용자가 직접 설정해 config/sites.json에 저장한 값만 표시!
+  //        (과거 부적합 레코드에서 상품유형·공정률·점검차수를 임의로 끌어오지 않음 → 미설정 현장은 '미설정 (선택 필요)' 유지)
   const serverObjProg = siteObj
     ? (siteObj.progressRate !== undefined && siteObj.progressRate !== '' ? parseProg(siteObj.progressRate) : parseProg(siteObj.progress))
     : '';
   const serverObjProd = siteObj && siteObj.productType ? normalizeProductType5(siteObj.productType) : '';
   const serverObjRound = siteObj && siteObj.inspectRound ? isValidSyncRoundLabel(siteObj.inspectRound) : '';
 
-  // 2순위: 서버에 실제 등록된 해당 현장의 최신 부적합 레코드
-  const recProg = latestRec ? parseProg(latestRec.progressRate ?? latestRec.progress) : '';
-  const recProd = latestRec && latestRec.productType ? normalizeProductType5(latestRec.productType) : '';
-  const recRound = latestRoundRec ? isValidSyncRoundLabel(latestRoundRec.inspectRound || latestRoundRec.round || latestRoundRec.inspectionRound) : '';
-
-  // 3순위: 기기 로컬 캐시 (오프라인/데모 전용 fallback — 온라인 로그인 시에는 기기 간 불일치 방지를 위해 서버 단일 원본만 사용)
+  // 오프라인/데모 모드 전용 로컬 캐시 fallback (온라인 로그인 시에는 서버 config/sites.json 단일 원본만 사용)
   const cache = !isCloudAuth ? getSiteMetaCache() : {};
   const cached = cache[name] || {};
   const localProg = parseProg(cached.progressRate);
   const localProd = cached.productType ? normalizeProductType5(cached.productType) : '';
   const localRound = cached.inspectRound ? isValidSyncRoundLabel(cached.inspectRound) : '';
 
-  const hasExplicitServerMeta = Boolean(siteObj && siteObj.metaUpdatedAt);
-  let progressRate, productType, inspectRound;
-
-  if (hasExplicitServerMeta) {
-    progressRate = serverObjProg !== '' ? serverObjProg : (recProg !== '' ? recProg : localProg);
-    productType = serverObjProd || recProd || localProd;
-    inspectRound = serverObjRound || recRound || localRound;
-  } else {
-    progressRate = serverObjProg !== '' ? serverObjProg : (recProg !== '' ? recProg : localProg);
-    productType = serverObjProd || recProd || localProd;
-    inspectRound = serverObjRound || recRound || localRound;
-  }
+  const progressRate = serverObjProg !== '' ? serverObjProg : localProg;
+  const productType = serverObjProd || localProd;
+  const inspectRound = serverObjRound || localRound;
 
   const hasHistory = Boolean(productType || progressRate !== '' || inspectRound);
   return { hasHistory, progressRate, productType, inspectRound };
@@ -1087,15 +1067,8 @@ async function syncSiteSelectModalFromServer() {
   if (typeof store === 'undefined' || !store || !store.user || store.mode !== 'github') return;
   const seq = ++_siteModalSyncSeq;
   try {
-    const tasks = [];
     if (!store._siteMetaSaving) {
-      tasks.push(store.loadConfig().catch(() => { }));
-    }
-    if (getAllKnownServerRecords().length === 0 && typeof store.listAll === 'function') {
-      tasks.push(store.listAll(false).catch(() => { }));
-    }
-    if (tasks.length) {
-      await Promise.all(tasks);
+      await store.loadConfig().catch(() => { });
     }
     if (seq !== _siteModalSyncSeq) return;
     renderSites();
@@ -1155,9 +1128,9 @@ function renderSiteQuickList() {
   if (!container) return;
 
   const sites = (typeof store !== 'undefined' && store && store.sites && store.sites.length) ? store.sites : [
-    { name: 'S1', progress: '45%', productType: '아파트' },
-    { name: 'S2', progress: '60%', productType: '반도체' },
-    { name: 'S3', progress: '30%', productType: '데이터센터' }
+    { name: 'S1', progress: '', productType: '' },
+    { name: 'S2', progress: '', productType: '' },
+    { name: 'S3', progress: '', productType: '' }
   ];
 
   const currentSite = ($('#txtSite')?.value || '').trim();
