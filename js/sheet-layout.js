@@ -1065,7 +1065,8 @@ export function detectCheckboxesFromLayout(img, checkCell) {
   if (!checkCell) return ['계획 미이행', '불안전 상태'];
   const { data, width: W, height: H } = img;
   const box = checkCell;
-  const midX = box.x + Math.round(box.w * 0.44);
+  // [v161] 좌/우 열 경계를 실제 R1 표 비율(0.475)에 정확 정렬해 3개 체크 중 1개 누락 방지
+  const midX = box.x + Math.round(box.w * 0.475);
   const midY = box.y + Math.round(box.h * 0.50);
 
   const quads = [
@@ -1079,10 +1080,10 @@ export function detectCheckboxesFromLayout(img, checkCell) {
   for (const q of quads) {
     const qw = q.x1 - q.x0;
     const qh = q.y1 - q.y0;
-    const sx1 = Math.max(0, q.x0 + Math.round(qw * 0.02));
-    const sx2 = Math.min(W - 1, q.x0 + Math.round(qw * 0.44));
-    const sy1 = Math.max(0, q.y0 + Math.round(qh * 0.14));
-    const sy2 = Math.min(H - 1, q.y0 + Math.round(qh * 0.86));
+    const sx1 = Math.max(0, q.x0 + Math.round(qw * 0.01));
+    const sx2 = Math.min(W - 1, q.x0 + Math.round(qw * 0.42));
+    const sy1 = Math.max(0, q.y0 + Math.round(qh * 0.12));
+    const sy2 = Math.min(H - 1, q.y0 + Math.round(qh * 0.88));
 
     const minBoxSide = Math.max(10, Math.round(qh * 0.42));
     const maxBoxSide = Math.round(qh * 0.82);
@@ -1134,25 +1135,112 @@ export function detectCheckboxesFromLayout(img, checkCell) {
       const bh = maxY - minY;
       if (bw >= 8 && bh >= 8) {
         let dark = 0, tot = 0;
-        const ix0 = bx0 + Math.round(bw * 0.22);
-        const ix1 = bx1 - Math.round(bw * 0.22);
-        const iy0 = minY + Math.round(bh * 0.22);
-        const iy1 = maxY - Math.round(bh * 0.22);
+        const ix0 = bx0 + Math.round(bw * 0.20);
+        const ix1 = bx1 - Math.round(bw * 0.20);
+        const iy0 = minY + Math.round(bh * 0.20);
+        const iy1 = maxY - Math.round(bh * 0.20);
         for (let y = iy0; y <= iy1; y++) {
           for (let x = ix0; x <= ix1; x++) {
             tot++;
             const k = (y * W + x) * 4;
             const lum = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
-            if (lum < 160) dark++;
+            if (lum < 175) dark++;
           }
         }
-        if (dark / Math.max(1, tot) >= 0.12) {
+        // [v161] 얇은 스캔 V체크도 놓치지 않도록 내부 암색 비율 임계치 0.12 -> 0.08로 정밀 보정
+        if (dark / Math.max(1, tot) >= 0.08) {
           checked.push(q.name);
         }
       }
     }
   }
   return checked.length > 0 ? checked : ['계획 미이행', '불안전 상태'];
+}
+
+/**
+ * [v161] 점검차수 셀 이미지에서 한자 '上' vs '下'를 픽셀 분포로 정밀 판별
+ * - '上': 하단 35%에 긴 가로획 집중 (botInk > topInk)
+ * - '下': 상단 35%에 긴 가로획 집중 (topInk > botInk)
+ * @param {HTMLCanvasElement} roundCanvas
+ * @returns {'上'|'下'|''}
+ */
+export function detectHalfYearHanjaFromCanvas(roundCanvas) {
+  if (!roundCanvas || roundCanvas.width < 60 || roundCanvas.height < 14) return '';
+  try {
+    const w = roundCanvas.width;
+    const h = roundCanvas.height;
+    const ctx = roundCanvas.getContext('2d', { willReadFrequently: true });
+    const data = ctx.getImageData(0, 0, w, h).data;
+    const xStart = Math.floor(w * 0.36);
+    const xEnd = Math.floor(w * 0.96);
+    const yStart = Math.floor(h * 0.16);
+    const yEnd = Math.floor(h * 0.86);
+
+    const clusters = [];
+    let cur = null;
+    let gap = 0;
+    for (let x = xStart; x <= xEnd; x++) {
+      let cnt = 0;
+      let yMin = yEnd, yMax = yStart;
+      for (let y = yStart; y <= yEnd; y++) {
+        const k = (y * w + x) * 4;
+        const lum = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
+        if (lum < 170) {
+          cnt++;
+          if (y < yMin) yMin = y;
+          if (y > yMax) yMax = y;
+        }
+      }
+      if (cnt >= 1) {
+        if (!cur) cur = { x0: x, x1: x, y0: yMin, y1: yMax, ink: cnt };
+        else {
+          cur.x1 = x;
+          if (yMin < cur.y0) cur.y0 = yMin;
+          if (yMax > cur.y1) cur.y1 = yMax;
+          cur.ink += cnt;
+        }
+        gap = 0;
+      } else if (cur) {
+        gap++;
+        if (gap >= 2) {
+          if ((cur.x1 - cur.x0) >= 3 && (cur.y1 - cur.y0) >= 6 && cur.ink >= 8) {
+            clusters.push(cur);
+          }
+          cur = null;
+          gap = 0;
+        }
+      }
+    }
+    if (cur && (cur.x1 - cur.x0) >= 3 && (cur.y1 - cur.y0) >= 6 && cur.ink >= 8) {
+      clusters.push(cur);
+    }
+
+    // ':' 이후 유효 글리프 순서는 [2, 6, 년, 上/下, N, 차] (앞에 따옴표/콜론 제외 최소 5개)
+    // 끝에서 3번째 글리프(차=끝, 숫자=끝-1, 上/下=끝-2)가 한자 상/하
+    if (clusters.length < 5) return '';
+    const hanja = clusters[clusters.length - 3];
+    const gh = hanja.y1 - hanja.y0 + 1;
+    const gw = hanja.x1 - hanja.x0 + 1;
+    if (gh < 8 || gw < 5) return '';
+    const topEnd = hanja.y0 + Math.max(2, Math.round(gh * 0.35));
+    const botStart = hanja.y1 - Math.max(2, Math.round(gh * 0.35));
+    let topInk = 0, botInk = 0;
+    for (let y = hanja.y0; y <= hanja.y1; y++) {
+      for (let x = hanja.x0; x <= hanja.x1; x++) {
+        const k = (y * w + x) * 4;
+        const lum = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
+        if (lum < 170) {
+          if (y <= topEnd) topInk++;
+          if (y >= botStart) botInk++;
+        }
+      }
+    }
+    if (botInk >= topInk * 1.25 && botInk >= 6) return '上';
+    if (topInk >= botInk * 1.25 && topInk >= 6) return '下';
+    return '';
+  } catch (e) {
+    return '';
+  }
 }
 
 /**

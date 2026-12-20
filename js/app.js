@@ -2,7 +2,7 @@ import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEma
 import { store } from './store.js?v=20261220_v160';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261220_v160';
+import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261220_v161';
 import {
   WORK_GROUP_TREE,
   WORK_GROUP_MID_LIST,
@@ -13,7 +13,7 @@ import {
   normalizeWorkMethod9x9,
   normalizeRoundText,
   SafeGuidelineMemory
-} from './text-normalizer.js?v=20261220_v160';
+} from './text-normalizer.js?v=20261220_v161';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 
@@ -7344,7 +7344,7 @@ async function handlePptxImportChange(e) {
         console.warn('Auto import AI repair fallback:', repairErr);
       }
     }
-    const remainingUnverified = importedRecords.filter(r => r && !r._aiVerified && !r._aiBatchSuccess);
+    const remainingUnverified = importedRecords.filter(r => r && !r._aiVerified);
     if (remainingUnverified.length > 0 && window.SafeLocalAI?.verifyRecordsBeforeSave) {
       try {
         if (progPct) progPct.textContent = '95%';
@@ -7957,8 +7957,8 @@ async function handleSaveImportedRecords() {
   btn.textContent = `🤖 AI 최종 검증 및 저장 준비 중 (${importedRecords.length}건)...`;
 
   try {
-    // [v128] 1차 AI 배치 성공 건(_aiBatchSuccess)은 저장 시 중복 AI 검증 생략 → 저장 속도 2배 향상 + 불필요 뉴런 0!
-    const unverifiedRecs = importedRecords.filter(r => r && !r._aiVerified && !r._aiBatchSuccess);
+    // [v161] 1차 배치에서 띄어쓰기·오타·미완결 배너가 남아 _aiVerified=false인 건은 반드시 저장 전 최종 AI 검증 통과!
+    const unverifiedRecs = importedRecords.filter(r => r && !r._aiVerified);
     if (window.SafeLocalAI?.verifyRecordsBeforeSave && unverifiedRecs.length > 0) {
       await window.SafeLocalAI.verifyRecordsBeforeSave(unverifiedRecs, msg => { btn.textContent = msg; });
       renderImportedCards();

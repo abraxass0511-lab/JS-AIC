@@ -3543,8 +3543,11 @@
     });
 
     const rawPropLines = splitBulletLines(data.proposalContent || '');
+    // [v161] '-'/'·' 불릿이 없는 복수 단락은 원본 장표처럼 단락 간격(9pt)을 넓혀 시각적으로 명확히 구분!
+    const propHasBullets = rawPropLines.some(l => /^\s*[-·•*→↔]\s/.test(l));
+    const propInitSpcAft = (rawPropLines.length >= 2 && !propHasBullets) ? 9 : 3;
     // TextBox 52 (id=53): W=3.3871", H=1.0333"
-    const propFit = fitMultilinePreserveAll(rawPropLines, 3.3871, 1.0333, 12, 1.0, 3, 7.5, { lIns: 55000, rIns: 45000, tIns: 45000, bIns: 35000 });
+    const propFit = fitMultilinePreserveAll(rawPropLines, 3.3871, 1.0333, 12, 1.0, propInitSpcAft, 7.5, { lIns: 55000, rIns: 45000, tIns: 45000, bIns: 35000 });
     const propLines = propFit.lines;
     const propSzXml = Math.round(propFit.fontPt * 100);
     const propSpcAftXml = Math.round(propFit.spcAftPt * 100);
@@ -3568,8 +3571,10 @@
     // 7. 개선대책 본문 (TextBox 38, id=39) 및 PM 판정 분류 (TextBox 28, id=29)
     //    - [v96] adjustMajorContentOverflowLayout에 의해 축소된 실제 높이(1.3959 - contentShiftIn)를 정확히 반영 + normAutofit 이중 보호
     const rawCmLines = splitBulletLines(data.countermeasureContent || '');
+    const cmHasBullets = rawCmLines.some(l => /^\s*[-·•*→↔]\s/.test(l));
+    const cmInitSpcAft = (rawCmLines.length >= 2 && !cmHasBullets) ? 10 : 6;
     const actualCmBoxHIn = Math.max(0.55, 1.3959 - contentShiftIn);
-    const cmFit = fitMultilinePreserveAll(rawCmLines, 3.3858, actualCmBoxHIn, 12, 1.0, 6, 7.5, { lIns: 36000, rIns: 45000, tIns: 45000, bIns: 35000 });
+    const cmFit = fitMultilinePreserveAll(rawCmLines, 3.3858, actualCmBoxHIn, 12, 1.0, cmInitSpcAft, 7.5, { lIns: 36000, rIns: 45000, tIns: 45000, bIns: 35000 });
     const cmLines = cmFit.lines;
     const cmSzXml = Math.round(cmFit.fontPt * 100);
     const cmSpcAftXml = Math.round(cmFit.spcAftPt * 100);

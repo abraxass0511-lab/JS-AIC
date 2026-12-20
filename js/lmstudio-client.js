@@ -1293,7 +1293,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       else if (mNum) { prefix = ''; rawBody = mNum[1]; hasExplicitBullet = true; }
       let cl = rawBody.replace(/^[|\sㅣ¦_!~—.\s&]+/, '').replace(/[|\sㅣ¦_!~—\-&]+$/, '').trim();
       if (!cl || cl.length < 2) continue;
-      if (/^(?:사각후크|그림\s*참조|상하\s*방향|900mm|보강\s*예|시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]?\s*징계|해당\s*작업팀\s*대기)$/i.test(cl) || /[&제테텍레]{3,}/.test(cl)) continue;
+      if (/^(?:W\s*\/\s*[가-힣A-Za-z0-9\s]{2,14}|사각후크|그림\s*참조|상하\s*방향|900mm|보강\s*예|시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]?\s*징계|해당\s*작업팀\s*대기)$/i.test(cl) || /[&제테텍레]{3,}/.test(cl)) continue;
 
       const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
       if (items.length === 0 || hasExplicitBullet || prevEndsSentence) {
@@ -1905,13 +1905,15 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     }
     let consecutiveFailures = 0;
 
-    // [v63] 7자 이상 붙여쓰기 한글 어절이 포함된 필드를 자동 탐지해 AI에게 명시적 교정 요청 (발생원인·제안·대책 띄어쓰기 누락 원천 방지)
+    // [v161] 6자 이상 붙여쓰기 한글 어절·고정 오타 탐지 → AI 교정 강제 대상 지정 (전결속로프해체·자재회차조치·계획된자재가 등 누락 방지)
+    const SAFE_COMPOUND_SPACING_RE = /낙하물방지망|낙하물방지시설|선해체방지커버|산업안전보건기준|산업안전보건법|거푸집동바리공사|현장타설말뚝공사|기설말뚝공사|건설용리프트|안전난간대|위험성평가표|위험성평가|안전작업지침|안전보건규칙|과상승방지장치|협착방지장치|접근방지안전시설|출입통제구간|출입통제시설|작업멀티콘센트|시스템동바리|시스템서포트|파이프서포트|안전보건관리책임자|안전시설물설치|합벽지지대|고소작업대|이동식크레인|타워크레인|흙막이가시설|임시소방시설|화재수신반|정기점검|수시점검|현장관리기준|작업발판|안전시설물|관리감독자|협력업체/g;
     const detectNeedsSpacingFields = (rec) => {
       const list = [];
       const checkField = (name, val) => {
         const s = String(val || '').trim();
         if (!s) return;
-        if (/[가-힣]{7,}/.test(s) || /\d+동[가-힣0-9]|\d+층[가-힣0-9]/.test(s)) {
+        const stripped = s.replace(SAFE_COMPOUND_SPACING_RE, ' ');
+        if (/[가-힣]{6,}/.test(stripped) || /\d+동[가-힣0-9]|\d+층[가-힣0-9]|작업상소|묵측|죄하사섬|운선석|그회\s*미석적|통제\s*물량|거푸집\s*석치|형들\s*근로자/.test(s)) {
           list.push(name);
         }
       };
@@ -1921,6 +1923,40 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       checkField('proposalText', rec.auditProposal);
       checkField('countermeasure', rec.actionPlan || rec.countermeasure);
       return list;
+    };
+
+    // [v161] 타 페이지 데이터 혼입 원천 차단용 2-gram 유사도 및 배너 완결성·정합성 검증기
+    const textBigramOverlap = (a, b) => {
+      const ca = String(a || '').replace(/[^가-힣A-Za-z0-9]/g, '').toLowerCase();
+      const cb = String(b || '').replace(/[^가-힣A-Za-z0-9]/g, '').toLowerCase();
+      if (ca.length < 4 || cb.length < 4) return 1;
+      const sa = new Set();
+      for (let i = 0; i < ca.length - 1; i++) sa.add(ca.slice(i, i + 2));
+      let hit = 0;
+      const sb = new Set();
+      for (let i = 0; i < cb.length - 1; i++) sb.add(cb.slice(i, i + 2));
+      for (const g of sa) if (sb.has(g)) hit++;
+      return hit / Math.max(1, Math.min(sa.size, sb.size));
+    };
+    const isBannerRelevantToContent = (banner, content) => {
+      const b = String(banner || '').trim();
+      const c = String(content || '').trim();
+      if (!b || c.length < 8) return true;
+      const bToks = b.replace(/[^가-힣A-Za-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 2);
+      const cCompact = c.replace(/\s+/g, '').toLowerCase();
+      if (!bToks.length) return false;
+      for (const t of bToks) {
+        if (cCompact.includes(t.toLowerCase())) return true;
+      }
+      return textBigramOverlap(b, c) >= 0.14;
+    };
+    const isCompleteClosingBanner = (b) => {
+      const s = String(b || '').trim();
+      if (!s || s.length < 5 || s.length > 26) return false;
+      if (/^[↑↓←→▲▼▶◀•·\-]|[\uFFFD]/.test(s)) return false;
+      if ((s.match(/\(/g) || []).length !== (s.match(/\)/g) || []).length) return false;
+      if (/(?:시동|경계구역|일부\s*점검|운전원|작업반경|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는|상태로)$/.test(s)) return false;
+      return /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|미결속|미폐합|미배치|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|불가|없음|상태|해체|작업|사용|통제|초과|미달|오작동|전도|붕괴|추락|낙하|충돌|협착|감전|화재|이동|진입|적치|걸침)$/.test(s);
     };
 
     const runSingleBatchChunk = async (chunkRecords) => {
@@ -2019,11 +2055,14 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
 
         const mapByPage = new Map();
         for (const r of data.results) {
-          if (r && r.pageIndex !== undefined) mapByPage.set(Number(r.pageIndex), r);
+          if (r && r.pageIndex !== undefined && !mapByPage.has(Number(r.pageIndex))) {
+            mapByPage.set(Number(r.pageIndex), r);
+          }
         }
         chunkRecords.forEach((rec, idx) => {
           const pKey = Number(rec.pageNumber || rec.slideNumber || (idx + 1));
-          const aiItem = mapByPage.get(pKey) || data.results[idx];
+          // [v161] 타 페이지 데이터 혼입 원천 차단: pageIndex가 정확히 일치하는 항목만 매칭 (맹목적 data.results[idx] 폴백 폐지!)
+          const aiItem = mapByPage.get(pKey);
           if (!aiItem) return;
           const taxFields = [
             'locationCategory', 'workGroupMid', 'workMethod',
@@ -2076,11 +2115,22 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
               const oCompactLen = orig.replace(/\s+/g, '').length;
               const minRatio = key === 'rawLaw' ? 0.15 : (key === 'lawBody' ? 0.25 : 0.35);
               if (oCompactLen > 0 && (vCompactLen < oCompactLen * minRatio || vCompactLen > oCompactLen * maxRatio)) return;
+              // [v161] 타 페이지 텍스트 혼입·환각 차단: 원본 대비 문자 2-gram 겹침률이 0.28 미만이면 덮어쓰기 거부!
+              if (oCompactLen >= 8 && ['location', 'content', 'interviewOpinion', 'auditProposal', 'actionPlan'].includes(key)) {
+                const overlap = textBigramOverlap(orig, v);
+                if (overlap < 0.28) return;
+              }
               const normFn = (typeof window !== 'undefined' && window.SafeTextNormalizer?.normalizeFieldText)
                 ? (s) => window.SafeTextNormalizer.normalizeFieldText(s, key === 'interviewOpinion' ? 'interview' : key)
                 : (s) => s;
               const normalized = normFn(healSafetyKoreanLexicon(v));
               const cleaned = cleanerFn ? cleanerFn(normalized) : normalized;
+              // [v161] 원본에 2개 이상의 불릿('-'/'·') 줄이 있는데 AI가 1줄로 뭉쳐버린 경우 줄 수 손실 방지!
+              if (['auditProposal', 'actionPlan'].includes(key) && orig) {
+                const origBulletLines = orig.split(/\r?\n/).filter(l => /^\s*[-•·*▪]\s*/.test(l)).length;
+                const nextBulletLines = String(cleaned || '').split(/\r?\n/).filter(l => l.trim()).length;
+                if (origBulletLines >= 2 && nextBulletLines < origBulletLines) return;
+              }
               if (cleaned && cleaned.length >= 2 && !/\uFFFD/.test(cleaned) && !isFieldKeyLiteral(cleaned)) {
                 rec[key] = cleaned;
                 if (syncKey) rec[syncKey] = cleaned;
@@ -2168,7 +2218,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           );
           const canUseAiBanner = Boolean(
             aiBanner && !isLocBanner(aiBanner) && !isGenericAiBanner(aiBanner) && !/\uFFFD/.test(aiBanner) &&
-            !isTruncatedRawBanner(aiBanner) && aiBanner.length >= 5 && aiBanner.length <= 26
+            !isTruncatedRawBanner(aiBanner) && isCompleteClosingBanner(aiBanner) &&
+            isBannerRelevantToContent(aiBanner, rec.content) && aiBanner.length >= 5 && aiBanner.length <= 26
           );
           if (hasValidOriginalSheetBanner) {
             // [1순위] 진짜 원본 PDF/PPTX 적색 배너가 22자 이내 완결 위반 문구인 경우만 보존
@@ -2232,13 +2283,17 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           }
           rec._aiCleaned = true;
           rec._aiBatchSuccess = true;
-          // [v68] 1차 배치에서 분류·법규·칸맞춤·띄어쓰기·배너까지 충족한 레코드는 즉시 검증 완료로 표기해 중복 AI 패스·뉴런 절감!
-          const SAFE_COMPOUND_RE = /낙하물방지망|낙하물방지시설|선해체방지커버|산업안전보건기준|산업안전보건법|거푸집동바리공사|건설용리프트|안전난간대|위험성평가표|안전작업지침|안전보건규칙|과상승방지장치|협착방지장치|접근방지안전시설|출입통제구간|출입통제시설|작업멀티콘센트|시스템동바리|시스템서포트|파이프서포트|안전보건관리책임자|안전시설물설치/g;
-          const remainingUnspaced = /[가-힣]{9,}/.test([rec.content, rec.interviewOpinion, rec.auditProposal, rec.actionPlan].join(' ').replace(SAFE_COMPOUND_RE, ''));
+          // [v161] 엄격한 검증 통과 게이트: 6자 이상 붙여쓰기·명백 OCR오타·미완결 배너가 하나라도 남으면 _aiVerified=false로 남겨 2차 검증 필수 수행!
+          const combinedBodyForCheck = [rec.content, rec.interviewOpinion, rec.auditProposal, rec.actionPlan].join(' ');
+          const remainingUnspaced = /[가-힣]{6,}/.test(combinedBodyForCheck.replace(SAFE_COMPOUND_SPACING_RE, ' '));
+          const hasResidualOcrGarble = /작업반경치|운선석|미설치N|죄하사섬|묵측|그회\s*미석적|통제\s*물량|거푸집\s*석치|형들\s*근로자|작업상소|오니터링|정검강화|W\/일렉/.test(`${combinedBodyForCheck} ${rec.location || ''} ${rec.photoBanner || ''}`);
           const stillOverflow = Boolean(normH?.isLawBodyOverflowing?.(rec.lawBody || ''));
-          if (!finalLawState.needAi && rec.rawLaw && rec.lawBody && rec.photoBanner && !remainingUnspaced && !stillOverflow) {
+          const bannerOk = isCompleteClosingBanner(rec.photoBanner) && isBannerRelevantToContent(rec.photoBanner, rec.content);
+          if (!finalLawState.needAi && rec.rawLaw && rec.lawBody && bannerOk && !remainingUnspaced && !hasResidualOcrGarble && !stillOverflow) {
             rec._aiVerified = true;
             rec._aiVerifySource = 'cloud_ai_batch';
+          } else {
+            rec._aiVerified = false;
           }
         });
         return true;
@@ -2253,9 +2308,9 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
     };
 
-    // [v155] 초압축 프롬프트 기반 5건 묶음 × 동시 4병렬 풀 (실패 시 2건 자동 분할 재시도 안전망 유지)
-    const MAX_PER_REQ = 5;
-    const CONCURRENCY = 4;
+    // [v161] 3건 단위 정밀 배치 × 동시 3병렬 풀 (출력 토큰 여유 확보로 edits/띄어쓰기/오타 누락 및 pageIndex 혼선 원천 방지)
+    const MAX_PER_REQ = 3;
+    const CONCURRENCY = 3;
     const chunks = [];
     for (let i = 0; i < records.length; i += MAX_PER_REQ) {
       chunks.push(records.slice(i, i + MAX_PER_REQ));
@@ -2403,11 +2458,23 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     });
 
     if (!forceLocal && aiTargetRecords.length > 0 && Date.now() >= _cfQuotaCooldownUntil && Date.now() >= _cfTransientBackoffUntil) {
-      const CHUNK_SIZE = 5;
+      const CHUNK_SIZE = 3;
       const verifyChunks = [];
       for (let start = 0; start < aiTargetRecords.length; start += CHUNK_SIZE) {
         verifyChunks.push({ start, chunk: aiTargetRecords.slice(start, start + CHUNK_SIZE) });
       }
+      const verifyBigramOverlap = (a, b) => {
+        const ca = String(a || '').replace(/[^가-힣A-Za-z0-9]/g, '').toLowerCase();
+        const cb = String(b || '').replace(/[^가-힣A-Za-z0-9]/g, '').toLowerCase();
+        if (ca.length < 4 || cb.length < 4) return 1;
+        const sa = new Set();
+        for (let i = 0; i < ca.length - 1; i++) sa.add(ca.slice(i, i + 2));
+        const sb = new Set();
+        for (let i = 0; i < cb.length - 1; i++) sb.add(cb.slice(i, i + 2));
+        let hit = 0;
+        for (const g of sa) if (sb.has(g)) hit++;
+        return hit / Math.max(1, Math.min(sa.size, sb.size));
+      };
       let doneCnt = 0;
       let nextVIdx = 0;
       const runVerifyWorker = async () => {
@@ -2504,7 +2571,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
               if (data.source === 'qwen3_30b_verify') usedAi = true;
               chunk.forEach((rec, localIdx) => {
                 const targetPage = rec.pageNumber || rec.slideNumber || (start + localIdx + 1);
-                const aiRes = data.results.find(r => Number(r?.pageIndex) === Number(targetPage)) || data.results[localIdx];
+                // [v161] 타 페이지 데이터 혼입 차단: pageIndex 정확 일치 항목만 허용 (data.results[localIdx] 폴백 폐지!)
+                const aiRes = data.results.find(r => Number(r?.pageIndex) === Number(targetPage));
                 if (!aiRes || typeof aiRes !== 'object') return;
                 const beforeStr = JSON.stringify([
                   rec.workGroup, rec.workMethod, rec.type, rec.photoBanner,
@@ -2588,19 +2656,24 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                     rec.lawBody = healedBody;
                   }
                 }
-                if (typeof corr.content === 'string' && corr.content.trim() && !/\uFFFD/.test(corr.content)) rec.content = cleanContent(corr.content);
-                if (typeof corr.location === 'string' && corr.location.trim() && !/\uFFFD/.test(corr.location)) rec.location = cleanLocation(corr.location, rec.content);
+                if (typeof corr.content === 'string' && corr.content.trim() && !/\uFFFD/.test(corr.content) && verifyBigramOverlap(rec.content, corr.content) >= 0.28) rec.content = cleanContent(corr.content);
+                if (typeof corr.location === 'string' && corr.location.trim() && !/\uFFFD/.test(corr.location) && (!rec.location || verifyBigramOverlap(rec.location, corr.location) >= 0.25)) rec.location = cleanLocation(corr.location, rec.content);
                 if (!rec._manualEntry) {
-                  if (typeof corr.interviewOpinion === 'string' && corr.interviewOpinion.trim()) {
+                  if (typeof corr.interviewOpinion === 'string' && corr.interviewOpinion.trim() && verifyBigramOverlap(rec.interviewOpinion, corr.interviewOpinion) >= 0.28) {
                     const origIvRaw2 = rec._rawCellTexts?.interview || rec.interviewOpinion || '';
                     rec.interviewOpinion = preserveOriginalDashPresence(origIvRaw2, cleanOpinionText(corr.interviewOpinion));
                     syncParsedOpinionsOnRecord(rec);
                   }
-                  if (typeof corr.auditProposal === 'string' && corr.auditProposal.trim()) {
+                  if (typeof corr.auditProposal === 'string' && corr.auditProposal.trim() && verifyBigramOverlap(rec.auditProposal, corr.auditProposal) >= 0.28) {
                     const origPropRaw2 = rec._rawCellTexts?.propText || rec.auditProposal || '';
-                    rec.auditProposal = preserveOriginalDashPresence(origPropRaw2, cleanProposalText(corr.auditProposal));
+                    const cleanedP2 = preserveOriginalDashPresence(origPropRaw2, cleanProposalText(corr.auditProposal));
+                    const origB = String(origPropRaw2).split(/\r?\n/).filter(l => /^\s*[-•·*▪]\s*/.test(l)).length;
+                    const nextB = String(cleanedP2).split(/\r?\n/).filter(l => l.trim()).length;
+                    if (!(origB >= 2 && nextB < origB)) {
+                      rec.auditProposal = cleanedP2;
+                    }
                   }
-                  if (typeof corr.actionPlan === 'string' && corr.actionPlan.trim()) {
+                  if (typeof corr.actionPlan === 'string' && corr.actionPlan.trim() && verifyBigramOverlap(rec.actionPlan, corr.actionPlan) >= 0.28) {
                     const origCmRaw2 = rec._rawCellTexts?.cm || rec._rawCellTexts?.cmText || rec.actionPlan || '';
                     rec.actionPlan = preserveOriginalDashPresence(origCmRaw2, cleanActionPlan(corr.actionPlan));
                     rec.countermeasure = rec.actionPlan;
@@ -2654,7 +2727,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         const b = String(r.photoBanner || '').trim();
         const oc = (b.match(/\(/g) || []).length;
         const cc = (b.match(/\)/g) || []).length;
-        return !b || b.length < 5 || b.length > 22 || oc !== cc || /[←→]/.test(b);
+        const badEnding = /(?:시동|경계구역|일부\s*점검|운전원|작업반경|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는|상태로)$/.test(b);
+        return !b || b.length < 5 || b.length > 22 || oc !== cc || /[↑↓←→]/.test(b) || badEnding;
       });
       if (needBannerTargets.length > 0 && typeof batchSummarizePhotoBanners === 'function') {
         onProgress(`✨ 등록 전 사진요약 확정 중 (${needBannerTargets.length}건)...`);

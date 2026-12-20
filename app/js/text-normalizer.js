@@ -153,6 +153,20 @@ export function normalizeRoundText(raw = '') {
  */
 const DOMAIN_TYPO_MAP = [
   [/영를공사|형를공사/g, '형틀공사'],
+  [/형들\s*근로자/g, '형틀 근로자'],
+  [/죄하사섬|최하사섬|죄하사점/g, '최하사점'],
+  [/105동\s*묵측/g, '105동 북측'],
+  [/(\d+\s*동)\s*묵측/g, '$1 북측'],
+  [/거푸집\s*석치/g, '거푸집 설치'],
+  [/소화기\s*아래\s*소화튜브/g, '소화기 or 소화튜브'],
+  [/전결속로프해체/g, '전 결속로프 해체'],
+  [/자재회차조치/g, '자재 회차 조치'],
+  [/계획된자재가/g, '계획된 자재가'],
+  [/고박해제시/g, '고박 해제 시'],
+  [/절차위반시/g, '절차 위반 시'],
+  [/미준수시/g, '미준수 시'],
+  [/오니터링/g, '모니터링'],
+  [/정검강화/g, '점검강화'],
   [/연상세삭|현장세삭/g, '현장제작'],
   [/거푸십/g, '거푸집'],
   [/작업설자|작업절자/g, '작업절차'],
@@ -1270,8 +1284,8 @@ export function normalizePhotoBannerText(rawBanner = '', content = '', location 
   //       (기존 '| ① U-head...', '| 구획 미설정...' 등 6개 정상 원본 배너가 hasGarbledKoreanNoise에 오탐 삭제되던 근본 원인 해결!)
   const rawStr = String(rawBanner || '')
     .replace(/[\r\n\t]+/g, ' ')
-    .replace(/^[|ㅣ¦｜!~—_=\s]+/, '')
-    .replace(/[|ㅣ¦｜]+$/, '')
+    .replace(/^[|ㅣ¦｜!~—_=\s↑↓←→▲▼▶◀]+/, '')
+    .replace(/[|ㅣ¦｜↑↓←→▲▼▶◀]+$/, '')
     .replace(/^[1-5](?=[가-힣])/, '')
     .replace(/타설\s{2,}계단참/g, '타설 中 계단참')
     .replace(/작업\s{2,}(?=[가-힣])/g, '작업 中 ')
@@ -2648,23 +2662,26 @@ export function resolveJustCultureSub(category = '', rawSub = '', contextText = 
     if (/2-?Strike|투스트라이크|출입\s*제한/i.test(src)) return '(2-Strike Out)';
     if (/Q-?FIX/i.test(src)) return '(Q-FIX 처리)';
     if (/관리감독자\s*경고|감독자\s*경고/.test(src)) return '(관리감독자 경고)';
-    return explicit ? `(${explicit})` : '(관리감독자 경고)';
+    const snapped = explicit ? snapToStandardTaxonomy(`(${explicit})`, JUST_CULTURE_IMPROVEMENT_TABLE['페널티'], 0.45, '') : '';
+    return snapped || '(관리감독자 경고)';
   }
   if (cat === '시스템 개선') {
     if (/계획\s*재수립|위험성\s*평가\s*반영/.test(src)) return '(계획 재수립)';
     if (/PTW|자체\s*운영안|규정\s*개정/i.test(src)) return '(PTW·자체운영안 규정 개정)';
     if (/현장\s*시설\s*개선|시설\s*개선|안전시설/.test(src)) return '(현장 시설 개선)';
     if (/이행\s*강화/.test(src)) return '(이행 강화방안 수립)';
-    if (/모니터링|점검\s*강화|작업\s*점검/.test(src)) return '(작업 점검/모니터링 강화)';
-    return explicit ? `(${explicit})` : '(계획 재수립)';
+    if (/[모오]니터링|[점정]검\s*강화|작업\s*[점정]검/.test(src)) return '(작업 점검/모니터링 강화)';
+    const snapped = explicit ? snapToStandardTaxonomy(`(${explicit})`, JUST_CULTURE_IMPROVEMENT_TABLE['시스템 개선'], 0.45, '') : '';
+    return snapped || '(작업 점검/모니터링 강화)';
   }
   if (cat === '교육') {
-    if (/협력사\s*전체\s*교육|전체\s*교육/.test(src)) return '(해당 협력사 전체 교육)';
-    if (/정기\s*교육|교안\s*반영|S-?TBM|전체\s*공지/i.test(src)) return '(중부적합 사례 정기교육 반영)';
-    if (/작업팀\s*교육/.test(src)) return '(해당 작업팀 교육)';
-    if (/관리감독자\s*교육|감독자\s*교육/.test(src)) return '(해당 관리감독자 교육)';
-    if (/근로자\s*교육/.test(src)) return '(해당 근로자 교육)';
-    return explicit ? `(${explicit})` : '(해당 근로자 교육)';
+    if (/협력사\s*전체\s*교[육욕옥]|전체\s*교[육욕옥]/.test(src)) return '(해당 협력사 전체 교육)';
+    if (/정기\s*교[육욕옥]|교안\s*반영|S-?TBM|전체\s*공지/i.test(src)) return '(중부적합 사례 정기교육 반영)';
+    if (/작업팀\s*교[육욕옥]/.test(src)) return '(해당 작업팀 교육)';
+    if (/관리감독자\s*교[육욕옥]|감독자\s*교[육욕옥]/.test(src)) return '(해당 관리감독자 교육)';
+    if (/근로자\s*교[육욕옥]/.test(src)) return '(해당 근로자 교육)';
+    const snapped = explicit ? snapToStandardTaxonomy(`(${explicit})`, JUST_CULTURE_IMPROVEMENT_TABLE['교육'], 0.45, '') : '';
+    return snapped || '(해당 근로자 교육)';
   }
   return explicit ? `(${explicit})` : '';
 }
