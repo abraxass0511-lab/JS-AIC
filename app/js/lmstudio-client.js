@@ -27,6 +27,8 @@
   let isCloudMode = true; // 기본 24시간 Cloudflare 클라우드 Qwen AI 모드
   let _aiFailures = [];
   let _lastQuotaSnapshot = null;
+  let _cfQuotaCooldownUntil = 0;
+  let _cfTransientBackoffUntil = 0;
 
   function notifyQuotaUpdated(quota) {
     if (!quota || typeof quota !== 'object') return;
@@ -251,6 +253,155 @@
       return masker.unmaskDeep(parsed);
     };
     return res;
+  }
+
+  function sleepMs(ms) {
+    const d = Number(ms) || 0;
+    if (d <= 0) return Promise.resolve();
+    return new Promise(resolve => setTimeout(resolve, d));
+  }
+
+  function resetCooldowns() {
+    _cfQuotaCooldownUntil = 0;
+    _cfTransientBackoffUntil = 0;
+    clearAiFailures();
+  }
+
+  function isRecordAiFullyVerified(rec) {
+    if (!rec || typeof rec !== 'object') return true;
+    if (!String(rec.content || '').trim()) return true;
+    return Boolean(rec._aiVerified === true && rec._aiRealVerified === true);
+  }
+
+  function getUnverifiedRecords(records = []) {
+    if (!Array.isArray(records)) return [];
+    return records.filter(r => r && String(r.content || '').trim() && !isRecordAiFullyVerified(r));
+  }
+
+  /**
+   * [v163] Zero-Drop AI 호출 래퍼:
+   * - HTTP 429(일시적 속도 제한)·502/503/504/52x·Timeout/네트워크 오류·일시 aiFailed 시 자동 지수 백오프 재시도 (기본 3회)
+   * - HTTP 429를 20분 일일 한도 초과로 오인하는 버그 제거: 오직 JSON 응답의 quotaExceeded === true(Cloudflare 4006)일 때만 일일 한도 쿨다운 진입!
+   */
+  async function postWorkerAiJsonWithRetry(url, payload, opts = {}) {
+    const {
+      timeoutMs = 75000,
+      maxRetries = 3,
+      baseDelayMs = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number')
+        ? globalThis.__SAFEPATROL_TEST_RETRY_MS
+        : 2500,
+      hints = {},
+      onRetry = null
+    } = opts || {};
+
+    let lastRes = null;
+    let lastData = null;
+    let lastErr = null;
+    let lastStatus = 0;
+    let lastReason = '';
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await postWorkerAiJson(url, payload, { signal: ctrl.signal, hints });
+        clearTimeout(timer);
+        lastRes = res;
+        lastStatus = res.status;
+
+        if (!res.ok) {
+          let errBody = null;
+          try { errBody = await res.json(); } catch (_) {}
+          lastData = errBody;
+          if (errBody && typeof errBody === 'object') notifyQuotaFromResponse(errBody);
+
+          // 진짜 일일 무료 한도(Cloudflare 4006)만 즉시 중단 + 쿨다운 진입
+          if (errBody?.quotaExceeded === true) {
+            _cfQuotaCooldownUntil = Date.now() + 20 * 60 * 1000;
+            return {
+              ok: false,
+              res,
+              data: errBody,
+              status: res.status,
+              quotaExceeded: true,
+              reason: errBody.aiFailureReason || 'Cloudflare Workers AI 일일 무료 한도(10,000 Neurons) 초과 (4006)'
+            };
+          }
+
+          const retryableHttp = res.status === 429 || res.status === 408 || (res.status >= 500 && res.status <= 599);
+          lastReason = res.status === 429
+            ? 'Cloudflare AI 분당 요청 속도 제한(HTTP 429)'
+            : `클라우드 AI 서버 HTTP 오류 (${res.status})`;
+
+          if (retryableHttp && attempt < maxRetries) {
+            let waitMs = baseDelayMs * Math.pow(2, attempt);
+            try {
+              const ra = res.headers?.get?.('Retry-After');
+              const raSec = ra ? parseFloat(ra) : NaN;
+              if (Number.isFinite(raSec) && raSec > 0) {
+                waitMs = Math.min(15000, Math.max(baseDelayMs, Math.round(raSec * 1000)));
+              }
+            } catch (_) {}
+            if (typeof onRetry === 'function') {
+              try { onRetry({ attempt: attempt + 1, maxRetries, waitMs, reason: lastReason }); } catch (_) {}
+            }
+            await sleepMs(waitMs);
+            continue;
+          }
+          return { ok: false, res, data: errBody, status: res.status, quotaExceeded: false, reason: lastReason };
+        }
+
+        const data = await res.json();
+        lastData = data;
+        notifyQuotaFromResponse(data);
+
+        if (data?.quotaExceeded === true) {
+          _cfQuotaCooldownUntil = Date.now() + 20 * 60 * 1000;
+          return {
+            ok: false,
+            res,
+            data,
+            status: res.status,
+            quotaExceeded: true,
+            reason: data.aiFailureReason || 'Cloudflare Workers AI 일일 무료 한도(10,000 Neurons) 초과 (4006)'
+          };
+        }
+
+        const srcStr = String(data?.source || '');
+        const isTransientAiFail = Boolean(data?.aiFailed || srcStr.includes('fallback') || srcStr.includes('rule'));
+        if (isTransientAiFail) {
+          lastReason = data?.aiFailureReason || `클라우드 AI 일시 응답 실패 (${data?.error || srcStr || 'fallback'})`;
+          if (attempt < maxRetries) {
+            const waitMs = baseDelayMs * Math.pow(2, attempt);
+            if (typeof onRetry === 'function') {
+              try { onRetry({ attempt: attempt + 1, maxRetries, waitMs, reason: lastReason }); } catch (_) {}
+            }
+            await sleepMs(waitMs);
+            continue;
+          }
+          return { ok: false, res, data, status: res.status, quotaExceeded: false, reason: lastReason };
+        }
+
+        return { ok: true, res, data, status: res.status, quotaExceeded: false, reason: '' };
+      } catch (err) {
+        clearTimeout(timer);
+        lastErr = err;
+        const isAbort = err && (err.name === 'AbortError' || /abort|timeout/i.test(String(err.message || '')));
+        lastReason = isAbort
+          ? `AI 응답 시간 초과(${Math.round(timeoutMs / 1000)}초 Timeout)`
+          : `AI 통신 네트워크 오류 (${err?.message || '연결 실패'})`;
+        if (attempt < maxRetries) {
+          const waitMs = baseDelayMs * Math.pow(2, attempt);
+          if (typeof onRetry === 'function') {
+            try { onRetry({ attempt: attempt + 1, maxRetries, waitMs, reason: lastReason }); } catch (_) {}
+          }
+          await sleepMs(waitMs);
+          continue;
+        }
+        return { ok: false, res: lastRes, data: lastData, status: lastStatus, error: lastErr, quotaExceeded: false, reason: lastReason };
+      }
+    }
+    return { ok: false, res: lastRes, data: lastData, status: lastStatus, error: lastErr, quotaExceeded: false, reason: lastReason || 'AI 응답 실패' };
   }
 
   async function fetchAiQuota({ forceRefresh = false } = {}) {
@@ -1359,9 +1510,6 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
   /**
    * Qwen AI를 활용한 장표 OCR 텍스트 지능형 정제 및 필드 복원 (Cloudflare 24시간 클라우드 Qwen AI 최우선 연동)
    */
-  let _cfQuotaCooldownUntil = 0;
-  let _cfTransientBackoffUntil = 0;
-
   function isQuotaCoolingDown() {
     return Date.now() < _cfQuotaCooldownUntil || Date.now() < _cfTransientBackoffUntil;
   }
@@ -1980,7 +2128,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         );
         const needsSpacingFields = detectNeedsSpacingFields(rec);
         return {
-          pageIndex: rec.pageNumber || rec.slideNumber || (idx + 1),
+          pageIndex: idx + 1,
           severityHint: rec.severity || '중부적합',
           hasOriginalBanner,
           needsAiLaw: Boolean(ts.needAi || !String(rec.law || rec.rawLaw || '').trim() || !String(rec.lawBody || '').trim()),
@@ -2026,53 +2174,40 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         };
       });
 
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 75000);
-      try {
-        const res = await postWorkerAiJson(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'batch_classify', items }, {
-          signal: ctrl.signal,
-          hints: {
-            sites: chunkRecords.map(r => r?.site).filter(Boolean),
-            subcontractors: chunkRecords.map(r => r?.subcontractor).filter(Boolean)
-          }
-        });
-        clearTimeout(timer);
-        if (!res.ok) {
-          if (res.status === 429) {
-            _cfQuotaCooldownUntil = Date.now() + 20 * 60 * 1000;
-            recordAiFailure('일괄 AI 분류·법규 보완', 'Cloudflare AI 요청 한도 초과 (HTTP 429)', chunkRecords.length, true);
-          } else {
-            consecutiveFailures++;
-            recordAiFailure('일괄 AI 분류·법규 보완', `클라우드 AI 서버 HTTP 오류 (${res.status})`, chunkRecords.length, false);
-            if (consecutiveFailures >= 2) _cfTransientBackoffUntil = Date.now() + 10 * 1000;
-          }
-          return false;
+      const callRes = await postWorkerAiJsonWithRetry(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'batch_classify', items }, {
+        timeoutMs: 75000,
+        maxRetries: 3,
+        hints: {
+          sites: chunkRecords.map(r => r?.site).filter(Boolean),
+          subcontractors: chunkRecords.map(r => r?.subcontractor).filter(Boolean)
         }
-        const data = await res.json();
-        notifyQuotaFromResponse(data);
-        if (data?.quotaExceeded) {
-          _cfQuotaCooldownUntil = Date.now() + 20 * 60 * 1000;
-          recordAiFailure('일괄 AI 분류·법규 보완', data.aiFailureReason || 'Cloudflare Workers AI 일일 무료 한도(10,000 Neurons) 초과 (4006)', chunkRecords.length, true);
-          return false;
-        }
-        if (data?.aiFailed || String(data?.source || '').includes('rule') || !Array.isArray(data?.results)) {
-          consecutiveFailures++;
-          recordAiFailure('일괄 AI 분류·법규 보완', data?.aiFailureReason || `5단계 클라우드 AI 폴백 모델 모두 응답 실패 (${data?.error || '응답 없음'})`, chunkRecords.length, false);
-          return false;
-        }
-        consecutiveFailures = 0;
+      });
+      if (!callRes.ok || !Array.isArray(callRes.data?.results)) {
+        if (!callRes.quotaExceeded) consecutiveFailures++;
+        recordAiFailure(
+          '일괄 AI 분류·법규 보완',
+          callRes.reason || `클라우드 AI 응답 실패 (${callRes.status || '응답 없음'})`,
+          chunkRecords.length,
+          Boolean(callRes.quotaExceeded)
+        );
+        return false;
+      }
+      const data = callRes.data;
+      consecutiveFailures = 0;
 
-        const mapByPage = new Map();
-        for (const r of data.results) {
-          if (r && r.pageIndex !== undefined && !mapByPage.has(Number(r.pageIndex))) {
-            mapByPage.set(Number(r.pageIndex), r);
-          }
+      const mapByPage = new Map();
+      for (const r of data.results) {
+        if (r && r.pageIndex !== undefined && !mapByPage.has(Number(r.pageIndex))) {
+          mapByPage.set(Number(r.pageIndex), r);
         }
-        chunkRecords.forEach((rec, idx) => {
-          const pKey = Number(rec.pageNumber || rec.slideNumber || (idx + 1));
-          // [v161] 타 페이지 데이터 혼입 원천 차단: pageIndex가 정확히 일치하는 항목만 매칭 (맹목적 data.results[idx] 폴백 폐지!)
-          const aiItem = mapByPage.get(pKey);
-          if (!aiItem) return;
+      }
+      let matchedInChunk = 0;
+      chunkRecords.forEach((rec, idx) => {
+        const pKey = idx + 1;
+        // [v163] 청크 단위 고유 pageIndex(1..N) 정확 일치 매칭 (복수 PDF 병합 업로드 시 페이지 번호 충돌 및 타 페이지 혼입 원천 차단!)
+        const aiItem = mapByPage.get(pKey);
+        if (!aiItem) return;
+        matchedInChunk++;
           const taxFields = [
             'locationCategory', 'workGroupMid', 'workMethod',
             'agentMajor', 'agentMid', 'agentMinor',
@@ -2302,21 +2437,14 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           const bannerOk = isCompleteClosingBanner(rec.photoBanner) && isBannerRelevantToContent(rec.photoBanner, rec.content);
           if (!finalLawState.needAi && rec.rawLaw && rec.lawBody && bannerOk && !remainingUnspaced && !hasResidualOcrGarble && !stillOverflow) {
             rec._aiVerified = true;
+            rec._aiRealVerified = true;
             rec._aiVerifySource = 'cloud_ai_batch';
           } else {
             rec._aiVerified = false;
+            rec._aiRealVerified = false;
           }
-        });
-        return true;
-      } catch (e) {
-        clearTimeout(timer);
-        consecutiveFailures++;
-        const isAbort = e && (e.name === 'AbortError' || /abort|timeout/i.test(String(e.message || '')));
-        recordAiFailure('일괄 AI 분류·법규 보완', isAbort ? 'AI 응답 시간 초과(75초 Timeout)' : `AI 통신 네트워크 오류 (${e?.message || '연결 실패'})`, chunkRecords.length, false);
-        if (consecutiveFailures >= 3) _cfTransientBackoffUntil = Date.now() + 8 * 1000;
-        console.warn('[SafePatrol] classifyBatchRecords chunk warning:', e);
-        return false;
-      }
+      });
+      return matchedInChunk > 0;
     };
 
     // [v161] 3건 단위 정밀 배치 × 동시 3병렬 풀 (출력 토큰 여유 확보로 edits/띄어쓰기/오타 누락 및 pageIndex 혼선 원천 방지)
@@ -2338,7 +2466,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, chunks.length) }, runPoolWorker));
 
-    // [v126] 1차 배치 실패 또는 관련기준 누락 건만 2건 소단위로 자동 분할 재시도 (타임아웃 시 절반 크기로 재시도해 성공률 극대화!)
+    // [v126] Pass 2: 1차 배치 실패·pageIndex 누락·관련기준 누락 건만 2건 소단위로 자동 분할 재시도
     if (Date.now() >= _cfQuotaCooldownUntil) {
       const retryTargets = records.filter(r => {
         if (!r || !String(r.content || '').trim()) return false;
@@ -2360,11 +2488,33 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           }
         };
         await Promise.all(Array.from({ length: Math.min(2, retryChunks.length) }, retryWorker));
-        // 재시도로 모든 항목이 복구되었으면 이전 일시 타임아웃 경고 초기화
-        if (records.every(r => !r || !String(r.content || '').trim() || r._aiBatchSuccess)) {
-          clearAiFailures();
-        }
       }
+    }
+
+    // [v163] Pass 3 (Single-Item Rescue): 2차 재시도 후에도 미완료·누락된 건은 1건씩 단독 호출로 최대 2회 정밀 구제!
+    const singleRescueDelay = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number')
+      ? globalThis.__SAFEPATROL_TEST_RETRY_MS
+      : 1500;
+    for (let rescuePass = 0; rescuePass < 2; rescuePass++) {
+      if (Date.now() < _cfQuotaCooldownUntil) break;
+      const singleTargets = records.filter(r => {
+        if (!r || !String(r.content || '').trim()) return false;
+        const hasLawGap = !String(r.law || r.rawLaw || '').trim() || !String(r.lawBody || '').trim();
+        return !r._aiBatchSuccess || hasLawGap;
+      });
+      if (singleTargets.length === 0) break;
+      _cfTransientBackoffUntil = 0;
+      for (const singleRec of singleTargets) {
+        if (Date.now() < _cfQuotaCooldownUntil) break;
+        if (rescuePass > 0) await sleepMs(singleRescueDelay);
+        const ok = await runSingleBatchChunk([singleRec]);
+        if (ok) anySuccess = true;
+      }
+    }
+
+    // 모든 항목이 실제 AI 배치를 통과했으면 일시 오류 경고 초기화
+    if (records.every(r => !r || !String(r.content || '').trim() || r._aiBatchSuccess)) {
+      clearAiFailures();
     }
 
     return applyLocalTaxonomyToRecords(records, { preserveAiFields: anySuccess });
@@ -2458,34 +2608,255 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     let quotaExceeded = false;
     let modifiedCount = 0;
 
-    // [v63 A3 단일 패스 고속 검증] 이미 1차 batch_classify에서 전 항목 통과(_aiVerified=true)한 레코드는 중복 LLM 호출 없이 즉시 로컬 폴리시만 수행!
+    // [v163 Zero-Drop 검증] 실제로 클라우드 AI(_aiRealVerified=true)를 통과한 레코드만 재호출 생략!
     const aiTargetRecords = records.filter(r => {
       if (!r || !String(r.content || '').trim()) return false;
-      if (!r._aiVerified) return true;
+      if (!r._aiVerified || !r._aiRealVerified) return true;
       const missingLaw = !String(r.law || r.rawLaw || '').trim() || !String(r.lawBody || '').trim();
       const overflowing = Boolean(norm?.isLawBodyOverflowing?.(r.lawBody || ''));
       const unspaced = /[가-힣]{9,}/.test([r.content, r.interviewOpinion, r.auditProposal, r.actionPlan].join(' ').replace(/낙하물방지망|낙하물방지시설|선해체방지커버|산업안전보건기준|산업안전보건법|거푸집동바리공사|건설용리프트|안전난간대|위험성평가표|안전작업지침|안전보건규칙|과상승방지장치|협착방지장치|접근방지안전시설|출입통제구간|출입통제시설|작업멀티콘센트|시스템동바리|시스템서포트|파이프서포트|안전보건관리책임자|안전시설물설치/g, ''));
       return missingLaw || overflowing || unspaced;
     });
 
-    if (!forceLocal && aiTargetRecords.length > 0 && Date.now() >= _cfQuotaCooldownUntil && Date.now() >= _cfTransientBackoffUntil) {
+    const verifyBigramOverlap = (a, b) => {
+      const ca = String(a || '').replace(/[^가-힣A-Za-z0-9]/g, '').toLowerCase();
+      const cb = String(b || '').replace(/[^가-힣A-Za-z0-9]/g, '').toLowerCase();
+      if (ca.length < 4 || cb.length < 4) return 1;
+      const sa = new Set();
+      for (let i = 0; i < ca.length - 1; i++) sa.add(ca.slice(i, i + 2));
+      const sb = new Set();
+      for (let i = 0; i < cb.length - 1; i++) sb.add(cb.slice(i, i + 2));
+      let hit = 0;
+      for (const g of sa) if (sb.has(g)) hit++;
+      return hit / Math.max(1, Math.min(sa.size, sb.size));
+    };
+
+    const runVerifyChunk = async (chunk, start) => {
+      if (!chunk.length || Date.now() < _cfQuotaCooldownUntil) return 0;
+      const chunkLawStates = chunk.map(rec => resolveLawWithTieredMemory(rec));
+      const items = chunk.map((rec, localIdx) => {
+        const st = chunkLawStates[localIdx] || {};
+        const rawSheetBanner = rec._rawCellTexts?.banner || rec._originalBannerText || '';
+        const hasOriginalBanner = Boolean(
+          rec._hasOriginalBanner ||
+          (rawSheetBanner && norm?.isValidOriginalSheetBanner?.(rawSheetBanner, rec.content, rec.location))
+        );
+        const needsSpacingFields = [];
+        if (/[가-힣]{7,}|\d+동[가-힣0-9]|\d+층[가-힣0-9]/.test(rec.location || '')) needsSpacingFields.push('location');
+        if (/[가-힣]{7,}/.test(rec.content || '')) needsSpacingFields.push('content');
+        if (/[가-힣]{7,}/.test(rec.interviewOpinion || '')) needsSpacingFields.push('interviewOpinion');
+        if (/[가-힣]{7,}/.test(rec.auditProposal || '')) needsSpacingFields.push('auditProposal');
+        if (/[가-힣]{7,}/.test(rec.actionPlan || rec.countermeasure || '')) needsSpacingFields.push('actionPlan');
+        return {
+          pageIndex: localIdx + 1,
+          hasOriginalBanner,
+          workGroup: rec.workGroup || '',
+          workMethod: rec.workMethod || rec.workName || '',
+          type: rec.type || '',
+          photoBanner: rec.photoBanner || '',
+          content: rec.content || '',
+          location: rec.location || '',
+          subcontractor: rec.subcontractor || '',
+          inspectRound: rec.inspectRound || '',
+          law: rec.law || '',
+          rawLaw: rec.rawLaw || '',
+          lawBody: rec.lawBody || '',
+          needsAiLaw: Boolean(st.needAi || !String(rec.law || rec.rawLaw || '').trim() || !String(rec.lawBody || '').trim()),
+          needsCondenseLawBody: Boolean(norm?.isLawBodyOverflowing?.(rec.lawBody || '')),
+          needsSpacingFields: needsSpacingFields.length ? needsSpacingFields : undefined,
+          hasGarbledLaw: Boolean(st.garbled),
+          guidelineCode: st.spec?.code || '',
+          lawPriorityTier: st.priorityTier || 'needs_ai_law',
+          oshReferenceRules: ((st.needAi || !String(rec.law || rec.rawLaw || '').trim() || !String(rec.lawBody || '').trim()) && oshDbVerify && typeof oshDbVerify.findCandidates === 'function')
+            ? oshDbVerify.findCandidates({
+                content: rec.content || '',
+                workGroup: rec.workGroup || '',
+                location: rec.location || '',
+                type: rec.type || '',
+                limit: 4,
+                maxBodyChars: 320
+              }).map(r => ({ article: r.article, fullTitle: r.fullTitle, page: r.page, excerpt: r.excerpt }))
+            : undefined,
+          interviewOpinion: rec.interviewOpinion || '',
+          auditProposal: rec.auditProposal || '',
+          actionPlan: rec.actionPlan || rec.countermeasure || '',
+          pmVerdict: rec.pmVerdictType || rec.pmVerdict || ''
+        };
+      });
+
+      const callRes = await postWorkerAiJsonWithRetry(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'verify_review', items }, {
+        timeoutMs: 65000,
+        maxRetries: 3,
+        hints: {
+          sites: chunk.map(r => r?.site).filter(Boolean),
+          subcontractors: chunk.map(r => r?.subcontractor).filter(Boolean)
+        }
+      });
+      if (!callRes.ok || !Array.isArray(callRes.data?.results)) {
+        if (callRes.quotaExceeded) quotaExceeded = true;
+        recordAiFailure(
+          '등록 전 AI 최종 검증',
+          callRes.reason || `클라우드 AI 최종 검증 응답 실패 (${callRes.status || '응답 없음'})`,
+          chunk.length,
+          Boolean(callRes.quotaExceeded)
+        );
+        return 0;
+      }
+      const data = callRes.data;
+      const srcStr = String(data.source || 'qwen3_30b_verify');
+      if (srcStr.includes('fallback') || srcStr.includes('local') || srcStr.includes('rule')) {
+        recordAiFailure('등록 전 AI 최종 검증', data.aiFailureReason || '클라우드 AI 대신 로컬 폴백 응답 반환', chunk.length, Boolean(data.quotaExceeded));
+        return 0;
+      }
+      usedAi = true;
+
+      let matchedCount = 0;
+      chunk.forEach((rec, localIdx) => {
+        const targetPage = localIdx + 1;
+        // [v163] 청크 단위 고유 pageIndex(1..N) 정확 일치 매칭 (복수 PDF 병합 시 충돌 및 타 페이지 혼입 원천 차단!)
+        const aiRes = data.results.find(r => Number(r?.pageIndex) === Number(targetPage));
+        if (!aiRes || typeof aiRes !== 'object') return;
+        matchedCount++;
+        const beforeStr = JSON.stringify([
+          rec.workGroup, rec.workMethod, rec.type, rec.photoBanner,
+          rec.content, rec.location, rec.inspectRound, rec.law, rec.rawLaw, rec.lawBody,
+          rec.interviewOpinion, rec.auditProposal, rec.actionPlan
+        ]);
+        const corr = (aiRes.corrections && typeof aiRes.corrections === 'object') ? aiRes.corrections : {};
+        const candLocCat = corr.locationCategory || aiRes.locationCategory;
+        if (candLocCat && typeof candLocCat === 'string') rec.locationCategory = candLocCat.trim();
+        const candFieldCat = corr.fieldCategory || aiRes.fieldCategory;
+        if (!rec._fieldFromDivider && candFieldCat && typeof candFieldCat === 'string' && /^(?:가시설|건설장비|전기안전|일반안전)$/.test(candFieldCat.trim())) {
+          rec.fieldCategory = candFieldCat.trim();
+        }
+        const candWgMid = corr.workGroupMid || aiRes.workGroupMid;
+        if (candWgMid && typeof candWgMid === 'string') rec.workGroupMid = candWgMid.trim();
+        const candAgMaj = corr.agentMajor || aiRes.agentMajor;
+        if (candAgMaj && typeof candAgMaj === 'string') { rec.agentMajor = candAgMaj.trim(); rec.kind = rec.agentMajor; rec.matrixArea = rec.agentMajor; }
+        const candAgMid = corr.agentMid || aiRes.agentMid;
+        if (candAgMid && typeof candAgMid === 'string') { rec.agentMid = candAgMid.trim(); rec.item = rec.agentMid; rec.matrixTarget = rec.agentMid; }
+        const candAgMin = corr.agentMinor || aiRes.agentMinor;
+        if (candAgMin && typeof candAgMin === 'string') { rec.agentMinor = candAgMin.trim(); rec.agent = rec.agentMinor; rec.matrixSpec = rec.agentMinor; }
+        const candWorkGroup = corr.workGroup || aiRes.workGroup;
+        if (candWorkGroup && typeof candWorkGroup === 'string') {
+          const mappedWg = cleanWorkGroup(candWorkGroup, rec.content);
+          if (mappedWg) rec.workGroup = mappedWg;
+        }
+        const candWorkMethod = corr.workMethod || aiRes.workMethod;
+        if (candWorkMethod && typeof candWorkMethod === 'string') {
+          const sanWm = sanitizeWorkMethod(candWorkMethod, rec.workGroup, rec.content, rec.location);
+          if (sanWm) { rec.workMethod = sanWm; rec.workName = sanWm; }
+        }
+        const candType = corr.hazardType || corr.type || aiRes.hazardType;
+        if (!rec.type && candType && typeof candType === 'string' && !/\uFFFD/.test(candType)) {
+          rec.type = candType.split('·')[0].trim();
+        }
+        const candBanner = corr.photoBanner || aiRes.photoBanner;
+        const curB = String(rec.photoBanner || '').trim();
+        const isCurBannerCleanShort = Boolean(
+          curB && curB.length >= 5 && curB.length <= 22 &&
+          !/[←→]/.test(curB) &&
+          (curB.match(/\(/g) || []).length === (curB.match(/\)/g) || []).length &&
+          norm?.isValidOriginalSheetBanner?.(curB, rec.content, rec.location)
+        );
+        if (!isCurBannerCleanShort && candBanner && typeof candBanner === 'string' && !/\uFFFD/.test(candBanner) && !isFieldKeyLiteral(candBanner)) {
+          const normalizedBanner = cleanBannerText(candBanner, rec.content, rec.location) || candBanner;
+          if (normalizedBanner.length >= 4 && (!norm?.isLocationOnlyBanner?.(normalizedBanner, rec.location))) {
+            rec.photoBanner = normalizedBanner;
+            if (normalizedBanner.length <= 22) rec._aiBannerVerified = true;
+          }
+        } else if (isCurBannerCleanShort) {
+          rec._aiBannerVerified = true;
+        }
+        const recLawState = chunkLawStates[localIdx] || {};
+        const preserveOrigTitle = recLawState.priorityTier === 'original_valid' && /지침|IZ12B/i.test(rec.rawLaw || '');
+        const candLaw = corr.law || aiRes.law;
+        if (candLaw && typeof candLaw === 'string' && !/\uFFFD/.test(candLaw) && !/^(?:산업안전보건(?:기준에\s*관한\s*)?규칙|안전보건규칙)$/.test(candLaw.trim())) {
+          if (!preserveOrigTitle || !rec.law) {
+            rec.law = healSafetyKoreanLexicon(candLaw.trim());
+            if (rec.basis) rec.basis.law = rec.law;
+          }
+        }
+        const candRawLaw = corr.rawLaw || aiRes.rawLaw;
+        if (candRawLaw && typeof candRawLaw === 'string' && !/\uFFFD/.test(candRawLaw) && !isFieldKeyLiteral(candRawLaw)) {
+          const cleanedCandTitle = healSafetyKoreanLexicon(candRawLaw.trim());
+          if (!preserveOrigTitle || /지침|IZ12B/i.test(cleanedCandTitle)) {
+            rec.rawLaw = cleanedCandTitle;
+          }
+        }
+        if (recLawState.needAi && rec.law && !rec.rawLaw) {
+          rec.rawLaw = rec.law;
+        } else if (recLawState.needAi && rec.rawLaw && !rec.law) {
+          rec.law = rec.rawLaw;
+        }
+        const candLawBody = corr.lawBody || aiRes.lawBody;
+        if (candLawBody && typeof candLawBody === 'string' && !/\uFFFD/.test(candLawBody) && !isFieldKeyLiteral(candLawBody)) {
+          const healedBody = norm?.normalizeSafetyLawBody ? norm.normalizeSafetyLawBody(candLawBody) : healSafetyKoreanLexicon(candLawBody.trim());
+          const origBodyLen = String(rec.lawBody || '').trim().length;
+          const wasOverflowing = Boolean(norm?.isLawBodyOverflowing?.(rec.lawBody || ''));
+          const overCompressed = origBodyLen >= 55 && (healedBody.length < 55 || healedBody.length < Math.min(72, origBodyLen * 0.65));
+          if (!overCompressed && (!preserveOrigTitle || wasOverflowing || healedBody.length >= origBodyLen * 0.7)) {
+            rec.lawBody = healedBody;
+          }
+        }
+        const verifyKeepLen = (origTxt, nextTxt) => {
+          const oL = String(origTxt || '').replace(/\s+/g, '').length;
+          const nL = String(nextTxt || '').replace(/\s+/g, '').length;
+          return oL < 10 || (nL >= oL * 0.85 && nL <= oL * 1.45);
+        };
+        if (typeof corr.content === 'string' && corr.content.trim() && !/\uFFFD/.test(corr.content) && verifyBigramOverlap(rec.content, corr.content) >= 0.28 && verifyKeepLen(rec.content, corr.content)) rec.content = cleanContent(corr.content);
+        if (typeof corr.location === 'string' && corr.location.trim() && !/\uFFFD/.test(corr.location) && (!rec.location || verifyBigramOverlap(rec.location, corr.location) >= 0.25)) rec.location = cleanLocation(corr.location, rec.content);
+        if (!rec._manualEntry) {
+          if (typeof corr.interviewOpinion === 'string' && corr.interviewOpinion.trim() && verifyBigramOverlap(rec.interviewOpinion, corr.interviewOpinion) >= 0.28 && verifyKeepLen(rec.interviewOpinion, corr.interviewOpinion)) {
+            const origIvRaw2 = rec._rawCellTexts?.interview || rec.interviewOpinion || '';
+            rec.interviewOpinion = preserveOriginalDashPresence(origIvRaw2, cleanOpinionText(corr.interviewOpinion));
+            syncParsedOpinionsOnRecord(rec);
+          }
+          if (typeof corr.auditProposal === 'string' && corr.auditProposal.trim() && verifyBigramOverlap(rec.auditProposal, corr.auditProposal) >= 0.28 && verifyKeepLen(rec.auditProposal, corr.auditProposal)) {
+            const origPropRaw2 = rec._rawCellTexts?.propText || rec.auditProposal || '';
+            const cleanedP2 = preserveOriginalDashPresence(origPropRaw2, cleanProposalText(corr.auditProposal));
+            const origB = String(origPropRaw2).split(/\r?\n/).filter(l => /^\s*[-•·*▪]\s*/.test(l)).length;
+            const nextB = String(cleanedP2).split(/\r?\n/).filter(l => l.trim()).length;
+            if (!(origB >= 2 && nextB < origB)) {
+              rec.auditProposal = cleanedP2;
+            }
+          }
+          if (typeof corr.actionPlan === 'string' && corr.actionPlan.trim() && verifyBigramOverlap(rec.actionPlan, corr.actionPlan) >= 0.28 && verifyKeepLen(rec.actionPlan, corr.actionPlan)) {
+            const origCmRaw2 = rec._rawCellTexts?.cm || rec._rawCellTexts?.cmText || rec.actionPlan || '';
+            rec.actionPlan = preserveOriginalDashPresence(origCmRaw2, cleanActionPlan(corr.actionPlan));
+            rec.countermeasure = rec.actionPlan;
+          }
+        }
+        if (typeof corr.subcontractor === 'string' && !/\uFFFD/.test(corr.subcontractor)) rec.subcontractor = cleanSubcontractor(corr.subcontractor) || corr.subcontractor.trim();
+        if (typeof corr.inspectRound === 'string' && corr.inspectRound.trim()) {
+          rec.inspectRound = norm?.normalizeRoundText ? norm.normalizeRoundText(corr.inspectRound.trim()) : corr.inspectRound.trim();
+        }
+
+        applySurfacePolish(rec);
+        rec._aiVerified = true;
+        rec._aiRealVerified = true;
+        rec._aiVerifySource = srcStr;
+        rec._aiVerifyIssues = Array.isArray(aiRes.issues) ? aiRes.issues : [];
+        if (!rec._needsAiLaw && rec.rawLaw && rec.lawBody) {
+          getGuidelineMemory()?.learnFromRecord?.(rec, 'ai_verified');
+        }
+        const afterStr = JSON.stringify([
+          rec.workGroup, rec.workMethod, rec.type, rec.photoBanner,
+          rec.content, rec.location, rec.inspectRound, rec.law, rec.rawLaw, rec.lawBody,
+          rec.interviewOpinion, rec.auditProposal, rec.actionPlan
+        ]);
+        if (beforeStr !== afterStr) modifiedCount++;
+      });
+      return matchedCount;
+    };
+
+    if (!forceLocal && aiTargetRecords.length > 0 && Date.now() >= _cfQuotaCooldownUntil) {
+      _cfTransientBackoffUntil = 0;
       const CHUNK_SIZE = 3;
       const verifyChunks = [];
       for (let start = 0; start < aiTargetRecords.length; start += CHUNK_SIZE) {
         verifyChunks.push({ start, chunk: aiTargetRecords.slice(start, start + CHUNK_SIZE) });
       }
-      const verifyBigramOverlap = (a, b) => {
-        const ca = String(a || '').replace(/[^가-힣A-Za-z0-9]/g, '').toLowerCase();
-        const cb = String(b || '').replace(/[^가-힣A-Za-z0-9]/g, '').toLowerCase();
-        if (ca.length < 4 || cb.length < 4) return 1;
-        const sa = new Set();
-        for (let i = 0; i < ca.length - 1; i++) sa.add(ca.slice(i, i + 2));
-        const sb = new Set();
-        for (let i = 0; i < cb.length - 1; i++) sb.add(cb.slice(i, i + 2));
-        let hit = 0;
-        for (const g of sa) if (sb.has(g)) hit++;
-        return hit / Math.max(1, Math.min(sa.size, sb.size));
-      };
       let doneCnt = 0;
       let nextVIdx = 0;
       const runVerifyWorker = async () => {
@@ -2493,245 +2864,44 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           if (Date.now() < _cfQuotaCooldownUntil) break;
           const { start, chunk } = verifyChunks[nextVIdx++];
           if (typeof onProgress === 'function') {
-            onProgress(`🤖 AI 미완료 항목 검증·교정 중 (${Math.min(doneCnt + chunk.length, aiTargetRecords.length)}/${aiTargetRecords.length})...`);
+            onProgress(`🤖 AI 최종 검증·교정 중 (${Math.min(doneCnt + chunk.length, aiTargetRecords.length)}/${aiTargetRecords.length})...`);
           }
-          const chunkLawStates = chunk.map(rec => resolveLawWithTieredMemory(rec));
-          const items = chunk.map((rec, localIdx) => {
-            const st = chunkLawStates[localIdx] || {};
-            const rawSheetBanner = rec._rawCellTexts?.banner || rec._originalBannerText || '';
-            const hasOriginalBanner = Boolean(
-              rec._hasOriginalBanner ||
-              (rawSheetBanner && norm?.isValidOriginalSheetBanner?.(rawSheetBanner, rec.content, rec.location))
-            );
-            const needsSpacingFields = [];
-            if (/[가-힣]{7,}|\d+동[가-힣0-9]|\d+층[가-힣0-9]/.test(rec.location || '')) needsSpacingFields.push('location');
-            if (/[가-힣]{7,}/.test(rec.content || '')) needsSpacingFields.push('content');
-            if (/[가-힣]{7,}/.test(rec.interviewOpinion || '')) needsSpacingFields.push('interviewOpinion');
-            if (/[가-힣]{7,}/.test(rec.auditProposal || '')) needsSpacingFields.push('auditProposal');
-            if (/[가-힣]{7,}/.test(rec.actionPlan || rec.countermeasure || '')) needsSpacingFields.push('actionPlan');
-            return {
-              pageIndex: rec.pageNumber || rec.slideNumber || (start + localIdx + 1),
-              hasOriginalBanner,
-              workGroup: rec.workGroup || '',
-              workMethod: rec.workMethod || rec.workName || '',
-              type: rec.type || '',
-              photoBanner: rec.photoBanner || '',
-              content: rec.content || '',
-              location: rec.location || '',
-              subcontractor: rec.subcontractor || '',
-              inspectRound: rec.inspectRound || '',
-              law: rec.law || '',
-              rawLaw: rec.rawLaw || '',
-              lawBody: rec.lawBody || '',
-              needsAiLaw: Boolean(st.needAi || !String(rec.law || rec.rawLaw || '').trim() || !String(rec.lawBody || '').trim()),
-              needsCondenseLawBody: Boolean(norm?.isLawBodyOverflowing?.(rec.lawBody || '')),
-              needsSpacingFields: needsSpacingFields.length ? needsSpacingFields : undefined,
-              hasGarbledLaw: Boolean(st.garbled),
-              guidelineCode: st.spec?.code || '',
-              lawPriorityTier: st.priorityTier || 'needs_ai_law',
-              oshReferenceRules: ((st.needAi || !String(rec.law || rec.rawLaw || '').trim() || !String(rec.lawBody || '').trim()) && oshDbVerify && typeof oshDbVerify.findCandidates === 'function')
-                ? oshDbVerify.findCandidates({
-                    content: rec.content || '',
-                    workGroup: rec.workGroup || '',
-                    location: rec.location || '',
-                    type: rec.type || '',
-                    limit: 4,
-                    maxBodyChars: 320
-                  }).map(r => ({ article: r.article, fullTitle: r.fullTitle, page: r.page, excerpt: r.excerpt }))
-                : undefined,
-              interviewOpinion: rec.interviewOpinion || '',
-              auditProposal: rec.auditProposal || '',
-              actionPlan: rec.actionPlan || rec.countermeasure || '',
-              pmVerdict: rec.pmVerdictType || rec.pmVerdict || ''
-            };
-          });
-
-          try {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 60000);
-            const res = await postWorkerAiJson(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'verify_review', items }, {
-              signal: ctrl.signal,
-              hints: {
-                sites: chunk.map(r => r?.site).filter(Boolean),
-                subcontractors: chunk.map(r => r?.subcontractor).filter(Boolean)
-              }
-            });
-            clearTimeout(timer);
-            if (!res.ok) {
-              if (res.status === 429) {
-                quotaExceeded = true;
-                _cfQuotaCooldownUntil = Date.now() + 20 * 60 * 1000;
-                recordAiFailure('등록 전 AI 최종 검증', 'Cloudflare AI 요청 한도 초과 (HTTP 429)', chunk.length, true);
-                break;
-              }
-              recordAiFailure('등록 전 AI 최종 검증', `클라우드 AI 서버 HTTP 오류 (${res.status})`, chunk.length, false);
-              continue;
-            }
-            const data = await res.json();
-            notifyQuotaFromResponse(data);
-            if (data?.quotaExceeded) {
-              quotaExceeded = true;
-              _cfQuotaCooldownUntil = Date.now() + 20 * 60 * 1000;
-              recordAiFailure('등록 전 AI 최종 검증', data.aiFailureReason || 'Cloudflare Workers AI 일일 무료 한도(10,000 Neurons) 초과 (4006)', chunk.length, true);
-              break;
-            }
-            if (data?.aiFailed || String(data?.source || '').includes('fallback')) {
-              recordAiFailure('등록 전 AI 최종 검증', data?.aiFailureReason || `5단계 클라우드 AI 폴백 모델 모두 응답 실패 (${data?.error || '응답 없음'})`, chunk.length, Boolean(data?.quotaExceeded));
-            }
-            if (Array.isArray(data?.results)) {
-              if (data.source === 'qwen3_30b_verify') usedAi = true;
-              chunk.forEach((rec, localIdx) => {
-                const targetPage = rec.pageNumber || rec.slideNumber || (start + localIdx + 1);
-                // [v161] 타 페이지 데이터 혼입 차단: pageIndex 정확 일치 항목만 허용 (data.results[localIdx] 폴백 폐지!)
-                const aiRes = data.results.find(r => Number(r?.pageIndex) === Number(targetPage));
-                if (!aiRes || typeof aiRes !== 'object') return;
-                const beforeStr = JSON.stringify([
-                  rec.workGroup, rec.workMethod, rec.type, rec.photoBanner,
-                  rec.content, rec.location, rec.inspectRound, rec.law, rec.rawLaw, rec.lawBody,
-                  rec.interviewOpinion, rec.auditProposal, rec.actionPlan
-                ]);
-                const corr = (aiRes.corrections && typeof aiRes.corrections === 'object') ? aiRes.corrections : {};
-                const candLocCat = corr.locationCategory || aiRes.locationCategory;
-                if (candLocCat && typeof candLocCat === 'string') rec.locationCategory = candLocCat.trim();
-                const candFieldCat = corr.fieldCategory || aiRes.fieldCategory;
-                if (!rec._fieldFromDivider && candFieldCat && typeof candFieldCat === 'string' && /^(?:가시설|건설장비|전기안전|일반안전)$/.test(candFieldCat.trim())) {
-                  rec.fieldCategory = candFieldCat.trim();
-                }
-                const candWgMid = corr.workGroupMid || aiRes.workGroupMid;
-                if (candWgMid && typeof candWgMid === 'string') rec.workGroupMid = candWgMid.trim();
-                const candAgMaj = corr.agentMajor || aiRes.agentMajor;
-                if (candAgMaj && typeof candAgMaj === 'string') { rec.agentMajor = candAgMaj.trim(); rec.kind = rec.agentMajor; rec.matrixArea = rec.agentMajor; }
-                const candAgMid = corr.agentMid || aiRes.agentMid;
-                if (candAgMid && typeof candAgMid === 'string') { rec.agentMid = candAgMid.trim(); rec.item = rec.agentMid; rec.matrixTarget = rec.agentMid; }
-                const candAgMin = corr.agentMinor || aiRes.agentMinor;
-                if (candAgMin && typeof candAgMin === 'string') { rec.agentMinor = candAgMin.trim(); rec.agent = rec.agentMinor; rec.matrixSpec = rec.agentMinor; }
-                const candWorkGroup = corr.workGroup || aiRes.workGroup;
-                if (candWorkGroup && typeof candWorkGroup === 'string') {
-                  const mappedWg = cleanWorkGroup(candWorkGroup, rec.content);
-                  if (mappedWg) rec.workGroup = mappedWg;
-                }
-                const candWorkMethod = corr.workMethod || aiRes.workMethod;
-                if (candWorkMethod && typeof candWorkMethod === 'string') {
-                  const sanWm = sanitizeWorkMethod(candWorkMethod, rec.workGroup, rec.content, rec.location);
-                  if (sanWm) { rec.workMethod = sanWm; rec.workName = sanWm; }
-                }
-                const candType = corr.hazardType || corr.type || aiRes.hazardType;
-                if (!rec.type && candType && typeof candType === 'string' && !/\uFFFD/.test(candType)) {
-                  rec.type = candType.split('·')[0].trim();
-                }
-                const candBanner = corr.photoBanner || aiRes.photoBanner;
-                const curB = String(rec.photoBanner || '').trim();
-                const isCurBannerCleanShort = Boolean(
-                  curB && curB.length >= 5 && curB.length <= 22 &&
-                  !/[←→]/.test(curB) &&
-                  (curB.match(/\(/g) || []).length === (curB.match(/\)/g) || []).length &&
-                  norm?.isValidOriginalSheetBanner?.(curB, rec.content, rec.location)
-                );
-                if (!isCurBannerCleanShort && candBanner && typeof candBanner === 'string' && !/\uFFFD/.test(candBanner) && !isFieldKeyLiteral(candBanner)) {
-                  const normalizedBanner = cleanBannerText(candBanner, rec.content, rec.location) || candBanner;
-                  if (normalizedBanner.length >= 4 && (!norm?.isLocationOnlyBanner?.(normalizedBanner, rec.location))) {
-                    rec.photoBanner = normalizedBanner;
-                    if (normalizedBanner.length <= 22) rec._aiBannerVerified = true;
-                  }
-                } else if (isCurBannerCleanShort) {
-                  rec._aiBannerVerified = true;
-                }
-                const recLawState = chunkLawStates[localIdx] || {};
-                const preserveOrigTitle = recLawState.priorityTier === 'original_valid' && /지침|IZ12B/i.test(rec.rawLaw || '');
-                const candLaw = corr.law || aiRes.law;
-                if (candLaw && typeof candLaw === 'string' && !/\uFFFD/.test(candLaw) && !/^(?:산업안전보건(?:기준에\s*관한\s*)?규칙|안전보건규칙)$/.test(candLaw.trim())) {
-                  if (!preserveOrigTitle || !rec.law) {
-                    rec.law = healSafetyKoreanLexicon(candLaw.trim());
-                    if (rec.basis) rec.basis.law = rec.law;
-                  }
-                }
-                const candRawLaw = corr.rawLaw || aiRes.rawLaw;
-                if (candRawLaw && typeof candRawLaw === 'string' && !/\uFFFD/.test(candRawLaw) && !isFieldKeyLiteral(candRawLaw)) {
-                  const cleanedCandTitle = healSafetyKoreanLexicon(candRawLaw.trim());
-                  if (!preserveOrigTitle || /지침|IZ12B/i.test(cleanedCandTitle)) {
-                    rec.rawLaw = cleanedCandTitle;
-                  }
-                }
-                if (recLawState.needAi && rec.law && !rec.rawLaw) {
-                  rec.rawLaw = rec.law;
-                } else if (recLawState.needAi && rec.rawLaw && !rec.law) {
-                  rec.law = rec.rawLaw;
-                }
-                const candLawBody = corr.lawBody || aiRes.lawBody;
-                if (candLawBody && typeof candLawBody === 'string' && !/\uFFFD/.test(candLawBody) && !isFieldKeyLiteral(candLawBody)) {
-                  const healedBody = norm?.normalizeSafetyLawBody ? norm.normalizeSafetyLawBody(candLawBody) : healSafetyKoreanLexicon(candLawBody.trim());
-                  const origBodyLen = String(rec.lawBody || '').trim().length;
-                  const wasOverflowing = Boolean(norm?.isLawBodyOverflowing?.(rec.lawBody || ''));
-                  const overCompressed = origBodyLen >= 55 && (healedBody.length < 55 || healedBody.length < Math.min(72, origBodyLen * 0.65));
-                  if (!overCompressed && (!preserveOrigTitle || wasOverflowing || healedBody.length >= origBodyLen * 0.7)) {
-                    rec.lawBody = healedBody;
-                  }
-                }
-                const verifyKeepLen = (origTxt, nextTxt) => {
-                  const oL = String(origTxt || '').replace(/\s+/g, '').length;
-                  const nL = String(nextTxt || '').replace(/\s+/g, '').length;
-                  return oL < 10 || (nL >= oL * 0.85 && nL <= oL * 1.45);
-                };
-                if (typeof corr.content === 'string' && corr.content.trim() && !/\uFFFD/.test(corr.content) && verifyBigramOverlap(rec.content, corr.content) >= 0.28 && verifyKeepLen(rec.content, corr.content)) rec.content = cleanContent(corr.content);
-                if (typeof corr.location === 'string' && corr.location.trim() && !/\uFFFD/.test(corr.location) && (!rec.location || verifyBigramOverlap(rec.location, corr.location) >= 0.25)) rec.location = cleanLocation(corr.location, rec.content);
-                if (!rec._manualEntry) {
-                  if (typeof corr.interviewOpinion === 'string' && corr.interviewOpinion.trim() && verifyBigramOverlap(rec.interviewOpinion, corr.interviewOpinion) >= 0.28 && verifyKeepLen(rec.interviewOpinion, corr.interviewOpinion)) {
-                    const origIvRaw2 = rec._rawCellTexts?.interview || rec.interviewOpinion || '';
-                    rec.interviewOpinion = preserveOriginalDashPresence(origIvRaw2, cleanOpinionText(corr.interviewOpinion));
-                    syncParsedOpinionsOnRecord(rec);
-                  }
-                  if (typeof corr.auditProposal === 'string' && corr.auditProposal.trim() && verifyBigramOverlap(rec.auditProposal, corr.auditProposal) >= 0.28 && verifyKeepLen(rec.auditProposal, corr.auditProposal)) {
-                    const origPropRaw2 = rec._rawCellTexts?.propText || rec.auditProposal || '';
-                    const cleanedP2 = preserveOriginalDashPresence(origPropRaw2, cleanProposalText(corr.auditProposal));
-                    const origB = String(origPropRaw2).split(/\r?\n/).filter(l => /^\s*[-•·*▪]\s*/.test(l)).length;
-                    const nextB = String(cleanedP2).split(/\r?\n/).filter(l => l.trim()).length;
-                    if (!(origB >= 2 && nextB < origB)) {
-                      rec.auditProposal = cleanedP2;
-                    }
-                  }
-                  if (typeof corr.actionPlan === 'string' && corr.actionPlan.trim() && verifyBigramOverlap(rec.actionPlan, corr.actionPlan) >= 0.28 && verifyKeepLen(rec.actionPlan, corr.actionPlan)) {
-                    const origCmRaw2 = rec._rawCellTexts?.cm || rec._rawCellTexts?.cmText || rec.actionPlan || '';
-                    rec.actionPlan = preserveOriginalDashPresence(origCmRaw2, cleanActionPlan(corr.actionPlan));
-                    rec.countermeasure = rec.actionPlan;
-                  }
-                }
-                if (typeof corr.subcontractor === 'string' && !/\uFFFD/.test(corr.subcontractor)) rec.subcontractor = cleanSubcontractor(corr.subcontractor) || corr.subcontractor.trim();
-                if (typeof corr.inspectRound === 'string' && corr.inspectRound.trim()) {
-                  rec.inspectRound = norm?.normalizeRoundText ? norm.normalizeRoundText(corr.inspectRound.trim()) : corr.inspectRound.trim();
-                }
-
-                applySurfacePolish(rec);
-                rec._aiVerified = true;
-                rec._aiVerifySource = data.source || 'qwen3_30b_verify';
-                rec._aiVerifyIssues = Array.isArray(aiRes.issues) ? aiRes.issues : [];
-                if (!rec._needsAiLaw && rec.rawLaw && rec.lawBody) {
-                  getGuidelineMemory()?.learnFromRecord?.(rec, 'ai_verified');
-                }
-                const afterStr = JSON.stringify([
-                  rec.workGroup, rec.workMethod, rec.type, rec.photoBanner,
-                  rec.content, rec.location, rec.inspectRound, rec.law, rec.rawLaw, rec.lawBody,
-                  rec.interviewOpinion, rec.auditProposal, rec.actionPlan
-                ]);
-                if (beforeStr !== afterStr) modifiedCount++;
-              });
-            }
-          } catch (err) {
-            const isAbort = err && (err.name === 'AbortError' || /abort|timeout/i.test(String(err.message || '')));
-            recordAiFailure('등록 전 AI 최종 검증', isAbort ? 'AI 응답 시간 초과(60초 Timeout)' : `AI 통신 네트워크 오류 (${err?.message || '연결 실패'})`, chunk.length, false);
-            console.warn('[SafePatrol] verifyRecordsBeforeSave chunk warning:', err);
-          } finally {
-            doneCnt += chunk.length;
-          }
+          await runVerifyChunk(chunk, start);
+          doneCnt += chunk.length;
         }
       };
       await Promise.all(Array.from({ length: Math.min(2, verifyChunks.length) }, runVerifyWorker));
+
+      // [v163] Pass 2 (Single-Item Rescue): 배치 누락·pageIndex 생략·일시 실패 건은 1건씩 단독 호출로 최대 2라운드 정밀 구제!
+      const verifyRescueDelay = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number')
+        ? globalThis.__SAFEPATROL_TEST_RETRY_MS
+        : 1500;
+      for (let rescueRound = 0; rescueRound < 2; rescueRound++) {
+        if (Date.now() < _cfQuotaCooldownUntil) break;
+        const stillUnverified = aiTargetRecords.filter(r => !r._aiRealVerified);
+        if (stillUnverified.length === 0) break;
+        for (let idx = 0; idx < stillUnverified.length; idx++) {
+          if (Date.now() < _cfQuotaCooldownUntil) break;
+          const rec = stillUnverified[idx];
+          if (typeof onProgress === 'function') {
+            onProgress(`🔄 AI 누락 구제 중 (${idx + 1}/${stillUnverified.length}건 · 재시도 ${rescueRound + 1}/2)...`);
+          }
+          if (rescueRound > 0) await sleepMs(verifyRescueDelay);
+          await runVerifyChunk([rec], idx);
+        }
+      }
     }
 
+    // [v163] 가짜 '_aiVerified = true (local_normalizer)' 위장 폐지!
+    // 실제 AI 검증에 실패한 항목은 로컬 정리만 보조하되, 솔직하게 _aiVerified = false / _aiRealVerified = false 유지!
     records.forEach((rec) => {
-      if (!rec._aiVerified) {
+      if (!rec || typeof rec !== 'object') return;
+      if (!String(rec.content || '').trim()) return;
+      if (!rec._aiRealVerified) {
         if (applySurfacePolish(rec)) modifiedCount++;
-        rec._aiVerified = true;
-        rec._aiVerifySource = 'local_normalizer';
+        rec._aiVerified = false;
+        rec._aiRealVerified = false;
+        rec._aiVerifySource = 'ai_unverified';
       }
     });
 
@@ -2746,8 +2916,10 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         const badEnding = /(?:시동|경계구역|일부\s*점검|운전원|작업반경|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는|상태로)$/.test(b);
         return !b || b.length < 5 || b.length > 22 || oc !== cc || /[↑↓←→]/.test(b) || badEnding;
       });
-      if (needBannerTargets.length > 0 && typeof batchSummarizePhotoBanners === 'function') {
-        onProgress(`✨ 등록 전 사진요약 확정 중 (${needBannerTargets.length}건)...`);
+      if (needBannerTargets.length > 0 && typeof batchSummarizePhotoBanners === 'function' && Date.now() >= _cfQuotaCooldownUntil) {
+        if (typeof onProgress === 'function') {
+          onProgress(`✨ 등록 전 사진요약 확정 중 (${needBannerTargets.length}건)...`);
+        }
         const bannerMap = await batchSummarizePhotoBanners(needBannerTargets);
         needBannerTargets.forEach((rec) => {
           const sumB = bannerMap[String(rec.id || '')];
@@ -2763,14 +2935,25 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       console.warn('[SafePatrol] Registration-time banner finalize warning:', bErr);
     }
 
+    const contentRecords = records.filter(r => r && String(r.content || '').trim());
+    const unverifiedList = contentRecords.filter(r => !isRecordAiFullyVerified(r));
+    const verifiedCount = contentRecords.length - unverifiedList.length;
+    const unverifiedCount = unverifiedList.length;
+    if (unverifiedCount === 0 && !quotaExceeded) {
+      clearAiFailures();
+    }
+
     const failSummary = getAiFailureSummary();
     return {
-      ok: true,
+      ok: unverifiedCount === 0,
       records,
       modifiedCount,
-      source: usedAi ? 'qwen3_30b_verify' : 'local_normalizer',
+      verifiedCount,
+      unverifiedCount,
+      totalCount: contentRecords.length,
+      source: usedAi ? 'qwen3_30b_verify' : 'ai_unverified',
       quotaExceeded,
-      aiFailed: failSummary.hasFailure,
+      aiFailed: unverifiedCount > 0 || failSummary.hasFailure,
       aiFailureSummary: failSummary
     };
   }
@@ -2958,39 +3141,36 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         lawBody: String(r.lawBody || '').trim(),
         content: String(r.content || '').trim()
       }));
-      try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 30000);
-        const res = await postWorkerAiJson(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'condense_law', items }, {
-          signal: ctrl.signal,
-          hints: {
-            sites: chunk.map(r => r?.site).filter(Boolean),
-            subcontractors: chunk.map(r => r?.subcontractor).filter(Boolean)
+      if (Date.now() < _cfQuotaCooldownUntil) break;
+      const callRes = await postWorkerAiJsonWithRetry(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'condense_law', items }, {
+        timeoutMs: 35000,
+        maxRetries: 2,
+        hints: {
+          sites: chunk.map(r => r?.site).filter(Boolean),
+          subcontractors: chunk.map(r => r?.subcontractor).filter(Boolean)
+        }
+      });
+      if (!callRes.ok) {
+        if (callRes.quotaExceeded) break;
+        recordAiFailure('관련기준 칸 맞춤 정리', callRes.reason || '클라우드 AI 응답 실패', chunk.length, Boolean(callRes.quotaExceeded));
+        continue;
+      }
+      const data = callRes.data;
+      if (data?.ok && Array.isArray(data.results)) {
+        chunk.forEach((rec, idx) => {
+          const key = String(rec.id || `rec_${i + idx}`);
+          const hit = data.results.find(x => String(x?.id) === key);
+          if (!hit) return;
+          const origLen = String(rec.lawBody || '').trim().length;
+          if (hit.lawBody && hit.lawBody.length >= 12 && !(origLen >= 90 && hit.lawBody.length < 52)) {
+            rec.lawBody = norm?.normalizeSafetyLawBody ? norm.normalizeSafetyLawBody(hit.lawBody) : hit.lawBody;
+          }
+          if (hit.lawTitle && !String(rec.rawLaw || rec.law || '').trim()) {
+            rec.rawLaw = hit.lawTitle;
+            rec.law = hit.lawTitle;
           }
         });
-        clearTimeout(timer);
-        if (!res.ok) continue;
-        const data = await res.json();
-        notifyQuotaFromResponse(data);
-        if (data?.aiFailed) {
-          recordAiFailure('관련기준 칸 맞춤 정리', data.aiFailureReason || '5단계 클라우드 AI 폴백 모델 모두 응답 실패', chunk.length, Boolean(data.quotaExceeded));
-        }
-        if (data?.ok && Array.isArray(data.results)) {
-          chunk.forEach((rec, idx) => {
-            const key = String(rec.id || `rec_${i + idx}`);
-            const hit = data.results.find(x => String(x?.id) === key) || data.results[idx];
-            if (!hit) return;
-            const origLen = String(rec.lawBody || '').trim().length;
-            if (hit.lawBody && hit.lawBody.length >= 12 && !(origLen >= 90 && hit.lawBody.length < 52)) {
-              rec.lawBody = norm?.normalizeSafetyLawBody ? norm.normalizeSafetyLawBody(hit.lawBody) : hit.lawBody;
-            }
-            if (hit.lawTitle && !String(rec.rawLaw || rec.law || '').trim()) {
-              rec.rawLaw = hit.lawTitle;
-              rec.law = hit.lawTitle;
-            }
-          });
-        }
-      } catch (_) {}
+      }
     }
     return records;
   }
@@ -3026,35 +3206,34 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       if (typeof onProgress === 'function') {
         try { onProgress(i + 1, Math.min(list.length, i + slice.length), list.length); } catch (_) {}
       }
-      try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 35000);
-        const res = await postWorkerAiJson(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
-          mode: 'batch_summarize_banners',
-          items: slice.map((r, idx) => ({
-            id: String(r.id || `idx_${i + idx}`),
-            workGroup: String(r.workGroup || ''),
-            content: String(r.content || r.mainContent || '')
-          }))
-        }, {
-          signal: ctrl.signal,
-          hints: {
-            sites: slice.map(r => r?.site).filter(Boolean),
-            subcontractors: slice.map(r => r?.subcontractor).filter(Boolean)
-          }
-        });
-        clearTimeout(timer);
-        if (!res.ok) continue;
-        const data = await res.json();
-        notifyQuotaFromResponse(data);
-        if (Array.isArray(data?.results)) {
-          data.results.forEach(item => {
-            const id = String(item?.id || '');
-            const b = String(item?.photoBanner || '').trim();
-            if (id && b) outMap[id] = b;
-          });
+      if (Date.now() < _cfQuotaCooldownUntil) break;
+      const callRes = await postWorkerAiJsonWithRetry(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, {
+        mode: 'batch_summarize_banners',
+        items: slice.map((r, idx) => ({
+          id: String(r.id || `idx_${i + idx}`),
+          workGroup: String(r.workGroup || ''),
+          content: String(r.content || r.mainContent || '')
+        }))
+      }, {
+        timeoutMs: 35000,
+        maxRetries: 2,
+        hints: {
+          sites: slice.map(r => r?.site).filter(Boolean),
+          subcontractors: slice.map(r => r?.subcontractor).filter(Boolean)
         }
-      } catch (_) {}
+      });
+      if (!callRes.ok) {
+        if (callRes.quotaExceeded) break;
+        continue;
+      }
+      const data = callRes.data;
+      if (Array.isArray(data?.results)) {
+        data.results.forEach(item => {
+          const id = String(item?.id || '');
+          const b = String(item?.photoBanner || '').trim();
+          if (id && b) outMap[id] = b;
+        });
+      }
     }
     return outMap;
   }
@@ -3159,6 +3338,9 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     createPrivacyMasker,
     getLastAiQuota: () => _lastQuotaSnapshot,
     isQuotaCoolingDown,
+    resetCooldowns,
+    isRecordAiFullyVerified,
+    getUnverifiedRecords,
     clearAiFailures,
     getAiFailureSummary,
     completeGuidedRecord,

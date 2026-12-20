@@ -7344,7 +7344,7 @@ async function handlePptxImportChange(e) {
         console.warn('Auto import AI repair fallback:', repairErr);
       }
     }
-    const remainingUnverified = importedRecords.filter(r => r && !r._aiVerified);
+    const remainingUnverified = importedRecords.filter(r => r && String(r.content || '').trim() && (!r._aiVerified || !r._aiRealVerified));
     if (remainingUnverified.length > 0 && window.SafeLocalAI?.verifyRecordsBeforeSave) {
       try {
         if (progPct) progPct.textContent = '95%';
@@ -7366,13 +7366,15 @@ async function handlePptxImportChange(e) {
         } catch (_) { }
       }
     }
+    const unverifiedAfterImport = importedRecords.filter(r => r && String(r.content || '').trim() && (!r._aiVerified || !r._aiRealVerified));
     const importAiFail = window.SafeLocalAI?.getAiFailureSummary?.();
+    const hasRealAiGap = unverifiedAfterImport.length > 0;
     if (progPct) progPct.textContent = '100%';
     if (progBar) progBar.style.width = '100%';
     if (progStatus) {
-      progStatus.textContent = importAiFail?.hasFailure
-        ? `⚠️ 분석 완료(${importedRecords.length}건) — 단, 일부 항목 AI 응답 실패 (${importAiFail.reasons[0] || '응답 없음'})`
-        : `✅ 분석 및 AI 자동 검증 완료: 점검장표 ${importedRecords.length}건` +
+      progStatus.textContent = hasRealAiGap
+        ? `🚨 분석 완료(${importedRecords.length}건) — AI 미검증 ${unverifiedAfterImport.length}건 발생 (하단 [🔄 미검증 AI 재시도] 버튼으로 0% 누락 보완)`
+        : `✅ 분석 및 AI 100% 검증 완료: 점검장표 ${importedRecords.length}건 (AI 누락 0건)` +
         (totalSkippedPages > 0 ? ` (일반 글씨/간지 ${totalSkippedPages}페이지 자동 생략)` : '');
     }
     // [v127] 추출 미리보기 및 [📥 전체 대장 저장하기] 버튼을 팝업보다 먼저 무조건 표시!
@@ -7385,20 +7387,22 @@ async function handlePptxImportChange(e) {
     }
 
     const skipMsg = totalSkippedPages > 0 ? ` (일반 글씨/첨부 ${totalSkippedPages}장 생략)` : '';
-    if (importAiFail?.hasFailure) {
+    if (hasRealAiGap || importAiFail?.hasFailure) {
       try {
         showAiFailurePopup({
           stage: 'PDF/장표 등록 AI 분석',
-          failedCount: importAiFail.failedCount,
+          failedCount: hasRealAiGap ? unverifiedAfterImport.length : (importAiFail?.failedCount || 0),
           totalCount: importedRecords.length,
-          reasons: importAiFail.reasons,
-          quotaExceeded: importAiFail.quotaExceeded
+          reasons: (importAiFail?.reasons && importAiFail.reasons.length)
+            ? importAiFail.reasons
+            : [`AI 검증 미완료 항목 ${unverifiedAfterImport.length}건 (재시도 필요)`],
+          quotaExceeded: Boolean(importAiFail?.quotaExceeded)
         });
       } catch (popErr) {
         console.warn('AI failure popup warning:', popErr);
       }
     } else {
-      toast(`총 ${importedRecords.length}건의 점검장표를 추출·AI 자동 검증했습니다!${skipMsg}`, 'success', 3500);
+      toast(`총 ${importedRecords.length}건의 점검장표를 추출·AI 100% 검증 완료했습니다! (누락 0건)${skipMsg}`, 'success', 3500);
     }
   } else {
     toast('추출할 수 있는 부적합 점검장표를 찾지 못했습니다.', 'warning');
@@ -7406,6 +7410,61 @@ async function handlePptxImportChange(e) {
 }
 
 let _filterLowConfidenceOnly = false;
+let _retryUnverifiedInFlight = false;
+
+function isImportedRecAiVerified(r) {
+  if (!r || typeof r !== 'object') return true;
+  if (!String(r.content || '').trim()) return true;
+  return Boolean(r._aiVerified === true && r._aiRealVerified === true);
+}
+
+async function retryUnverifiedImportedRecords(triggerBtn = null) {
+  if (_retryUnverifiedInFlight) return;
+  const targets = importedRecords.filter(r => !isImportedRecAiVerified(r));
+  if (targets.length === 0) {
+    toast('✅ 모든 항목이 이미 AI 100% 검증 완료되었습니다!', 'success');
+    renderImportedCards();
+    return;
+  }
+  _retryUnverifiedInFlight = true;
+  const progStatus = $('#importProgressStatus');
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = `🔄 AI 재시도 중 (0/${targets.length}건)...`;
+  }
+  try {
+    window.SafeLocalAI?.resetCooldowns?.();
+    const needBatch = targets.filter(r => !r._aiBatchSuccess);
+    if (needBatch.length > 0 && window.SafeLocalAI?.classifyBatchRecords) {
+      if (progStatus) progStatus.textContent = `🔄 AI 미완료 ${needBatch.length}건 재분류·교정 중...`;
+      await window.SafeLocalAI.classifyBatchRecords(needBatch);
+    }
+    const needVerify = targets.filter(r => !isImportedRecAiVerified(r));
+    let verifyRes = null;
+    if (needVerify.length > 0 && window.SafeLocalAI?.verifyRecordsBeforeSave) {
+      verifyRes = await window.SafeLocalAI.verifyRecordsBeforeSave(needVerify, (msg) => {
+        if (progStatus && msg) progStatus.textContent = msg;
+        if (triggerBtn && msg) triggerBtn.textContent = msg;
+      });
+    }
+    const stillMissing = importedRecords.filter(r => !isImportedRecAiVerified(r));
+    renderImportedCards();
+    if (stillMissing.length === 0) {
+      if (progStatus) progStatus.textContent = `✅ 재시도 완료! 전체 ${importedRecords.length}건 AI 100% 검증 완료 (누락 0건)`;
+      toast(`✅ 미검증 ${targets.length}건 모두 AI 검증을 완료했습니다! (누락 0%)`, 'success', 4000);
+    } else if (verifyRes?.quotaExceeded) {
+      toast(`🚫 Cloudflare 일일 무료 AI 한도(10,000 Neurons) 소진으로 ${stillMissing.length}건이 미검증 상태입니다. 내일(UTC 00:00 / KST 09:00) 이후 재시도해 주세요.`, 'danger', 6000);
+    } else {
+      toast(`⚠️ ${targets.length - stillMissing.length}건 복구, 잔여 미검증 ${stillMissing.length}건 — 한 번 더 [재시도] 버튼을 눌러주세요.`, 'warning', 5000);
+    }
+  } catch (err) {
+    console.error('[SafePatrol] retryUnverifiedImportedRecords error:', err);
+    toast(`AI 재시도 중 오류: ${err?.message || err}`, 'danger', 4500);
+  } finally {
+    _retryUnverifiedInFlight = false;
+    renderImportedCards();
+  }
+}
 
 function renderImportedCards() {
   const container = $('#importCardsContainer');
@@ -7414,22 +7473,42 @@ function renderImportedCards() {
 
   const isLowConfRec = (r) => Array.isArray(r.lowConfidenceFields) && r.lowConfidenceFields.length > 0;
   const lowConfCount = importedRecords.filter(isLowConfRec).length;
+  const contentTotal = importedRecords.filter(r => r && String(r.content || '').trim()).length;
+  const unverifiedCount = importedRecords.filter(r => !isImportedRecAiVerified(r)).length;
+  const verifiedCount = Math.max(0, contentTotal - unverifiedCount);
 
-  // 상단 [⚠️ 확인 필요 항목만 보기] 필터 바 렌더링
+  // 상단 AI 검증 현황 + [🔄 미검증 AI 재시도] + [⚠️ 확인 필요 항목만 보기] 필터 바 렌더링
   if (importedRecords.length > 0) {
     const filterBar = document.createElement('div');
-    filterBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;font-size:0.78rem;';
+    filterBar.style.cssText = `display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 12px;background:${unverifiedCount > 0 ? '#fef2f2' : '#f8fafc'};border:1.5px solid ${unverifiedCount > 0 ? '#fca5a5' : '#e2e8f0'};border-radius:8px;margin-bottom:8px;font-size:0.78rem;`;
     filterBar.innerHTML = `
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="font-weight:700;color:#1e293b;">총 ${importedRecords.length}건 추출 완료 (PaddleOCR v5 ONNX + Qwen3 배치 분류)</span>
-        <span style="color:${lowConfCount > 0 ? '#ea580c' : '#16a34a'};font-weight:700;">
-          ${lowConfCount > 0 ? `⚠️ 확인 권장 셀 포함: ${lowConfCount}건` : '✅ 전 항목 고신뢰 판독 완료'}
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+        <span style="font-weight:700;color:#1e293b;">총 ${importedRecords.length}건 추출 완료</span>
+        <span style="padding:2px 8px;border-radius:999px;font-weight:800;font-size:0.74rem;${unverifiedCount > 0
+          ? 'background:#fee2e2;color:#b91c1c;border:1px solid #f87171;'
+          : 'background:#dcfce7;color:#15803d;border:1px solid #86efac;'}">
+          ${unverifiedCount > 0
+            ? `🚨 AI 미검증 ${unverifiedCount}건 (${verifiedCount}/${contentTotal}건 완료)`
+            : `✅ AI 검증 완료: ${verifiedCount}/${contentTotal}건 (100% · 누락 0건)`}
+        </span>
+        <span style="color:${lowConfCount > 0 ? '#ea580c' : '#475569'};font-weight:700;">
+          ${lowConfCount > 0 ? `⚠️ OCR 저신뢰 셀: ${lowConfCount}건` : '🎯 전 항목 고신뢰 판독'}
         </span>
       </div>
-      <button type="button" id="btnToggleLowConfFilter" style="padding:4px 10px;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;border:1px solid ${_filterLowConfidenceOnly ? '#ea580c' : '#cbd5e1'};background:${_filterLowConfidenceOnly ? '#fff7ed' : '#ffffff'};color:${_filterLowConfidenceOnly ? '#c2410c' : '#475569'};">
-        ${_filterLowConfidenceOnly ? `전체 항목 보기 (${importedRecords.length}건)` : `⚠️ 확인 필요 항목만 보기 (${lowConfCount}건)`}
-      </button>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        ${unverifiedCount > 0 ? `
+          <button type="button" id="btnRetryUnverifiedAi" style="padding:5px 11px;border-radius:6px;font-size:0.76rem;font-weight:800;cursor:pointer;border:1px solid #dc2626;background:#dc2626;color:#ffffff;box-shadow:0 1px 3px rgba(220,38,38,0.25);">
+            🔄 미검증 ${unverifiedCount}건 AI 재시도
+          </button>
+        ` : ''}
+        <button type="button" id="btnToggleLowConfFilter" style="padding:4px 10px;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;border:1px solid ${_filterLowConfidenceOnly ? '#ea580c' : '#cbd5e1'};background:${_filterLowConfidenceOnly ? '#fff7ed' : '#ffffff'};color:${_filterLowConfidenceOnly ? '#c2410c' : '#475569'};">
+          ${_filterLowConfidenceOnly ? `전체 항목 보기 (${importedRecords.length}건)` : `⚠️ 확인 필요 항목만 보기 (${lowConfCount}건)`}
+        </button>
+      </div>
     `;
+    filterBar.querySelector('#btnRetryUnverifiedAi')?.addEventListener('click', (ev) => {
+      retryUnverifiedImportedRecords(ev.currentTarget);
+    });
     filterBar.querySelector('#btnToggleLowConfFilter')?.addEventListener('click', () => {
       _filterLowConfidenceOnly = !_filterLowConfidenceOnly;
       renderImportedCards();
@@ -7439,13 +7518,14 @@ function renderImportedCards() {
 
   importedRecords.forEach((rec, idx) => {
     const hasLowConf = isLowConfRec(rec);
-    if (_filterLowConfidenceOnly && !hasLowConf) return;
+    const isAiOk = isImportedRecAiVerified(rec);
+    if (_filterLowConfidenceOnly && !hasLowConf && isAiOk) return;
 
     const isMajor = rec.severity === '중부적합';
     const card = document.createElement('div');
     card.style.cssText = `
-      background: white; border: ${hasLowConf ? '2px solid #fb923c' : `1px solid ${isMajor ? '#fca5a5' : '#fde68a'}`};
-      border-left: 4px solid ${hasLowConf ? '#ea580c' : (isMajor ? '#ef4444' : '#f59e0b')};
+      background: ${!isAiOk ? '#fff5f5' : 'white'}; border: ${!isAiOk ? '2px solid #f87171' : (hasLowConf ? '2px solid #fb923c' : `1px solid ${isMajor ? '#fca5a5' : '#fde68a'}`)};
+      border-left: 4px solid ${!isAiOk ? '#dc2626' : (hasLowConf ? '#ea580c' : (isMajor ? '#ef4444' : '#f59e0b'))};
       border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 0.82rem;
     `;
 
@@ -7498,9 +7578,9 @@ function renderImportedCards() {
     const contentConfPct = rec.cellConfidences?.content ? Math.round(rec.cellConfidences.content.confidence * 100) : 99;
 
     const escapeAttr = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const verifiedBadgeHtml = rec._aiVerified
-      ? `<span style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">✅ AI 자동 검증됨${rec._aiVerifyIssues?.length ? ` (${rec._aiVerifyIssues.length}건 교정)` : ''}</span>`
-      : `<span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">🤖 저장 시 자동 검증</span>`;
+    const verifiedBadgeHtml = isAiOk
+      ? `<span style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">✅ AI 검증 완료${rec._aiVerifyIssues?.length ? ` (${rec._aiVerifyIssues.length}건 교정)` : ''}</span>`
+      : `<span style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:800;">🚨 AI 미검증 (재시도 필요)</span>`;
     const ocrScore = typeof rec._ocrConfidence === 'number' ? rec._ocrConfidence : contentConfPct;
     const confBadgeHtml = rec._visionRescued
       ? `<span style="background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;" title="초기 신뢰도 ${ocrScore}% -> Vision AI 자동 보정">👁️ 신뢰도 ${ocrScore}% → Vision AI 보정</span>`
@@ -7624,6 +7704,7 @@ function renderImportedCards() {
         if (fKey) {
           rec[fKey] = e.target.value;
           rec._aiVerified = false;
+          rec._aiRealVerified = false;
           if (fKey === 'actionPlan') rec.countermeasure = e.target.value;
           if (fKey === 'rawLaw' && !rec.law) rec.law = e.target.value;
         }
@@ -7668,17 +7749,17 @@ function renderImportedCards() {
 
   const verifyBadge = $('#importAiVerifyBadge');
   if (verifyBadge) {
-    const allVerified = importedRecords.length > 0 && importedRecords.every(r => r._aiVerified);
+    const allVerified = importedRecords.length > 0 && unverifiedCount === 0;
     if (allVerified) {
-      verifyBadge.textContent = `✅ AI 자동 검증 완료 (${importedRecords.length}건)`;
+      verifyBadge.textContent = `✅ AI 100% 검증 완료 (${importedRecords.length}건 · 누락 0건)`;
       verifyBadge.style.background = '#ecfdf5';
       verifyBadge.style.color = '#047857';
       verifyBadge.style.borderColor = '#a7f3d0';
     } else {
-      verifyBadge.textContent = '🤖 저장 시 AI 자동 검증 반영';
-      verifyBadge.style.background = '#eff6ff';
-      verifyBadge.style.color = '#1d4ed8';
-      verifyBadge.style.borderColor = '#bfdbfe';
+      verifyBadge.textContent = `🚨 AI 미검증 ${unverifiedCount}건 (재시도 필요)`;
+      verifyBadge.style.background = '#fef2f2';
+      verifyBadge.style.color = '#b91c1c';
+      verifyBadge.style.borderColor = '#fca5a5';
     }
   }
 }
@@ -7957,11 +8038,33 @@ async function handleSaveImportedRecords() {
   btn.textContent = `🤖 AI 최종 검증 및 저장 준비 중 (${importedRecords.length}건)...`;
 
   try {
-    // [v161] 1차 배치에서 띄어쓰기·오타·미완결 배너가 남아 _aiVerified=false인 건은 반드시 저장 전 최종 AI 검증 통과!
-    const unverifiedRecs = importedRecords.filter(r => r && !r._aiVerified);
+    // [v163 Zero-Drop 게이트] 실제 클라우드 AI(_aiRealVerified=true)를 통과하지 못한 항목은 저장 전 자동 구제 후 미검증 잔존 시 무음 저장 차단!
+    const unverifiedRecs = importedRecords.filter(r => !isImportedRecAiVerified(r));
+    let verifyRes = null;
     if (window.SafeLocalAI?.verifyRecordsBeforeSave && unverifiedRecs.length > 0) {
-      await window.SafeLocalAI.verifyRecordsBeforeSave(unverifiedRecs, msg => { btn.textContent = msg; });
+      verifyRes = await window.SafeLocalAI.verifyRecordsBeforeSave(unverifiedRecs, msg => { btn.textContent = msg; });
       renderImportedCards();
+    }
+    const stillUnverified = importedRecords.filter(r => !isImportedRecAiVerified(r));
+    if (stillUnverified.length > 0) {
+      renderImportedCards();
+      const quotaNote = verifyRes?.quotaExceeded
+        ? '사유: Cloudflare AI 일일 무료 한도(10,000 Neurons ≈ 150~170건/일) 소진 (4006)\n내일(오전 9시 KST 초기화) 이후 이어서 등록하시거나,'
+        : '사유: 클라우드 AI 일시 응답 실패 또는 네트워크 지연\n[취소]를 누른 뒤 상단의 [🔄 미검증 AI 재시도] 버튼으로 누락 건만 다시 검증하세요.';
+      const forceSave = confirm(
+        `🚨 [AI 0% 누락 보호 게이트]\n\n` +
+        `전체 ${importedRecords.length}건 중 ${stillUnverified.length}건이 실제 AI 검증을 통과하지 못했습니다.\n` +
+        `이 상태로 저장하면 오타·띄어쓰기·관련기준 오류가 DB에 그대로 들어갈 수 있습니다.\n\n` +
+        `${quotaNote}\n\n` +
+        `• [취소] (권장): 저장을 보류하고 미검증 ${stillUnverified.length}건만 AI 재시도\n` +
+        `• [확인]: 미검증 상태로 강제 저장`
+      );
+      if (!forceSave) {
+        btn.disabled = false;
+        btn.textContent = `📥 전체 대장 저장하기 (${importedRecords.length}건)`;
+        toast(`저장을 보류했습니다. [🔄 미검증 ${stillUnverified.length}건 AI 재시도] 버튼으로 누락 건만 보완하세요.`, 'warning', 5000);
+        return;
+      }
     }
     btn.textContent = `저장 중 (0/${importedRecords.length})...`;
     // 현장 등록 확인 (백그라운드 동기화로 저장 지연 제거)
@@ -8169,7 +8272,9 @@ async function handleSaveImportedRecords() {
         pmVerdictItems: hasExplicitPm ? (rec.pmVerdictItems || []) : [],
         _hasExplicitPmVerdict: hasExplicitPm,
         _aiCleaned: Boolean(rec._aiCleaned),
-        _aiVerified: Boolean(rec._aiVerified),
+        _aiVerified: Boolean(rec._aiVerified && rec._aiRealVerified),
+        _aiRealVerified: Boolean(rec._aiRealVerified),
+        _aiVerifySource: rec._aiVerifySource || '',
         fix: rec.actionPlan ? { content: rec.actionPlan } : {},
         workPlan: '해당없음',
         rawLaw: sanitizedRawLaw,
