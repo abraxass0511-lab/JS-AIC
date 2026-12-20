@@ -79,7 +79,7 @@ class WorkerBackend {
   async readJSON(path) {
     let r = null;
     try {
-      r = await this._fetch(this._u(path));
+      r = await this._fetch(this._u(path), { cache: 'no-store' });
     } catch (e) {
       console.warn('Worker _fetch network error, trying static fallback:', path, e);
     }
@@ -90,7 +90,7 @@ class WorkerBackend {
         if (Array.isArray(j)) return { data: j };
         let text;
         if (j.content && j.encoding === 'base64') text = b64ToUtf8(j.content);
-        else { const raw = await this._fetch(this._u(path, '&raw=1')); text = await raw.text(); }
+        else { const raw = await this._fetch(this._u(path, '&raw=1'), { cache: 'no-store' }); text = await raw.text(); }
         return { data: JSON.parse(text), sha: j.sha };
       } catch (parseErr) {
         console.warn('Failed parsing JSON from worker:', parseErr);
@@ -484,6 +484,67 @@ export const store = {
     const author = (this.user && this.user.name) || '시스템';
     const d = await rmw(this.backend, 'config/sites.json', () => ({ sites }), { sites: [] }, `[SafePatrol] 현장 설정 변경 (${author})`);
     this.sites = d.sites;
+  },
+  /** [v159] 현장별 상품유형·공정률·점검차수를 서버 config/sites.json에 원자적으로 동기화 (PC·모바일 100% 일치) */
+  async updateSiteMeta(siteName, meta = {}) {
+    const name = String(siteName || '').trim();
+    if (!name) return null;
+    const nowIso = new Date().toISOString();
+    const hasProg = meta.progressRate !== undefined && meta.progressRate !== null && String(meta.progressRate).trim() !== '' && !Number.isNaN(Number(meta.progressRate));
+    const progNum = hasProg ? Number(meta.progressRate) : null;
+    const prod = String(meta.productType || '').trim();
+    const round = String(meta.inspectRound || '').trim();
+
+    const mergeIntoList = (list) => {
+      const arr = Array.isArray(list) ? list.map(s => (s ? { ...s } : s)).filter(Boolean) : [];
+      let target = arr.find(s => s && s.name === name);
+      if (!target) {
+        target = { name, progress: '', scale: '', amount: '' };
+        arr.push(target);
+      }
+      if (prod) target.productType = prod;
+      if (progNum !== null) {
+        target.progressRate = progNum;
+        target.progress = `${progNum}%`;
+      }
+      if (round) target.inspectRound = round;
+      target.metaUpdatedAt = nowIso;
+      return arr;
+    };
+
+    // 1) 메모리 상태 즉시 반영 (UI 무지연)
+    this.sites = mergeIntoList(this.sites);
+
+    // 2) 인증된 세션이면 서버 config/sites.json에 원자적(RMW) 저장
+    if (!this.user) return this.sites.find(s => s.name === name) || null;
+    this._siteMetaSaving = (this._siteMetaSaving || 0) + 1;
+    try {
+      const author = (this.user && this.user.name) || '시스템';
+      const d = await rmw(
+        this.backend,
+        'config/sites.json',
+        (cur) => ({ sites: mergeIntoList((cur && cur.sites) || this.sites) }),
+        { sites: this.sites },
+        `[SafePatrol] 현장 점검정보 동기화: ${name}${round ? ' ' + round : ''} (${author})`
+      );
+      if (d && Array.isArray(d.sites)) this.sites = d.sites;
+      return this.sites.find(s => s.name === name) || null;
+    } finally {
+      this._siteMetaSaving = Math.max(0, (this._siteMetaSaving || 1) - 1);
+    }
+  },
+  /** [v159] _monthCache에 로드된 모든 서버 레코드(중복 제거)를 즉시 반환 */
+  getCachedRecords() {
+    const map = new Map();
+    if (this._monthCache && this._monthCache.size) {
+      for (const list of this._monthCache.values()) {
+        if (!Array.isArray(list)) continue;
+        for (const r of list) {
+          if (r && r.id) map.set(r.id, r);
+        }
+      }
+    }
+    return Array.from(map.values());
   },
   async saveRLWeights(weightsData) {
     const author = (this.user && this.user.name) || '점검자';

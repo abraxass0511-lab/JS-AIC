@@ -1,5 +1,5 @@
 import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261220_v145';
-import { store } from './store.js?v=20261220_v155';
+import { store } from './store.js?v=20261220_v159';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
 import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261213_v130';
@@ -13,7 +13,7 @@ import {
   normalizeWorkMethod9x9,
   normalizeRoundText,
   SafeGuidelineMemory
-} from './text-normalizer.js?v=20261213_v130';
+} from './text-normalizer.js?v=20261220_v158';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 
@@ -497,9 +497,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     populateDatalists();
     updateGuidelineMemoryCount();
     checkAuth();
-    if (!$('#txtSite')?.value) {
-      setTimeout(() => openSiteSelectModal(), 200);
-    }
 
   } catch (err) {
     console.error('App init error:', err);
@@ -606,6 +603,11 @@ function checkAuth() {
     loadDraft();
     updateAdminControls();
     renderRecordList();
+    if (!$('#txtSite')?.value) {
+      setTimeout(() => openSiteSelectModal(), 120);
+    } else {
+      refreshOpenSiteSelectModal();
+    }
 
     // ── 새로고침 / 앱 실행 즉시 로컬 미동기화 건 전자동 클라우드 업로드 ──
     if (store.user && store.mode === 'github') {
@@ -622,6 +624,12 @@ function checkAuth() {
 // ── 스마트폰 화면 켜짐 또는 다른 앱에서 복귀 시 무자각 전자동 동기화 ──
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && store.user && store.mode === 'github') {
+    if (!store._siteMetaSaving) {
+      store.loadConfig().then(() => {
+        renderSites();
+        refreshOpenSiteSelectModal();
+      }).catch(() => { });
+    }
     store.syncLocalToServer().then(res => {
       if (res && res.synced > 0) {
         toast(`🔄 클라우드 자동 동기화 완료 (${res.synced}건)`, 'success', 2500);
@@ -972,40 +980,135 @@ function saveSiteMetaCache(siteName, progressRate, productType, inspectRound) {
   }
 }
 
+function isValidSyncRoundLabel(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s === '미지정' || s === '차수미정' || s === '-') return '';
+  const norm = normalizeRoundText(s);
+  if (!norm || norm === '미지정') return '';
+  const m = norm.match(/(\d+)\s*차$/);
+  if (m) {
+    const n = Number(m[1]);
+    if (!Number.isFinite(n) || n <= 0 || n > 12) return '';
+  }
+  return norm;
+}
+
+function getAllKnownServerRecords() {
+  const map = new Map();
+  if (Array.isArray(currentLoadedRecords)) {
+    for (const r of currentLoadedRecords) {
+      if (r && r.id) map.set(r.id, r);
+    }
+  }
+  if (typeof store !== 'undefined' && store && typeof store.getCachedRecords === 'function') {
+    for (const r of store.getCachedRecords()) {
+      if (r && r.id && !map.has(r.id)) map.set(r.id, r);
+    }
+  }
+  return Array.from(map.values());
+}
+
 function resolveLatestSiteMeta(siteName) {
   const name = (siteName || '').trim();
   if (!name) return { hasHistory: false, progressRate: '', productType: '', inspectRound: '' };
-  const cache = getSiteMetaCache();
-  const cached = cache[name] || {};
-  let latestRec = null;
-  if (typeof store !== 'undefined' && store && Array.isArray(store.records) && store.records.length) {
-    const siteRecs = store.records.filter(r => r && r.site === name);
-    if (siteRecs.length) {
-      siteRecs.sort((a, b) => String(b.inspectedDate || b.updatedAt || b.createdAt || '').localeCompare(String(a.inspectedDate || a.updatedAt || a.createdAt || '')));
-      latestRec = siteRecs[0];
-    }
-  }
+
+  const isCloudAuth = Boolean(typeof store !== 'undefined' && store && store.user && store.mode === 'github');
   const siteObj = (typeof store !== 'undefined' && store && Array.isArray(store.sites))
-    ? store.sites.find(s => s.name === name)
+    ? store.sites.find(s => s && s.name === name)
     : null;
 
-  const rawProg = cached.progressRate !== undefined && cached.progressRate !== ''
-    ? Number(cached.progressRate)
-    : (latestRec && latestRec.progressRate !== undefined && latestRec.progressRate !== ''
-      ? Number(latestRec.progressRate)
-      : (siteObj && siteObj.progress ? parseFloat(siteObj.progress) : ''));
-  const progressRate = (rawProg !== '' && !Number.isNaN(rawProg)) ? rawProg : '';
-  const rawProd = cached.productType || latestRec?.productType || siteObj?.productType || '';
-  const productType = rawProd ? normalizeProductType5(rawProd) : '';
-  const rawRoundMeta = String(cached.inspectRound || latestRec?.inspectRound || siteObj?.inspectRound || '').trim();
-  const inspectRound = rawRoundMeta ? normalizeRoundText(rawRoundMeta) : '';
+  const allServerRecs = getAllKnownServerRecords();
+  const siteRecs = allServerRecs
+    .filter(r => r && matchesSiteFilter(r.site, name))
+    .sort((a, b) => String(b.inspectedDate || b.updatedAt || b.createdAt || '').localeCompare(String(a.inspectedDate || a.updatedAt || a.createdAt || '')));
+  const latestRec = siteRecs[0] || null;
+  const latestRoundRec = siteRecs.find(r => Boolean(isValidSyncRoundLabel(r.inspectRound || r.round || r.inspectionRound))) || null;
+
+  const parseProg = (val) => {
+    if (val === undefined || val === null || val === '') return '';
+    const num = typeof val === 'number' ? val : parseFloat(String(val).replace(/[^0-9.\-]/g, ''));
+    return Number.isFinite(num) ? num : '';
+  };
+
+  // 1순위: 서버 config/sites.json (명시적 동기화 값 — PC·모바일 공통 단일 원본)
+  const serverObjProg = siteObj
+    ? (siteObj.progressRate !== undefined && siteObj.progressRate !== '' ? parseProg(siteObj.progressRate) : parseProg(siteObj.progress))
+    : '';
+  const serverObjProd = siteObj && siteObj.productType ? normalizeProductType5(siteObj.productType) : '';
+  const serverObjRound = siteObj && siteObj.inspectRound ? isValidSyncRoundLabel(siteObj.inspectRound) : '';
+
+  // 2순위: 서버에 실제 등록된 해당 현장의 최신 부적합 레코드
+  const recProg = latestRec ? parseProg(latestRec.progressRate ?? latestRec.progress) : '';
+  const recProd = latestRec && latestRec.productType ? normalizeProductType5(latestRec.productType) : '';
+  const recRound = latestRoundRec ? isValidSyncRoundLabel(latestRoundRec.inspectRound || latestRoundRec.round || latestRoundRec.inspectionRound) : '';
+
+  // 3순위: 기기 로컬 캐시 (오프라인/데모 전용 fallback — 온라인 로그인 시에는 기기 간 불일치 방지를 위해 서버 단일 원본만 사용)
+  const cache = !isCloudAuth ? getSiteMetaCache() : {};
+  const cached = cache[name] || {};
+  const localProg = parseProg(cached.progressRate);
+  const localProd = cached.productType ? normalizeProductType5(cached.productType) : '';
+  const localRound = cached.inspectRound ? isValidSyncRoundLabel(cached.inspectRound) : '';
+
+  const hasExplicitServerMeta = Boolean(siteObj && siteObj.metaUpdatedAt);
+  let progressRate, productType, inspectRound;
+
+  if (hasExplicitServerMeta) {
+    progressRate = serverObjProg !== '' ? serverObjProg : (recProg !== '' ? recProg : localProg);
+    productType = serverObjProd || recProd || localProd;
+    inspectRound = serverObjRound || recRound || localRound;
+  } else {
+    progressRate = serverObjProg !== '' ? serverObjProg : (recProg !== '' ? recProg : localProg);
+    productType = serverObjProd || recProd || localProd;
+    inspectRound = serverObjRound || recRound || localRound;
+  }
+
   const hasHistory = Boolean(productType || progressRate !== '' || inspectRound);
   return { hasHistory, progressRate, productType, inspectRound };
+}
+
+let _siteModalUserEdited = false;
+let _siteModalSyncSeq = 0;
+
+function refreshOpenSiteSelectModal() {
+  const modal = document.getElementById('modalSiteSelect');
+  if (!modal || modal.style.display === 'none') return;
+  renderSiteQuickList();
+  if (!_siteModalUserEdited) {
+    const modalInput = document.getElementById('modalInputSite');
+    const targetSite = (modalInput?.value || $('#txtSite')?.value || (store.sites?.[0]?.name) || '').trim();
+    if (targetSite) {
+      if (modalInput && !modalInput.value) modalInput.value = targetSite;
+      updateModalSiteMeta(targetSite);
+    }
+  }
+}
+
+async function syncSiteSelectModalFromServer() {
+  if (typeof store === 'undefined' || !store || !store.user || store.mode !== 'github') return;
+  const seq = ++_siteModalSyncSeq;
+  try {
+    const tasks = [];
+    if (!store._siteMetaSaving) {
+      tasks.push(store.loadConfig().catch(() => { }));
+    }
+    if (getAllKnownServerRecords().length === 0 && typeof store.listAll === 'function') {
+      tasks.push(store.listAll(false).catch(() => { }));
+    }
+    if (tasks.length) {
+      await Promise.all(tasks);
+    }
+    if (seq !== _siteModalSyncSeq) return;
+    renderSites();
+    refreshOpenSiteSelectModal();
+  } catch (e) {
+    console.warn('syncSiteSelectModalFromServer warning:', e);
+  }
 }
 
 function openSiteSelectModal() {
   const modal = document.getElementById('modalSiteSelect');
   if (!modal) return;
+  _siteModalUserEdited = false;
 
   const btnManage = document.getElementById('btnOpenSiteManageFromPopup');
   if (btnManage) btnManage.style.display = (typeof store !== 'undefined' && store && store.isAdmin) ? 'inline-flex' : 'none';
@@ -1025,6 +1128,8 @@ function openSiteSelectModal() {
   }
 
   modal.style.display = 'flex';
+  // [v159] 팝업 오픈 즉시 서버 최신 config/sites.json 및 레코드 기준 메타 동기화 (PC·모바일 100% 일치)
+  syncSiteSelectModalFromServer();
 }
 
 function closeSiteSelectModal() {
@@ -1040,8 +1145,8 @@ function updateModalSiteMeta(siteName) {
   if (!name) return;
 
   const meta = resolveLatestSiteMeta(name);
-  if (txtProg && meta.progressRate !== undefined) txtProg.value = meta.progressRate;
-  if (selProd && meta.productType) selProd.value = meta.productType;
+  if (txtProg) txtProg.value = meta.progressRate !== undefined ? meta.progressRate : '';
+  if (selProd) selProd.value = meta.productType || '';
   if (txtRound) txtRound.value = meta.inspectRound || '';
 }
 
@@ -1086,6 +1191,7 @@ function renderSiteQuickList() {
 
   container.querySelectorAll('.site-quick-card').forEach(card => {
     card.addEventListener('click', () => {
+      _siteModalUserEdited = true;
       const site = card.dataset.site;
       const prog = card.dataset.progress;
       const prod = card.dataset.product;
@@ -1144,6 +1250,13 @@ function selectSiteAndStart(siteName, progressRate, productType, inspectRound) {
 
   saveSiteMetaCache(name, prog, normProd, round);
   try { if (round) localStorage.setItem('sp_active_round', round); } catch (_) {}
+
+  // [v159] 선택한 상품유형·공정률·점검차수를 서버 config/sites.json에도 즉시 동기화 (PC·모바일 100% 일치)
+  if (typeof store !== 'undefined' && store && typeof store.updateSiteMeta === 'function') {
+    store.updateSiteMeta(name, { productType: normProd, progressRate: prog, inspectRound: round })
+      .then(() => { renderSites(); })
+      .catch(err => console.warn('updateSiteMeta sync warning:', err));
+  }
 
   if ($('#txtSite')) $('#txtSite').value = name;
   if ($('#txtProgressRate')) $('#txtProgressRate').value = prog;
@@ -2783,10 +2896,16 @@ function bindEvents() {
     openSiteManageModal();
   });
   $('#modalInputSite')?.addEventListener('input', (e) => {
+    _siteModalUserEdited = true;
     updateModalSiteMeta(e.target.value);
   });
   $('#modalInputSite')?.addEventListener('change', (e) => {
+    _siteModalUserEdited = true;
     updateModalSiteMeta(e.target.value);
+  });
+  ['#modalTxtProgressRate', '#modalSelProductType', '#modalTxtInspectRound'].forEach(sel => {
+    $(sel)?.addEventListener('input', () => { _siteModalUserEdited = true; });
+    $(sel)?.addEventListener('change', () => { _siteModalUserEdited = true; });
   });
   $('#modalSiteSelect')?.addEventListener('click', (e) => {
     if (e.target === $('#modalSiteSelect')) closeSiteSelectModal();
@@ -3320,6 +3439,13 @@ function bindEvents() {
         toast(`⚠️ ${record._photoUploadWarning}`, 'warning', 5500);
       }
       saveSiteMetaCache(site, progressVal, productTypeVal, record.inspectRound);
+      if (typeof store !== 'undefined' && store && typeof store.updateSiteMeta === 'function') {
+        store.updateSiteMeta(site, {
+          productType: normalizeProductType5(productTypeVal),
+          progressRate: progressVal,
+          inspectRound: record.inspectRound
+        }).catch(() => { });
+      }
 
       // [v75] 부가 메타 학습(customValues · RL 가중치 · 빈도 갱신)은 저장 완료 후 백그라운드 비동기 처리로 등록 시간 대폭 단축 (퀄리티 100% 유지)
       Promise.resolve().then(async () => {
@@ -4628,7 +4754,7 @@ function renderSiteManageList() {
 
     const info = h('div', { style: { flex: '1', minWidth: '0' } });
     info.append(h('div', { style: { fontWeight: '700', fontSize: '0.88rem', color: 'var(--gray-900)' } }, site.name));
-    const subParts = [site.scale, site.progress ? `공정 ${site.progress}` : '', site.amount].filter(Boolean);
+    const subParts = [site.productType, site.progress ? `공정 ${site.progress}` : '', site.inspectRound, site.scale, site.amount].filter(Boolean);
     if (subParts.length) {
       info.append(h('div', { style: { fontSize: '0.75rem', color: 'var(--gray-500)', marginTop: '2px' } }, subParts.join(' · ')));
     }
@@ -6650,6 +6776,7 @@ async function renderRecordList(triggerSync = true) {
   });
 
   currentLoadedRecords = Array.from(dedupMap.values());
+  refreshOpenSiteSelectModal();
   try {
     if (typeof FieldFrequencyManager !== 'undefined' && currentLoadedRecords.length > 0) {
       FieldFrequencyManager.seedFromRecords(currentLoadedRecords);
@@ -8076,6 +8203,15 @@ async function handleSaveImportedRecords() {
 
     const totalCount = batchItems.length;
     const savedRecs = await store.saveRecordsBatch(batchItems, msg => { btn.textContent = msg; });
+    const batchLatestRound = savedRecs.map(r => isValidSyncRoundLabel(r?.inspectRound)).filter(Boolean).pop() || isValidSyncRoundLabel(selectedRegRound);
+    saveSiteMetaCache(site, progressRate, productType, batchLatestRound);
+    if (typeof store !== 'undefined' && store && typeof store.updateSiteMeta === 'function') {
+      store.updateSiteMeta(site, {
+        productType: normalizeProductType5(productType),
+        progressRate,
+        inspectRound: batchLatestRound
+      }).catch(() => { });
+    }
     if (window.SafeGuidelineMemory?.learnFromRecord) {
       batchItems.forEach(item => {
         if (item?.rec) window.SafeGuidelineMemory.learnFromRecord(item.rec, 'batch_saved');
