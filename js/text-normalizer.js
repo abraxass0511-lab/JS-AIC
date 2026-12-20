@@ -2062,6 +2062,8 @@ export function parseInterviewOpinions(raw = '') {
     s = splitInlineBullets(s);
     // [v130] 인라인 화자 태그('[관리자]', '[운전원]', '[근로자]', '[유도원]' 등)는 반드시 줄바꿈 분리!
     s = s.replace(/([^\n])\s+(?=\[(?:관리자|운전원|근로자|유도원|작업자|신호수|협력사|시공담당|안전관리자|팀장|반장|소장|기사|당사|원청|[가-힣]{2,6})\](?!\s*$))/g, '$1\n');
+    // [v162] OCR/AI가 '- ' 없는 복수 문장을 한 줄로 뭉쳐놓은 경우 종결어 뒤에서 자동 줄바꿈 분리 (예: '점검을 누락함 갱폼 인양...')
+    s = s.replace(/(누락함|못함|실시함|미실시함|진행함|발생함|확인함|판단함|간과함|상태임|예정임|하였음|되었음|있었음|없었음|하겠음)\s+(?=[가-힣A-Za-z(])/g, '$1\n');
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const merged = [];
     for (let l of rawLines) {
@@ -2316,7 +2318,7 @@ export function normalizeFieldText(text = '', fieldKey = '') {
     s = s.replace(pattern, replacement);
   }
 
-  s = normalizeKoreanSpacing(s);
+  s = normalizeKoreanSpacing(s).replace(/[—–―ㅡ]+$/gm, '').trim();
 
   if (fieldKey === 'content') {
     s = s.replace(/^부적합\s*내용\s*[:：]\s*/, '').trim();
