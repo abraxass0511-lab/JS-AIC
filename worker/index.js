@@ -1539,13 +1539,14 @@ export default {
 [핵심 규칙]
 1. 분류: workTypeRaw에 유효 공종(PC공사·거푸집동바리공사·비계공사 등) 있으면 workGroup 유지("양중작업"·"양중 및 운반작업" workGroup 금지, workMethod에만 사용). 가설전기 불량은 workMethod="설치해체작업".
 2. photoBanner(10~22자 완결 명사구): hasOriginalBanner===true이고 유효한 22자 이내면 띄어쓰기만 교정. 그 외는 cells.content의 핵심 위반(대상+결함/행동)을 10~20자 완결 명사구로 요약(예:"기초 터파기 굴착면 기울기 미준수"). 번호('1.'), 원문자, 조사절단('~을','~않는','~상태로') 금지.
-3. 관련기준(law·lawBody 둘 다 100% 필수, 순수 한국어만):
+3. 관련기준(law·lawBody 둘 다 100% 필수):
    - 1순위(lawPriorityTier==='original_valid'): 원본 지침/법규 보존. needsCondenseLawBody===true(3줄/102자 초과)일 때만 핵심 수치·조건 유지한 75~102자로 최소 축약(1줄 과도요약 금지).
-   - 2순위(learnedGuidelines 제공 시): 작업상황과 100% 일치하고 오타 없을 때만 채택(guidelineApplied:true, 선두 '-','1)' 제거, 70~100자).
+   - 2순위(learnedGuidelines 제공 시): 작업상황과 일치하고 오타 없으면 2027 산안규칙보다 **무조건 최우선** 채택(guidelineApplied:true, 선두 '-','1)' 제거, 70~102자).
    - 3순위(공란/깨짐/모순 시): 제공된 oshReferenceRules(2027 산안규칙 원문) 후보 중 100% 일치 조항 1개를 선택해 law(예:"산업안전보건기준에 관한 규칙 제332조(동바리 조립 시의 안전조치)")와 lawBody(65~100자, 평서문 '~하여야 한다.', 기호/번호·과거형 금지)를 작성.
-   - 주의 매핑: 고소작업대=제186조 / 크레인·양중·유도로프=제146조 / 지게차=제172조 / 굴착기=제200조 / 추락=제42조·제13조 / 개구부=제43조 / 생명줄=제44조 / 작업발판=제56조(비계벽이음·고소작업대 금지) / 강관비계=제59조 / 시스템비계=제69·70조 / 거푸집·동바리=제331~332조 / 가설전기=제301·302·304·313·315조 / 화기=제241조 / 굴착사면=제338~340조 / 밀폐=제619조의2·620조.
-4. 띄어쓰기·OCR오타(edits): needsSpacingFields에 지정된 필드 및 content·location·interview·proposalText·countermeasure의 띄어쓰기 누락/명백한 OCR오타만 교정해 변경된 필드만 edits에 전문 반환(의미·항목·'[의견:...]' 헤더 삭제 금지, 원본에 '-' 없으면 임의 '-' 추가 금지).
-5. 점검차수 한자('上'/'下') 유지, cells.pmVerdict 빈칸이면 채우지 말 것.
+   - 절대 금지: 터파기·굴착사면·안식각·기울기·IZ12B-102 건에 거푸집 조립(제331조의2/제332조) 본문을 넣는 도메인 모순 절대 금지!
+   - 주의 매핑: 고소작업대=제186조 / 크레인·양중·유도로프=제146조 / 지게차=제172조 / 굴착기=제200조 / 추락=제42조·제13조 / 개구부=제43조 / 생명줄=제44조 / 작업발판=제56조(비계벽이음·고소작업대 금지) / 강관비계=제59조 / 시스템비계=제69·70조 / 거푸집·동바리=제331~332조 / 가설전기=제301·302·304·313·315조 / 화기=제241조 / 터파기·굴착사면=제338~340조 / 밀폐=제619조의2·620조.
+4. 띄어쓰기·OCR오타(edits): needsSpacingFields에 지정된 필드 및 content·location·interview·proposalText·countermeasure의 띄어쓰기 누락/명백한 OCR오타만 교정해 변경된 필드만 edits에 전문 반환(의미·항목·'[의견:...]' 헤더·원본 불릿 '-'/'·' 삭제 금지, 원본에 '-' 없으면 임의 '-' 추가 금지).
+5. 원본 한국어 문서에 포함된 업무용 한자(예: '旣작성', '上'/'下', '中', '內', '外', '無', '有', '前', '後', '再', '未', '完')는 절대 삭제·변환하지 말고 그대로 유지하며, 중국어 문장 생성만 금지. cells.pmVerdict 빈칸이면 채우지 말 것.
 
 [공식 표준분류표]
 - fieldCategory(4종): 가시설|건설장비|전기안전|일반안전
@@ -1578,7 +1579,7 @@ export default {
               const normalizeWorkerLawBody = (b, keepOriginalPrefix = false) => {
                 let s = healSafetyKoreanLexicon(String(b || ''))
                   .replace(/작업구역을\s*[\u4E00-\u9FFF]+로\s*하고/g, '작업구역을 설정하고')
-                  .replace(/[\u4E00-\u9FFF]+/g, m => (/^[上下中]$/.test(m) ? m : ''))
+                  .replace(/[\u4E00-\u9FFF]+/g, m => (/^[上下中旣內外前後再未完無有等間部用別各全半大小高低新舊假本對比時日月年次號棟層]$/.test(m) ? m : ''))
                   .replace(/크레인맞음/g, '크레인 맞음')
                   .replace(/(\([^)]+\))\s*지침\s*(?=[가-힣A-Za-z0-9])/g, '$1 지침\n')
                   .replace(/\)지침/g, ') 지침')
@@ -1606,6 +1607,7 @@ export default {
                 const isSrcCraneLift = /크레인|타워크레인|양중물|형틀자재\s*양중|거푸집\s*양중|줄걸이|유도로프|이형자재\s*양중/.test(`${srcCtx} ${srcCells.lawBody || ''}`) && !/갱폼|Gang\s*Form|IZ12B?-?103/i.test(`${srcCells.lawRaw || ''} ${srcCells.lawBody || ''}`);
                 const hasSrcFormworkDefect = /동바리\s*(?:조립|침하|변형|2본|이중|구조검토|설치|미복구|해체)|거푸집\s*(?:조립|해체|탈형|측압|전도)|갱폼/i.test(srcCtx);
                 const isSrcWallTieOnly = /(?:벽이음|벽버팀|가새|밑둥잡이)/.test(srcCtx) && !/작업발판|발판\s*(?:폭|틈새|고정|이탈|미설치|불량|해체|미복구)/.test(srcCtx);
+                const isSrcExcavation = /(?:터파기|굴착사면|굴착면|경사면|안식각|기울기|토사\s*붕괴|IZ12B?-?102)/i.test(`${srcCtx} ${srcCells.lawRaw || ''}`) && !/거푸집|동바리|유로폼|알폼|갱폼|합벽지지대|서포트/.test(srcCtx);
                 const needAiLawGen = Boolean(srcItem.needsAiLaw || srcItem.hasGarbledLaw || !srcCells.lawRaw || !srcCells.lawBody);
                 if (out.workGroup === '양중 및 운반작업' || out.workGroup === '양중작업' || out.workGroup === '안전시설공사' || out.workGroup === '콘크리트공사') {
                   out.workGroup = '';
@@ -1635,6 +1637,10 @@ export default {
                 if (isSrcElec && /지게차|172조|유도자/.test(String(out.law || ''))) {
                   out.law = '';
                 }
+                if (isSrcExcavation && /제331조|제332조|거푸집|동바리|콘크리트\s*하중/.test(`${out.law || ''} ${out.lawBody || ''}`)) {
+                  if (/제331조|제332조|거푸집|동바리/.test(String(out.law || ''))) out.law = '';
+                  if (/거푸집|콘크리트\s*하중|긴결재|버팀대/.test(String(out.lawBody || ''))) out.lawBody = '';
+                }
                 if (typeof out.lawBody === 'string' && out.lawBody.trim()) {
                   const normOutBody = normalizeWorkerLawBody(out.lawBody, isOriginalValid);
                   // [v63 B9 과도 축약 원천 차단] 원본 PDF 본문이 90자 이상인데 AI가 52자 미만(1줄)으로 과도 축약한 경우 채택 거부!
@@ -1661,9 +1667,10 @@ export default {
                   }
                   if (k === 'rawLaw' || k === 'lawRaw' || k === 'lawBody') {
                     if (isOriginalValid && k !== 'lawBody') {
-                      if (!/지침|IZ12B/i.test(v) && /지침|IZ12B/i.test(String(srcCells.lawRaw || ''))) continue;
+                      if (!/지침|IZ12B|IZSW/i.test(v) && /지침|IZ12B|IZSW/i.test(String(srcCells.lawRaw || ''))) continue;
                     }
                     if (isSrcElec && /지게차|유도자|운행경로|제172조/.test(v)) continue;
+                    if (isSrcExcavation && /제331조|제332조|거푸집\s*조립|거푸집을\s*조립|콘크리트\s*하중|긴결재/.test(v)) continue;
                     if (k === 'lawBody') {
                       ff.lawBody = normalizeWorkerLawBody(v, isOriginalValid);
                     } else {
@@ -1812,7 +1819,7 @@ export default {
           const cleanVerifyLawBody = (b) => {
             let s = healSafetyKoreanLexicon(String(b || ''))
               .replace(/작업구역을\s*[\u4E00-\u9FFF]+로\s*하고/g, '작업구역을 설정하고')
-              .replace(/[\u4E00-\u9FFF]+/g, m => (/^[上下中]$/.test(m) ? m : ''))
+              .replace(/[\u4E00-\u9FFF]+/g, m => (/^[上下中旣內外前後再未完無有等間部用別各全半大小高低新舊假本對比時日月年次號棟層]$/.test(m) ? m : ''))
               .replace(/크레인맞음/g, '크레인 맞음')
               .replace(/(\([^)]+\))\s*지침\s*(?=[가-힣A-Za-z0-9])/g, '$1 지침\n- ')
               .replace(/\)지침/g, ') 지침')
@@ -2094,7 +2101,7 @@ ${KOREAN_OSH_LAW_GUIDE}
 1. 전체 길이는 공백 포함 **75~102자(2.5~3줄 꽉 차게)**로 작성할 것! **절대 20~55자짜리 1줄 짧은 문장으로 과도하게 축약하지 말 것!**
 2. 원본에 있는 '(이하 이 조에서 "난간등"이라 한다)' 같은 법률 괄호 정의나 중복 표현만 우선 덜어내고, 핵심 안전 기준(강도·설치기준·뒤집힘/떨어짐 방지·수치 등)과 원본 문체는 최대한 그대로 유지하라.
 3. 반드시 자연스럽고 완결된 한국어 평서문('~하여야 한다.', '~한다.', '~금지한다.')으로 끝낼 것! 절대 '튼튼하게', '안전하게', '동바리최상단과'처럼 부사·조사·단어 중간에서 잘린 문장이나 말줄임표('...') 금지!
-4. 순수 한국어만 사용 (한자·중국어 혼입 절대 금지).
+4. 한국어 위주로 작성하되, 원본에 이미 표기된 업무용 한자('旣', '上', '下', '中', '內', '外' 등)는 보존하고 중국어 문장 혼입만 금지.
 5. 만약 입력 lawTitle이 비어 있거나 모순이면 lawTitle도 함께 보완하라.
 
 반드시 아래 JSON 형식으로만 응답하라 (설명 금지):
@@ -2114,11 +2121,11 @@ ${KOREAN_OSH_LAW_GUIDE}
               const cleaned = llmRes.parsed.results.map(r => {
                 const srcIt = items.find(x => String(x.id) === String(r.id));
                 const origLen = String(srcIt?.lawBody || '').trim().length;
-                let lb = typeof r.lawBody === 'string' ? r.lawBody.replace(/[\u4E00-\u9FFF]+/g, m => (/^[上下中]$/.test(m) ? m : '')).trim() : '';
+                let lb = typeof r.lawBody === 'string' ? r.lawBody.replace(/[\u4E00-\u9FFF]+/g, m => (/^[上下中旣內外前後再未完無有等間部用別各全半大小高低新舊假本對比時日月年次號棟層]$/.test(m) ? m : '')).trim() : '';
                 if (origLen >= 90 && lb.length < 52) lb = '';
                 return {
                   id: r.id,
-                  lawTitle: typeof r.lawTitle === 'string' ? r.lawTitle.replace(/[\u4E00-\u9FFF]+/g, m => (/^[上下中]$/.test(m) ? m : '')).trim() : '',
+                  lawTitle: typeof r.lawTitle === 'string' ? r.lawTitle.replace(/[\u4E00-\u9FFF]+/g, m => (/^[上下中旣內外前後再未完無有等間部用別各全半大小高低新舊假本對比時日月年次號棟層]$/.test(m) ? m : '')).trim() : '',
                   lawBody: lb
                 };
               });

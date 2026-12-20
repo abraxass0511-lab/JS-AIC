@@ -447,14 +447,14 @@ export function analyzeSheetLayout(img) {
     metaRow: mRow,
     subCell: rect(mRow.x + 2, mRow.y + 2, mv1 - 3, metaSplit - 2),
     workCell: rect(mv1 + 3, mRow.y + 2, mv2 - 3, metaSplit - 2),
-    locCell: rect(mv2 + 3, mRow.y + 2, mv3 - 3, metaSplit - 2),
+    locCell: rect(mv2 + 2, mRow.y + 2, mv3 - 1, metaSplit - 2),
     userCell: rect(mv3 + 3, mRow.y + 2, mv4 - 3, metaSplit - 2),
     roundCell: rect(mv4 + 3, mRow.y + 2, x1 - 2, metaSplit - 2),
     contentRow: rect(metaX0, metaSplit + 2, x1 - 2, Math.max(metaSplit + 10, ly1 - 4)),
     photoArea: rect(x0 + 8, ly1 + 10, px1 - 8, cmBot - 6),
     interview: rect(px1 + 2, spanTop + 3, px2 - 2, Math.max(spanTop + 12, interviewBottom - 3)),
-    proposalType: rect(px1 + pad, propTop + 2, propSplit - 2, Math.max(propTop + 10, propBot - 3)),
-    proposalText: rect(propSplit + 2, propTop + 2, px2 - 2, Math.max(propTop + 10, propBot - 3)),
+    proposalType: rect(px1 + 2, propTop + 2, propSplit - 1, Math.max(propTop + 10, propBot - 1)),
+    proposalText: rect(propSplit + 2, propTop + 2, px2 - 2, Math.max(propTop + 10, propBot - 2)),
     countermeasure: rect(px1 + 2, cmTop + 3, cmSplit - 2, Math.max(cmTop + 10, cmBot - 3)),
     pmCell: rect(cmSplit + pad, cmTop + 3, px2 - 2, Math.max(cmTop + 10, cmBot - 3))
   };

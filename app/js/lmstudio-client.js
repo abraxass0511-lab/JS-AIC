@@ -992,9 +992,14 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       .replace(/\bG\s*\/\s*F\b/gi, '@@GF@@')
       .replace(/(?:^|\s)\/\s*C(?=\s*\d|\s*호기|\b)/gi, ' @@LC@@')
       .replace(/(\d{2})cm\s*호(?=\s|$|[^가-힣])/gi, '$101호')
+      .replace(/시하\s*(\d+\s*층)/g, '지하$1')
+      .replace(/(\d{3,4})\s*오(?=\s|$)/g, '$1호')
+      .replace(/늙막이/g, '흙막이')
+      .replace(/주사장/g, '주차장')
+      .replace(/(\d+\s*동)\s*주면(?=\s|$)/g, '$1 주변')
       .replace(/(?<=동\s*)외무(?=\s|$|\(|\/)/g, '외부')
       .replace(/(?<=동\s*)수면(?=\s|$|\(|\/)/g, '후면')
-      .replace(/^(?:작업\s*장소|작[업엄]장소|장\s*소)\s*[:;：.]?\s*/i, '')
+      .replace(/^(?:작[업엄]\s*[장상창]소|[장상]\s*소)\s*[:;：.]?\s*/i, '')
       .replace(/\[\s*ERE\b[^\]\n]*\]?/gi, '')
       .replace(/\b(?:EERE|ERE|EEE|ee|ere|MAK|261k|SEAT|CERNE|EEL|드로|리로)\b(?:\s*[:;=]?\s*[a-zA-Z0-9]+)*/gi, ' ')
       .replace(/(?:[점섬정겸]검\s*[자차]?|[점섬정겸]검차수|[집점]십[사차]수|\b차수\b|\b\d+\s*차\b)[\s\S]*$/i, '')
@@ -1219,7 +1224,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       ? window.SafeTextNormalizer.splitInlineBullets(s)
       : s.replace(/(?:(?<=[.!?\]\)])\s*|(?<=[가-힣A-Za-z0-9])\s+)[-•*·▪]\s*(?=[가-힣A-Za-z0-9(\[])/g, '\n- ');
 
-    const isCompleteEnd = (txt2) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt2 || '').trim());
+    const isCompleteEnd = (txt2) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt2 || '').trim());
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (const line of rawLines) {
@@ -1242,6 +1247,12 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           ? window.SafeTextNormalizer.joinWrappedKoreanLines(items[items.length - 1].text, cl)
           : `${items[items.length - 1].text} ${cl}`.replace(/\s+/g, ' ');
       }
+    }
+    const hasAnyDashOrSub = items.some(it => it.prefix === '- ' || it.prefix === '· ');
+    if (hasAnyDashOrSub && items.length >= 2) {
+      items.forEach(it => {
+        if (!it.prefix) it.prefix = '- ';
+      });
     }
     return items.map(it => {
       const h = healSafetyKoreanLexicon(it.text);
@@ -1266,7 +1277,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       .replace(/,\s*-\s*/g, '\n- ')
       .trim();
 
-    const isCompleteEnd = (txt2) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt2 || '').trim());
+    const isCompleteEnd = (txt2) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt2 || '').trim());
     const rawLines = cleanedStr.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
 
@@ -1472,11 +1483,11 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                 if (cf.subcontractor !== undefined) fallbackRecord.subcontractor = cleanSubcontractor(cf.subcontractor) || cf.subcontractor;
                 if (cf.inspector !== undefined && cf.inspector) {
                   let insCleaned = String(cf.inspector)
-                    .replace(/^.*?(?:[점적정서섬성선심]\s*[검겸견]\s*[자사시차])\s*[:：.;]?\s*/g, '')
+                    .replace(/^.*?(?:[점적정서섬성선심첨기]\s*[점검겸견금김겯]\s*[자사시차김])\s*[:：.;]?\s*/g, '')
                     .replace(/[^가-힣a-zA-Z0-9\s]/g, '')
                     .replace(/\s+/g, ' ')
                     .trim();
-                  if (insCleaned.length >= 2 && !/^(?:[점적정서섬성선심][검겸견][자사시차])$/i.test(insCleaned)) {
+                  if (insCleaned.length >= 2 && !/^(?:[점적정서섬성선심첨기][점검겸견금김겯][자사시차김]|[점적정심섬][검겸금김]|검자|금사|기점김)$/i.test(insCleaned)) {
                     insCleaned = insCleaned
                       .replace(/프[토트르도모](?=$|[\s,.)\]])/g, '프로')
                       .replace(/([가-힣]{2,4})\s*(프로|수석|책임|선임|부장|차장|과장|대리|사원|소장|팀장|실장|이사|상무|전무|반장|기사|주임|매니저)(?=$|[\s,.)\]])/g, '$1 $2')
@@ -1731,7 +1742,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         }).map(c => ({ code: c.code, title: c.title, body: c.body, domain: c.domain }))
       : [];
 
-    if (allowUnverifiedLearned && mem && typeof mem.lookup === 'function') {
+    // [v160] 1순위 최우선 학습지침 자동 적용: 사내 안전작업지침(코드 일치 또는 '합벽지지대'/'터파기' 등 고유 키워드 직접 일치 score>=85)은 2027 산안규칙(AI)보다 먼저 적용!
+    if (mem && typeof mem.lookup === 'function') {
       const learned = mem.lookup({
         rawLaw: rawLawForCheck || spec.title || '',
         lawBody: lawBodyForCheck || spec.body || '',
@@ -1739,10 +1751,10 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         workGroup: rec.workGroup || '',
         type: rec.type || rec.hazardType || ''
       });
-      if (learned && learned.title && (learned.body || spec.body)) {
+      if (learned && learned.title && (learned.body || spec.body) && (allowUnverifiedLearned || learned.score >= 85)) {
         rec.rawLaw = learned.title;
-        if (!rec.law || spec.mismatchReason || garbledTitle) rec.law = learned.law || learned.title;
-        if (!rec.lawBody || garbledBody || spec.mismatchReason) rec.lawBody = learned.body || spec.body || '';
+        if (!rec.law || spec.mismatchReason || garbledTitle || learned.score >= 85) rec.law = learned.law || learned.title;
+        if (!rec.lawBody || garbledBody || spec.mismatchReason || learned.score >= 85) rec.lawBody = learned.body || spec.body || '';
         rec._needsAiLaw = false;
         rec._hasGarbledLaw = false;
         rec._lawSource = 'learned_guideline';
@@ -2092,12 +2104,26 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
               candCondenseBody.length > 0 &&
               (candCondenseBody.length < 55 || candCondenseBody.length < Math.min(72, origLawBodyLen * 0.65))
             );
-            if (recTierState.priorityTier !== 'original_valid') {
+            const isBodyConflictingWithTitle = (candBody) => {
+              if (!candBody) return false;
+              const curTitle = String(rec.rawLaw || rec.law || '').trim();
+              if (!curTitle) return false;
+              const isExcTitle = /(?:터파기|굴착|사면|안식각|IZ12B?-?102)/i.test(curTitle) && !/거푸집|동바리/.test(curTitle);
+              const isFormBody = /(?:거푸집을\s*조립|거푸집\s*조립|콘크리트\s*하중|긴결재|버팀대|제331조|제332조)/.test(candBody);
+              if (isExcTitle && isFormBody) return true;
+              const isFormTitle = /(?:거푸집|동바리|합벽지지대|IZSW-?024)/i.test(curTitle) && !/터파기|굴착/.test(curTitle);
+              const isExcBody = /(?:굴착사면|토사붕괴|안식각|기울기\s*기준)/.test(candBody);
+              if (isFormTitle && isExcBody) return true;
+              return false;
+            };
+            if (recTierState.priorityTier !== 'original_valid' && recTierState.priorityTier !== 'learned_guideline') {
               applyFixedField('rawLaw', ff.rawLaw || ff.lawRaw || aiItem.rawLaw, null, null, 2.8);
-              applyFixedField('lawBody', ff.lawBody || aiItem.lawBody, null, null, 3.0);
-            } else if (shouldCondenseBody && candCondenseBody && !isOverCompressedBody) {
+              if (!isBodyConflictingWithTitle(candCondenseBody)) {
+                applyFixedField('lawBody', ff.lawBody || aiItem.lawBody, null, null, 3.0);
+              }
+            } else if (shouldCondenseBody && candCondenseBody && !isOverCompressedBody && !isBodyConflictingWithTitle(candCondenseBody)) {
               applyFixedField('lawBody', candCondenseBody, null, null, 3.0);
-            } else if (ff.lawBody && !isOverCompressedBody && String(ff.lawBody).length >= origLawBodyLen * 0.7) {
+            } else if (ff.lawBody && !isOverCompressedBody && !isBodyConflictingWithTitle(ff.lawBody) && String(ff.lawBody).length >= origLawBodyLen * 0.7) {
               applyFixedField('lawBody', ff.lawBody, null, null, 3.0);
             }
           }
@@ -2174,16 +2200,21 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             aiBodyStr.length > 0 &&
             (aiBodyStr.length < 55 || aiBodyStr.length < Math.min(72, origBodyLenBefore * 0.65))
           );
-          if (recTierForLaw.priorityTier !== 'original_valid' || !rec.law || !rec.rawLaw || !rec.lawBody || normH?.isLawBodyOverflowing?.(rec.lawBody || '')) {
+          const aiBodyConflictsTitle = Boolean(
+            aiBodyStr &&
+            /(?:터파기|굴착|사면|안식각|IZ12B?-?102)/i.test(String(rec.rawLaw || rec.law || '')) &&
+            /(?:거푸집을\s*조립|거푸집\s*조립|콘크리트\s*하중|긴결재|버팀대)/.test(aiBodyStr)
+          );
+          if (recTierForLaw.priorityTier !== 'original_valid' && recTierForLaw.priorityTier !== 'learned_guideline' || !rec.law || !rec.rawLaw || !rec.lawBody || normH?.isLawBodyOverflowing?.(rec.lawBody || '')) {
             if (aiItem.law && !/^(?:산업안전보건(?:기준에\s*관한\s*)?규칙|안전보건규칙)$/.test(String(aiItem.law).trim())) {
-              if (recTierForLaw.priorityTier !== 'original_valid' || !rec.law || !rec.rawLaw) {
+              if ((recTierForLaw.priorityTier !== 'original_valid' && recTierForLaw.priorityTier !== 'learned_guideline') || !rec.law || !rec.rawLaw) {
                 rec.law = aiItem.law;
-                if (!rec.rawLaw || recTierForLaw.priorityTier !== 'original_valid') rec.rawLaw = aiItem.law;
+                if (!rec.rawLaw || (recTierForLaw.priorityTier !== 'original_valid' && recTierForLaw.priorityTier !== 'learned_guideline')) rec.rawLaw = aiItem.law;
                 if (rec.basis) rec.basis.law = aiItem.law;
               }
             }
-            if (aiBodyStr && !aiBodyOverCompressed && (!hasValidExistingBody || normH?.isLawBodyOverflowing?.(rec.lawBody || ''))) {
-              rec.lawBody = (recTierForLaw.priorityTier === 'original_valid' || hasValidExistingBody)
+            if (aiBodyStr && !aiBodyOverCompressed && !aiBodyConflictsTitle && (!hasValidExistingBody || normH?.isLawBodyOverflowing?.(rec.lawBody || ''))) {
+              rec.lawBody = (recTierForLaw.priorityTier === 'original_valid' || recTierForLaw.priorityTier === 'learned_guideline' || hasValidExistingBody)
                 ? aiBodyStr
                 : ((normH && typeof normH.stripGuidelinePrefixes === 'function')
                     ? normH.stripGuidelinePrefixes(aiBodyStr)
