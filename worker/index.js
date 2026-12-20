@@ -471,9 +471,15 @@ function parseJsonObjectFromAiText(raw) {
   }
 }
 
+function isDailyNeuronQuotaError(errOrStr) {
+  const s = String((errOrStr && errOrStr.message) || errOrStr || '');
+  // [v165] 일시적 분당 속도 제한(rate limit / 429)은 절대 일일 뉴런 소진으로 오인 금지! 오직 Cloudflare 4006 일일 무료 한도 소진만 true!
+  return /4006|daily\s*free\s*allocation|exceeded\s*(?:your\s*)?daily|free\s*allocation\s*of\s*[\d,]+\s*neurons/i.test(s);
+}
+
 function buildAiFailureReasonKo(quotaHit = false, errors = [], errMsg = '') {
   const joined = [String(errMsg || ''), ...(Array.isArray(errors) ? errors : [])].filter(Boolean).join(' | ');
-  if (quotaHit || /4006|daily free allocation|quota|neurons|rate.?limit/i.test(joined)) {
+  if (quotaHit || isDailyNeuronQuotaError(joined)) {
     return 'Cloudflare Workers AI 일일 무료 사용 한도(10,000 Neurons)를 초과했습니다. (오류코드 4006 — 매일 오전 09:00 자동 초기화)';
   }
   if (/no_ai_binding|no_env_ai/i.test(joined)) {
@@ -501,7 +507,7 @@ function runPromiseWithTimeout(promise, timeoutMs, label = 'timeout') {
 async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 0.05, requireJson = true, ctx = null, mode = 'analyze', totalTimeoutMs = 55000, preferFast = false } = {}) {
   const errors = [];
   let quotaHit = false;
-  const isQuotaErr = (e) => /4006|daily free allocation|quota|neurons|rate.?limit/i.test(String(e?.message || e || ''));
+  const isQuotaErr = (e) => isDailyNeuronQuotaError(e);
   const estPromptTokens = estimateMessagesTokens(messages);
   const startedAt = Date.now();
   const chain = preferFast
@@ -1723,7 +1729,7 @@ export default {
             }
             return jsonAi(buildFallbackBatch(llmRes.quotaHit, llmRes.errors.join(' | ') || 'parse_fallback'));
           } catch (batchErr) {
-            const isQ = /4006|daily free allocation|quota|neurons|rate.?limit/i.test(String(batchErr?.message || batchErr || ''));
+            const isQ = isDailyNeuronQuotaError(batchErr);
             if (isQ) recordAiNeuronUsage(env, ctx, { mode: 'batch_classify', quotaHit: true });
             return jsonAi(buildFallbackBatch(isQ, String(batchErr?.message || batchErr)));
           }
@@ -2084,7 +2090,7 @@ ${KOREAN_OSH_LAW_GUIDE}
             }
             return jsonAi(buildVerifyFallback(llmVerify.quotaHit, llmVerify.errors.join(' | ') || 'parse_fallback'));
           } catch (verifyErr) {
-            const isQ = /4006|daily free allocation|quota|neurons|rate.?limit/i.test(String(verifyErr?.message || verifyErr || ''));
+            const isQ = isDailyNeuronQuotaError(verifyErr);
             if (isQ) recordAiNeuronUsage(env, ctx, { mode: 'verify_review', quotaHit: true });
             return jsonAi(buildVerifyFallback(isQ, String(verifyErr?.message || verifyErr)));
           }
@@ -2135,7 +2141,7 @@ ${KOREAN_OSH_LAW_GUIDE}
             condenseQuotaHit = Boolean(llmRes.quotaHit);
             condenseFailureReason = buildAiFailureReasonKo(llmRes.quotaHit, llmRes.errors);
           } catch (cErr) {
-            condenseQuotaHit = /4006|daily free allocation|quota|neurons|rate.?limit/i.test(String(cErr?.message || cErr || ''));
+            condenseQuotaHit = isDailyNeuronQuotaError(cErr);
             if (condenseQuotaHit) recordAiNeuronUsage(env, ctx, { mode: 'condense_law', quotaHit: true });
             condenseFailureReason = buildAiFailureReasonKo(condenseQuotaHit, [], String(cErr?.message || cErr));
           }
@@ -2236,7 +2242,7 @@ JSON 형식:
         if (env.AI) {
           const aiErrors = [];
           let quotaHit = false;
-          const isQuotaErr = (e) => /4006|daily free allocation|quota|neurons|rate.?limit/i.test(String(e?.message || e || ''));
+          const isQuotaErr = (e) => isDailyNeuronQuotaError(e);
           try {
             let visionText = '';
             let rightPhotoIsReference = null;
