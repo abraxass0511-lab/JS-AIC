@@ -2928,11 +2928,12 @@
   }
 
   function adjustMajorMetaGridCols(slideXml) {
-    // [v129] Row 0 헤더/관련기준/체크박스 좌표를 0.0000"도 움직이지 않고 Row 2 메타 5칸 너비만 정밀 재배분:
-    //   - col 4(공종명) -> col 3(협력사): +360,000 EMU (+0.394in) => 협력사 2.333" -> 2.727", 공종명 2.969" -> 2.575" (Row 0 c3[3..4] 합계 불변!)
+    // [v168] Row 0 헤더/관련기준/체크박스 좌표를 PowerPoint 실제 렌더링에서도 0.0000"도 밀리지 않도록 col 4 최소 너비(>= 0.218in > 0.20in) 준수:
+    //   - col 4(공종명) -> col 3(협력사): +180,000 EMU (+0.197in) => col 4 = 198,883 EMU (0.218in, PowerPoint 최소열폭 강제확장 원천 차단!)
+    //     협력사 2.333" -> 2.530", 공종명 2.969" -> 2.772" (Row 0 c3[3..4] 합계 불변 & TextBox 1 파란음영 좌우 완벽 중앙정렬!)
     //   - col 8(작업장소) -> col 9(점검자): +500,000 EMU (+0.547in) => 작업장소 3.122" -> 2.575", Row 0 c7[7..9] 합계 불변!
-    //   - col 10(점검자) -> col 11(점검차수): +240,000 EMU (+0.262in) => 점검자 순증 +0.284"(1.806" -> 2.090"), 점검차수 2.065" -> 2.327" (Row 0 c10[10..11] 합계 불변!)
-    const dSub = 360000;
+    //   - col 10(점검자) -> col 11(점검차수): +240,000 EMU (+0.262in) => 점검자 순증 +0.284"(1.806" -> 2.090"), 점검차수 2.065" -> 2.327"
+    const dSub = 180000;
     const dInsp = 500000;
     const dRound = 240000;
     return slideXml.replace(/(<p:graphicFrame>[\s\S]*?<p:cNvPr\b[^>]*id="48"[\s\S]*?<a:tblGrid>)([\s\S]*?)(<\/a:tblGrid>)/, (m, pre, gridBody, post) => {
@@ -3162,8 +3163,8 @@
     const lawTitleText = lawTitleFit.text;
     const lawTitleSz = lawTitleFit.sz;
 
-    const subFit = fitMetaSingleLine(polishInlineSpacing(data.subcontractor || ''), 2.71, '협력사 : ', 14, 10.5);
-    const workFit = fitMetaSingleLine(polishInlineSpacing(data.workGroup || ''), 2.56, '공종명 : ', 14, 10.5);
+    const subFit = fitMetaSingleLine(polishInlineSpacing(data.subcontractor || ''), 2.50, '협력사 : ', 14, 10.5);
+    const workFit = fitMetaSingleLine(polishInlineSpacing(data.workGroup || ''), 2.74, '공종명 : ', 14, 10.5);
     const locFit = fitMetaSingleLine(polishInlineSpacing(data.location || ''), 2.56, '작업장소 : ', 14, 10.5);
     const inspFit = fitMetaSingleLine(polishInlineSpacing(data.inspector || ''), 2.07, '점검자 : ', 14, 10.5);
     const roundFit = fitMetaSingleLine(formatInspectRoundR1(data.inspectRound || ''), 2.31, '점검차수 : ', 14, 10.5);
