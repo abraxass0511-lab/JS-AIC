@@ -3,6 +3,7 @@ import { store } from './store.js?v=20261220_v160';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
 import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261220_v166';
+import { computeImageDHash, findDuplicateMatches } from './duplicate-detector.js?v=20261220_v169';
 import {
   WORK_GROUP_TREE,
   WORK_GROUP_MID_LIST,
@@ -3404,6 +3405,42 @@ function bindEvents() {
       if (hadAiOrSaveError) {
         toast('⚠️ AI 검증 오류가 발생해 입력하신 내용과 사진을 그대로 보존했습니다. 확인 후 다시 [등록 저장하기]를 눌러주세요.', 'warning', 5500);
         return;
+      }
+
+      // [v169] 단건 등록 시에도 사진 지문(dHash) 자동 계산 + 3중 중복 탐지 및 사용자 승인 확인
+      try {
+        if (Array.isArray(media?.photos) && media.photos.length > 0) {
+          const h1 = await computeImageDHash(media.photos[0]?.blob || media.photos[0]?.dataUrl || media.photos[0]);
+          if (h1) record.photoDHash = h1;
+          if (media.photos[1]) {
+            const h2 = await computeImageDHash(media.photos[1]?.blob || media.photos[1]?.dataUrl || media.photos[1]);
+            if (h2) record.photo2DHash = h2;
+          }
+        }
+        let existingPoolManual = getAllKnownServerRecords();
+        if (!existingPoolManual.length && typeof store.listAll === 'function') {
+          existingPoolManual = await store.listAll(false).catch(() => []);
+        }
+        const manualDup = findDuplicateMatches([record], existingPoolManual, { targetSite: site, checkCrossSiteExact: true });
+        if (manualDup.duplicateCount > 0) {
+          setSubmitProgress(false);
+          const decision = await showDuplicateApprovalModal(manualDup, [{ rec: record, photos: media?.photos || [] }]);
+          if (!decision) {
+            toast('중복 확인 단계에서 등록을 취소했습니다.', 'info');
+            return;
+          }
+          const act = decision.actionsByIndex.get(0);
+          if (act?.action === 'skip') {
+            toast('중복 항목으로 판단되어 저장을 건너뛰었습니다.', 'info');
+            return;
+          }
+          if (act?.action === 'overwrite' && act.existingRec?.id) {
+            setSubmitProgress(true, '⏳ 기존 중복 항목 교체 중...');
+            await store.deleteRecordsBatch([act.existingRec]).catch(() => {});
+          }
+        }
+      } catch (dupErr) {
+        console.warn('Manual duplicate check warning:', dupErr);
       }
 
       setSubmitProgress(true, '⏳ 등록 진행 중... (서버 저장 중)');
@@ -8289,17 +8326,87 @@ async function handleSaveImportedRecords() {
         try {
           const res = await fetch(pUrl);
           const blob = await res.blob();
-          return { blob };
+          return { blob, previewUrl: pUrl };
         } catch (e) {
           return null;
         }
       }));
+      const validMediaPhotos = mediaPhotos.filter(Boolean);
+      // [v169] 사진 지각 해시(dHash · 16바이트) 로컬 계산 → 0뉴런 초고속 중복 탐지 지원
+      if (validMediaPhotos[0]) {
+        const h1 = await computeImageDHash(validMediaPhotos[0].previewUrl || validMediaPhotos[0].blob);
+        if (h1) finalRecord.photoDHash = h1;
+      }
+      if (validMediaPhotos[1]) {
+        const h2 = await computeImageDHash(validMediaPhotos[1].previewUrl || validMediaPhotos[1].blob);
+        if (h2) finalRecord.photo2DHash = h2;
+      }
 
-      return { rec: finalRecord, photos: mediaPhotos.filter(Boolean) };
+      return { rec: finalRecord, photos: validMediaPhotos };
     }));
 
-    const totalCount = batchItems.length;
-    const savedRecs = await store.saveRecordsBatch(batchItems, msg => { btn.textContent = msg; });
+    // [v169] 저장 직전 3중 중복 탐지(내용 유사도 + 점검차수 + 사진 dHash) 및 사용자 승인 팝업
+    let finalBatchItems = batchItems;
+    let skippedDupCount = 0;
+    let overwrittenDupCount = 0;
+    try {
+      btn.textContent = '🔍 기존 DB와 중복 여부 정밀 대조 중...';
+      let existingPool = getAllKnownServerRecords();
+      if (existingPool.length === 0 && typeof store.listAll === 'function') {
+        existingPool = await store.listAll(false).catch(() => []);
+      }
+      const dupRes = findDuplicateMatches(batchItems.map(b => b.rec), existingPool, {
+        targetSite: site,
+        checkCrossSiteExact: true
+      });
+      if (dupRes.duplicateCount > 0) {
+        btn.textContent = `🔍 중복 의심 ${dupRes.duplicateCount}건 승인 대기 중...`;
+        const decision = await showDuplicateApprovalModal(dupRes, batchItems);
+        if (!decision) {
+          btn.disabled = false;
+          btn.textContent = `📥 전체 대장에 일괄 저장하기 (${batchItems.length}건)`;
+          toast('중복 확인 단계에서 저장을 보류했습니다.', 'info', 3500);
+          return;
+        }
+        const toDeleteMap = new Map();
+        finalBatchItems = [];
+        batchItems.forEach((item, idx) => {
+          const act = decision.actionsByIndex.get(idx);
+          if (!act) {
+            finalBatchItems.push(item);
+            return;
+          }
+          if (act.action === 'skip') {
+            skippedDupCount++;
+          } else if (act.action === 'overwrite') {
+            overwrittenDupCount++;
+            if (act.existingRec?.id && act.existingSource === 'db') {
+              toDeleteMap.set(act.existingRec.id, act.existingRec);
+            }
+            finalBatchItems.push(item);
+          } else {
+            finalBatchItems.push(item);
+          }
+        });
+        if (toDeleteMap.size > 0) {
+          btn.textContent = `🔄 기존 중복 ${toDeleteMap.size}건 교체 정리 중...`;
+          await store.deleteRecordsBatch(Array.from(toDeleteMap.values()));
+        }
+        if (finalBatchItems.length === 0) {
+          toast(`선택하신 중복 ${skippedDupCount}건을 모두 제외하여 신규 저장 건이 없습니다.`, 'info', 4500);
+          importedRecords = [];
+          if ($('#importPreviewArea')) $('#importPreviewArea').style.display = 'none';
+          if ($('#importProgressBox')) $('#importProgressBox').style.display = 'none';
+          if ($('#filePptxImport')) $('#filePptxImport').value = '';
+          return;
+        }
+      }
+    } catch (dupErr) {
+      console.warn('[SafePatrol] Pre-save duplicate check warning:', dupErr);
+    }
+
+    const totalCount = finalBatchItems.length;
+    const savedRecs = await store.saveRecordsBatch(finalBatchItems, msg => { btn.textContent = msg; });
     const batchLatestRound = savedRecs.map(r => isValidSyncRoundLabel(r?.inspectRound)).filter(Boolean).pop() || isValidSyncRoundLabel(selectedRegRound);
     saveSiteMetaCache(site, progressRate, productType, batchLatestRound);
     if (typeof store !== 'undefined' && store && typeof store.updateSiteMeta === 'function') {
@@ -8310,7 +8417,7 @@ async function handleSaveImportedRecords() {
       }).catch(() => { });
     }
     if (window.SafeGuidelineMemory?.learnFromRecord) {
-      batchItems.forEach(item => {
+      finalBatchItems.forEach(item => {
         if (item?.rec) window.SafeGuidelineMemory.learnFromRecord(item.rec, 'batch_saved');
       });
       updateGuidelineMemoryCount();
@@ -8322,7 +8429,10 @@ async function handleSaveImportedRecords() {
       window._lastImportedRecordId = savedRecs[savedRecs.length - 1].id;
     }
 
-    toast(`🎉 총 ${totalCount}건이 클라우드 서버 DB에 안전하게 저장되었습니다!`, 'success');
+    const dupSummaryNote = (skippedDupCount > 0 || overwrittenDupCount > 0)
+      ? ` (중복 제외 ${skippedDupCount}건${overwrittenDupCount > 0 ? ` · 덮어쓰기 ${overwrittenDupCount}건` : ''})`
+      : '';
+    toast(`🎉 총 ${totalCount}건이 클라우드 서버 DB에 안전하게 저장되었습니다!${dupSummaryNote}`, 'success', 4500);
     importedRecords = [];
     if ($('#importPreviewArea')) $('#importPreviewArea').style.display = 'none';
     if ($('#importProgressBox')) $('#importProgressBox').style.display = 'none';
@@ -8346,6 +8456,159 @@ async function handleSaveImportedRecords() {
     btn.disabled = false;
     btn.textContent = '📥 전체 대장에 일괄 저장하기';
   }
+}
+
+/**
+ * [v169] 3중 중복 탐지(부적합 내용 · 점검차수 · 사진 dHash) 사용자 승인 팝업
+ * - 사용자가 각 중복 의심 건을 [제외(건너뛰기)] / [기존 건 덮어쓰기] / [별개 건으로 모두 저장] 중 직접 승인 후 진행
+ */
+function showDuplicateApprovalModal(dupResult, batchItems = []) {
+  return new Promise((resolve) => {
+    const oldModal = document.getElementById('modalDuplicateReview');
+    if (oldModal) oldModal.remove();
+
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const actionState = new Map();
+    dupResult.duplicates.forEach((d) => {
+      actionState.set(d.incomingIndex, {
+        action: d.defaultAction || 'skip',
+        existingRec: d.existing,
+        existingSource: d.existingSource
+      });
+    });
+
+    const overlay = document.createElement('div');
+    overlay.id = 'modalDuplicateReview';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.68);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:14px;';
+
+    const buildRowsHtml = () => dupResult.duplicates.map((d, rowIdx) => {
+      const st = actionState.get(d.incomingIndex);
+      const ex = d.existing || {};
+      const inc = d.incoming || {};
+      const inThumb = batchItems[d.incomingIndex]?.photos?.[0]?.previewUrl || '';
+      const exDate = ex.inspectedDate || String(ex.createdAt || '').slice(0, 10) || '-';
+      const badges = (d.matchReasons || []).map(r => `<span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:999px;padding:1px 7px;font-size:0.68rem;font-weight:700;">${esc(r)}</span>`).join(' ');
+      const canOverwrite = d.existingSource === 'db' && Boolean(ex.id);
+      return `
+        <div class="dup-review-row" data-in-idx="${d.incomingIndex}" style="border:1.5px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#ffffff;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;">
+              <span style="font-weight:800;font-size:0.78rem;color:#1e293b;">#${rowIdx + 1} (업로드 ${d.incomingIndex + 1}번)</span>
+              ${badges}
+            </div>
+            <select class="dup-row-action" data-in-idx="${d.incomingIndex}" style="padding:4px 8px;border-radius:6px;border:1.5px solid #2563eb;font-size:0.76rem;font-weight:700;color:#1e3a8a;background:#eff6ff;cursor:pointer;">
+              <option value="skip" ${st.action === 'skip' ? 'selected' : ''}>🚫 중복 제외 (건너뛰기 · 권장)</option>
+              ${canOverwrite ? `<option value="overwrite" ${st.action === 'overwrite' ? 'selected' : ''}>🔄 기존 DB 건 덮어쓰기</option>` : ''}
+              <option value="keep_both" ${st.action === 'keep_both' ? 'selected' : ''}>📥 별개 건으로 모두 저장</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;font-size:0.76rem;">
+            <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px;">
+              <div style="font-weight:800;color:#475569;margin-bottom:4px;">${d.existingSource === 'batch' ? `📂 같은 업로드 내 #${(d.existingBatchIndex || 0) + 1}번` : `🗄️ 기존 DB 등록 건 (${esc(exDate)})`}</div>
+              <div style="color:#0369a1;font-weight:700;margin-bottom:3px;">${esc(ex.site || '-')} · ${esc(ex.inspectRound || '차수미정')} · ${esc(ex.location || '장소미정')}</div>
+              <div style="color:#1e293b;line-height:1.4;word-break:break-word;">${esc(String(ex.content || '').slice(0, 120))}</div>
+            </div>
+            <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px;display:flex;gap:8px;align-items:flex-start;">
+              ${inThumb ? `<img src="${esc(inThumb)}" style="width:54px;height:54px;object-fit:cover;border-radius:6px;border:1px solid #f59e0b;flex-shrink:0;">` : ''}
+              <div style="min-width:0;flex:1;">
+                <div style="font-weight:800;color:#b45309;margin-bottom:4px;">✨ 신규 등록 예정</div>
+                <div style="color:#0369a1;font-weight:700;margin-bottom:3px;">${esc(inc.site || '-')} · ${esc(inc.inspectRound || '차수미정')} · ${esc(inc.location || '장소미정')}</div>
+                <div style="color:#1e293b;line-height:1.4;word-break:break-word;">${esc(String(inc.content || '').slice(0, 120))}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    overlay.innerHTML = `
+      <div style="width:min(820px,100%);max-height:88vh;background:#ffffff;border-radius:14px;box-shadow:0 24px 60px rgba(15,23,42,0.35);display:flex;flex-direction:column;overflow:hidden;">
+        <div style="padding:14px 18px;background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#ffffff;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div style="font-size:1.02rem;font-weight:800;">🔍 중복 의심 항목 ${dupResult.duplicateCount}건 발견 (전체 ${dupResult.totalCount}건 중)</div>
+            <div style="font-size:0.76rem;opacity:0.92;margin-top:2px;">내용·점검차수·사진 지문을 대조한 결과입니다. 다른 차수의 반복 부적합은 자동 보호됩니다.</div>
+          </div>
+          <button type="button" id="btnCloseDupModal" style="background:rgba(255,255,255,0.18);border:none;color:#fff;width:30px;height:30px;border-radius:8px;cursor:pointer;font-weight:800;">✕</button>
+        </div>
+        <div style="padding:10px 18px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;">
+          <span style="font-size:0.76rem;font-weight:700;color:#334155;">일괄 선택:</span>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button type="button" class="btn-dup-bulk" data-bulk="skip" style="padding:5px 10px;border-radius:6px;border:1px solid #2563eb;background:#2563eb;color:#fff;font-size:0.75rem;font-weight:700;cursor:pointer;">🚫 중복 전체 제외 (권장)</button>
+            <button type="button" class="btn-dup-bulk" data-bulk="overwrite" style="padding:5px 10px;border-radius:6px;border:1px solid #d97706;background:#fffbeb;color:#b45309;font-size:0.75rem;font-weight:700;cursor:pointer;">🔄 기존 건 전체 덮어쓰기</button>
+            <button type="button" class="btn-dup-bulk" data-bulk="keep_both" style="padding:5px 10px;border-radius:6px;border:1px solid #64748b;background:#fff;color:#334155;font-size:0.75rem;font-weight:700;cursor:pointer;">📥 중복 포함 모두 저장</button>
+          </div>
+        </div>
+        <div id="dupReviewRowsBox" style="padding:12px 18px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:10px;background:#f1f5f9;">
+          ${buildRowsHtml()}
+        </div>
+        <div style="padding:12px 18px;border-top:1.5px solid #e2e8f0;background:#ffffff;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+          <div id="dupReviewSummary" style="font-size:0.80rem;font-weight:800;color:#1e3a8a;"></div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="btnCancelDupModal" style="padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#475569;font-size:0.82rem;font-weight:700;cursor:pointer;">취소</button>
+            <button type="button" id="btnApproveDupModal" style="padding:8px 16px;border-radius:8px;border:none;background:#1d4ed8;color:#ffffff;font-size:0.84rem;font-weight:800;cursor:pointer;">✓ 승인 및 저장 진행</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const updateSummary = () => {
+      let skipC = 0, overC = 0, keepC = 0;
+      for (const st of actionState.values()) {
+        if (st.action === 'skip') skipC++;
+        else if (st.action === 'overwrite') overC++;
+        else keepC++;
+      }
+      const newClean = dupResult.cleanCount;
+      const saveTotal = newClean + overC + keepC;
+      const sumEl = overlay.querySelector('#dupReviewSummary');
+      if (sumEl) {
+        sumEl.textContent = `저장 예정: ${saveTotal}건 (신규 ${newClean} · 덮어쓰기 ${overC} · 중복유지 ${keepC}) / 중복 제외: ${skipC}건`;
+      }
+    };
+
+    const bindRowSelects = () => {
+      overlay.querySelectorAll('.dup-row-action').forEach((sel) => {
+        sel.addEventListener('change', (ev) => {
+          const idx = Number(sel.dataset.inIdx);
+          const cur = actionState.get(idx);
+          if (cur) {
+            cur.action = ev.target.value;
+            updateSummary();
+          }
+        });
+      });
+    };
+
+    overlay.querySelectorAll('.btn-dup-bulk').forEach((b) => {
+      b.addEventListener('click', () => {
+        const mode = b.dataset.bulk;
+        for (const [idx, st] of actionState.entries()) {
+          if (mode === 'overwrite' && !(st.existingSource === 'db' && st.existingRec?.id)) {
+            st.action = 'skip';
+          } else {
+            st.action = mode;
+          }
+        }
+        overlay.querySelectorAll('.dup-row-action').forEach((sel) => {
+          const st = actionState.get(Number(sel.dataset.inIdx));
+          if (st) sel.value = st.action;
+        });
+        updateSummary();
+      });
+    });
+
+    const closeWith = (val) => {
+      overlay.remove();
+      resolve(val);
+    };
+    overlay.querySelector('#btnCloseDupModal')?.addEventListener('click', () => closeWith(null));
+    overlay.querySelector('#btnCancelDupModal')?.addEventListener('click', () => closeWith(null));
+    overlay.querySelector('#btnApproveDupModal')?.addEventListener('click', () => closeWith({ actionsByIndex: actionState }));
+
+    document.body.appendChild(overlay);
+    bindRowSelects();
+    updateSummary();
+  });
 }
 
 // [v72] 표준분류/개선방안.jpg — 점검단 제안 · PM 판정결과 (구분 -> 개선방안 ()) 연동 드롭다운
