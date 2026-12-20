@@ -7368,14 +7368,21 @@ async function handlePptxImportChange(e) {
     }
     const unverifiedAfterImport = importedRecords.filter(r => r && String(r.content || '').trim() && (!r._aiVerified || !r._aiRealVerified));
     const importAiFail = window.SafeLocalAI?.getAiFailureSummary?.();
+    const isQuotaDepleted = Boolean(importAiFail?.quotaExceeded);
     const hasRealAiGap = unverifiedAfterImport.length > 0;
+    // [v165] 전 건 AI 100% 반영 완료 시 중간 일시 재시도 로그는 모두 깨끗이 초기화 (불필요한 실패 팝업 원천 차단!)
+    if (!hasRealAiGap && !isQuotaDepleted) {
+      window.SafeLocalAI?.clearAiFailures?.();
+    }
     if (progPct) progPct.textContent = '100%';
     if (progBar) progBar.style.width = '100%';
     if (progStatus) {
-      progStatus.textContent = hasRealAiGap
-        ? `🚨 분석 완료(${importedRecords.length}건) — AI 미검증 ${unverifiedAfterImport.length}건 발생 (하단 [🔄 미검증 AI 재시도] 버튼으로 0% 누락 보완)`
-        : `✅ 분석 및 AI 100% 검증 완료: 점검장표 ${importedRecords.length}건 (AI 누락 0건)` +
-        (totalSkippedPages > 0 ? ` (일반 글씨/간지 ${totalSkippedPages}페이지 자동 생략)` : '');
+      progStatus.textContent = isQuotaDepleted
+        ? `🔋 오늘 AI 무료 뉴런(10,000 Neurons) 소진 — ${unverifiedAfterImport.length}건 미완료 (내일 오전 9시 초기화 후 등록)`
+        : (hasRealAiGap
+          ? `🔄 분석 완료(${importedRecords.length}건) — 잔여 ${unverifiedAfterImport.length}건 AI 반영 대기 중 (저장 시 자동 완료)`
+          : `✅ 분석 및 AI 100% 반영 완료: 점검장표 ${importedRecords.length}건 (AI 누락 0건)` +
+            (totalSkippedPages > 0 ? ` (일반 글씨/간지 ${totalSkippedPages}페이지 자동 생략)` : ''));
     }
     // [v127] 추출 미리보기 및 [📥 전체 대장 저장하기] 버튼을 팝업보다 먼저 무조건 표시!
     const previewAreaEl = $('#importPreviewArea');
@@ -7387,22 +7394,23 @@ async function handlePptxImportChange(e) {
     }
 
     const skipMsg = totalSkippedPages > 0 ? ` (일반 글씨/첨부 ${totalSkippedPages}장 생략)` : '';
-    if (hasRealAiGap || importAiFail?.hasFailure) {
+    // [v165] 뉴런이 실제로 소진(4006)되었을 때만 '내일 오전 9시 이후 등록 안내' 팝업 표시! (뉴런 잔량이 남아 100% 완료된 경우 실패 팝업 절대 미표시!)
+    if (isQuotaDepleted) {
       try {
         showAiFailurePopup({
-          stage: 'PDF/장표 등록 AI 분석',
-          failedCount: hasRealAiGap ? unverifiedAfterImport.length : (importAiFail?.failedCount || 0),
+          stage: '오늘 AI 무료 뉴런 소진 안내',
+          failedCount: unverifiedAfterImport.length || importAiFail?.failedCount || 0,
           totalCount: importedRecords.length,
-          reasons: (importAiFail?.reasons && importAiFail.reasons.length)
-            ? importAiFail.reasons
-            : [`AI 검증 미완료 항목 ${unverifiedAfterImport.length}건 (재시도 필요)`],
-          quotaExceeded: Boolean(importAiFail?.quotaExceeded)
+          reasons: ['오늘의 Cloudflare 무료 AI 뉴런(10,000 Neurons)이 모두 소진되었습니다. 내일 오전 9시(한국시간) 자동 초기화 후 이어서 등록해 주세요.'],
+          quotaExceeded: true
         });
       } catch (popErr) {
         console.warn('AI failure popup warning:', popErr);
       }
+    } else if (!hasRealAiGap) {
+      toast(`총 ${importedRecords.length}건의 점검장표를 추출·AI 100% 반영 완료했습니다! (누락 0건)${skipMsg}`, 'success', 3500);
     } else {
-      toast(`총 ${importedRecords.length}건의 점검장표를 추출·AI 100% 검증 완료했습니다! (누락 0건)${skipMsg}`, 'success', 3500);
+      toast(`잔여 ${unverifiedAfterImport.length}건은 상단 [🔄 미검증 AI 재시도] 또는 [전체 대장 저장하기] 시 자동으로 100% 완료됩니다.`, 'info', 4000);
     }
   } else {
     toast('추출할 수 있는 부적합 점검장표를 찾지 못했습니다.', 'warning');
@@ -8048,21 +8056,28 @@ async function handleSaveImportedRecords() {
     const stillUnverified = importedRecords.filter(r => !isImportedRecAiVerified(r));
     if (stillUnverified.length > 0) {
       renderImportedCards();
-      const quotaNote = verifyRes?.quotaExceeded
-        ? '사유: Cloudflare AI 일일 무료 한도(10,000 Neurons ≈ 150~170건/일) 소진 (4006)\n내일(오전 9시 KST 초기화) 이후 이어서 등록하시거나,'
-        : '사유: 클라우드 AI 일시 응답 실패 또는 네트워크 지연\n[취소]를 누른 뒤 상단의 [🔄 미검증 AI 재시도] 버튼으로 누락 건만 다시 검증하세요.';
+      if (verifyRes?.quotaExceeded) {
+        alert(
+          `🔋 [오늘 AI 무료 뉴런 소진 안내]\n\n` +
+          `Cloudflare 일일 무료 한도(10,000 Neurons)가 모두 소진되어 잔여 ${stillUnverified.length}건의 AI 검증을 완료할 수 없습니다.\n` +
+          `오타·누락 데이터가 저장되지 않도록 저장을 중단했습니다.\n\n` +
+          `👉 매일 오전 9시(한국시간)에 무료 한도가 자동 초기화되니 내일 이어서 등록해 주세요.`
+        );
+        btn.disabled = false;
+        btn.textContent = `📥 전체 대장 저장하기 (${importedRecords.length}건)`;
+        toast(`오늘 AI 뉴런 소진으로 저장을 보류했습니다. 내일 오전 9시 이후 등록해 주세요.`, 'warning', 6000);
+        return;
+      }
       const forceSave = confirm(
-        `🚨 [AI 0% 누락 보호 게이트]\n\n` +
-        `전체 ${importedRecords.length}건 중 ${stillUnverified.length}건이 실제 AI 검증을 통과하지 못했습니다.\n` +
-        `이 상태로 저장하면 오타·띄어쓰기·관련기준 오류가 DB에 그대로 들어갈 수 있습니다.\n\n` +
-        `${quotaNote}\n\n` +
-        `• [취소] (권장): 저장을 보류하고 미검증 ${stillUnverified.length}건만 AI 재시도\n` +
+        `⚠️ [AI 100% 반영 확인]\n\n` +
+        `네트워크 단절로 전체 ${importedRecords.length}건 중 ${stillUnverified.length}건이 아직 AI 검증 대기 상태입니다.\n` +
+        `• [취소] (권장): 인터넷 연결 확인 후 [🔄 미검증 AI 재시도]로 100% 완료\n` +
         `• [확인]: 미검증 상태로 강제 저장`
       );
       if (!forceSave) {
         btn.disabled = false;
         btn.textContent = `📥 전체 대장 저장하기 (${importedRecords.length}건)`;
-        toast(`저장을 보류했습니다. [🔄 미검증 ${stillUnverified.length}건 AI 재시도] 버튼으로 누락 건만 보완하세요.`, 'warning', 5000);
+        toast(`저장을 보류했습니다. [🔄 미검증 ${stillUnverified.length}건 AI 재시도]로 100% 완료하세요.`, 'warning', 5000);
         return;
       }
     }

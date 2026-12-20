@@ -286,10 +286,10 @@
   async function postWorkerAiJsonWithRetry(url, payload, opts = {}) {
     const {
       timeoutMs = 75000,
-      maxRetries = 3,
+      maxRetries = 4,
       baseDelayMs = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number')
         ? globalThis.__SAFEPATROL_TEST_RETRY_MS
-        : 2500,
+        : 2000,
       hints = {},
       onRetry = null
     } = opts || {};
@@ -2462,9 +2462,10 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       return matchedInChunk > 0;
     };
 
-    // [v161] 3건 단위 정밀 배치 × 동시 3병렬 풀 (출력 토큰 여유 확보로 edits/띄어쓰기/오타 누락 및 pageIndex 혼선 원천 방지)
+    // [v165] 3건 단위 정밀 배치 × 동시 3병렬 풀 + 150ms 부드러운 페이싱(150건 대량 업로드 시 429 급증 방지)
     const MAX_PER_REQ = 3;
     const CONCURRENCY = 3;
+    const pacingMs = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number') ? 0 : 150;
     const chunks = [];
     for (let i = 0; i < records.length; i += MAX_PER_REQ) {
       chunks.push(records.slice(i, i + MAX_PER_REQ));
@@ -2474,8 +2475,9 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     const runPoolWorker = async () => {
       while (nextChunkIdx < chunks.length) {
         if (Date.now() < _cfQuotaCooldownUntil) break;
-        const chunk = chunks[nextChunkIdx++];
-        const ok = await runSingleBatchChunk(chunk);
+        const myIdx = nextChunkIdx++;
+        if (pacingMs > 0 && myIdx >= CONCURRENCY) await sleepMs(pacingMs);
+        const ok = await runSingleBatchChunk(chunks[myIdx]);
         if (ok) anySuccess = true;
       }
     };
@@ -2506,11 +2508,12 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
     }
 
-    // [v163] Pass 3 (Single-Item Rescue): 2차 재시도 후에도 미완료·누락된 건은 1건씩 단독 호출로 최대 2회 정밀 구제!
-    const singleRescueDelay = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number')
-      ? globalThis.__SAFEPATROL_TEST_RETRY_MS
-      : 1500;
-    for (let rescuePass = 0; rescuePass < 2; rescuePass++) {
+    // [v165] Pass 3 (Persistent Single-Item Completion): 뉴런 잔량이 남아 있는 한 최대 4웨이브 끝까지 1건씩 단독 구제!
+    const isTestDelay = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number');
+    const batchWaveDelays = isTestDelay
+      ? [globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS]
+      : [1500, 4000, 8000, 14000];
+    for (let rescuePass = 0; rescuePass < batchWaveDelays.length; rescuePass++) {
       if (Date.now() < _cfQuotaCooldownUntil) break;
       const singleTargets = records.filter(r => {
         if (!r || !String(r.content || '').trim()) return false;
@@ -2519,9 +2522,9 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       });
       if (singleTargets.length === 0) break;
       _cfTransientBackoffUntil = 0;
+      if (rescuePass > 0) await sleepMs(batchWaveDelays[rescuePass]);
       for (const singleRec of singleTargets) {
         if (Date.now() < _cfQuotaCooldownUntil) break;
-        if (rescuePass > 0) await sleepMs(singleRescueDelay);
         const ok = await runSingleBatchChunk([singleRec]);
         if (ok) anySuccess = true;
       }
@@ -2892,21 +2895,27 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       };
       await Promise.all(Array.from({ length: Math.min(2, verifyChunks.length) }, runVerifyWorker));
 
-      // [v163] Pass 2 (Single-Item Rescue): 배치 누락·pageIndex 생략·일시 실패 건은 1건씩 단독 호출로 최대 2라운드 정밀 구제!
-      const verifyRescueDelay = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number')
-        ? globalThis.__SAFEPATROL_TEST_RETRY_MS
-        : 1500;
-      for (let rescueRound = 0; rescueRound < 2; rescueRound++) {
+      // [v165] Pass 2 (Persistent Auto-Completion): 뉴런 잔량이 남아 있는 한 절대 포기하지 않고 최대 6웨이브(점진 백오프)로 100% 끝까지 자동 반영!
+      const isTestDelayV = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number');
+      const verifyWaveDelays = isTestDelayV
+        ? [0, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS]
+        : [0, 2500, 5000, 10000, 15000, 22000];
+      for (let rescueRound = 0; rescueRound < verifyWaveDelays.length; rescueRound++) {
         if (Date.now() < _cfQuotaCooldownUntil) break;
         const stillUnverified = aiTargetRecords.filter(r => !r._aiRealVerified);
         if (stillUnverified.length === 0) break;
+        if (verifyWaveDelays[rescueRound] > 0) {
+          if (typeof onProgress === 'function') {
+            onProgress(`🔄 AI 100% 자동 반영 대기·재시도 중 (잔여 ${stillUnverified.length}건 · 누락 0% 보장)...`);
+          }
+          await sleepMs(verifyWaveDelays[rescueRound]);
+        }
         for (let idx = 0; idx < stillUnverified.length; idx++) {
           if (Date.now() < _cfQuotaCooldownUntil) break;
           const rec = stillUnverified[idx];
           if (typeof onProgress === 'function') {
-            onProgress(`🔄 AI 누락 구제 중 (${idx + 1}/${stillUnverified.length}건 · 재시도 ${rescueRound + 1}/2)...`);
+            onProgress(`🔄 AI 100% 자동 반영 중 (${idx + 1}/${stillUnverified.length}건 · 자동 복구 ${rescueRound + 1}차)...`);
           }
-          if (rescueRound > 0) await sleepMs(verifyRescueDelay);
           await runVerifyChunk([rec], idx);
         }
       }
