@@ -1134,21 +1134,34 @@ export function detectCheckboxesFromLayout(img, checkCell) {
       const bw = bx1 - bx0;
       const bh = maxY - minY;
       if (bw >= 8 && bh >= 8) {
+        // [v164] 체크박스 외곽 테두리 번짐·기울어짐으로 인한 '2개 체크 → 3개 오탐' 원천 차단:
+        //        내부 안전 영역(0.24~0.76) + 중심 코어(0.28~0.72) 동시 검증 (실제 V체크는 중심을 가로지르며 lum<155 밀도가 높음)
         let dark = 0, tot = 0;
-        const ix0 = bx0 + Math.round(bw * 0.20);
-        const ix1 = bx1 - Math.round(bw * 0.20);
-        const iy0 = minY + Math.round(bh * 0.20);
-        const iy1 = maxY - Math.round(bh * 0.20);
+        let coreDark = 0, coreTot = 0;
+        const ix0 = bx0 + Math.max(2, Math.round(bw * 0.24));
+        const ix1 = bx1 - Math.max(2, Math.round(bw * 0.24));
+        const iy0 = minY + Math.max(2, Math.round(bh * 0.24));
+        const iy1 = maxY - Math.max(2, Math.round(bh * 0.24));
+        const cx0 = bx0 + Math.round(bw * 0.28);
+        const cx1 = bx1 - Math.round(bw * 0.28);
+        const cy0 = minY + Math.round(bh * 0.28);
+        const cy1 = maxY - Math.round(bh * 0.28);
         for (let y = iy0; y <= iy1; y++) {
           for (let x = ix0; x <= ix1; x++) {
             tot++;
             const k = (y * W + x) * 4;
             const lum = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
-            if (lum < 175) dark++;
+            const isInk = lum < 155;
+            if (isInk) dark++;
+            if (x >= cx0 && x <= cx1 && y >= cy0 && y <= cy1) {
+              coreTot++;
+              if (isInk) coreDark++;
+            }
           }
         }
-        // [v161] 얇은 스캔 V체크도 놓치지 않도록 내부 암색 비율 임계치 0.12 -> 0.08로 정밀 보정
-        if (dark / Math.max(1, tot) >= 0.08) {
+        const innerRatio = dark / Math.max(1, tot);
+        const coreRatio = coreDark / Math.max(1, coreTot);
+        if (innerRatio >= 0.10 && coreRatio >= 0.06) {
           checked.push(q.name);
         }
       }
@@ -1523,10 +1536,68 @@ export function splitCanvasIntoLineCanvases(cellCanvas, options = {}) {
         return null;
       }
     }
+    // [v164] 줄 좌측 불릿 픽셀 정밀 분석: 가운뎃점('·') vs 하이픈('-') 구분 메타데이터 추출
+    let detectedBullet = '';
+    try {
+      const scanLeft = Math.max(xStart, minX - Math.round(inkH * 1.4));
+      const scanRight = Math.min(maxX, minX + Math.round(inkH * 1.1));
+      let gX0 = -1, gX1 = -1;
+      for (let x = scanLeft; x <= scanRight; x++) {
+        let hasInk = false;
+        for (let y = sy0; y <= sy1; y++) {
+          const k = (y * w + x) * 4;
+          const lum = 0.299 * data[k] + 0.587 * data[k + 1] + 0.114 * data[k + 2];
+          if (lum < 185) { hasInk = true; break; }
+        }
+        if (hasInk) {
+          if (gX0 < 0) gX0 = x;
+          gX1 = x;
+        } else if (gX0 >= 0) {
+          // 다음 본문 문자와의 여백(>=2px) 확인
+          let nextGap = 0;
+          for (let gx = x; gx <= Math.min(scanRight + 10, maxX); gx++) {
+            let anyD = false;
+            for (let y = sy0; y <= sy1; y++) {
+              const k = (y * w + gx) * 4;
+              if (0.299 * data[k] + 0.587 * data[k + 1] + 0.114 * data[k + 2] < 185) { anyD = true; break; }
+            }
+            if (!anyD) nextGap++; else break;
+          }
+          if (nextGap >= 2) break;
+          gX1 = x;
+        }
+      }
+      if (gX0 >= 0 && gX1 >= gX0) {
+        let gY0 = sy1 + 1, gY1 = sy0 - 1, gDark = 0;
+        for (let y = sy0; y <= sy1; y++) {
+          for (let x = gX0; x <= gX1; x++) {
+            const k = (y * w + x) * 4;
+            if (0.299 * data[k] + 0.587 * data[k + 1] + 0.114 * data[k + 2] < 185) {
+              gDark++;
+              if (y < gY0) gY0 = y;
+              if (y > gY1) gY1 = y;
+            }
+          }
+        }
+        const gw = gX1 - gX0 + 1;
+        const gh = gY1 >= gY0 ? (gY1 - gY0 + 1) : 0;
+        const cyRel = gh > 0 ? (((gY0 + gY1) / 2) - minInkY) / Math.max(1, inkH) : 0;
+        const maxDotDim = Math.max(7, Math.round(inkH * 0.34));
+        if (gDark >= 3 && gw >= 2 && gw <= maxDotDim && gh >= 2 && gh <= maxDotDim && (gw / Math.max(1, gh)) <= 1.75 && cyRel >= 0.22 && cyRel <= 0.80) {
+          detectedBullet = '·';
+        } else if (gDark >= 4 && gw >= Math.max(5, Math.round(inkH * 0.24)) && gw <= Math.max(22, Math.round(inkH * 0.95)) && gh >= 1 && gh <= Math.max(5, Math.round(inkH * 0.28)) && (gw / Math.max(1, gh)) >= 1.85 && cyRel >= 0.28 && cyRel <= 0.78) {
+          detectedBullet = '-';
+        }
+      }
+    } catch (_) {}
+
     const lc = document.createElement('canvas');
     lc.width = sw;
     lc.height = sh;
     lc.getContext('2d').drawImage(cellCanvas, sx0, sy0, sw, sh, 0, 0, sw, sh);
+    lc._lineMinX = minX;
+    lc._lineInkH = inkH;
+    lc._detectedBullet = detectedBullet;
     return lc;
   };
 
