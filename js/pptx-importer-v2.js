@@ -7,7 +7,7 @@
  * - 디지털 PDF 텍스트 레이어 + 영역별 클린 OCR + Qwen AI(LM Studio / 24h 클라우드) 연동으로 엑셀 대장 완벽 기록
  */
 
-import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, preprocessCellCanvas } from './sheet-layout.js?v=20261213_v129';
+import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, preprocessCellCanvas } from './sheet-layout.js?v=20261220_v160';
 import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261122_v68';
 import {
   normalizeRoundText,
@@ -32,7 +32,7 @@ import {
   inferSafetyDomain,
   SafeGuidelineMemory,
   parseInterviewOpinions
-} from './text-normalizer.js?v=20261213_v130';
+} from './text-normalizer.js?v=20261220_v160';
 
 function cropCanvas(sourceCanvas, rect) {
   const c = document.createElement('canvas');
@@ -612,7 +612,7 @@ export function cleanLocation(rawLoc, fallbackLocText = '', contentText = '') {
     .replace(/T\/C/gi, '@@TC@@')
     .replace(/G\/F/gi, '@@GF@@')
     .replace(/(^|\s)\/C(?=\s*\d|호기|$)/gi, '$1@@LC@@')
-    .replace(/^(?:작업\s*장소|작[업엄]장소|장\s*소)\s*[:;：.]?\s*/i, '')
+    .replace(/^(?:작[업엄]\s*[장상창]소|[장상]\s*소)\s*[:;：.]?\s*/i, '')
     .replace(/\[\s*ERE\b[^\]\n]*\]?/gi, '')
     .replace(/\b(?:EERE|ERE|EEE|ee|ere|MAK|261k|SEAT|CERNE|EEL|드로|리로)\b(?:\s*[:;=]?\s*[a-zA-Z0-9]+)*/gi, ' ')
     .replace(/(?:[점섬정겸]검\s*[자차]?|[점섬정겸]검차수|[집점]십[사차]수|\b차수\b|\b\d+\s*차\b)[\s\S]*$/i, '')
@@ -630,6 +630,11 @@ export function cleanLocation(rawLoc, fallbackLocText = '', contentText = '') {
     .replace(/(\d+\s*동)\s*외무(?=\s|$)/g, '$1 외부')
     .replace(/(\d+\s*동)\s*수면(?=\s|$)/g, '$1 후면')
     .replace(/(^|\s)외무(?=\s|$)/g, '$1외부')
+    .replace(/시하\s*(\d+\s*층)/g, '지하$1')
+    .replace(/(\d{3,4})\s*오(?=\s|$)/g, '$1호')
+    .replace(/늙막이/g, '흙막이')
+    .replace(/주사장/g, '주차장')
+    .replace(/(\d+\s*동)\s*주면(?=\s|$)/g, '$1 주변')
     .replace(/(\d{2})cm\s*호(?=\s|$|[^가-힣])/gi, '$101호')
     .replace(/(L\/C|T\/C)\s*(\d)/g, '$1 $2');
 
@@ -854,7 +859,7 @@ export function cleanProposalText(raw) {
   // 인라인 명시적 불릿(-)만 줄바꿈 처리 (영문/괄호 시작 불릿 포함)
   s = splitInlineBullets(s);
 
-  const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
+  const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
   const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const items = [];
   for (const line of rawLines) {
@@ -876,6 +881,12 @@ export function cleanProposalText(raw) {
       items[items.length - 1].text = joinWrappedKoreanLines(items[items.length - 1].text, cl);
     }
   }
+  const hasAnyDashOrSub = items.some(it => it.prefix === '- ' || it.prefix === '· ');
+  if (hasAnyDashOrSub && items.length >= 2) {
+    items.forEach(it => {
+      if (!it.prefix) it.prefix = '- ';
+    });
+  }
   return items.map(it => `${it.prefix}${normalizeKoreanSpacing(healSafetyKoreanLexicon(it.text))}`).join('\n');
 }
 
@@ -895,7 +906,7 @@ export function cleanActionPlan(raw) {
     .replace(/,\s*-\s*/g, '\n- ')
     .trim();
 
-  const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
+  const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
   const rawLines = cleanedStr.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const items = [];
 
@@ -1485,7 +1496,7 @@ export function parseStructuredTextFromSheet(rawText, defaultMgmtCauses = ['계�
     inspectUser = sanitizeInspectorValue(mUser[1]);
   }
 
-  let inspectRound = '26년上2차';
+  let inspectRound = '';
   const mRound = txt.match(/점검차수\s*[:;：]?\s*([^\n|]+)/i);
   if (mRound && mRound[1]) {
     inspectRound = normalizeRoundText(mRound[1].trim());
@@ -1712,11 +1723,11 @@ function preprocessBannerCanvas(sourceCanvas, rect) {
 
 export function sanitizeInspectorValue(raw) {
   let s = String(raw || '')
-    .replace(/^.*?(?:[점적정서섬성선심]\s*[검겸견]\s*[자사시차])\s*[:：.;]?\s*/g, '')
+    .replace(/^.*?(?:[점적정서섬성선심첨기]\s*[점검겸견금김겯]\s*[자사시차김])\s*[:：.;]?\s*/g, '')
     .replace(/[^가-힣a-zA-Z0-9\s]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!s || /^(?:[점적정서섬성선심][검겸견][자사시차])$/i.test(s) || s.length <= 1) {
+  if (!s || /^(?:[점적정서섬성선심첨기][점검겸견금김겯][자사시차김]|[점적정심섬][검겸금김]|검자|금사|기점김)$/i.test(s) || s.length <= 1) {
     return '';
   }
   // [v129] 직급 OCR 오인식('프토'/'프르'/'프도' -> '프로') 치유 및 이름-직급 사이 띄어쓰기 통일('박춘하프토' -> '박춘하 프로')
@@ -1734,17 +1745,17 @@ function hasMetaValueInk(cellCanvas, ratioX0 = 0.37) {
     const w = cellCanvas.width;
     const h = cellCanvas.height;
     const x0 = Math.floor(w * ratioX0);
-    const x1 = Math.max(x0 + 4, Math.floor(w * 0.94));
-    const y0 = Math.floor(h * 0.20);
-    const y1 = Math.max(y0 + 4, Math.floor(h * 0.80));
+    const x1 = Math.max(x0 + 4, Math.floor(w * 0.86));
+    const y0 = Math.floor(h * 0.22);
+    const y1 = Math.max(y0 + 4, Math.floor(h * 0.78));
     const ctx = cellCanvas.getContext('2d', { willReadFrequently: true });
     const data = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
     let darkCount = 0;
     for (let i = 0; i < data.length; i += 4) {
       const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-      if (lum < 190) {
+      if (lum < 185) {
         darkCount++;
-        if (darkCount >= 8) return true;
+        if (darkCount >= 14) return true;
       }
     }
     return false;
@@ -2139,8 +2150,8 @@ export function parseVerdictItemsFromText(txt, monitoringDefault = '(작업 점�
     const sub = resolveSub('시스템 개선', mParen ? mParen[1] : '');
     items.push({ type: '시스템 개선', sub });
   }
-  if (/교육\s*[\/·]\s*코칭|(?:근로자|협력사|작업팀|관리감독자|정기)\s*교육|코칭|S-?TBM|교안\s*반영/i.test(s)) {
-    const mParen = s.match(/(?:교육(?:\s*[\/·]\s*코칭)?|코칭)\s*\n?\s*\(([^()\n]{2,24})\)/);
+  if (/교[육욕옥욱]\s*[\/·|l1]?\s*코[칭징청]|(?:근로자|협력사|작업팀|관리감독자|정기)\s*교[육욕옥욱]|코[칭징]|S-?TBM|교안\s*반영/i.test(s)) {
+    const mParen = s.match(/(?:교[육욕옥욱](?:\s*[\/·|l1]?\s*코[칭징청])?|코[칭징])\s*\n?\s*\(([^()\n]{2,24})\)/);
     const sub = resolveSub('교육', mParen ? mParen[1] : '');
     items.push({ type: '교육', sub });
   }
@@ -2242,7 +2253,6 @@ export function parseCellTextsIntoFields(cellTexts, canvas, layout, mgmtCauses, 
   } else {
     const mRound = tMeta.match(/점검차수\s*[:;：]?\s*([^\n|]+)/i);
     if (mRound && mRound[1].trim()) inspectRound = normalizeRoundText(mRound[1].trim());
-    else if (tMeta.trim()) inspectRound = '26년上2차';
   }
 
   // [v62] 발생원인 의견·점검단 제안 분류 하드코딩 완전 제거: 원본 PDF/입력에 내용이 없으면 공란 유지!

@@ -630,7 +630,7 @@
       .replace(/(\d{2})cm\s*호(?=\s|$|[^가-힣])/gi, '$101호')
       .replace(/(?<=동\s*)외무(?=\s|$|\(|\/)/g, '외부')
       .replace(/(?<=동\s*)수면(?=\s|$|\(|\/)/g, '후면')
-      .replace(/^(?:작업\s*장소|작[업엄]장소|장\s*소)\s*[:;：.]?\s*/i, '')
+      .replace(/^(?:작[업엄]\s*[장상창]소|[장상]\s*소)\s*[:;：.]?\s*/i, '')
       .replace(/\[\s*ERE\b[^\]\n]*\]?/gi, '')
       .replace(/\b(?:EERE|ERE|EEE|ee|ere|MAK|261k|SEAT|CERNE|EEL|드로|리로)\b(?:\s*[:;=]?\s*[a-zA-Z0-9]+)*/gi, ' ')
       .replace(/(?:[점섬정겸]검\s*[자차]?|[점섬정겸]검차수|[집점]십[사차]수|\b차수\b|\b\d+\s*차\b)[\s\S]*$/i, '')
@@ -815,20 +815,33 @@
       ? window.SafeTextNormalizer.splitInlineBullets(s)
       : s.replace(/(?:(?<=[.!?\]\)])\s*|(?<=[가-힣A-Za-z0-9])\s+)[-•*·▪]\s*(?=[가-힣A-Za-z0-9(\[])/g, '\n- ');
 
+    const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (const line of rawLines) {
-      const hasDash = /^[-•*·▪]\s*/.test(line);
-      const isBulletStart = hasDash || /^\d+[\).]\s*/.test(line);
-      let cl = line.replace(/^[|\sㅣ¦_!\-•·~—*.©=]+/, '').replace(/^\d+[\).]\s*/, '').replace(/^[|\sㅣ¦_!\-•·~—*.©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
+      let prefix = '';
+      let rawBody = line;
+      let isBulletStart = false;
+      const mSub = line.match(/^([·*→↔])\s*(.*)$/);
+      const mDash = !mSub && line.match(/^[-—•▪]+\s*(.*)$/);
+      const mNum = !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
+      if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; isBulletStart = true; }
+      else if (mDash) { prefix = '- '; rawBody = mDash[1]; isBulletStart = true; }
+      else if (mNum) { prefix = ''; rawBody = mNum[1]; isBulletStart = true; }
+      let cl = rawBody.replace(/^[|\sㅣ¦_!~—©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
       if (!cl || cl.length < 2 || /^[블를클르]$/.test(cl)) continue;
-      if (items.length === 0 || isBulletStart) {
-        items.push({ text: cl, hasDash });
+      const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
+      if (items.length === 0 || isBulletStart || prevEndsSentence) {
+        items.push({ text: cl, prefix });
       } else {
         items[items.length - 1].text = _joinWrapped(items[items.length - 1].text, cl);
       }
     }
-    return items.map(it => `${it.hasDash ? '- ' : ''}${_normSpacing(healSafetyKoreanLexicon(it.text))}`).join('\n');
+    const hasAnyDashOrSub = items.some(it => it.prefix === '- ' || it.prefix === '· ');
+    if (hasAnyDashOrSub && items.length >= 2) {
+      items.forEach(it => { if (!it.prefix) it.prefix = '- '; });
+    }
+    return items.map(it => `${it.prefix}${_normSpacing(healSafetyKoreanLexicon(it.text))}`).join('\n');
   }
 
   // 사진 요약(배너) 단일 통합 복구 함수 (SafeTextNormalizer.resolveUnifiedPhotoBanner 우선 -> PPT/엑셀 100% 일치, 선두 '.' / '1.' / ①② 및 '2) ...' 꼬리 완전 제거, 원본 PDF 배너 원문 보존)

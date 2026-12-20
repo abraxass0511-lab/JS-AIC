@@ -1,8 +1,8 @@
 import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261220_v145';
-import { store } from './store.js?v=20261220_v159';
+import { store } from './store.js?v=20261220_v160';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261213_v130';
+import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261220_v160';
 import {
   WORK_GROUP_TREE,
   WORK_GROUP_MID_LIST,
@@ -13,7 +13,7 @@ import {
   normalizeWorkMethod9x9,
   normalizeRoundText,
   SafeGuidelineMemory
-} from './text-normalizer.js?v=20261220_v158';
+} from './text-normalizer.js?v=20261220_v160';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 
@@ -3470,6 +3470,9 @@ function bindEvents() {
           }
           window.SafeGuidelineMemory?.learnFromRecord?.(record, 'user_saved');
           updateGuidelineMemoryCount();
+          if (typeof store?.saveGuidelines === 'function' && window.SafeGuidelineMemory?.exportEntries) {
+            store.saveGuidelines(window.SafeGuidelineMemory.exportEntries()).catch(() => { });
+          }
         } catch (freqErr) { }
         if (classifier && classifier.trainFeedback) {
           try {
@@ -8027,8 +8030,9 @@ async function handleSaveImportedRecords() {
           workGroup: resolvedWorkGroup,
           type: resolvedType
         });
-        // 오프라인/AI 미검증 상태일 때만 로컬 학습 지침 최후 폴백 (온라인 Qwen 검증이 완료된 _aiVerified 건은 Qwen 판단 존중)
-        if (specNorm.needsAiLaw && !rec._aiVerified && window.SafeGuidelineMemory?.lookup) {
+        // [v160] 학습된 사내 안전작업지침(IZSW/IZ12B 등, score>=85)은 2027 산안규칙보다 무조건 1순위 우선 적용!
+        const isCurrentGenericRule = !sanitizedRawLaw || /^산업안전보건/.test(sanitizedRawLaw);
+        if ((specNorm.needsAiLaw || isCurrentGenericRule) && window.SafeGuidelineMemory?.lookup) {
           const learned = window.SafeGuidelineMemory.lookup({
             rawLaw: sanitizedRawLaw,
             lawBody: sanitizedLawBody,
@@ -8036,7 +8040,7 @@ async function handleSaveImportedRecords() {
             workGroup: resolvedWorkGroup,
             type: resolvedType
           });
-          if (learned && learned.title && (learned.body || specNorm.body)) {
+          if (learned && learned.title && (learned.body || specNorm.body) && (specNorm.needsAiLaw || learned.score >= 85)) {
             sanitizedRawLaw = learned.title;
             sanitizedLawBody = learned.body || specNorm.body || '';
             resolvedStdLaw = learned.law || learned.title;
@@ -8217,6 +8221,9 @@ async function handleSaveImportedRecords() {
         if (item?.rec) window.SafeGuidelineMemory.learnFromRecord(item.rec, 'batch_saved');
       });
       updateGuidelineMemoryCount();
+      if (typeof store?.saveGuidelines === 'function' && window.SafeGuidelineMemory?.exportEntries) {
+        store.saveGuidelines(window.SafeGuidelineMemory.exportEntries()).catch(() => { });
+      }
     }
     if (savedRecs.length > 0) {
       window._lastImportedRecordId = savedRecs[savedRecs.length - 1].id;

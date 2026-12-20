@@ -449,15 +449,20 @@ export const store = {
     return this.user;
   },
 
-  // ── 설정 (현장, 직접입력 값, 강화학습 가중치) ──
+  // ── 설정 (현장, 직접입력 값, 강화학습 가중치, 학습 안전작업지침) ──
   async loadConfig() {
-    const [s, c, rl] = await Promise.all([
+    const [s, c, rl, gl] = await Promise.all([
       this.backend.readJSON('config/sites.json').catch(() => null),
       this.backend.readJSON('config/custom.json').catch(() => null),
-      this.backend.readJSON('data/rl_weights.json').catch(() => null)
+      this.backend.readJSON('data/rl_weights.json').catch(() => null),
+      this.backend.readJSON('config/guidelines.json').catch(() => null)
     ]);
     this.sites = (s && s.data && s.data.sites) || [];
     this.custom = (c && c.data) || { customValues: {} };
+    this.guidelines = (gl && gl.data && Array.isArray(gl.data.guidelines)) ? gl.data.guidelines : [];
+    if (typeof window !== 'undefined' && window.SafeGuidelineMemory?.importEntries && this.guidelines.length > 0) {
+      window.SafeGuidelineMemory.importEntries(this.guidelines);
+    }
     this.rlWeights = (rl && rl.data) || {
       itemWeights: {},
       typeWeights: {},
@@ -545,6 +550,42 @@ export const store = {
       }
     }
     return Array.from(map.values());
+  },
+  async saveGuidelines(entries) {
+    if (!this.user || !Array.isArray(entries) || entries.length === 0) return null;
+    const author = (this.user && this.user.name) || '시스템';
+    const d = await rmw(
+      this.backend,
+      'config/guidelines.json',
+      (cur) => {
+        const map = new Map();
+        const existing = (cur && Array.isArray(cur.guidelines)) ? cur.guidelines : [];
+        for (const it of existing) {
+          if (it && it.key && it.title) map.set(it.key, it);
+        }
+        for (const it of entries) {
+          if (!it || !it.key || !it.title) continue;
+          const prev = map.get(it.key);
+          if (!prev || (it.body && (!prev.body || it.body.length >= prev.body.length)) || (it.updatedAt || 0) >= (prev.updatedAt || 0)) {
+            map.set(it.key, {
+              key: it.key,
+              code: it.code || '',
+              title: it.title,
+              body: it.body || prev?.body || '',
+              domain: it.domain || prev?.domain || '',
+              source: it.source || 'verified',
+              count: Math.max(Number(prev?.count || 0), Number(it.count || 1)),
+              updatedAt: it.updatedAt || Date.now()
+            });
+          }
+        }
+        return { guidelines: Array.from(map.values()).slice(0, 400), updatedAt: new Date().toISOString() };
+      },
+      { guidelines: entries.slice(0, 400), updatedAt: new Date().toISOString() },
+      `[SafePatrol] 학습 안전작업지침 동기화 (${author})`
+    );
+    if (d && Array.isArray(d.guidelines)) this.guidelines = d.guidelines;
+    return d;
   },
   async saveRLWeights(weightsData) {
     const author = (this.user && this.user.name) || '점검자';

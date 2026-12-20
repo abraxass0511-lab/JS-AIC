@@ -229,7 +229,7 @@
       .replace(/(\d{2})cm\s*호(?=\s|$|[^가-힣])/gi, '$101호')
       .replace(/(?<=동\s*)외무(?=\s|$|\(|\/)/g, '외부')
       .replace(/(?<=동\s*)수면(?=\s|$|\(|\/)/g, '후면')
-      .replace(/^작업장소\s*[:;：.]?\s*/i, '')
+      .replace(/^(?:작[업엄]\s*[장상창]소|[장상]\s*소)\s*[:;：.]?\s*/i, '')
       .replace(/\[\s*ERE\b[^\n]*$/i, '')
       .replace(/\b(?:EERE|ERE|EEE|EEL|CERNE|SEAT|MAK|261k|ee|ere|드로|리로)\b(?:\s*[:;=]?\s*[a-zA-Z0-9]+)*/gi, ' ')
       .replace(/(?:점검자?|점검차수|점검\s*[a-zA-Z0-9]?|차수|부적합)[\s\S]*$/i, '')
@@ -698,7 +698,7 @@
       ? window.SafeTextNormalizer.splitInlineBullets(s)
       : s.replace(/(?:(?<=[.!?\]\)])\s*|(?<=[가-힣A-Za-z0-9])\s+)[-•*·▪]\s*(?=[가-힣A-Za-z0-9(\[])/g, '\n- ');
 
-    const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄))$/.test(String(txt || '').trim());
+    const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (const line of rawLines) {
@@ -719,6 +719,10 @@
       } else {
         items[items.length - 1].text = _joinWrapped(items[items.length - 1].text, cl);
       }
+    }
+    const hasAnyDashOrSub = items.some(it => it.prefix === '- ' || it.prefix === '· ');
+    if (hasAnyDashOrSub && items.length >= 2) {
+      items.forEach(it => { if (!it.prefix) it.prefix = '- '; });
     }
     return items.map(it => `${it.prefix}${_normSpacing(healSafetyKoreanLexicon(it.text))}`).join('\n');
   }

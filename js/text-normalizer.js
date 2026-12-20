@@ -96,34 +96,36 @@ export function snapToStandardTaxonomy(rawInput, candidates = [], threshold = 0.
  * - 한글 OCR 사전 미포함 한자(上/下) 및 우측 테두리 근접 글자('차') 복원
  */
 export function normalizeRoundText(raw = '') {
-  let s = String(raw || '')
+  const origRaw = String(raw || '');
+  const hadLeadingQuote = /^[\s|Iㅣl\[]*['’‘]/.test(origRaw) || /['’‘]\s*\d{2}\s*[년年]/.test(origRaw);
+  let s = origRaw
     .replace(/^(?:[\s|Iㅣl\[\]'’‘])+|[\s|Iㅣl\[\]-]+$/g, '')
     .replace(/^(?:점검|섬검|섭십|첨검)?\s*(?:차수|자수|사수|자주)\s*[:：.]?\s*/g, '')
     .replace(/^['’‘]+/, '')
     .trim();
-  if (!s) return '26년上2차';
+  if (!s) return '';
 
   // 연도 추출 (예: '26년, 26년, 25년)
   const yrMatch = s.match(/(['’‘]?)\s*(\d{2})\s*[년年]/);
-  const hasQuote = Boolean(yrMatch && yrMatch[1]);
+  const hasQuote = Boolean(hadLeadingQuote || (yrMatch && yrMatch[1]));
   const yr = yrMatch ? yrMatch[2] : '26';
 
-  // 상/하반기 판별: 한자 上 -> 소, ⊥, 상 / 한자 下 -> T, ㅜ, ㅠ, 하, F, 구, 노
+  // 상/하반기 판별: 한자 上 -> 소, ⊥, 土, ㅗ, 상 / 한자 下 -> T, ㅜ, ㅠ, 하, F, 구, 노
   const afterYear = yrMatch ? s.slice(yrMatch.index + yrMatch[0].length) : s;
   let half = hasQuote ? '上' : '下';
-  if (/[下하TㅜㅠF구노]/i.test(afterYear) && !/[上상소⊥]/.test(afterYear)) {
-    half = '下';
-  } else if (/[上상소⊥]/.test(afterYear)) {
+  if (/[上상소⊥土ㅗ]/.test(afterYear)) {
     half = '上';
+  } else if (/[下하TㅜㅠF구노]/i.test(afterYear)) {
+    half = '下';
   }
 
-  // [v70] 차수 숫자 추출 — 2자리 차수('10차') 및 슬래시 복합 차수('1/2차', '1차/2차') 100% 보존
+  // [v160] 차수 숫자 추출 — 2자리 차수('10차') 및 슬래시 복합 차수('1/2차', '1차/2차') 100% 보존, 미인식 시 임의 '2차' 주입 금지!
   let roundSuffix = '';
   const slashRoundMatch = afterYear.match(/(\d{1,2})\s*(?:차)?\s*\/\s*(\d{1,2})\s*(?:차|자|치)?/);
   if (slashRoundMatch) {
     roundSuffix = `${slashRoundMatch[1]}/${slashRoundMatch[2]}차`;
   } else {
-    let roundNum = '2';
+    let roundNum = '';
     const numMatch = afterYear.match(/(\d{1,2})\s*(?:차|자|치|시|7|1|>|×|x|X|%|$)/);
     if (numMatch) {
       if (numMatch[1] === '7') roundNum = '1';
@@ -133,15 +135,16 @@ export function normalizeRoundText(raw = '') {
       const anyDigit = afterYear.match(/(\d{1,2})/);
       if (anyDigit && Number(anyDigit[1]) >= 1 && Number(anyDigit[1]) <= 12) roundNum = anyDigit[1];
     }
+    if (!roundNum) return '';
     roundSuffix = `${roundNum}차`;
   }
 
-  // 따옴표(') 없이 1차인 경우는 하반기(26년下1차) 표기 양식
-  if (!hasQuote && /^1(?:\/|차)/.test(roundSuffix) && !/[上상]/.test(afterYear)) {
+  // 따옴표(') 없이 1차이고 상반기 표기가 전혀 없을 때만 하반기(26년下1차) 표기 양식
+  if (!hasQuote && /^1(?:\/|차)/.test(roundSuffix) && !/[上상소⊥土ㅗ]/.test(afterYear)) {
     half = '下';
   }
 
-  // [v96] R1 템플릿 표준 표기(26년下4차 / 26년上2차): 앞 따옴표 제거 + 반기·차수 붙여쓰기 통일
+  // [v96] R1 템플릿 표준 표기(26년下4차 / 26년上1차): 앞 따옴표 제거 + 반기·차수 붙여쓰기 통일
   return `${yr}년${half}${roundSuffix}`;
 }
 
@@ -907,7 +910,11 @@ export function mapToStandardWorkGroup(rawWork = '', contentText = '') {
   if (/외장\s*판넬|외장패널|외부\s*판넬/.test(w)) return '외장판넬공사';
   if (/흙막이|차수|토류벽/.test(w)) return '흙막이/차수공사';
   if (/터파기|굴착/.test(w)) return '터파기공사';
-  if (/파일|항타|말뚝/.test(w)) return /기설/.test(w) ? '기설말뚝공사' : '현장타설말뚝공사';
+  if (/파일|항타|말뚝/.test(w)) {
+    if (/기성|기설|PHC|PC\s*말뚝|매입|항타/i.test(w)) return '기설말뚝공사';
+    if (/현장\s*타설|PRD|RCD|CIP/i.test(w)) return '현장타설말뚝공사';
+    return '기타말뚝공사';
+  }
   if (/타워크레인/.test(w)) return '가설공사(타워크레인)';
   if (/리프트|호이스트/.test(w)) return '가설공사(건설용리프트)';
   if (/장비|크레인|지게차|굴삭기|고소작업대|이동식\s*크레인/.test(w)) return '가설공사(건설장비)';
@@ -1592,7 +1599,7 @@ export function inferSafetyDomain(text = '') {
   if (/(?:이동식\s*사다리|A형\s*사다리|고소작업용\s*사다리|사다리\s*(?:상부|작업|아웃트리거|전도))/.test(s)) return '사다리';
   if (/(?:생명줄|안전대\s*부착|안전블럭|안전고리|제44조|추락|안전난간|단부|제13조)/.test(s)) return '추락안전대';
   if (/(?:개구부|덮개|맨홀|수직구|제43조)/.test(s)) return '개구부';
-  if (/(?:굴착|흙막이|토사|붕괴|사면|지보공|제338조|제345조)/.test(s)) return '굴착';
+  if (/(?:터파기|굴착|흙막이|토사|경사면|굴착사면|굴착면|안식각|기울기|사면|지보공|제338조|제339조|제340조|제345조|IZ12B?-?102)/i.test(s)) return '굴착';
   return '';
 }
 
@@ -1600,6 +1607,13 @@ function areSafetyDomainsConflicting(titleDomain = '', ctxDomain = '', rawTitle 
   const t = String(rawTitle || '');
   const c = String(ctxText || '');
   if (!t || !c) return false;
+  // [v160] 굴착·터파기·사면 붕괴 문맥 ↔ 거푸집·동바리(제331조의2/제332조/콘크리트 하중) 교차 오염 100% 차단!
+  const isExcavationCtx = /(?:터파기|굴착사면|굴착면|경사면|안식각|기울기|토사\s*붕괴|IZ12B?-?102)/i.test(c) || ctxDomain === '굴착';
+  const isExcavationTitle = /(?:터파기|굴착사면|굴착면|경사면|안식각|기울기|토사\s*붕괴|제338조|제339조|제340조|IZ12B?-?102)/i.test(t) || titleDomain === '굴착';
+  const isFormworkLaw = /(?:제331조|제332조|거푸집\s*조립|거푸집을\s*조립|콘크리트\s*하중|긴결재|버팀대|동바리\s*조립|합벽지지대|IZSW-?024)/i.test(t) || titleDomain === '거푸집동바리';
+  const isFormworkCtx = /(?:거푸집|동바리|유로폼|알폼|갱폼|합벽지지대|서포트|형틀|IZSW-?024)/i.test(c) || ctxDomain === '거푸집동바리';
+  if (isFormworkLaw && isExcavationCtx && !isFormworkCtx) return true;
+  if (isExcavationTitle && isFormworkCtx && !isExcavationCtx) return true;
   // [v63] 건설장비·지게차·하역운반기계는 상호 호환되는 동일 차량계 장비군 (제172조·제200조 포함)
   const equipFamily = new Set(['건설장비', '지게차']);
   if (equipFamily.has(titleDomain) && equipFamily.has(ctxDomain)) return false;
@@ -1795,11 +1809,21 @@ export const SafeGuidelineMemory = (() => {
     return added;
   };
 
+  const extractDistinctiveTitleKeywords = (title = '') => {
+    const cleaned = normalizeKoreanSpacing(String(title || ''))
+      .replace(/\[[^\]]+\]/g, ' ')
+      .replace(/(?:안전작업지침|작업지침|안전지침|전사|기준|규칙|산업안전보건기준에\s*관한|산업안전보건법|작업|안전|지침|공사|관리|일반사항|예방|조치|설치|절차|요령|수칙)/g, ' ')
+      .replace(/[^\w가-힣\s]/g, ' ')
+      .trim();
+    return cleaned.split(/\s+/).filter(w => w.length >= 2 && !/^(?:제\d+조(?:의\d+)?|\d+)$/.test(w));
+  };
+
   const lookup = ({ rawLaw = '', lawBody = '', content = '', workGroup = '', type = '' } = {}) => {
     loadOnce();
     if (!store.size) return null;
     const code = extractGuidelineCode(rawLaw);
-    const ctxText = [workGroup, type, content].filter(Boolean).join(' ');
+    const ctxText = [workGroup, type, content, rawLaw].filter(Boolean).join(' ');
+    const ctxCompact = ctxText.replace(/\s+/g, '');
     const ctxDomain = inferSafetyDomain(`${ctxText} ${lawBody}`);
     const bodyTokens = tokenize(lawBody);
 
@@ -1810,14 +1834,26 @@ export const SafeGuidelineMemory = (() => {
         continue;
       }
       let score = 0;
+      const isCompanyGuideline = Boolean(entry.code && /^IZ/i.test(entry.code));
       if (code && entry.code && code === entry.code) {
-        score += 100;
+        score += 120;
         if (ctxDomain && entry.domain === ctxDomain) score += 25;
+      }
+      // [v160] 학습된 지침의 핵심 고유 키워드(예: '합벽지지대', '터파기', '지게차', '갱폼')가 부적합 내용/제목에 직접 존재하면 최우선 매칭!
+      const titleKws = extractDistinctiveTitleKeywords(entry.title);
+      let kwHitScore = 0;
+      for (const kw of titleKws) {
+        if (kw.length >= 2 && ctxCompact.includes(kw)) {
+          kwHitScore += (kw.length >= 4 ? 95 : (kw.length === 3 ? 75 : 45));
+        }
+      }
+      if (kwHitScore > 0) {
+        score += Math.min(115, kwHitScore) + (isCompanyGuideline ? 20 : 0);
       }
       if (bodyTokens.size >= 4 && entry.body) {
         const sim = jaccard(bodyTokens, tokenize(entry.body));
         if (sim >= 0.48) {
-          score += Math.round(sim * 90);
+          score += Math.round(sim * 90) + (isCompanyGuideline ? 15 : 0);
         }
       }
       if (score > bestScore) {
@@ -1831,7 +1867,7 @@ export const SafeGuidelineMemory = (() => {
       body: best.body || '',
       domain: best.domain || '',
       code: best.code || '',
-      matchedBy: code && best.code === code ? 'code' : 'body',
+      matchedBy: code && best.code === code ? 'code' : (bestScore >= 85 ? 'keyword' : 'body'),
       score: bestScore
     };
   };
@@ -1841,6 +1877,7 @@ export const SafeGuidelineMemory = (() => {
     if (!store.size) return [];
     const code = extractGuidelineCode(rawLaw);
     const ctxText = [workGroup, type, content, rawLaw].filter(Boolean).join(' ');
+    const ctxCompact = ctxText.replace(/\s+/g, '');
     const ctxDomain = inferSafetyDomain(`${ctxText} ${lawBody}`);
     const queryTokens = tokenize(`${ctxText} ${lawBody}`);
     const scored = [];
@@ -1851,13 +1888,21 @@ export const SafeGuidelineMemory = (() => {
         continue;
       }
       let score = 0;
-      if (code && entry.code && code === entry.code) score += 120;
+      const isCompanyGuideline = Boolean(entry.code && /^IZ/i.test(entry.code));
+      if (code && entry.code && code === entry.code) score += 140;
+      const titleKws = extractDistinctiveTitleKeywords(entry.title);
+      for (const kw of titleKws) {
+        if (kw.length >= 2 && ctxCompact.includes(kw)) {
+          score += (kw.length >= 4 ? 95 : (kw.length === 3 ? 75 : 40));
+        }
+      }
       if (ctxDomain && entry.domain && entry.domain === ctxDomain) score += 35;
       const entryTokens = tokenize(`${entry.title} ${entry.body || ''}`);
       if (queryTokens.size >= 2 && entryTokens.size >= 2) {
         const sim = jaccard(queryTokens, entryTokens);
         score += Math.round(sim * 100);
       }
+      if (score >= 20 && isCompanyGuideline) score += 20;
       if (score >= 20) {
         scored.push({
           key: entry.key,
@@ -1949,7 +1994,26 @@ export const SafeGuidelineMemory = (() => {
     } catch (_) { /* ignore */ }
   };
 
-  return { learn, learnFromRecord, seedFromRecords, lookup, findCandidates, getAll, remove, clear, pruneInvalid, applyAiAuditResults };
+  const importEntries = (entries = []) => {
+    loadOnce();
+    if (!Array.isArray(entries) || !entries.length) return 0;
+    let added = 0;
+    for (const item of entries) {
+      if (!item || !item.title) continue;
+      const ok = learn({
+        title: item.title,
+        body: item.body || '',
+        contextText: item.domain || '',
+        source: item.source || 'cloud_sync'
+      });
+      if (ok) added++;
+    }
+    return added;
+  };
+
+  const exportEntries = () => getAll();
+
+  return { learn, learnFromRecord, seedFromRecords, importEntries, exportEntries, lookup, findCandidates, getAll, remove, clear, pruneInvalid, applyAiAuditResults };
 })();
 
 /**
@@ -2165,9 +2229,9 @@ export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', co
     title = '';
   }
 
-  // [2순위] 학습된 SafeGuidelineMemory 조회는 오프라인 폴백(allowLocalGuidelineFallback=true) 시에만 로컬 적용
-  // (온라인 상태에서는 Qwen/LLM이 부적합 내용·사진과의 적합성을 직접 검증한 뒤 채택 여부를 판정!)
-  if (allowLocalGuidelineFallback && (!title || titleGarbled || !body)) {
+  // [v160] 1순위 보조: 원본 제목·본문이 깨졌거나 누락됐을 때, 학습된 사내 안전작업지침(코드 또는 핵심 키워드 직접 일치 score>=85)을 최우선 적용!
+  const shouldTryLearnedGuideline = Boolean(allowLocalGuidelineFallback || !title || titleGarbled || !body);
+  if (shouldTryLearnedGuideline && (!title || titleGarbled || !body)) {
     const learned = SafeGuidelineMemory.lookup({
       rawLaw: title || (preservedCode ? `[${preservedCode}]` : ''),
       lawBody: body,
@@ -2175,7 +2239,7 @@ export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', co
       workGroup,
       type
     });
-    if (learned) {
+    if (learned && (allowLocalGuidelineFallback || learned.score >= 85)) {
       if ((!title || titleGarbled) && learned.title) {
         title = learned.title;
       }
@@ -2195,6 +2259,13 @@ export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', co
   }
 
   const finalTitle = normalizeKoreanSpacing(title);
+  // [v160] 제목과 본문이 최종 단계에서 서로 충돌 도메인(예: 터파기 작업 vs 거푸집 조립)이면 본문을 즉시 비워 불일치 원천 차단!
+  const finalTitleDom = inferSafetyDomain(finalTitle);
+  const finalBodyDom = inferSafetyDomain(body);
+  if (finalTitle && body && areSafetyDomainsConflicting(finalTitleDom, finalBodyDom, finalTitle, body)) {
+    body = '';
+    mismatchReason = mismatchReason || 'final_title_body_mismatch';
+  }
   const needsAiLaw = Boolean(
     !finalTitle ||
     !body ||
