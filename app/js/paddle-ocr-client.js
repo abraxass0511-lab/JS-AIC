@@ -5,8 +5,8 @@
  * - 단문 셀은 rec 직결, 다중 줄 셀은 수평 투영 줄 분할 후 rec 직결하여 페이지당 0.6~1.0초 고속 인식
  */
 
-import { preprocessCellCanvas, splitCanvasIntoLineCanvases } from './sheet-layout.js?v=20261122_v63';
-import { normalizeFieldText } from './text-normalizer.js?v=20261122_v63';
+import { preprocessCellCanvas, splitCanvasIntoLineCanvases } from './sheet-layout.js?v=20261220_v164';
+import { normalizeFieldText } from './text-normalizer.js?v=20261220_v164';
 
 const MODEL_CACHE_DB = 'SafePatrolOCRModelCache_v5';
 const MODEL_CACHE_STORE = 'assets';
@@ -295,6 +295,8 @@ export async function recognizeCellWithPaddle(rawCellCanvas, cellKey = '') {
   const isSingleLine = SINGLE_LINE_KEYS.has(cellKey);
   const lineCanvases = splitCanvasIntoLineCanvases(cleanCanvas, { isBanner, maxLines });
 
+  const BULLET_MULTILINE_KEYS = new Set(['propText', 'cm', 'interview', 'law']);
+  const isBulletCell = BULLET_MULTILINE_KEYS.has(cellKey);
   const lineTexts = [];
   const lineConfs = [];
   let minCharConf = 1.0;
@@ -307,7 +309,18 @@ export async function recognizeCellWithPaddle(rawCellCanvas, cellKey = '') {
     if (isBorderNoise) continue;
     // 세로 10px 미만의 초박형 조각에서 저신뢰도 한글 난독이 생성된 경우(예: 1~2px 잔획) 배제
     if (confidence < 0.42 && lc.height <= 16 && text.length <= 8) continue;
-    lineTexts.push(text);
+    let finalLine = text;
+    // [v164] 픽셀 기반 가운뎃점('·') vs 하이픈('-') 불릿 정밀 복원 (작은 '·' 점이 OCR에서 누락되거나 '.'/'-'로 오인되는 문제 원천 차단!)
+    if (isBulletCell && !/^\[/.test(finalLine) && !/^\d+[\).]/.test(finalLine)) {
+      if (lc._detectedBullet === '·') {
+        finalLine = `· ${finalLine.replace(/^[-—•·ㆍ∙․.,*\s]+/, '').trim()}`;
+      } else if (lc._detectedBullet === '-' && !/^[-—]\s*/.test(finalLine)) {
+        if (/^[._~]\s*/.test(finalLine)) {
+          finalLine = `- ${finalLine.replace(/^[._~\s]+/, '').trim()}`;
+        }
+      }
+    }
+    lineTexts.push(finalLine);
     lineConfs.push(confidence);
     if (minCharConfidence < minCharConf) minCharConf = minCharConfidence;
   }

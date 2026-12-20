@@ -787,21 +787,24 @@
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (let l of rawLines) {
-      if (/^[-•*·▪\s]*\[?\s*(?:관리자|근로자|관계자|담당자|시공자|해당\s*근로자)?\s*의견\s*[:;：]/i.test(l)) continue;
-      const hasDash = /^[-•*·▪]\s*/.test(l);
+      if (/^[-•*·ㆍ∙․▪\s]*\[?\s*(?:관리자|근로자|관계자|담당자|시공자|해당\s*근로자)?\s*의견\s*[:;：]/i.test(l)) continue;
+      const mDot = l.match(/^(?:[·ㆍ•∙․]|\.(?=\s+[가-힣A-Za-z(\[]))\s*(.*)$/);
+      const mDash = !mDot && l.match(/^[-—▪]+\s*(.*)$/);
       const isSpeakerTag = /^\[[가-힣a-zA-Z0-9\s]{1,12}\]/.test(l);
-      const isBulletStart = hasDash || isSpeakerTag || /^\d+[\).]\s*/.test(l);
-      let text = l.replace(/^[|\sㅣ¦_!\-•·~—*.©=]+/, '').replace(/^\d+[\).]\s*/, '').replace(/^[|\sㅣ¦_!\-•·~—*.©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
+      const prefix = mDot ? '· ' : (mDash ? '- ' : '');
+      const isBulletStart = Boolean(mDot || mDash || isSpeakerTag || /^\d+[\).]\s*/.test(l));
+      let text = (mDot ? mDot[1] : (mDash ? mDash[1] : l))
+        .replace(/^[|\sㅣ¦_!\-•·ㆍ∙․~—*.©=]+/, '').replace(/^\d+[\).]\s*/, '').replace(/^[|\sㅣ¦_!\-•·ㆍ∙․~—*.©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
       if (!text || text.length < 2) continue;
       if (/^\[?\s*(?:관리자|근로자|관계자|담당자|시공자|해당\s*근로자)?\s*의견\s*[:;：]/i.test(text)) continue;
       if (items.length === 0 || isBulletStart) {
-        items.push({ text, hasDash });
+        items.push({ text, prefix });
       } else {
         items[items.length - 1].text = _joinWrapped(items[items.length - 1].text, text);
       }
     }
     if (items.length === 0) return '';
-    return items.map(it => `${it.hasDash ? '- ' : ''}${_normSpacing(healSafetyKoreanLexicon(it.text))}`).join('\n');
+    return items.map(it => `${it.prefix}${_normSpacing(healSafetyKoreanLexicon(it.text))}`).join('\n');
   }
 
   // 점검자 의견(점검단 제안) 앞단 노이즈 정제 (원문에 '-'가 있을 때만 유지, 임의 '-' 추가 금지)
@@ -829,10 +832,12 @@
       let prefix = '';
       let rawBody = line;
       let isBulletStart = false;
-      const mSub = line.match(/^([·*→↔])\s*(.*)$/);
-      const mDash = !mSub && line.match(/^[-—•▪]+\s*(.*)$/);
-      const mNum = !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
-      if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; isBulletStart = true; }
+      const mDot = line.match(/^(?:[·ㆍ•∙․]|\.(?=\s+[가-힣A-Za-z(\[]))\s*(.*)$/);
+      const mSub = !mDot && line.match(/^([*→↔])\s*(.*)$/);
+      const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
+      const mNum = !mDot && !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
+      if (mDot) { prefix = '· '; rawBody = mDot[1]; isBulletStart = true; }
+      else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; isBulletStart = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; isBulletStart = true; }
       else if (mNum) { prefix = ''; rawBody = mNum[1]; isBulletStart = true; }
       let cl = rawBody.replace(/^[|\sㅣ¦_!~—©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
@@ -992,20 +997,33 @@
     const rawLines = cleanedStr.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (const line of rawLines) {
-      const hasDash = /^[-•*·▪]\s*/.test(line);
-      const hasExplicitBullet = hasDash || /^\.\s*|^\d+[\).]\s*/.test(line);
-      let cl = line.replace(/^[\s|ㅣ¦_!~—\-*•·.&]+/, '').replace(/[\s|ㅣ¦_!~—\-&]+$/, '').trim();
+      let prefix = '';
+      let rawBody = line;
+      let hasExplicitBullet = false;
+      const mDot = line.match(/^(?:[·ㆍ•∙․]|\.(?=\s+[가-힣A-Za-z(\[]))\s*(.*)$/);
+      const mSub = !mDot && line.match(/^([*→↔])\s*(.*)$/);
+      const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
+      const mNum = !mDot && !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
+      if (mDot) { prefix = '· '; rawBody = mDot[1]; hasExplicitBullet = true; }
+      else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; hasExplicitBullet = true; }
+      else if (mDash) { prefix = '- '; rawBody = mDash[1]; hasExplicitBullet = true; }
+      else if (mNum) { prefix = ''; rawBody = mNum[1]; hasExplicitBullet = true; }
+      let cl = rawBody.replace(/^[\s|ㅣ¦_!~—\-*•·ㆍ∙․.&]+/, '').replace(/[\s|ㅣ¦_!~—\-&]+$/, '').trim();
       if (!cl || cl.length < 2) continue;
       if (/^(?:사각후크|그림\s*참조|상하\s*방향|900mm|보강\s*예|시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]\s*징계|&제레)$/i.test(cl) || /[&제테텍레]{3,}/.test(cl)) continue;
 
       if (items.length === 0 || hasExplicitBullet) {
-        items.push({ text: cl, hasDash });
+        items.push({ text: cl, prefix });
       } else {
         // 불릿 없는 줄바꿈 줄은 한국어 어절/음절 규칙에 따라 이전 항목에 병합
         items[items.length - 1].text = _joinWrapped(items[items.length - 1].text, cl);
       }
     }
-    return items.length > 0 ? items.map(l => `${l.hasDash ? '- ' : ''}${_normSpacing(healSafetyKoreanLexicon(l.text))}`).join('\n') : '(미조치)';
+    const hasAnyMainOrSub = items.some(it => it.prefix === '- ' || it.prefix === '· ');
+    if (hasAnyMainOrSub && items.length >= 2) {
+      items.forEach(it => { if (!it.prefix) it.prefix = '- '; });
+    }
+    return items.length > 0 ? items.map(l => `${l.prefix}${_normSpacing(healSafetyKoreanLexicon(l.text))}`).join('\n') : '(미조치)';
   }
 
   // PM 판정결과 분류 반환 (표준분류/개선방안.jpg 3대 구분: 페널티 / 시스템 개선 / 교육 통일, 미입력 시 공란 유지)

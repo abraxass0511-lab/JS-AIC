@@ -1346,12 +1346,12 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     const newHasAnyBullet = newLines.some(l => /^[-—•*·▪→↔]/.test(l));
     // 1) 원본에 불릿이 하나라도 있었거나(예: 2번째 줄 '-'), 정제 결과에 불릿이 섞여 있으면 누락된 1번째 줄 등 불릿 복구
     if (origHasAnyBullet || (newHasAnyBullet && newLines.length >= 2)) {
-      const firstPrefixMatch = origBody.match(/(?:^|\n)\s*([-•▪·*→↔])\s*/);
+      const firstPrefixMatch = origBody.match(/(?:^|\n)\s*([-•▪·ㆍ∙․*→↔])\s*/);
       const pfx = firstPrefixMatch
-        ? ((firstPrefixMatch[1] === '•' || firstPrefixMatch[1] === '▪') ? '- ' : `${firstPrefixMatch[1]} `)
+        ? (/[•·ㆍ∙․]/.test(firstPrefixMatch[1]) ? '· ' : (firstPrefixMatch[1] === '▪' ? '- ' : `${firstPrefixMatch[1]} `))
         : '- ';
-      if (!newHasAnyBullet || newLines.some(ln => !/^[-•▪·*→↔\[]/.test(ln))) {
-        return newLines.map(ln => (!/^[-•▪·*→↔\[(]/.test(ln) ? `${pfx}${ln}` : ln)).join('\n');
+      if (!newHasAnyBullet || newLines.some(ln => !/^[-•▪·ㆍ∙․*→↔\[]/.test(ln))) {
+        return newLines.map(ln => (!/^[-•▪·ㆍ∙․*→↔\[(]/.test(ln) ? `${pfx}${ln}` : ln)).join('\n');
       }
     }
     // 2) 원본이 '(현장기준)' 등 괄호로 시작하거나 불릿이 전혀 없는 순수 산문 단일 줄에 AI가 임의로 '-'만 덧붙인 경우만 제거
@@ -1385,10 +1385,12 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       let prefix = '';
       let rawBody = line;
       let isBulletStart = false;
-      const mSub = line.match(/^([·*→↔])\s*(.*)$/);
-      const mDash = !mSub && line.match(/^[-—•▪]+\s*(.*)$/);
-      const mNum = !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
-      if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; isBulletStart = true; }
+      const mDot = line.match(/^(?:[·ㆍ•∙․]|\.(?=\s+[가-힣A-Za-z(\[]))\s*(.*)$/);
+      const mSub = !mDot && line.match(/^([*→↔])\s*(.*)$/);
+      const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
+      const mNum = !mDot && !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
+      if (mDot) { prefix = '· '; rawBody = mDot[1]; isBulletStart = true; }
+      else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; isBulletStart = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; isBulletStart = true; }
       else if (mNum) { prefix = ''; rawBody = mNum[1]; isBulletStart = true; }
       let cl = rawBody.replace(/^[|\sㅣ¦_!~—©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
@@ -1439,10 +1441,12 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       let prefix = '';
       let rawBody = line;
       let hasExplicitBullet = false;
-      const mSub = line.match(/^([·*→↔])\s*(.*)$/);
-      const mDash = !mSub && line.match(/^[-—•▪]+\s*(.*)$/);
-      const mNum = !mSub && !mDash && line.match(/^(?:\.\s*|\d+[\).]\s*)(.*)$/);
-      if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; hasExplicitBullet = true; }
+      const mDot = line.match(/^(?:[·ㆍ•∙․]|\.(?=\s+[가-힣A-Za-z(\[]))\s*(.*)$/);
+      const mSub = !mDot && line.match(/^([*→↔])\s*(.*)$/);
+      const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
+      const mNum = !mDot && !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
+      if (mDot) { prefix = '· '; rawBody = mDot[1]; hasExplicitBullet = true; }
+      else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; hasExplicitBullet = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; hasExplicitBullet = true; }
       else if (mNum) { prefix = ''; rawBody = mNum[1]; hasExplicitBullet = true; }
       let cl = rawBody.replace(/^[|\sㅣ¦_!~—.\s&]+/, '').replace(/[|\sㅣ¦_!~—\-&]+$/, '').trim();
@@ -2312,15 +2316,26 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
               if (isFormTitle && isExcBody) return true;
               return false;
             };
+            const candRawLawVal = String(ff.rawLaw || ff.lawRaw || aiItem.rawLaw || '').replace(/\s+\]$/, '').trim();
             if (recTierState.priorityTier !== 'original_valid' && recTierState.priorityTier !== 'learned_guideline') {
-              applyFixedField('rawLaw', ff.rawLaw || ff.lawRaw || aiItem.rawLaw, null, null, 2.8);
+              applyFixedField('rawLaw', candRawLawVal, null, null, 2.8);
               if (!isBodyConflictingWithTitle(candCondenseBody)) {
                 applyFixedField('lawBody', ff.lawBody || aiItem.lawBody, null, null, 3.0);
               }
-            } else if (shouldCondenseBody && candCondenseBody && !isOverCompressedBody && !isBodyConflictingWithTitle(candCondenseBody)) {
-              applyFixedField('lawBody', candCondenseBody, null, null, 3.0);
-            } else if (ff.lawBody && !isOverCompressedBody && !isBodyConflictingWithTitle(ff.lawBody) && String(ff.lawBody).length >= origLawBodyLen * 0.7) {
-              applyFixedField('lawBody', ff.lawBody, null, null, 3.0);
+            } else {
+              // [v164] original_valid라도 '접족→접촉', '고소작업자→고소작업차' 등 OCR 오타 교정은 반드시 반영!
+              if (candRawLawVal && rec.rawLaw && candRawLawVal !== rec.rawLaw && textBigramOverlap(rec.rawLaw, candRawLawVal) >= 0.65) {
+                applyFixedField('rawLaw', candRawLawVal, null, null, 1.35);
+                if (rec.rawLaw) {
+                  rec.law = rec.rawLaw;
+                  if (rec.basis) rec.basis.law = rec.rawLaw;
+                }
+              }
+              if (shouldCondenseBody && candCondenseBody && !isOverCompressedBody && !isBodyConflictingWithTitle(candCondenseBody)) {
+                applyFixedField('lawBody', candCondenseBody, null, null, 3.0);
+              } else if (ff.lawBody && !isOverCompressedBody && !isBodyConflictingWithTitle(ff.lawBody) && String(ff.lawBody).length >= origLawBodyLen * 0.7) {
+                applyFixedField('lawBody', ff.lawBody, null, null, 3.0);
+              }
             }
           }
           const rawBannerOrigBeforePatch = String(rec._rawCellTexts?.banner || rec.photoBanner || '').trim();
@@ -2779,9 +2794,14 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         }
         const candRawLaw = corr.rawLaw || aiRes.rawLaw;
         if (candRawLaw && typeof candRawLaw === 'string' && !/\uFFFD/.test(candRawLaw) && !isFieldKeyLiteral(candRawLaw)) {
-          const cleanedCandTitle = healSafetyKoreanLexicon(candRawLaw.trim());
-          if (!preserveOrigTitle || /지침|IZ12B/i.test(cleanedCandTitle)) {
+          const cleanedCandTitle = healSafetyKoreanLexicon(candRawLaw.trim()).replace(/\s+\]$/, '').trim();
+          const isSameTitleTypoFix = Boolean(rec.rawLaw && verifyBigramOverlap(rec.rawLaw, cleanedCandTitle) >= 0.65);
+          if (!preserveOrigTitle || /지침|IZ12B|IZSW/i.test(cleanedCandTitle) || isSameTitleTypoFix) {
             rec.rawLaw = cleanedCandTitle;
+            if (isSameTitleTypoFix) {
+              rec.law = cleanedCandTitle;
+              if (rec.basis) rec.basis.law = cleanedCandTitle;
+            }
           }
         }
         if (recLawState.needAi && rec.law && !rec.rawLaw) {
