@@ -32,7 +32,7 @@ import {
   inferSafetyDomain,
   SafeGuidelineMemory,
   parseInterviewOpinions
-} from './text-normalizer.js?v=20261220_v161';
+} from './text-normalizer.js?v=20261220_v162';
 
 function cropCanvas(sourceCanvas, rect) {
   const c = document.createElement('canvas');
@@ -847,7 +847,11 @@ export function cleanOpinionText(raw, options = {}) {
     }
   }
   if (items.length === 0) return '';
-  return items.map(it => `${it.prefix}${normalizeKoreanSpacing(healSafetyKoreanLexicon(it.text))}`).join('\n');
+  const hasAnyDashOrSubIv = items.some(it => it.prefix === '- ' || it.prefix === '· ');
+  if (hasAnyDashOrSubIv && items.length >= 2) {
+    items.forEach(it => { if (!it.prefix && !/^[\[(]/.test(it.text)) it.prefix = '- '; });
+  }
+  return items.map(it => `${it.prefix}${normalizeKoreanSpacing(healSafetyKoreanLexicon(it.text).replace(/[—–―ㅡ]+$/g, '').trim())}`).join('\n');
 }
 
 export function cleanProposalText(raw) {
@@ -936,7 +940,11 @@ export function cleanActionPlan(raw) {
     }
   }
 
-  return items.map(it => `${it.prefix}${normalizeKoreanSpacing(healSafetyKoreanLexicon(it.text))}`).join('\n');
+  const hasAnyDashOrSubAp = items.some(it => it.prefix === '- ' || it.prefix === '· ');
+  if (hasAnyDashOrSubAp && items.length >= 2) {
+    items.forEach(it => { if (!it.prefix && !/^[\[(]/.test(it.text)) it.prefix = '- '; });
+  }
+  return items.map(it => `${it.prefix}${normalizeKoreanSpacing(healSafetyKoreanLexicon(it.text).replace(/[—–―ㅡ]+$/g, '').trim())}`).join('\n');
 }
 
 export function cleanContent(raw) {
@@ -967,7 +975,7 @@ export function cleanContent(raw) {
     .replace(/(?:^|\r?\n)\s*ㅠ\s*/g, '\n- ')
     .replace(/(?<=\S)\s+ㅠ\s+(?=[가-힣a-zA-Z0-9])/g, '\n- ')
     .split(/\r?\n/)
-    .map(l => normalizeKoreanSpacing(l.replace(/^[|ㅣ¦_!~\-\sㅠ]+/, '').replace(/[|ㅣ¦_!~\-\s:。.ㅎ]+$/, '').trim()))
+    .map(l => normalizeKoreanSpacing(l.replace(/^[|ㅣ¦_!~\-\s—–―ㅡㅠ]+/, '').replace(/[|ㅣ¦_!~\-\s—–―ㅡ:。.ㅎ]+$/, '').trim()))
     .filter(l => {
       if (l.length < 3) return false;
       if (/^[—\-_\s]+ee\b/i.test(l)) return false;

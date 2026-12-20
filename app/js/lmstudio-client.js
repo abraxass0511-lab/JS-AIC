@@ -1171,14 +1171,20 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
     }
     if (items.length === 0) return '';
+    const hasAnyDashOrSub = items.some(it => it.prefix === '- ' || it.prefix === '· ');
+    if (hasAnyDashOrSub && items.length >= 2) {
+      items.forEach(it => {
+        if (!it.prefix && !/^[\[(]/.test(it.text)) it.prefix = '- ';
+      });
+    }
     return items.map(it => {
-      const h = healSafetyKoreanLexicon(it.text);
+      const h = healSafetyKoreanLexicon(it.text).replace(/[—–―ㅡ]+$/g, '').trim();
       const body = norm?.normalizeKoreanSpacing ? norm.normalizeKoreanSpacing(h) : h;
       return `${it.prefix}${body}`;
     }).join('\n');
   }
 
-  // [v129] 원본(PDF/사용자 입력)의 '-', '·', '→', '*' 기호 유무 그대로 보존 (다중 항목 모두 불릿 유지 + AI 임의 삭제/추가 방지)
+  // [v162] 원본(PDF/사용자 입력)의 '-', '·', '→', '*' 기호 유무 그대로 보존 + 1번째 줄 OCR '-' 누락 시 자동 복구
   function preserveOriginalDashPresence(origRaw, cleanedNew) {
     const o = String(origRaw || '').trim();
     const n = String(cleanedNew || '').trim();
@@ -1187,21 +1193,18 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     const origHasAnyBullet = /(?:^|\n)\s*[-—•*·▪→↔]/.test(origBody);
     const newLines = n.split('\n').map(l => l.trim()).filter(Boolean);
     const newHasAnyBullet = newLines.some(l => /^[-—•*·▪→↔]/.test(l));
-    // 1) 원본에 불릿이 있었는데 AI가 통째로 날리거나 일부 줄에서 불릿을 제거한 경우: 선두 불릿 복구
-    if (origHasAnyBullet) {
+    // 1) 원본에 불릿이 하나라도 있었거나(예: 2번째 줄 '-'), 정제 결과에 불릿이 섞여 있으면 누락된 1번째 줄 등 불릿 복구
+    if (origHasAnyBullet || (newHasAnyBullet && newLines.length >= 2)) {
       const firstPrefixMatch = origBody.match(/(?:^|\n)\s*([-•▪·*→↔])\s*/);
-      if (firstPrefixMatch) {
-        const pfx = firstPrefixMatch[1] === '•' || firstPrefixMatch[1] === '▪' ? '- ' : `${firstPrefixMatch[1]} `;
-        if (!newHasAnyBullet) {
-          return newLines.map(ln => (!/^[-•▪·*→↔]/.test(ln) ? `${pfx}${ln}` : ln)).join('\n');
-        }
-        if (newLines.length >= 2 && newLines.some(ln => !/^[-•▪·*→↔]/.test(ln)) && origBody.split('\n').filter(l => /^\s*[-—•*·▪→↔]/.test(l)).length >= newLines.length) {
-          return newLines.map(ln => (!/^[-•▪·*→↔]/.test(ln) ? `${pfx}${ln}` : ln)).join('\n');
-        }
+      const pfx = firstPrefixMatch
+        ? ((firstPrefixMatch[1] === '•' || firstPrefixMatch[1] === '▪') ? '- ' : `${firstPrefixMatch[1]} `)
+        : '- ';
+      if (!newHasAnyBullet || newLines.some(ln => !/^[-•▪·*→↔\[]/.test(ln))) {
+        return newLines.map(ln => (!/^[-•▪·*→↔\[(]/.test(ln) ? `${pfx}${ln}` : ln)).join('\n');
       }
     }
-    // 2) 원본에 불릿이 전혀 없는데 AI가 단일 줄에 임의로 '- '만 덧붙인 경우 제거
-    if (!origHasAnyBullet && /^[-•▪]\s+/.test(n) && !/\n\s*[-•▪·*→↔]\s+/.test(n)) {
+    // 2) 원본이 '(현장기준)' 등 괄호로 시작하거나 불릿이 전혀 없는 순수 산문 단일 줄에 AI가 임의로 '-'만 덧붙인 경우만 제거
+    if (!origHasAnyBullet && /^\(/.test(origBody) && /^[-•▪]\s+/.test(n) && !/\n\s*[-•▪·*→↔]\s+/.test(n)) {
       return n.replace(/^[-•▪]\s+/, '').trim();
     }
     return n;
@@ -1305,8 +1308,14 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
     }
 
+    const hasAnyDashOrSubAp = items.some(it => it.prefix === '- ' || it.prefix === '· ');
+    if (hasAnyDashOrSubAp && items.length >= 2) {
+      items.forEach(it => {
+        if (!it.prefix && !/^[\[(]/.test(it.text)) it.prefix = '- ';
+      });
+    }
     return items.map(it => {
-      const h = healSafetyKoreanLexicon(it.text);
+      const h = healSafetyKoreanLexicon(it.text).replace(/[—–―ㅡ]+$/g, '').trim();
       const body = window.SafeTextNormalizer?.normalizeKoreanSpacing ? window.SafeTextNormalizer.normalizeKoreanSpacing(h) : h;
       return `${it.prefix}${body}`;
     }).join('\n');
@@ -1329,7 +1338,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
 
     const lines = s.split(/\r?\n/)
       .map(l => {
-        const trimmed = l.replace(/^[|ㅣ¦_!~\-\s]+/, '').replace(/[|ㅣ¦_!~\-\s:。ㅎ]+$/, '').trim();
+        const trimmed = l.replace(/^[|ㅣ¦_!~\-\s—–―ㅡ]+/, '').replace(/[|ㅣ¦_!~\-\s—–―ㅡ:。ㅎ]+$/, '').trim();
         return window.SafeTextNormalizer?.normalizeKoreanSpacing ? window.SafeTextNormalizer.normalizeKoreanSpacing(trimmed) : trimmed;
       })
       .filter(l => {
@@ -2113,7 +2122,9 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
               if (!orig && !['rawLaw', 'lawBody', 'law', 'photoBanner'].includes(key)) return;
               const vCompactLen = v.replace(/\s+/g, '').length;
               const oCompactLen = orig.replace(/\s+/g, '').length;
-              const minRatio = key === 'rawLaw' ? 0.15 : (key === 'lawBody' ? 0.25 : 0.35);
+              // [v162] AI 원문 축약·삭제 원천 차단: 본문 필드(content/interview/proposal/actionPlan)는 최소 원문 길이의 85% 이상 보존 강제!
+              const isBodyField = ['content', 'interviewOpinion', 'auditProposal', 'actionPlan'].includes(key);
+              const minRatio = key === 'rawLaw' ? 0.15 : (key === 'lawBody' ? 0.25 : (isBodyField ? 0.85 : 0.45));
               if (oCompactLen > 0 && (vCompactLen < oCompactLen * minRatio || vCompactLen > oCompactLen * maxRatio)) return;
               // [v161] 타 페이지 텍스트 혼입·환각 차단: 원본 대비 문자 2-gram 겹침률이 0.28 미만이면 덮어쓰기 거부!
               if (oCompactLen >= 8 && ['location', 'content', 'interviewOpinion', 'auditProposal', 'actionPlan'].includes(key)) {
@@ -2656,15 +2667,20 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                     rec.lawBody = healedBody;
                   }
                 }
-                if (typeof corr.content === 'string' && corr.content.trim() && !/\uFFFD/.test(corr.content) && verifyBigramOverlap(rec.content, corr.content) >= 0.28) rec.content = cleanContent(corr.content);
+                const verifyKeepLen = (origTxt, nextTxt) => {
+                  const oL = String(origTxt || '').replace(/\s+/g, '').length;
+                  const nL = String(nextTxt || '').replace(/\s+/g, '').length;
+                  return oL < 10 || (nL >= oL * 0.85 && nL <= oL * 1.45);
+                };
+                if (typeof corr.content === 'string' && corr.content.trim() && !/\uFFFD/.test(corr.content) && verifyBigramOverlap(rec.content, corr.content) >= 0.28 && verifyKeepLen(rec.content, corr.content)) rec.content = cleanContent(corr.content);
                 if (typeof corr.location === 'string' && corr.location.trim() && !/\uFFFD/.test(corr.location) && (!rec.location || verifyBigramOverlap(rec.location, corr.location) >= 0.25)) rec.location = cleanLocation(corr.location, rec.content);
                 if (!rec._manualEntry) {
-                  if (typeof corr.interviewOpinion === 'string' && corr.interviewOpinion.trim() && verifyBigramOverlap(rec.interviewOpinion, corr.interviewOpinion) >= 0.28) {
+                  if (typeof corr.interviewOpinion === 'string' && corr.interviewOpinion.trim() && verifyBigramOverlap(rec.interviewOpinion, corr.interviewOpinion) >= 0.28 && verifyKeepLen(rec.interviewOpinion, corr.interviewOpinion)) {
                     const origIvRaw2 = rec._rawCellTexts?.interview || rec.interviewOpinion || '';
                     rec.interviewOpinion = preserveOriginalDashPresence(origIvRaw2, cleanOpinionText(corr.interviewOpinion));
                     syncParsedOpinionsOnRecord(rec);
                   }
-                  if (typeof corr.auditProposal === 'string' && corr.auditProposal.trim() && verifyBigramOverlap(rec.auditProposal, corr.auditProposal) >= 0.28) {
+                  if (typeof corr.auditProposal === 'string' && corr.auditProposal.trim() && verifyBigramOverlap(rec.auditProposal, corr.auditProposal) >= 0.28 && verifyKeepLen(rec.auditProposal, corr.auditProposal)) {
                     const origPropRaw2 = rec._rawCellTexts?.propText || rec.auditProposal || '';
                     const cleanedP2 = preserveOriginalDashPresence(origPropRaw2, cleanProposalText(corr.auditProposal));
                     const origB = String(origPropRaw2).split(/\r?\n/).filter(l => /^\s*[-•·*▪]\s*/.test(l)).length;
@@ -2673,7 +2689,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                       rec.auditProposal = cleanedP2;
                     }
                   }
-                  if (typeof corr.actionPlan === 'string' && corr.actionPlan.trim() && verifyBigramOverlap(rec.actionPlan, corr.actionPlan) >= 0.28) {
+                  if (typeof corr.actionPlan === 'string' && corr.actionPlan.trim() && verifyBigramOverlap(rec.actionPlan, corr.actionPlan) >= 0.28 && verifyKeepLen(rec.actionPlan, corr.actionPlan)) {
                     const origCmRaw2 = rec._rawCellTexts?.cm || rec._rawCellTexts?.cmText || rec.actionPlan || '';
                     rec.actionPlan = preserveOriginalDashPresence(origCmRaw2, cleanActionPlan(corr.actionPlan));
                     rec.countermeasure = rec.actionPlan;
