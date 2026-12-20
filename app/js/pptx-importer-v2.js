@@ -7,7 +7,7 @@
  * - 디지털 PDF 텍스트 레이어 + 영역별 클린 OCR + Qwen AI(LM Studio / 24h 클라우드) 연동으로 엑셀 대장 완벽 기록
  */
 
-import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, preprocessCellCanvas } from './sheet-layout.js?v=20261220_v160';
+import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, detectHalfYearHanjaFromCanvas, preprocessCellCanvas } from './sheet-layout.js?v=20261220_v161';
 import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261122_v68';
 import {
   normalizeRoundText,
@@ -32,7 +32,7 @@ import {
   inferSafetyDomain,
   SafeGuidelineMemory,
   parseInterviewOpinions
-} from './text-normalizer.js?v=20261220_v160';
+} from './text-normalizer.js?v=20261220_v161';
 
 function cropCanvas(sourceCanvas, rect) {
   const c = document.createElement('canvas');
@@ -629,6 +629,8 @@ export function cleanLocation(rawLoc, fallbackLocText = '', contentText = '') {
     .replace(/@@GF@@/g, 'G/F')
     .replace(/(\d+\s*동)\s*외무(?=\s|$)/g, '$1 외부')
     .replace(/(\d+\s*동)\s*수면(?=\s|$)/g, '$1 후면')
+    .replace(/(\d+\s*동)\s*묵측(?=\s|$)/g, '$1 북측')
+    .replace(/(^|\s)묵측(?=\s|$)/g, '$1북측')
     .replace(/(^|\s)외무(?=\s|$)/g, '$1외부')
     .replace(/시하\s*(\d+\s*층)/g, '지하$1')
     .replace(/(\d{3,4})\s*오(?=\s|$)/g, '$1호')
@@ -667,6 +669,8 @@ export function cleanBannerText(rawBanner, content = '', location = '') {
 
   let b = stripCircledNumbers(String(rawBanner || '').trim());
   b = healSafetyKoreanLexicon(b)
+    .replace(/^[↑↓←→▲▼▶◀]+\s*/g, '')
+    .replace(/\s*[↑↓←→▲▼▶◀]+$/g, '')
     .replace(/타설\s{2,}계단참/g, '타설 中 계단참')
     .replace(/^[123458\s()\[\].\-_|｜'‘’"“”]+(?=[가-힣A-Za-z])/, '')
     .replace(/벽의음/g, '벽이음')
@@ -922,7 +926,7 @@ export function cleanActionPlan(raw) {
     else if (mNum) { prefix = ''; rawBody = mNum[1]; hasExplicitBullet = true; }
     let cl = rawBody.replace(/^[|\sㅣ¦_!~—.\s&]+/, '').replace(/[|\sㅣ¦_!~—\-&]+$/, '').trim();
     if (!cl || cl.length < 2) continue;
-    if (/^(?:사각후크|그림\s*참조|상하\s*방향|900mm|보강\s*예|시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]?\s*징계|해당\s*작업팀\s*대기)$/i.test(cl) || /[&제테텍레]{3,}/.test(cl)) continue;
+    if (/^(?:W\s*\/\s*[가-힣A-Za-z0-9\s]{2,14}|사각후크|그림\s*참조|상하\s*방향|900mm|보강\s*예|시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]?\s*징계|해당\s*작업팀\s*대기)$/i.test(cl) || /[&제테텍레]{3,}/.test(cl)) continue;
 
     const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
     if (items.length === 0 || hasExplicitBullet || prevEndsSentence) {
@@ -2123,7 +2127,16 @@ async function ocrCellsSinglePass(canvas, cellSpecs, options = {}) {
     const rawRoundSrc = (mDigitalRound && mDigitalRound[1] && /[上上下하상]\s*\d+/.test(mDigitalRound[1]))
       ? mDigitalRound[1].trim()
       : (result.round || '');
-    const roundV = normalizeRoundText(rawRoundSrc);
+    let roundV = normalizeRoundText(rawRoundSrc);
+    // [v161] 스캔 PDF에서 OCR이 한자 上/下를 뒤집거나 누락할 때, roundCell 픽셀 상/하단 잉크 분포로 上/下를 직접 판별해 보정!
+    const hasExplicitDigitalHanja = Boolean(mDigitalRound && mDigitalRound[1] && /[上下]/.test(mDigitalRound[1]));
+    if (roundV && !hasExplicitDigitalHanja) {
+      const roundSpecObj = ocrTargets.find(t => t.key === 'round');
+      const pixelHalf = roundSpecObj?._cropCanvas ? detectHalfYearHanjaFromCanvas(roundSpecObj._cropCanvas) : '';
+      if (pixelHalf === '上' || pixelHalf === '下') {
+        roundV = roundV.replace(/[上下]/, pixelHalf);
+      }
+    }
     result.sub = subV;
     result.work = workV;
     result.loc = locV;
