@@ -2226,6 +2226,11 @@ export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', co
     .replace(/\[\s*(IZ[A-Z0-9]{1,4})[-\s_]*(\d{2,4})\s*\(?\s*([A-Z])\s*\)?\s*\]?/gi, (_, p, n, c) => `[${p.toUpperCase()}-${n}(${c.toUpperCase()})]`)
     .replace(/안전작업지침\s*\[/g, '안전작업지침 [')
     .replace(/\]\s*(?=[가-힣A-Za-z])/g, '] ')
+    // [v171] OCR 끝 절단('띠장설:' -> '[가시설공사-띠장설치]', 끝 콜론/미완결 괄호) 자동 복구
+    .replace(/현장\s*위험성평가표\s*\[?\s*가시설공사\s*[-–]\s*띠장설[:：]?\]?/g, '현장 위험성평가표 [가시설공사-띠장설치]')
+    .replace(/현장\s*위험성평가표\s*\[?\s*([가-힣A-Za-z0-9/\s]+[-–][가-힣A-Za-z0-9/\s]+)설[:：]?\]?$/g, '현장 위험성평가표 [$1설치]')
+    .replace(/([가-힣]{2,})설[:：]$/g, '$1설치')
+    .replace(/[:：]\s*$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 

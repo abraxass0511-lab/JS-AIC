@@ -289,7 +289,7 @@
       .replace(/\s+/g, ' ')
       .trim();
     if (!cleaned || cleaned.length < 2) return '';
-    if (/(?:공사|비계|거푸집|동바리|철근|콘크리트|양중|토공|작업|점검|장소|차수|비어|없음|미정|해당없음|원영건업|HEY|HA\b|HE\b|BEE)/i.test(cleaned)) {
+    if (/(?:공사|비계|거푸집|동바리|철근|콘크리트|양중|토공|작업|점검|장소|차수|비어|없음|미정|해당없음|HEY|HA\b|HE\b|BEE)/i.test(cleaned)) {
       return '';
     }
     return cleaned;
@@ -705,7 +705,8 @@
       ? window.SafeTextNormalizer.splitInlineBullets(s)
       : s.replace(/(?:(?<=[.!?\]\)])\s*|(?<=[가-힣A-Za-z0-9])\s+)[-•*·▪]\s*(?=[가-힣A-Za-z0-9(\[])/g, '\n- ');
 
-    const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
+    // [v171] ')' 종결 제외 + 원본에 없는 '-' 강제 부여 제거
+    const isCompleteEnd = (txt) => /(?:[.!?。必要]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (const line of rawLines) {
@@ -715,9 +716,11 @@
       const mSub = line.match(/^([·*→↔])\s*(.*)$/);
       const mDash = !mSub && line.match(/^[-—•▪]+\s*(.*)$/);
       const mNum = !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
+      const isNoteLine = !mSub && !mDash && !mNum && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
       if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; isBulletStart = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; isBulletStart = true; }
       else if (mNum) { prefix = ''; rawBody = mNum[1]; isBulletStart = true; }
+      else if (isNoteLine) { prefix = ''; rawBody = line; isBulletStart = true; }
       let cl = rawBody.replace(/^[|\sㅣ¦_!~—©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
       if (!cl || cl.length < 2 || /^[블를클르]$/.test(cl)) continue;
       const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
@@ -726,10 +729,6 @@
       } else {
         items[items.length - 1].text = _joinWrapped(items[items.length - 1].text, cl);
       }
-    }
-    const hasAnyDashOrSub = items.some(it => it.prefix === '- ' || it.prefix === '· ');
-    if (hasAnyDashOrSub && items.length >= 2) {
-      items.forEach(it => { if (!it.prefix) it.prefix = '- '; });
     }
     return items.map(it => `${it.prefix}${_normSpacing(healSafetyKoreanLexicon(it.text))}`).join('\n');
   }
@@ -757,7 +756,7 @@
       .replace(/,\s*-\s*/g, '\n- ')
       .trim();
 
-    const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
+    const isCompleteEnd = (txt) => /(?:[.!?。必要]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
     const rawLines = finalActionStr.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (const line of rawLines) {
@@ -766,8 +765,10 @@
       let hasExplicitBullet = false;
       const mSub = line.match(/^([·*→↔])\s*(.*)$/);
       const mDash = !mSub && line.match(/^[-—•▪]+\s*(.*)$/);
+      const isNoteLine = !mSub && !mDash && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
       if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; hasExplicitBullet = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; hasExplicitBullet = true; }
+      else if (isNoteLine) { prefix = ''; rawBody = line; hasExplicitBullet = true; }
       let cl = rawBody.replace(/^[|ㅣ¦_!~—.\s&]+/, '').replace(/[|ㅣ¦_!~—\-&]+$/, '').trim();
       if (!cl || cl.length < 2) continue;
       if (/^(?:사각후크|그림\s*참조|상하\s*방향|900mm|보강\s*예|시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]\s*징계|&제레)$/i.test(cl) || /[&제테텍레]{3,}/.test(cl)) continue;
@@ -897,7 +898,15 @@
     const lines = String(text).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     return lines.map((line, idx) => {
       const mb = idx < lines.length - 1 ? paraGapCss : '0';
-      const m = line.match(/^([-*•·▪]\s+|\d{1,2}[\.)]\s+|→\s*)(.+)$/);
+      // [v171] '*주석' 줄은 원본 장표(Image 3)와 동일하게 파란색(#2F5597) 작은 글씨(0.83em) + 들여쓰기로 렌더링
+      if (/^\*/.test(line)) {
+        const starText = line.replace(/^\*\s+/, '*');
+        return `<div style="margin:0 0 ${mb} 0.72em;color:#2F5597;font-size:0.83em;font-weight:500;word-break:keep-all;overflow-wrap:break-word;">${_escHtmlText(starText)}</div>`;
+      }
+      if (/^(?:\([^)]+\)|[:：])/.test(line)) {
+        return `<div style="margin:0 0 ${mb} 0.72em;word-break:keep-all;overflow-wrap:break-word;">${_escHtmlText(line)}</div>`;
+      }
+      const m = line.match(/^([-•·▪]\s+|\d{1,2}[\.)]\s+|→\s*)(.+)$/);
       if (m) {
         return `<div style="display:flex;align-items:flex-start;margin:0 0 ${mb} 0;"><span style="flex:0 0 auto;white-space:pre;">${_escHtmlText(m[1])}</span><span style="flex:1 1 auto;min-width:0;word-break:keep-all;overflow-wrap:break-word;">${_escHtmlText(m[2])}</span></div>`;
       }
@@ -1458,8 +1467,8 @@
       if (/시스템\s*개선|시스템개선/i.test(rawProp)) {
         proposalItems.push({ type: '시스템 개선', sub: r.inspectorOpinionSub || '(현장모니터링 강화)' });
       }
-      if (/교육\s*[\/·]\s*코칭|(?:근로자|협력사|작업팀|해당\s*작업팀)\s*교육|코칭/i.test(rawProp)) {
-        proposalItems.push({ type: '교육/코칭', sub: r.inspectorOpinionSub || '(근로자 교육)' });
+      if (/교육\s*[\/·]\s*코칭|(?:근로자|협력사|작업팀|해당\s*작업팀)\s*교육|코칭|(?:^|,\s*)교육(?:\s*,|$)/i.test(rawProp)) {
+        proposalItems.push({ type: '교육', sub: r.inspectorOpinionSub || '(해당 근로자 교육)' });
       }
       if (/패널티|페널티/i.test(rawProp)) {
         proposalItems.push({ type: '페널티', sub: r.inspectorOpinionSub || '(관리감독자 경고)' });
@@ -2388,7 +2397,7 @@
 
     // 부적합 내용: 원본 14pt Bold 100% 고정, ①/②·1)/2)·(1)/(2) 모두 '1. ', '2. '으로 통일
     const rawMainLines = String(data.mainContent || '').replace(/\r\n/g, '\n').split('\n')
-      .flatMap(l => l.trim().split(/\s+(?=(?:\(\d{1,2}\)\s*|[2-9]\d?[\.)]\s+|[②③④⑤⑥⑦⑧⑨⑩]\s*|-\s+))/))
+      .flatMap(l => l.trim().split(/(?:\s*(?=[②③④⑤⑥⑦⑧⑨⑩])|\s+(?=(?:\(\d{1,2}\)\s*|[2-9]\d?[\.)]\s+|-\s+)))/))
       .map(l => l.trim()).filter(Boolean);
     const numberedMainLines = rawMainLines
       .map(l => l.replace(/^(?:\(\d{1,2}\)|\d{1,2}[\.)]|[①②③④⑤⑥⑦⑧⑨⑩]|[-•▪])\s*/, '').trim())

@@ -481,7 +481,7 @@
     return cleaned || '건축공사(기타)';
   }
 
-  // 협력사 노이즈('HEY 비계공사', '원영건업', '공종명' 등) 원천 차단 함수 (공란이면 철저히 공란 유지)
+  // 협력사 노이즈('HEY 비계공사', '공종명' 등) 원천 차단 함수 (공란이면 철저히 공란 유지 · [v171] 실제 협력사 '원영건업' 오탐 제거)
   function cleanSubcontractor(raw) {
     if (!raw) return '';
     let cleaned = String(raw)
@@ -499,7 +499,7 @@
       .replace(/\s+/g, ' ')
       .trim();
     if (!cleaned || cleaned.length < 2) return '';
-    if (/(?:공사|비계|거푸집|동바리|철근|콘크리트|양중|토공|작업|점검|장소|차수|비어|없음|미정|해당없음|원영건업|HEY|HA\b|HE\b|BEE)/i.test(cleaned)) {
+    if (/(?:공사|비계|거푸집|동바리|철근|콘크리트|양중|토공|작업|점검|장소|차수|비어|없음|미정|해당없음|HEY|HA\b|HE\b|BEE)/i.test(cleaned)) {
       return '';
     }
     return cleaned;
@@ -825,7 +825,7 @@
       ? window.SafeTextNormalizer.splitInlineBullets(s)
       : s.replace(/(?:(?<=[.!?\]\)])\s*|(?<=[가-힣A-Za-z0-9])\s+)[-•*·▪]\s*(?=[가-힣A-Za-z0-9(\[])/g, '\n- ');
 
-    const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
+    const isCompleteEnd = (txt) => /(?:[.!?。必要]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (const line of rawLines) {
@@ -836,10 +836,12 @@
       const mSub = !mDot && line.match(/^([*→↔])\s*(.*)$/);
       const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
       const mNum = !mDot && !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
+      const isNoteLine = !mDot && !mSub && !mDash && !mNum && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
       if (mDot) { prefix = '· '; rawBody = mDot[1]; isBulletStart = true; }
       else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; isBulletStart = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; isBulletStart = true; }
       else if (mNum) { prefix = ''; rawBody = mNum[1]; isBulletStart = true; }
+      else if (isNoteLine) { prefix = ''; rawBody = line; isBulletStart = true; }
       let cl = rawBody.replace(/^[|\sㅣ¦_!~—©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
       if (!cl || cl.length < 2 || /^[블를클르]$/.test(cl)) continue;
       const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
@@ -848,10 +850,6 @@
       } else {
         items[items.length - 1].text = _joinWrapped(items[items.length - 1].text, cl);
       }
-    }
-    const hasAnyDashOrSub = items.some(it => it.prefix === '- ' || it.prefix === '· ');
-    if (hasAnyDashOrSub && items.length >= 2) {
-      items.forEach(it => { if (!it.prefix) it.prefix = '- '; });
     }
     return items.map(it => `${it.prefix}${_normSpacing(healSafetyKoreanLexicon(it.text))}`).join('\n');
   }
@@ -1018,10 +1016,6 @@
         // 불릿 없는 줄바꿈 줄은 한국어 어절/음절 규칙에 따라 이전 항목에 병합
         items[items.length - 1].text = _joinWrapped(items[items.length - 1].text, cl);
       }
-    }
-    const hasAnyMainOrSub = items.some(it => it.prefix === '- ' || it.prefix === '· ');
-    if (hasAnyMainOrSub && items.length >= 2) {
-      items.forEach(it => { if (!it.prefix) it.prefix = '- '; });
     }
     return items.length > 0 ? items.map(l => `${l.prefix}${_normSpacing(healSafetyKoreanLexicon(l.text))}`).join('\n') : '(미조치)';
   }

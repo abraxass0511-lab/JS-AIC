@@ -5,17 +5,18 @@
  * - 단문 셀은 rec 직결, 다중 줄 셀은 수평 투영 줄 분할 후 rec 직결하여 페이지당 0.6~1.0초 고속 인식
  */
 
-import { preprocessCellCanvas, splitCanvasIntoLineCanvases } from './sheet-layout.js?v=20261220_v166';
-import { normalizeFieldText } from './text-normalizer.js?v=20261220_v164';
+import { preprocessCellCanvas, splitCanvasIntoLineCanvases } from './sheet-layout.js?v=20261225_v171';
+import { normalizeFieldText } from './text-normalizer.js?v=20261225_v171';
 
 const MODEL_CACHE_DB = 'SafePatrolOCRModelCache_v5';
 const MODEL_CACHE_STORE = 'assets';
 const REC_MODEL_KEY = 'korean_PP-OCRv5_mobile_rec_v1';
 const DICT_KEY = 'korean_dict_v5_v1';
 
+// [v171] propType·pm은 2개 이상 복수 제안/판정(최대 6~8줄)을 줄바꿈 보존 상태로 파싱해야 하므로 SINGLE_LINE_KEYS에서 제외!
 const SINGLE_LINE_KEYS = new Set([
   'sub', 'work', 'loc', 'user', 'round',
-  'type', 'propType', 'pm', 'banner', 'banner2'
+  'type', 'banner', 'banner2'
 ]);
 
 let _ortPromise = null;
@@ -282,9 +283,10 @@ export async function recognizeCellWithPaddle(rawCellCanvas, cellKey = '') {
     return { text: '', rawText: '', lineCount: 0, confidence: 1.0, minCharConfidence: 1.0, needsVisionRetry: false, lowConfidence: false };
   }
 
+  // [v171] propType/pm 최대 줄 수 3 → 8 확장! (기존 3줄 제한으로 '[점검단 제안]' 2번째 항목 4~5줄이 OCR 전에 통째로 잘려나가던 근본 버그 해결)
   const MAX_LINES_BY_KEY = {
     sub: 1, work: 2, loc: 2, user: 1, round: 1,
-    type: 2, propType: 3, pm: 3, banner: 2, banner2: 2, refCheck: 2,
+    type: 2, propType: 8, pm: 8, banner: 2, banner2: 2, refCheck: 2,
     content: 6, propText: 8,
     law: 10, interview: 12, cm: 10
   };
