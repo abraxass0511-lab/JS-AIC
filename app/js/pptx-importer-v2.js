@@ -127,11 +127,16 @@ function measureHeaderSignature(canvas) {
   const fH = maxY - minY + 1;
   const heightCoverage = fH / sH;
 
-  // [v125] 상단 진녹색 '[첨부]' / '[첨부1]' / '[첨부2]' 참고 배너 감지 (과거 반복부적합 첨부·시공지침 참고페이지 즉시 제외)
+  // [v170] 상단 진녹색 '[첨부]' / '[첨부1]' / '[첨부2]' 참고 배너 감지 (과거 반복부적합 첨부·시공지침 참고페이지 즉시 제외)
+  // ※ [경부적합] 점검장표는 외곽에 1px 초록색 테두리 선이 있어 단일 행 max 비율만 보면 오탐 발생!
+  //    실제 '[첨부]' 배너는 240x160 축소 해상도에서 6~8행 두께의 굵은 초록색 블록이므로 최소 4행 이상 연속/누적 두께를 요구함.
   let maxTopRowGreen = 0;
   let maxTopLeftGreen = 0;
+  let greenRowCount = 0;
+  let leftGreenRowCount = 0;
   const topScanEnd = Math.min(sH, minY + Math.max(8, Math.round(fH * 0.16)));
   const topLeftEnd = Math.min(sW, minX + Math.max(10, Math.round(fW * 0.20)));
+  const topLeftW = Math.max(1, topLeftEnd - minX);
   for (let y = minY; y < topScanEnd; y++) {
     let rowG = 0;
     let leftG = 0;
@@ -145,10 +150,29 @@ function measureHeaderSignature(canvas) {
     }
     if (rowG > maxTopRowGreen) maxTopRowGreen = rowG;
     if (leftG > maxTopLeftGreen) maxTopLeftGreen = leftG;
+    if (rowG / Math.max(1, fW) >= 0.35) greenRowCount++;
+    if (leftG / topLeftW >= 0.30) leftGreenRowCount++;
   }
   const topRowGreenRatio = maxTopRowGreen / Math.max(1, fW);
-  const topLeftGreenRatio = maxTopLeftGreen / Math.max(1, topLeftEnd - minX);
-  const isAttachment = topLeftGreenRatio >= 0.30 || topRowGreenRatio >= 0.38;
+  const topLeftGreenRatio = maxTopLeftGreen / topLeftW;
+
+  // [v170] 작업중지요청서(WORK STOP NOTICE) 전용 시그니처 감지 (좌상단 짙은 남색 헤더 박스 + 좌측 적갈색 '위반사항' 바)
+  let topLeftDarkNavy = 0;
+  for (let y = minY; y < Math.min(sH, minY + Math.round(fH * 0.18)); y++) {
+    for (let x = minX; x < Math.min(sW, minX + Math.round(fW * 0.20)); x++) {
+      const idx = (y * sW + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (r < 55 && g < 90 && b > 65 && b > r + 20) topLeftDarkNavy++;
+    }
+  }
+  let leftRedBrownBar = 0;
+  for (let y = minY + Math.round(fH * 0.22); y < Math.min(sH, minY + Math.round(fH * 0.65)); y++) {
+    for (let x = minX; x < Math.min(sW, minX + Math.round(fW * 0.12)); x++) {
+      const idx = (y * sW + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (r > 120 && g < 85 && b < 65 && r - g > 45) leftRedBrownBar++;
+    }
+  }
 
   // 좌상단 청회색 셀 ('시설물/법규' 또는 '위험성평가': tx 0%~18%, ty 0%~22%)
   let topLeftBlue = 0;
@@ -195,14 +219,21 @@ function measureHeaderSignature(canvas) {
   const photoDensity = photoPixels / (photoTotal || 1);
 
   const score = topLeftBlue * 2 + leftYellow * 3 + rightYellowOrPeach;
+  // [v170] 실제 '[첨부]' 배너(4행 이상 굵은 녹색 바)만 제외하고, 1px 초록 외곽선을 가진 '[경부적합]' 점검장표 오탐 원천 차단!
+  const hasStrongSheetHeaders = topLeftBlue >= 200 && leftYellow >= 100 && rightYellowOrPeach >= 250;
+  const isAttachment = (leftGreenRowCount >= 4 || greenRowCount >= 4) && !(hasStrongSheetHeaders && greenRowCount < 6);
+  const isWorkStopNotice = topLeftDarkNavy >= 100 && leftRedBrownBar >= 100 && leftYellow < 80;
   // [v125] 일반 글씨 페이지/간지 및 '[첨부]' 배너 페이지 제외 + 좌측 황색('부적합 개요') 없는 안전관리시스템 참고표 오탐 방지
-  const isSheet = !isAttachment && heightCoverage >= 0.38 &&
+  const isSheet = !isAttachment && !isWorkStopNotice && heightCoverage >= 0.38 &&
     ((topLeftBlue >= 25 && leftYellow >= 35 && rightYellowOrPeach >= 60) ||
       (leftYellow >= 40 && rightYellowOrPeach >= 80));
 
   return {
     isSheet,
     isAttachment,
+    isWorkStopNotice,
+    greenRowCount,
+    leftGreenRowCount,
     topLeftGreenRatio,
     topRowGreenRatio,
     score,
@@ -2934,7 +2965,8 @@ function extractJpegPagesFromPdfBinary(arrayBuffer) {
     if (bytes[dataStart] === 0xFF && bytes[dataStart + 1] === 0xD8 && dataEnd - dataStart > 10000) {
       const slice = bytes.subarray(dataStart, dataEnd);
       const blob = new Blob([slice], { type: 'image/jpeg' });
-      const rotate = pageRotates[pageIndex] !== undefined ? pageRotates[pageIndex] : (pageRotates[0] || 270);
+      // [v170] PDF에 /Rotate 메타데이터가 없는 가로 스캔본을 불필요하게 270도 회전→재회전하는 버그 제거 (세로본은 normalizeImageOrientation에서 자동 교정)
+      const rotate = pageRotates[pageIndex] !== undefined ? pageRotates[pageIndex] : (pageRotates[0] || 0);
       jpegPages.push({
         pageNumber: pageIndex + 1,
         blob,
@@ -2999,6 +3031,7 @@ async function detectDividerFieldFromCanvas(canvas, digitalText = '') {
 export async function parsePDF(file, onProgress = () => { }) {
   const arrayBuffer = await file.arrayBuffer();
   const records = [];
+  const skippedPages = [];
   let totalPages = 0;
   let skippedCount = 0;
   let currentDividerField = '';
@@ -3033,23 +3066,31 @@ export async function parsePDF(file, onProgress = () => { }) {
         const canvas = await normalizeImageOrientation(pg.blob, pg.rotate, { maxWidth: 1650 });
         const sig = measureHeaderSignature(canvas);
 
-        if (sig.isAttachment || !sig.isSheet) {
+        if (sig.isAttachment || sig.isWorkStopNotice || !sig.isSheet) {
+          let skipReason = '일반 텍스트/간지';
           if (sig.isAttachment) {
-            console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 생략 ([첨부] 참고 페이지, leftGreen=${Math.round((sig.topLeftGreenRatio || 0) * 100)}%)`);
+            skipReason = '[첨부] 참고 페이지';
+            console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 생략 ([첨부] 참고 페이지, greenRows=${sig.greenRowCount || 0}, leftGreenRows=${sig.leftGreenRowCount || 0})`);
+          } else if (sig.isWorkStopNotice) {
+            skipReason = '작업중지요청서(WORK STOP NOTICE)';
+            console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 생략 (작업중지요청서 WORK STOP NOTICE)`);
           } else {
             const detectedField = await detectDividerFieldFromCanvas(canvas, '');
             if (detectedField) {
               currentDividerField = detectedField;
+              skipReason = `간지(${detectedField})`;
               console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 간지 분야 감지 → [${currentDividerField}]`);
             } else {
               console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 생략 (일반 텍스트/간지 페이지, score=${sig.score})`);
             }
           }
-          batchResults.push({ _skipped: true, pageNumber: pg.pageNumber });
+          skippedPages.push({ pageNumber: pg.pageNumber, reason: skipReason });
+          batchResults.push({ _skipped: true, pageNumber: pg.pageNumber, reason: skipReason });
           processedCount++;
           skippedCount++;
           onProgress({
             phase: 'skip',
+            skipReason,
             current: processedCount,
             total: totalPages,
             extracted: records.length,
@@ -3069,11 +3110,14 @@ export async function parsePDF(file, onProgress = () => { }) {
         });
         processedCount++;
         if (rec && rec._skipped) {
-          console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 생략 (${rec.reason || '참고사항/시공예시'})`);
-          batchResults.push({ _skipped: true, pageNumber: pg.pageNumber });
+          const skipReason = rec.reason || '참고사항/시공예시';
+          console.log(`[SafePatrol PDF] Page ${pg.pageNumber}/${totalPages} 생략 (${skipReason})`);
+          skippedPages.push({ pageNumber: pg.pageNumber, reason: skipReason });
+          batchResults.push({ _skipped: true, pageNumber: pg.pageNumber, reason: skipReason });
           skippedCount++;
           onProgress({
             phase: 'skip',
+            skipReason,
             current: processedCount,
             total: totalPages,
             extracted: records.length,
@@ -3153,6 +3197,8 @@ export async function parsePDF(file, onProgress = () => { }) {
     records.totalPages = totalPages;
     records.skippedCount = skippedCount;
     records._skippedPages = skippedCount;
+    records.skippedPages = skippedPages;
+    records._skippedPageDetails = skippedPages;
     return records;
   }
 
@@ -3262,22 +3308,31 @@ export async function parsePDF(file, onProgress = () => { }) {
 
       const hasSheetKeywords = digitalText.includes('부적합') && (digitalText.includes('관련') || digitalText.includes('공종') || digitalText.includes('발생원인'));
       const hasAttachmentHeaderText = /^\s*\[?\s*첨\s*부\s*\d*\s*\]?/.test(String(digitalText || '').trim().slice(0, 30));
+      const hasWorkStopText = /WORK\s*STOP\s*NOTICE|작업중지요청서/i.test(String(digitalText || '').slice(0, 200));
 
-      if (sig.isAttachment || hasAttachmentHeaderText || (!sig.isSheet && !hasSheetKeywords)) {
+      if (sig.isAttachment || sig.isWorkStopNotice || hasAttachmentHeaderText || hasWorkStopText || (!sig.isSheet && !hasSheetKeywords)) {
+        let skipReason = '일반 텍스트/간지';
         if (sig.isAttachment || hasAttachmentHeaderText) {
+          skipReason = '[첨부] 참고 페이지';
           console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 생략 ([첨부] 참고 페이지)`);
+        } else if (sig.isWorkStopNotice || hasWorkStopText) {
+          skipReason = '작업중지요청서(WORK STOP NOTICE)';
+          console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 생략 (작업중지요청서 WORK STOP NOTICE)`);
         } else {
           const detectedField = await detectDividerFieldFromCanvas(pageCanvas, digitalText);
           if (detectedField) {
             currentDividerField = detectedField;
+            skipReason = `간지(${detectedField})`;
             console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 간지 분야 감지 → [${currentDividerField}]`);
           } else {
             console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 생략 (일반 텍스트/간지 페이지)`);
           }
         }
+        skippedPages.push({ pageNumber: pNum, reason: skipReason });
         skippedCount++;
         onProgress({
           phase: 'skip',
+          skipReason,
           current: pNum,
           total: totalPages,
           extracted: orderedResults.filter(Boolean).length,
@@ -3302,10 +3357,13 @@ export async function parsePDF(file, onProgress = () => { }) {
       pageCanvas = null;
       if (rec && rec.location) lastKnownLocation = rec.location;
       if (rec && rec._skipped) {
+        const skipReason = rec.reason || '참고사항/시공예시';
+        skippedPages.push({ pageNumber: pNum, reason: skipReason });
         skippedCount++;
-        console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 생략 (${rec.reason || '참고사항/시공예시'})`);
+        console.log(`[SafePatrol PDF] Page ${pNum}/${totalPages} 생략 (${skipReason})`);
         onProgress({
           phase: 'skip',
+          skipReason,
           current: pNum,
           total: totalPages,
           extracted: orderedResults.filter(Boolean).length,
@@ -3397,6 +3455,8 @@ export async function parsePDF(file, onProgress = () => { }) {
   records.totalPages = totalPages;
   records.skippedCount = skippedCount;
   records._skippedPages = skippedCount;
+  records.skippedPages = skippedPages;
+  records._skippedPageDetails = skippedPages;
   return records;
 }
 

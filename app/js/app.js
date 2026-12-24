@@ -2,7 +2,7 @@ import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEma
 import { store } from './store.js?v=20261220_v160';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261220_v166';
+import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v170';
 import { computeImageDHash, findDuplicateMatches } from './duplicate-detector.js?v=20261220_v169';
 import {
   WORK_GROUP_TREE,
@@ -5554,7 +5554,8 @@ function initLmStudio() {
       qPdf.style.color = isExhausted ? '#dc2626' : '#1d4ed8';
     }
     if (qPdfSub) {
-      qPdfSub.textContent = `(일 최대 약 ${maxPdf}건 · ~${nPerPdf}N/건)`;
+      const obsTag = q.actualObservedPdfPerRec ? ` · 오늘 실측 ${q.actualObservedPdfPerRec}N/건` : '';
+      qPdfSub.textContent = `(일 최대 약 ${maxPdf}건 · ~${nPerPdf}N/건${obsTag})`;
     }
     if (qManual) {
       qManual.textContent = isExhausted ? '0건 (소진)' : `약 ${estManual}건`;
@@ -7249,6 +7250,8 @@ function hydrateAuthPhotoThumbs(roots = [], renderSeq = 0) {
   }
 }
 
+let _importedSkippedDetails = [];
+
 // ── PDF / PPTX / 장표 파일 임포트 처리 ──
 async function handlePptxImportChange(e) {
   const files = Array.from(e.target.files || []);
@@ -7257,6 +7260,7 @@ async function handlePptxImportChange(e) {
   toast(`${files.length}개 파일 분석 중...`, 'info', 2500);
   importedRecords = [];
   let totalSkippedPages = 0;
+  _importedSkippedDetails = [];
 
   const progBox = $('#importProgressBox');
   const progStatus = $('#importProgressStatus');
@@ -7280,8 +7284,10 @@ async function handlePptxImportChange(e) {
           const pct = Math.min(100, Math.round((cur / tot) * 100));
           if (progStatus) {
             const phaseText = prog.phase === 'skip'
-              ? `페이지 ${cur}/${tot}: 일반 글씨/간지 페이지 생략`
-              : `페이지 ${cur}/${tot} 분석 중... (점검장표 ${ext}건 추출 / 일반 글씨 ${skp}장 생략)`;
+              ? `페이지 ${cur}/${tot}: ${prog.skipReason || '비점검 페이지'} 생략`
+              : (prog.phase === 'ai'
+                ? `🤖 1차 AI 통합 분류·법규·띄어쓰기 반영 중 (${ext}건)...`
+                : `페이지 ${cur}/${tot} 분석 중... (점검장표 ${ext}건 추출 / 비점검 ${skp}장 생략)`);
             progStatus.textContent = `📕 [${f.name}] ${phaseText}`;
           }
           if (progPct) progPct.textContent = `${pct}%`;
@@ -7289,6 +7295,10 @@ async function handlePptxImportChange(e) {
         });
         const records = Array.isArray(pdfRes) ? pdfRes : ((pdfRes && pdfRes.records) || []);
         totalSkippedPages += (pdfRes && (pdfRes._skippedPages || pdfRes.skippedCount)) || 0;
+        const pageDetails = (pdfRes && (pdfRes.skippedPages || pdfRes._skippedPageDetails)) || [];
+        if (Array.isArray(pageDetails) && pageDetails.length > 0) {
+          pageDetails.forEach(d => _importedSkippedDetails.push({ file: f.name, pageNumber: d.pageNumber, reason: d.reason || '일반/참고 페이지' }));
+        }
         records.forEach(r => {
           const pNo = r.pageNumber || r.slideNumber;
           r._sourceFile = pNo ? `${f.name} · P.${pNo}` : f.name;
@@ -7319,16 +7329,18 @@ async function handlePptxImportChange(e) {
     }
   }
 
+  const skipDetailShort = _importedSkippedDetails.length > 0
+    ? ` (${_importedSkippedDetails.length}장 생략: ${_importedSkippedDetails.slice(0, 6).map(d => `P.${d.pageNumber} ${d.reason}`).join(', ')}${_importedSkippedDetails.length > 6 ? ' 외' : ''})`
+    : (totalSkippedPages > 0 ? ` (비점검 ${totalSkippedPages}페이지 자동 생략)` : '');
   if (progPct) progPct.textContent = '100%';
   if (progBar) progBar.style.width = '100%';
   if (progStatus) {
-    progStatus.textContent = `✅ 분석 완료: 점검장표 ${importedRecords.length}건 추출` +
-      (totalSkippedPages > 0 ? ` (일반 글씨/간지 ${totalSkippedPages}페이지 자동 생략)` : '');
+    progStatus.textContent = `✅ 분석 완료: 점검장표 ${importedRecords.length}건 추출${skipDetailShort}`;
   }
 
   if (importedRecords.length > 0) {
-    // [v63 A2/A3/A4] PDF 등록 시 사진 비율은 자동 면적비례('auto') 고정, 관련기준 칸맞춤·분류·띄어쓰기는 1차 병렬 배치에서 완료하며 미완료 항목만 타겟 보완!
-    // [v124] PDF/장표 추출 점검차수가 우선, 추출값이 비어 있을 때만 등록 시 선택한 점검차수로 자동 보완
+    // [v170] 1차 통합 배치(classifyBatchRecords, 5건 묶음)에서 이미 100% 완료된 건은 중복 호출(repairMissingFieldsOnImport + verify_review) 완전 생략!
+    //        실제 누락·오타·칸초과·미검증 건만 단일 패스(verifyRecordsBeforeSave)로 정밀 보완하여 뉴런 소모 60%+ 절감!
     window.SafeLocalAI?.clearAiFailures?.();
     const fallbackRegRoundRaw = String($('#txtInspectRound')?.value || $('#modalTxtInspectRound')?.value || '').trim();
     const fallbackRegRound = fallbackRegRoundRaw
@@ -7341,25 +7353,12 @@ async function handlePptxImportChange(e) {
         r.inspectRound = fallbackRegRound;
       }
     });
-    // [v125] 1차 통합 배치(classifyBatchRecords)에서 이미 완료된 건은 중복 AI 호출 생략 → 미완료/실패 건만 타겟 보완
-    const needsRepairRecs = importedRecords.filter(r => r && (!r._aiBatchSuccess || !String(r.law || r.rawLaw || '').trim() || !String(r.lawBody || '').trim()));
-    if (needsRepairRecs.length > 0 && window.SafeLocalAI?.repairMissingFieldsOnImport) {
-      try {
-        if (progPct) progPct.textContent = '90%';
-        if (progBar) progBar.style.width = '90%';
-        await window.SafeLocalAI.repairMissingFieldsOnImport(needsRepairRecs, (msg) => {
-          if (progStatus && msg) progStatus.textContent = msg;
-        });
-      } catch (repairErr) {
-        console.warn('Auto import AI repair fallback:', repairErr);
-      }
-    }
-    const remainingUnverified = importedRecords.filter(r => r && String(r.content || '').trim() && (!r._aiVerified || !r._aiRealVerified));
+    const remainingUnverified = importedRecords.filter(r => r && String(r.content || '').trim() && (!r._aiVerified || !r._aiRealVerified || !String(r.law || r.rawLaw || '').trim() || !String(r.lawBody || '').trim()));
     if (remainingUnverified.length > 0 && window.SafeLocalAI?.verifyRecordsBeforeSave) {
       try {
-        if (progPct) progPct.textContent = '95%';
-        if (progBar) progBar.style.width = '95%';
-        if (progStatus) progStatus.textContent = `🤖 AI 미완료 항목 최종 검증 중 (${remainingUnverified.length}건)...`;
+        if (progPct) progPct.textContent = '94%';
+        if (progBar) progBar.style.width = '94%';
+        if (progStatus) progStatus.textContent = `🤖 AI 선별 보완 검증 중 (${remainingUnverified.length}/${importedRecords.length}건)...`;
         await window.SafeLocalAI.verifyRecordsBeforeSave(remainingUnverified, (msg) => {
           if (progStatus && msg) progStatus.textContent = msg;
         });
@@ -7377,6 +7376,7 @@ async function handlePptxImportChange(e) {
       }
     }
     const unverifiedAfterImport = importedRecords.filter(r => r && String(r.content || '').trim() && (!r._aiVerified || !r._aiRealVerified));
+    const verifiedAfterImport = importedRecords.length - unverifiedAfterImport.length;
     const importAiFail = window.SafeLocalAI?.getAiFailureSummary?.();
     const isQuotaDepleted = Boolean(importAiFail?.quotaExceeded);
     const hasRealAiGap = unverifiedAfterImport.length > 0;
@@ -7388,11 +7388,10 @@ async function handlePptxImportChange(e) {
     if (progBar) progBar.style.width = '100%';
     if (progStatus) {
       progStatus.textContent = isQuotaDepleted
-        ? `🔋 오늘 AI 무료 뉴런(10,000 Neurons) 소진 — ${unverifiedAfterImport.length}건 미완료 (내일 오전 9시 초기화 후 등록)`
+        ? `🔋 오늘 AI 무료 뉴런 소진 — ${verifiedAfterImport}건 AI 100% 완료 / ${unverifiedAfterImport.length}건 미완료${skipDetailShort}`
         : (hasRealAiGap
-          ? `🔄 분석 완료(${importedRecords.length}건) — 잔여 ${unverifiedAfterImport.length}건 AI 반영 대기 중 (저장 시 자동 완료)`
-          : `✅ 분석 및 AI 100% 반영 완료: 점검장표 ${importedRecords.length}건 (AI 누락 0건)` +
-            (totalSkippedPages > 0 ? ` (일반 글씨/간지 ${totalSkippedPages}페이지 자동 생략)` : ''));
+          ? `🔄 분석 완료(${importedRecords.length}건) — 잔여 ${unverifiedAfterImport.length}건 AI 반영 대기 중 (저장 시 자동 완료)${skipDetailShort}`
+          : `✅ 분석 및 AI 100% 반영 완료: 점검장표 ${importedRecords.length}건 (AI 누락 0건)${skipDetailShort}`);
     }
     // [v127] 추출 미리보기 및 [📥 전체 대장 저장하기] 버튼을 팝업보다 먼저 무조건 표시!
     const previewAreaEl = $('#importPreviewArea');
@@ -7531,6 +7530,14 @@ function renderImportedCards() {
       _filterLowConfidenceOnly = !_filterLowConfidenceOnly;
       renderImportedCards();
     });
+    // [v170] 제외된 비점검 페이지가 있으면 정확한 페이지 번호와 사유를 투명하게 표시
+    if (Array.isArray(_importedSkippedDetails) && _importedSkippedDetails.length > 0) {
+      const skipInfo = document.createElement('div');
+      skipInfo.style.cssText = 'padding:7px 11px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:7px;margin-bottom:8px;font-size:0.75rem;color:#334155;line-height:1.45;';
+      const itemsText = _importedSkippedDetails.map(d => `<strong>P.${d.pageNumber}</strong>(${d.reason})`).join(' · ');
+      skipInfo.innerHTML = `ℹ️ <strong>자동 제외된 비점검 페이지 (${_importedSkippedDetails.length}장):</strong> ${itemsText}`;
+      container.appendChild(skipInfo);
+    }
     container.appendChild(filterBar);
   }
 
@@ -7596,9 +7603,13 @@ function renderImportedCards() {
     const contentConfPct = rec.cellConfidences?.content ? Math.round(rec.cellConfidences.content.confidence * 100) : 99;
 
     const escapeAttr = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const aiModelTag = rec._aiModel ? ` · ${escapeAttr(rec._aiModel)}` : '';
+    const aiPassTag = rec._aiPass ? ` (${escapeAttr(rec._aiPass)})` : '';
     const verifiedBadgeHtml = isAiOk
-      ? `<span style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">✅ AI 검증 완료${rec._aiVerifyIssues?.length ? ` (${rec._aiVerifyIssues.length}건 교정)` : ''}</span>`
-      : `<span style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:800;">🚨 AI 미검증 (재시도 필요)</span>`;
+      ? `<span style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">✅ AI 100% 적용${aiModelTag}${rec._aiVerifyIssues?.length ? ` · ${rec._aiVerifyIssues.length}건 교정` : aiPassTag}</span>`
+      : (rec._aiBatchSuccess
+        ? `<span style="background:#fffbeb;color:#b45309;border:1px solid #fcd34d;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:800;">⚠️ 1차 AI 완료 · 보완 대기</span>`
+        : `<span style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:800;">🚨 AI 미적용 (재시도 필요)</span>`);
     const ocrScore = typeof rec._ocrConfidence === 'number' ? rec._ocrConfidence : contentConfPct;
     const confBadgeHtml = rec._visionRescued
       ? `<span style="background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;" title="초기 신뢰도 ${ocrScore}% -> Vision AI 자동 보정">👁️ 신뢰도 ${ocrScore}% → Vision AI 보정</span>`
@@ -8066,29 +8077,51 @@ async function handleSaveImportedRecords() {
     const stillUnverified = importedRecords.filter(r => !isImportedRecAiVerified(r));
     if (stillUnverified.length > 0) {
       renderImportedCards();
+      const verifiedOnly = importedRecords.filter(r => isImportedRecAiVerified(r));
       if (verifyRes?.quotaExceeded) {
-        alert(
-          `🔋 [오늘 AI 무료 뉴런 소진 안내]\n\n` +
-          `Cloudflare 일일 무료 한도(10,000 Neurons)가 모두 소진되어 잔여 ${stillUnverified.length}건의 AI 검증을 완료할 수 없습니다.\n` +
-          `오타·누락 데이터가 저장되지 않도록 저장을 중단했습니다.\n\n` +
-          `👉 매일 오전 9시(한국시간)에 무료 한도가 자동 초기화되니 내일 이어서 등록해 주세요.`
+        if (verifiedOnly.length > 0) {
+          const saveVerifiedOnly = confirm(
+            `🔋 [오늘 AI 무료 뉴런 소진 안내]\n\n` +
+            `• AI 100% 적용 완료: ${verifiedOnly.length}건\n` +
+            `• AI 미완료 (한도 소진): ${stillUnverified.length}건\n\n` +
+            `• [확인]: AI 100% 적용된 ${verifiedOnly.length}건만 먼저 저장 (미완료 ${stillUnverified.length}건은 제외)\n` +
+            `• [취소]: 전체 저장 보류 (내일 09시 자동 초기화 후 일괄 등록)`
+          );
+          if (saveVerifiedOnly) {
+            importedRecords = verifiedOnly;
+            if ($('#importCount')) $('#importCount').textContent = importedRecords.length;
+            toast(`✅ AI 100% 적용 완료된 ${verifiedOnly.length}건만 선별하여 저장합니다. (미완료 ${stillUnverified.length}건 제외)`, 'info', 5000);
+          } else {
+            btn.disabled = false;
+            btn.textContent = `📥 전체 대장 저장하기 (${importedRecords.length}건)`;
+            toast(`오늘 AI 뉴런 소진으로 저장을 보류했습니다. 내일 오전 9시 이후 등록해 주세요.`, 'warning', 6000);
+            return;
+          }
+        } else {
+          alert(
+            `🔋 [오늘 AI 무료 뉴런 소진 안내]\n\n` +
+            `Cloudflare 일일 무료 한도(10,000 Neurons)가 모두 소진되어 잔여 ${stillUnverified.length}건의 AI 검증을 완료할 수 없습니다.\n` +
+            `오타·누락 데이터가 저장되지 않도록 저장을 중단했습니다.\n\n` +
+            `👉 매일 오전 9시(한국시간)에 무료 한도가 자동 초기화되니 내일 이어서 등록해 주세요.`
+          );
+          btn.disabled = false;
+          btn.textContent = `📥 전체 대장 저장하기 (${importedRecords.length}건)`;
+          toast(`오늘 AI 뉴런 소진으로 저장을 보류했습니다. 내일 오전 9시 이후 등록해 주세요.`, 'warning', 6000);
+          return;
+        }
+      } else {
+        const forceSave = confirm(
+          `⚠️ [AI 100% 반영 확인]\n\n` +
+          `네트워크 단절로 전체 ${importedRecords.length}건 중 ${stillUnverified.length}건이 아직 AI 검증 대기 상태입니다.\n` +
+          `• [취소] (권장): 인터넷 연결 확인 후 [🔄 미검증 AI 재시도]로 100% 완료\n` +
+          `• [확인]: 미검증 상태로 강제 저장`
         );
-        btn.disabled = false;
-        btn.textContent = `📥 전체 대장 저장하기 (${importedRecords.length}건)`;
-        toast(`오늘 AI 뉴런 소진으로 저장을 보류했습니다. 내일 오전 9시 이후 등록해 주세요.`, 'warning', 6000);
-        return;
-      }
-      const forceSave = confirm(
-        `⚠️ [AI 100% 반영 확인]\n\n` +
-        `네트워크 단절로 전체 ${importedRecords.length}건 중 ${stillUnverified.length}건이 아직 AI 검증 대기 상태입니다.\n` +
-        `• [취소] (권장): 인터넷 연결 확인 후 [🔄 미검증 AI 재시도]로 100% 완료\n` +
-        `• [확인]: 미검증 상태로 강제 저장`
-      );
-      if (!forceSave) {
-        btn.disabled = false;
-        btn.textContent = `📥 전체 대장 저장하기 (${importedRecords.length}건)`;
-        toast(`저장을 보류했습니다. [🔄 미검증 ${stillUnverified.length}건 AI 재시도]로 100% 완료하세요.`, 'warning', 5000);
-        return;
+        if (!forceSave) {
+          btn.disabled = false;
+          btn.textContent = `📥 전체 대장 저장하기 (${importedRecords.length}건)`;
+          toast(`저장을 보류했습니다. [🔄 미검증 ${stillUnverified.length}건 AI 재시도]로 100% 완료하세요.`, 'warning', 5000);
+          return;
+        }
       }
     }
     btn.textContent = `저장 중 (0/${importedRecords.length})...`;

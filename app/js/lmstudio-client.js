@@ -2066,15 +2066,15 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     }
     let consecutiveFailures = 0;
 
-    // [v161] 6자 이상 붙여쓰기 한글 어절·고정 오타 탐지 → AI 교정 강제 대상 지정 (전결속로프해체·자재회차조치·계획된자재가 등 누락 방지)
-    const SAFE_COMPOUND_SPACING_RE = /낙하물방지망|낙하물방지시설|선해체방지커버|산업안전보건기준|산업안전보건법|거푸집동바리공사|현장타설말뚝공사|기설말뚝공사|건설용리프트|안전난간대|위험성평가표|위험성평가|안전작업지침|안전보건규칙|과상승방지장치|협착방지장치|접근방지안전시설|출입통제구간|출입통제시설|작업멀티콘센트|시스템동바리|시스템서포트|파이프서포트|안전보건관리책임자|안전시설물설치|합벽지지대|고소작업대|이동식크레인|타워크레인|흙막이가시설|임시소방시설|화재수신반|정기점검|수시점검|현장관리기준|작업발판|안전시설물|관리감독자|협력업체/g;
+    // [v170] 건설안전 표준 복합명사 사전 확장 — 정상 한국어 복합어가 불필요한 2차 중복 AI 호출(뉴런 2~3배 낭비)을 유발하는 버그 원천 차단
+    const SAFE_COMPOUND_SPACING_RE = /낙하물방지망|낙하물방지시설|선해체방지커버|산업안전보건기준|산업안전보건법|거푸집동바리공사|현장타설말뚝공사|기설말뚝공사|건설용리프트|안전난간대|안전난간설치|안전난간미설치|위험성평가표|위험성평가서|위험성평가|안전작업지침|안전보건규칙|안전관리계획서|안전관리계획|안전보건교육|특별안전교육|신규채용자교육|과상승방지장치|협착방지장치|접근방지안전시설|출입통제구간|출입통제시설|출입통제조치|출입금지표지|작업멀티콘센트|시스템동바리|시스템서포트|파이프서포트|안전보건관리책임자|안전시설물설치|합벽지지대|고소작업대|고소작업차량|고소작업차|이동식크레인|타워크레인|흙막이가시설|흙막이지보공|임시소방시설|화재수신반|화재감시자|방화포설치|불티비산방지|정기안전점검|정기점검|수시점검|일일점검|사전점검|현장점검|현장관리기준|작업발판폭|작업발판불량|작업발판|안전시설물|안전시설|관리감독자|협력업체|협력사소장|현장대리인|안전관리자|품질관리자|시공담당자|작업지휘자|장비작업지시자|장비작업구역|보조작업자|근접작업자|이행강화방안|업무수행력|재인지교육|안전교육실시|작업계획서|추락방지망|수직보호망|안전고리미체결|안전고리체결|안전고리|안전대미착용|안전대착용|안전모착용|안전벨트착용|보호구착용|이동식사다리|유도원배치|유도자미배치|신호수배치|신호수미배치|신호체계|개구부덮개|개구부미조치|안전통로확보|중장비작업|굴착기작업|양중물하부|비계해체작업|가설전기설비|임시전력설비|밀폐공간작업|유해가스측정|작업중지권|벽이음설치|동바리설치|거푸집조립|거푸집해체|굴착면기울기|굴착사면|토사붕괴|콘크리트타설|철근배근작업|항타기작업|화물자동차|접지미실시|누전차단기|충전부방호|소화기미비치|작업중지요청서/g;
     const detectNeedsSpacingFields = (rec) => {
       const list = [];
       const checkField = (name, val) => {
         const s = String(val || '').trim();
         if (!s) return;
         const stripped = s.replace(SAFE_COMPOUND_SPACING_RE, ' ');
-        if (/[가-힣]{6,}/.test(stripped) || /\d+동[가-힣0-9]|\d+층[가-힣0-9]|작업상소|묵측|죄하사섬|운선석|그회\s*미석적|통제\s*물량|거푸집\s*석치|형들\s*근로자/.test(s)) {
+        if (/[가-힣]{7,}/.test(stripped) || /\d+동[가-힣0-9]|\d+층[가-힣0-9]|작업상소|묵측|죄하사섬|운선석|그회\s*미석적|통제\s*물량|거푸집\s*석치|형들\s*근로자/.test(s)) {
           list.push(name);
         }
       };
@@ -2120,7 +2120,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       return /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|미결속|미폐합|미배치|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|불가|없음|상태|해체|작업|사용|통제|초과|미달|오작동|전도|붕괴|추락|낙하|충돌|협착|감전|화재|이동|진입|적치|걸침)$/.test(s);
     };
 
-    const runSingleBatchChunk = async (chunkRecords) => {
+    const runSingleBatchChunk = async (chunkRecords, { isPass1 = false } = {}) => {
       if (!chunkRecords.length) return false;
       const tierStates = chunkRecords.map(rec => resolveLawWithTieredMemory(rec, { allowUnverifiedLearned: false }));
       const items = chunkRecords.map((rec, idx) => {
@@ -2178,8 +2178,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         };
       });
 
-      const callRes = await postWorkerAiJsonWithRetry(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'batch_classify', items }, {
-        timeoutMs: 75000,
+      const callRes = await postWorkerAiJsonWithRetry(`${CLOUDFLARE_AI_URL}/api/ai-analyze`, { mode: 'batch_classify', items, isPass1 }, {
+        timeoutMs: 85000,
         maxRetries: 3,
         hints: {
           sites: chunkRecords.map(r => r?.site).filter(Boolean),
@@ -2444,9 +2444,11 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           }
           rec._aiCleaned = true;
           rec._aiBatchSuccess = true;
-          // [v161] 엄격한 검증 통과 게이트: 6자 이상 붙여쓰기·명백 OCR오타·미완결 배너가 하나라도 남으면 _aiVerified=false로 남겨 2차 검증 필수 수행!
+          rec._aiModel = String(data.model || data.modelId || 'Gemma-4-26B').replace(/\s*\(.*?\)\s*$/, '').trim() || 'Gemma-4-26B';
+          // [v170] 1차 AI(batch_classify) 성공 시: 실제 결함(법규 누락·칸초과·잔여 OCR깨짐·미완결 배너·10자 이상 극심한 붙여쓰기)이 없으면
+          // 즉시 1차 완료(_aiVerified=true, _aiRealVerified=true) 확정하여 불필요한 2차 중복 AI 호출(뉴런 2~3배 낭비) 원천 차단!
           const combinedBodyForCheck = [rec.content, rec.interviewOpinion, rec.auditProposal, rec.actionPlan].join(' ');
-          const remainingUnspaced = /[가-힣]{6,}/.test(combinedBodyForCheck.replace(SAFE_COMPOUND_SPACING_RE, ' '));
+          const remainingUnspaced = /[가-힣]{10,}/.test(combinedBodyForCheck.replace(SAFE_COMPOUND_SPACING_RE, ' '));
           const hasResidualOcrGarble = /작업반경치|운선석|미설치N|죄하사섬|묵측|그회\s*미석적|통제\s*물량|거푸집\s*석치|형들\s*근로자|작업상소|오니터링|정검강화|W\/일렉/.test(`${combinedBodyForCheck} ${rec.location || ''} ${rec.photoBanner || ''}`);
           const stillOverflow = Boolean(normH?.isLawBodyOverflowing?.(rec.lawBody || ''));
           const bannerOk = isCompleteClosingBanner(rec.photoBanner) && isBannerRelevantToContent(rec.photoBanner, rec.content);
@@ -2454,18 +2456,20 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             rec._aiVerified = true;
             rec._aiRealVerified = true;
             rec._aiVerifySource = 'cloud_ai_batch';
+            rec._aiPass = '1차 AI 완료';
           } else {
             rec._aiVerified = false;
             rec._aiRealVerified = false;
+            rec._aiPass = '1차 AI 완료(보완 대상)';
           }
       });
       return matchedInChunk > 0;
     };
 
-    // [v165] 3건 단위 정밀 배치 × 동시 3병렬 풀 + 150ms 부드러운 페이싱(150건 대량 업로드 시 429 급증 방지)
-    const MAX_PER_REQ = 3;
-    const CONCURRENCY = 3;
-    const pacingMs = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number') ? 0 : 150;
+    // [v170] 5건 통합 배치 × 동시 2병렬 풀 (기존 3건 대비 시스템 프롬프트 반복 과금 40% 절감 + 429 속도제한 급증 방지)
+    const MAX_PER_REQ = 5;
+    const CONCURRENCY = 2;
+    const pacingMs = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number') ? 0 : 180;
     const chunks = [];
     for (let i = 0; i < records.length; i += MAX_PER_REQ) {
       chunks.push(records.slice(i, i + MAX_PER_REQ));
@@ -2477,7 +2481,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         if (Date.now() < _cfQuotaCooldownUntil) break;
         const myIdx = nextChunkIdx++;
         if (pacingMs > 0 && myIdx >= CONCURRENCY) await sleepMs(pacingMs);
-        const ok = await runSingleBatchChunk(chunks[myIdx]);
+        const ok = await runSingleBatchChunk(chunks[myIdx], { isPass1: true });
         if (ok) anySuccess = true;
       }
     };
@@ -2500,7 +2504,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         const retryWorker = async () => {
           while (rIdx < retryChunks.length) {
             if (Date.now() < _cfQuotaCooldownUntil) break;
-            const ok = await runSingleBatchChunk(retryChunks[rIdx++]);
+            const ok = await runSingleBatchChunk(retryChunks[rIdx++], { isPass1: false });
             if (ok) anySuccess = true;
           }
         };
@@ -2508,11 +2512,11 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
     }
 
-    // [v165] Pass 3 (Persistent Single-Item Completion): 뉴런 잔량이 남아 있는 한 최대 4웨이브 끝까지 1건씩 단독 구제!
+    // [v170] Pass 3 (Single-Item Rescue): 뉴런 잔량이 남아 있는 한 최대 2웨이브 단건 구제 (과도한 반복 재시도 뉴런 낭비 차단)
     const isTestDelay = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number');
     const batchWaveDelays = isTestDelay
-      ? [globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS]
-      : [1500, 4000, 8000, 14000];
+      ? [globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS]
+      : [1500, 4500];
     for (let rescuePass = 0; rescuePass < batchWaveDelays.length; rescuePass++) {
       if (Date.now() < _cfQuotaCooldownUntil) break;
       const singleTargets = records.filter(r => {
@@ -2525,7 +2529,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       if (rescuePass > 0) await sleepMs(batchWaveDelays[rescuePass]);
       for (const singleRec of singleTargets) {
         if (Date.now() < _cfQuotaCooldownUntil) break;
-        const ok = await runSingleBatchChunk([singleRec]);
+        const ok = await runSingleBatchChunk([singleRec], { isPass1: false });
         if (ok) anySuccess = true;
       }
     }
@@ -2626,13 +2630,14 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     let quotaExceeded = false;
     let modifiedCount = 0;
 
-    // [v163 Zero-Drop 검증] 실제로 클라우드 AI(_aiRealVerified=true)를 통과한 레코드만 재호출 생략!
+    // [v170 Zero-Drop 검증] 실제로 클라우드 AI(_aiRealVerified=true)를 통과한 레코드만 재호출 생략!
+    const VERIFY_SAFE_COMPOUND_RE = /낙하물방지망|낙하물방지시설|선해체방지커버|산업안전보건기준|산업안전보건법|거푸집동바리공사|현장타설말뚝공사|기설말뚝공사|건설용리프트|안전난간대|안전난간설치|안전난간미설치|위험성평가표|위험성평가서|위험성평가|안전작업지침|안전보건규칙|안전관리계획서|안전관리계획|안전보건교육|특별안전교육|신규채용자교육|과상승방지장치|협착방지장치|접근방지안전시설|출입통제구간|출입통제시설|출입통제조치|출입금지표지|작업멀티콘센트|시스템동바리|시스템서포트|파이프서포트|안전보건관리책임자|안전시설물설치|합벽지지대|고소작업대|고소작업차량|고소작업차|이동식크레인|타워크레인|흙막이가시설|흙막이지보공|임시소방시설|화재수신반|화재감시자|방화포설치|불티비산방지|정기안전점검|정기점검|수시점검|일일점검|사전점검|현장관리기준|작업발판폭|작업발판불량|작업발판|안전시설물|관리감독자|협력업체|장비작업지시자|장비작업구역|이행강화방안|이동식사다리|개구부덮개|비계해체작업|가설전기설비|임시전력설비|밀폐공간작업|유해가스측정|굴착면기울기|콘크리트타설|철근배근작업|작업중지요청서/g;
     const aiTargetRecords = records.filter(r => {
       if (!r || !String(r.content || '').trim()) return false;
       if (!r._aiVerified || !r._aiRealVerified) return true;
       const missingLaw = !String(r.law || r.rawLaw || '').trim() || !String(r.lawBody || '').trim();
       const overflowing = Boolean(norm?.isLawBodyOverflowing?.(r.lawBody || ''));
-      const unspaced = /[가-힣]{9,}/.test([r.content, r.interviewOpinion, r.auditProposal, r.actionPlan].join(' ').replace(/낙하물방지망|낙하물방지시설|선해체방지커버|산업안전보건기준|산업안전보건법|거푸집동바리공사|건설용리프트|안전난간대|위험성평가표|안전작업지침|안전보건규칙|과상승방지장치|협착방지장치|접근방지안전시설|출입통제구간|출입통제시설|작업멀티콘센트|시스템동바리|시스템서포트|파이프서포트|안전보건관리책임자|안전시설물설치/g, ''));
+      const unspaced = /[가-힣]{10,}/.test([r.content, r.interviewOpinion, r.auditProposal, r.actionPlan].join(' ').replace(VERIFY_SAFE_COMPOUND_RE, ' '));
       return missingLaw || overflowing || unspaced;
     });
 
@@ -2859,6 +2864,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         rec._aiVerified = true;
         rec._aiRealVerified = true;
         rec._aiVerifySource = srcStr;
+        rec._aiModel = String(data.model || data.modelId || rec._aiModel || 'Gemma-4-26B').replace(/\s*\(.*?\)\s*$/, '').trim() || 'Gemma-4-26B';
+        rec._aiPass = '2차 검증 완료';
         rec._aiVerifyIssues = Array.isArray(aiRes.issues) ? aiRes.issues : [];
         if (!rec._needsAiLaw && rec.rawLaw && rec.lawBody) {
           getGuidelineMemory()?.learnFromRecord?.(rec, 'ai_verified');
@@ -2875,7 +2882,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
 
     if (!forceLocal && aiTargetRecords.length > 0 && Date.now() >= _cfQuotaCooldownUntil) {
       _cfTransientBackoffUntil = 0;
-      const CHUNK_SIZE = 3;
+      const CHUNK_SIZE = 5;
       const verifyChunks = [];
       for (let start = 0; start < aiTargetRecords.length; start += CHUNK_SIZE) {
         verifyChunks.push({ start, chunk: aiTargetRecords.slice(start, start + CHUNK_SIZE) });
@@ -2887,7 +2894,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           if (Date.now() < _cfQuotaCooldownUntil) break;
           const { start, chunk } = verifyChunks[nextVIdx++];
           if (typeof onProgress === 'function') {
-            onProgress(`🤖 AI 최종 검증·교정 중 (${Math.min(doneCnt + chunk.length, aiTargetRecords.length)}/${aiTargetRecords.length})...`);
+            onProgress(`🤖 AI 선별 보완 검증 중 (${Math.min(doneCnt + chunk.length, aiTargetRecords.length)}/${aiTargetRecords.length})...`);
           }
           await runVerifyChunk(chunk, start);
           doneCnt += chunk.length;
@@ -2895,11 +2902,11 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       };
       await Promise.all(Array.from({ length: Math.min(2, verifyChunks.length) }, runVerifyWorker));
 
-      // [v165] Pass 2 (Persistent Auto-Completion): 뉴런 잔량이 남아 있는 한 절대 포기하지 않고 최대 6웨이브(점진 백오프)로 100% 끝까지 자동 반영!
+      // [v170] Pass 2 (Targeted Rescue): 뉴런 잔량이 남아 있는 한 최대 3웨이브 단건 구제 (과도한 반복 재시도 방지)
       const isTestDelayV = (typeof globalThis !== 'undefined' && typeof globalThis.__SAFEPATROL_TEST_RETRY_MS === 'number');
       const verifyWaveDelays = isTestDelayV
-        ? [0, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS]
-        : [0, 2500, 5000, 10000, 15000, 22000];
+        ? [0, globalThis.__SAFEPATROL_TEST_RETRY_MS, globalThis.__SAFEPATROL_TEST_RETRY_MS]
+        : [0, 3000, 7500];
       for (let rescueRound = 0; rescueRound < verifyWaveDelays.length; rescueRound++) {
         if (Date.now() < _cfQuotaCooldownUntil) break;
         const stillUnverified = aiTargetRecords.filter(r => !r._aiRealVerified);
@@ -3022,7 +3029,11 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         Boolean(norm?.isGarbledBannerText?.(banner));
       const isBadAgent = !agMaj || !agMid || agMaj === '작업장·통로' || agMaj === 'PPE' || agMaj === '작업장' ||
         (/고소작업대/.test(r.content || '') && agMid !== '탑승장비');
-      const hasUnspacedText = /[가-힣]{8,}/.test([r.content, r.interviewOpinion, r.auditProposal, r.actionPlan].join(' '));
+      const hasUnspacedText = /[가-힣]{10,}/.test(
+        [r.content, r.interviewOpinion, r.auditProposal, r.actionPlan]
+          .join(' ')
+          .replace(/낙하물방지망|낙하물방지시설|선해체방지커버|산업안전보건기준|산업안전보건법|거푸집동바리공사|현장타설말뚝공사|기설말뚝공사|건설용리프트|안전난간대|위험성평가표|위험성평가서|안전작업지침|안전보건규칙|안전관리계획서|과상승방지장치|협착방지장치|접근방지안전시설|출입통제구간|출입통제시설|작업멀티콘센트|시스템동바리|시스템서포트|파이프서포트|안전보건관리책임자|안전시설물설치|합벽지지대|고소작업대|이동식크레인|타워크레인|흙막이가시설|임시소방시설|화재수신반|현장관리기준|장비작업지시자|장비작업구역|이행강화방안|작업중지요청서/g, ' ')
+      );
       return (
         !r._aiBatchSuccess ||
         !locCat || (validLocs.size > 0 && !validLocs.has(locCat)) ||

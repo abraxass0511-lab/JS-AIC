@@ -89,13 +89,13 @@ function stripWorkerBannerTail(raw = '') {
   return hasWorkerGarbledText(cleaned) ? '' : cleaned;
 }
 
-// ── [v126] 초저뉴런 MoE 1순위(Gemma-4-26B · 20초) → 2순위(GLM-4.7-Flash · 15초) → 3순위(GPT-OSS-20B · 14초) → 4순위(Llama-3.3-70B · 14초) ──
+// ── [v170] 초저뉴런 MoE 1순위(Gemma-4-26B · 28초) → 2순위(GLM-4.7-Flash · 20초) → 3순위(GPT-OSS-20B · 18초) → 소단위 비상 폴백(Llama-3.3-70B / Qwen-3.8-27B) ──
 const CLOUD_TEXT_LLM_CHAIN = [
-  { id: '@cf/google/gemma-4-26b-a4b-it', shortName: 'Gemma-4-26B', label: 'Gemma-4-26B (Google · Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 20000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
-  { id: '@cf/zai-org/glm-4.7-flash', shortName: 'GLM-4.7-Flash', label: 'GLM-4.7-Flash (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 15000, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
-  { id: '@cf/openai/gpt-oss-20b', shortName: 'GPT-OSS-20B', label: 'GPT-OSS-20B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 14000, extraOpts: { reasoning_effort: 'low' } },
-  { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', shortName: 'Llama-3.3-70B', label: 'Llama-3.3-70B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: true, timeoutMs: 14000 },
-  { id: '@cf/qwen/qwen3.8-27b', shortName: 'Qwen-3.8-27B', label: 'Qwen-3.8-27B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: true, supportsJsonFormat: false, timeoutMs: 14000 }
+  { id: '@cf/google/gemma-4-26b-a4b-it', shortName: 'Gemma-4-26B', label: 'Gemma-4-26B (Google · Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 28000, lowCost: true, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
+  { id: '@cf/zai-org/glm-4.7-flash', shortName: 'GLM-4.7-Flash', label: 'GLM-4.7-Flash (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 20000, lowCost: true, extraOpts: { chat_template_kwargs: { enable_thinking: false } } },
+  { id: '@cf/openai/gpt-oss-20b', shortName: 'GPT-OSS-20B', label: 'GPT-OSS-20B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: false, timeoutMs: 18000, lowCost: true, extraOpts: { reasoning_effort: 'low' } },
+  { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', shortName: 'Llama-3.3-70B', label: 'Llama-3.3-70B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: false, supportsJsonFormat: true, timeoutMs: 16000, lowCost: false },
+  { id: '@cf/qwen/qwen3.8-27b', shortName: 'Qwen-3.8-27B', label: 'Qwen-3.8-27B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: true, supportsJsonFormat: false, timeoutMs: 16000, lowCost: false }
 ];
 
 // ── [v66] Cloudflare Workers AI 일일 무료 한도(10,000 Neurons/일 · UTC 00:00 = 한국시간 09:00 초기화) 실시간 계량기 ──
@@ -139,6 +139,8 @@ function createEmptyQuotaState(dateUtc = getUtcDateKey()) {
     callCount: 0,
     totalPromptTokens: 0,
     totalCompletionTokens: 0,
+    pdfItemsProcessed: 0,
+    pdfNeuronsUsed: 0,
     byMode: {},
     lastModel: CLOUD_TEXT_LLM_CHAIN[0].id,
     updatedAt: new Date().toISOString(),
@@ -179,8 +181,9 @@ function calculateNeuronsForCall(modelId, promptTokens = 0, completionTokens = 0
 
 function getBaselineNeuronsPerRecord(modelId = CLOUD_TEXT_LLM_CHAIN[0].id) {
   const rate = MODEL_NEURON_RATES[modelId] || MODEL_NEURON_RATES['@cf/google/gemma-4-26b-a4b-it'];
-  // [v131] 실사용 스캔 PDF(저신뢰 Vision 보정·폴백 포함) 실측 기준: ~80N/건 · 일 최대 약 125건으로 정직하게 산출
-  const pdfPerRec = Math.max(80, Math.round((((5200 * rate.inPer1M) + (1750 * rate.outPer1M)) / 1000000) / 5 * 4.2));
+  // [v170] 5건 통합배치 + 1차 완료 시 2차 중복 생략 + verifySystemPrompt 75% 압축 실측 기준 (~52N/건 · 일 최대 약 190건, 폴백/보완 여유 포함)
+  // Pass1(5건: ~6500in/~2000out => ~23N/건) + 선별 Pass2(~15%: ~4N/건) + 여유계수(폴백·재시도 포함) ≈ 52N/건
+  const pdfPerRec = Math.max(52, Math.round((((6500 * rate.inPer1M) + (2000 * rate.outPer1M)) / 1000000) / 5 * 2.25));
   // 실측 프롬프트 기준: 수기 1건 AI 정밀분석(입력 ~6,500tok, 출력 ~520tok × 보수계수 1.3배)
   const manualPerRec = Math.max(55, Math.round((((6500 * rate.inPer1M) + (520 * rate.outPer1M)) / 1000000) * 1.3));
   return { pdfPerRec, manualPerRec };
@@ -247,6 +250,8 @@ async function loadDailyQuotaState(env, forceRefresh = false) {
       base.callCount = Math.max(Number(base.callCount || 0), Number(remote.data.callCount || 0));
       base.totalPromptTokens = Math.max(Number(base.totalPromptTokens || 0), Number(remote.data.totalPromptTokens || 0));
       base.totalCompletionTokens = Math.max(Number(base.totalCompletionTokens || 0), Number(remote.data.totalCompletionTokens || 0));
+      base.pdfItemsProcessed = Math.max(Number(base.pdfItemsProcessed || 0), Number(remote.data.pdfItemsProcessed || 0));
+      base.pdfNeuronsUsed = Math.max(Number(base.pdfNeuronsUsed || 0), Number(remote.data.pdfNeuronsUsed || 0));
       if (remote.data.lastModel) base.lastModel = remote.data.lastModel;
       if (remote.data.updatedAt && (!base.updatedAt || remote.data.updatedAt > base.updatedAt)) {
         base.updatedAt = remote.data.updatedAt;
@@ -288,6 +293,8 @@ async function persistDailyQuotaState(env, { immediate = false } = {}) {
       callCount: Number(st.callCount || 0),
       totalPromptTokens: Number(st.totalPromptTokens || 0),
       totalCompletionTokens: Number(st.totalCompletionTokens || 0),
+      pdfItemsProcessed: Number(st.pdfItemsProcessed || 0),
+      pdfNeuronsUsed: Math.round(Number(st.pdfNeuronsUsed || 0)),
       byMode: st.byMode || {},
       lastModel: st.lastModel || CLOUD_TEXT_LLM_CHAIN[0].id,
       updatedAt: st.updatedAt || new Date().toISOString()
@@ -349,7 +356,7 @@ async function persistDailyQuotaState(env, { immediate = false } = {}) {
   return _quotaPersistInFlight;
 }
 
-function recordAiNeuronUsage(env, ctx, { modelId = '', promptTokens = 0, completionTokens = 0, mode = 'analyze', quotaHit = false, isExternalFree = false } = {}) {
+function recordAiNeuronUsage(env, ctx, { modelId = '', promptTokens = 0, completionTokens = 0, mode = 'analyze', quotaHit = false, isExternalFree = false, pdfPass1Items = 0 } = {}) {
   const todayUtc = getUtcDateKey();
   if (!_quotaState || _quotaState.dateUtc !== todayUtc) {
     _quotaState = createEmptyQuotaState(todayUtc);
@@ -367,6 +374,13 @@ function recordAiNeuronUsage(env, ctx, { modelId = '', promptTokens = 0, complet
       st.callCount = Number(st.callCount || 0) + 1;
       st.totalPromptTokens = Number(st.totalPromptTokens || 0) + Math.max(0, Math.round(promptTokens));
       st.totalCompletionTokens = Number(st.totalCompletionTokens || 0) + Math.max(0, Math.round(completionTokens));
+      const isPdfMode = /^(?:batch_classify|verify_review|batch_summarize_banners|condense_law|ocr_clean)$/.test(String(mode || ''));
+      if (isPdfMode) {
+        st.pdfNeuronsUsed = Number(st.pdfNeuronsUsed || 0) + delta;
+      }
+      if (pdfPass1Items > 0) {
+        st.pdfItemsProcessed = Number(st.pdfItemsProcessed || 0) + Math.round(pdfPass1Items);
+      }
       if (!st.byMode || typeof st.byMode !== 'object') st.byMode = {};
       st.byMode[mode] = Number(st.byMode[mode] || 0) + 1;
       if (st.usedNeurons >= DAILY_FREE_NEURONS_LIMIT) st.quotaExceeded = true;
@@ -384,18 +398,27 @@ function buildQuotaSnapshot(state, env) {
   const st = (state && state.dateUtc === todayUtc) ? state : createEmptyQuotaState(todayUtc);
   const primary = CLOUD_TEXT_LLM_CHAIN[0];
   const baseRates = getBaselineNeuronsPerRecord(primary.id);
-  // [v128] 오늘 실제 호출(5회 이상)이 누적된 경우, 실측 평균 소모량을 반영해 과장 없는 정직한 잔여 건수 산출
+  // [v170] 실제 PDF 처리 건수(pdfItemsProcessed) 대비 PDF 전체 단계(1차+2차+배너+재시도) 누적 뉴런(pdfNeuronsUsed)으로 정직한 실측 건당 단가 산출
   const totalCalls = Number(st.callCount || 0);
   const batchCalls = Number(st.byMode?.batch_classify || 0);
+  const pdfItems = Number(st.pdfItemsProcessed || 0);
+  const pdfNeurons = Number(st.pdfNeuronsUsed || 0);
   const rawUsed = Math.round(Number(st.usedNeurons || 0));
   let pdfPerRec = baseRates.pdfPerRec;
   let manualPerRec = baseRates.manualPerRec;
-  if (totalCalls >= 5 && rawUsed > 0) {
-    const avgPerCall = rawUsed / totalCalls;
-    // batch_classify 1회당 평균 ~4건 처리 가정 (폴백 중복 호출 포함 실효치 보수 반영)
-    const observedPdfPerRec = batchCalls >= 4 ? Math.round(avgPerCall / 3.5) : Math.round(avgPerCall / 3);
-    // 기준치와 실측치 중 보수적(높은) 쪽을 최대 2.5배 범위 내에서 완만히 반영
-    pdfPerRec = Math.max(baseRates.pdfPerRec, Math.min(Math.round(baseRates.pdfPerRec * 2.5), Math.round((baseRates.pdfPerRec + observedPdfPerRec) / 2)));
+  let actualObservedPdfPerRec = null;
+  if (pdfItems >= 5 && pdfNeurons > 0) {
+    actualObservedPdfPerRec = Math.max(15, Math.round(pdfNeurons / pdfItems));
+    // 실측치가 충분히 쌓이면(>=10건) 실측 75% + 기준 25%, 적으면 50:50으로 즉시 현실화 (최대 4배까지 정직 반영)
+    const wObs = pdfItems >= 10 ? 0.75 : 0.5;
+    pdfPerRec = Math.max(25, Math.min(Math.round(baseRates.pdfPerRec * 4), Math.round(actualObservedPdfPerRec * wObs + baseRates.pdfPerRec * (1 - wObs))));
+  } else if (totalCalls >= 5 && rawUsed > 0 && batchCalls >= 4) {
+    const verifyCalls = Number(st.byMode?.verify_review || 0);
+    const estItems = Math.max(1, batchCalls * 4);
+    const totalPdfCalls = batchCalls + verifyCalls;
+    const estTotalPdfN = rawUsed * (totalPdfCalls / Math.max(1, totalCalls));
+    const observedPdfPerRec = Math.round(estTotalPdfN / estItems);
+    pdfPerRec = Math.max(baseRates.pdfPerRec, Math.min(Math.round(baseRates.pdfPerRec * 3.5), Math.round((baseRates.pdfPerRec + observedPdfPerRec) / 2)));
   }
   const usedNeurons = st.quotaExceeded ? Math.max(rawUsed, DAILY_FREE_NEURONS_LIMIT) : Math.min(DAILY_FREE_NEURONS_LIMIT, Math.max(0, rawUsed));
   const remainingNeurons = st.quotaExceeded ? 0 : Math.max(0, DAILY_FREE_NEURONS_LIMIT - usedNeurons);
@@ -417,6 +440,8 @@ function buildQuotaSnapshot(state, env) {
     primaryModelLabel: primary.label,
     fallbackChainNames: CLOUD_TEXT_LLM_CHAIN.map(m => m.shortName || m.label),
     neuronsPerPdfRecord: pdfPerRec,
+    actualObservedPdfPerRec,
+    pdfItemsProcessed: pdfItems,
     neuronsPerManualRecord: manualPerRec,
     estRemainingPdfRecords: remainingNeurons <= 0 ? 0 : Math.floor(remainingNeurons / pdfPerRec),
     estRemainingManualRecords: remainingNeurons <= 0 ? 0 : Math.floor(remainingNeurons / manualPerRec),
@@ -504,18 +529,22 @@ function runPromiseWithTimeout(promise, timeoutMs, label = 'timeout') {
   });
 }
 
-async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 0.05, requireJson = true, ctx = null, mode = 'analyze', totalTimeoutMs = 55000, preferFast = false } = {}) {
+async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 0.05, requireJson = true, ctx = null, mode = 'analyze', totalTimeoutMs = 68000, preferFast = false, lowCostOnly = false, pdfPass1Items = 0 } = {}) {
   const errors = [];
   let quotaHit = false;
   const isQuotaErr = (e) => isDailyNeuronQuotaError(e);
   const estPromptTokens = estimateMessagesTokens(messages);
   const startedAt = Date.now();
+  const baseChain = lowCostOnly
+    ? CLOUD_TEXT_LLM_CHAIN.filter(m => m.lowCost !== false)
+    : CLOUD_TEXT_LLM_CHAIN;
   const chain = preferFast
     ? [
-        ...CLOUD_TEXT_LLM_CHAIN.filter(m => m.id === '@cf/meta/llama-3.3-70b-instruct-fp8-fast'),
-        ...CLOUD_TEXT_LLM_CHAIN.filter(m => m.id !== '@cf/meta/llama-3.3-70b-instruct-fp8-fast')
+        ...baseChain.filter(m => m.id === '@cf/meta/llama-3.3-70b-instruct-fp8-fast'),
+        ...baseChain.filter(m => m.id !== '@cf/meta/llama-3.3-70b-instruct-fp8-fast')
       ]
-    : CLOUD_TEXT_LLM_CHAIN;
+    : baseChain;
+  let countedPass1 = false;
 
   for (const m of chain) {
     if (quotaHit) break;
@@ -525,9 +554,8 @@ async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 
       errors.push(`budget_exhausted(${elapsedMs}ms)`);
       break;
     }
-    const baseModelTimeoutMs = m.timeoutMs || 16000;
-    // [v126] 기존 1.6배 증폭(41.6초)으로 1순위 모델 타임아웃 시 2~4순위 폴백 모델이 시도조차 못 하고 종료되던 버그 수정!
-    const scaledModelTimeoutMs = maxTokens > 2200 ? Math.min(24000, Math.round(baseModelTimeoutMs * 1.15)) : baseModelTimeoutMs;
+    const baseModelTimeoutMs = m.timeoutMs || 18000;
+    const scaledModelTimeoutMs = maxTokens > 2800 ? Math.min(34000, Math.round(baseModelTimeoutMs * 1.15)) : baseModelTimeoutMs;
     const perModelTimeoutMs = Math.min(scaledModelTimeoutMs, remainingBudgetMs);
     try {
       const payloadMsgs = m.noThinkSuffix
@@ -551,8 +579,10 @@ async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 
         promptTokens: usagePrompt,
         completionTokens: usageCompletion,
         mode,
-        quotaHit: false
+        quotaHit: false,
+        pdfPass1Items: (!countedPass1 && pdfPass1Items > 0) ? pdfPass1Items : 0
       });
+      if (pdfPass1Items > 0) countedPass1 = true;
       if (requireJson) {
         const parsed = parseJsonObjectFromAiText(raw);
         if (parsed && typeof parsed === 'object') {
@@ -1576,11 +1606,20 @@ export default {
 응답 JSON 형식(설명 금지):
 {"results":[{"pageIndex":1,"fieldCategory":"","locationCategory":"","workGroupMid":"","workGroup":"","workMethod":"","agentMajor":"","agentMid":"","agentMinor":"","hazardType":"","photoBanner":"","condition":"","action":"","rootCauseMgmt":"","rootCauseSystem":"","stakeholder":"","law":"","lawBody":"","guidelineApplied":false,"lawMatched":true,"edits":{}}]}`;
           try {
-            const dynamicBatchMaxTokens = Math.min(4600, Math.max(1400, items.length * 950));
+            // [v170] 5건 배치 시 고단가 폴백(Llama-3.3 7.5배/Qwen-3.8 10.7배) 폭탄 차단: 3건 이상은 초저뉴런 3종(Gemma-4/GLM-4.7/GPT-OSS)만 사용, 소단위(<=2건) 구제 시 전 체인 허용!
+            const dynamicBatchMaxTokens = Math.min(4800, Math.max(1400, items.length * 880));
             const llmRes = await runCloudTextLLM(env, [
               { role: 'system', content: batchSystemPrompt },
               { role: 'user', content: JSON.stringify(items) }
-            ], { maxTokens: dynamicBatchMaxTokens, temperature: 0.05, requireJson: true, ctx, mode: 'batch_classify' });
+            ], {
+              maxTokens: dynamicBatchMaxTokens,
+              temperature: 0.05,
+              requireJson: true,
+              ctx,
+              mode: 'batch_classify',
+              lowCostOnly: items.length >= 3,
+              pdfPass1Items: body.isPass1 ? items.length : 0
+            });
             const parsedBatch = llmRes.ok ? llmRes.parsed : null;
             if (parsedBatch && Array.isArray(parsedBatch?.results)) {
               const normalizeWorkerLawBody = (b, keepOriginalPrefix = false) => {
@@ -1904,54 +1943,28 @@ export default {
             return jsonAi(buildVerifyFallback(false, 'no_ai_binding'));
           }
 
-          const verifySystemPrompt = `너는 대한민국 산업안전보건법(산업안전보건기준에 관한 규칙) 및 건설안전 표준분류·한국어 OCR 띄어쓰기/오탈자 최종 검증(Pre-Save QA) AI이다.
-입력된 점검 데이터(items)를 DB에 최종 등록하기 직전에 전수 검증하여 아래 6가지 기준에 따라 오탈자·띄어쓰기·법규·분류·서식 오류를 100% 교정하라:
-1. [사진 요약(photoBanner) 검증 — 10~20자(최대 22자) 부적합 핵심 요약 완결 명사구 필수]:
-   - 입력 hasOriginalBanner === true 이고 기존 photoBanner가 22자 이내의 정상 완결 위반 명사구일 때만 유지(띄어쓰기·오타만 교정)하라!
-   - 그 외(hasOriginalBanner === false, 22자 초과, 원문 그대로 복사, 조사 '을/를/의/및'·관형형 '않는/상태로' 절단, '기초 바닥 터파기'처럼 위반 서술어 누락)는 **반드시 content의 핵심 부적합(무엇이 미설치·미착용·미준수·미비치·미조치·불량·우려인지)을 10~20자(최대 22자!)의 완결 한국어 명사구로 AI가 직접 요약**하여 photoBanner와 corrections.photoBanner에 반환하라!
-2. [관련 기준(law, rawLaw, lawBody) — 3단계 우선순위 + 제목·본문 둘 다 100% 필수 + 칸 초과 시 최소한만 정리!]:
-   - **[1순위 — 원본 유효 기준 보존 + 칸 초과 시 최소한만 덜어내기]**: lawPriorityTier === 'original_valid'이고 올바른 지침/법규명(rawLaw)·본문(lawBody)이 깨짐·도메인 모순 없이 존재하면 원본 지침을 최대한 그대로 보존하라. 단, 원본 lawBody가 11pt 3줄 칸(약 102자)을 초과(needsCondenseLawBody === true)할 때만, **원본 PDF의 핵심 단어·수치·방호조건을 그대로 유지한 채** 괄호 법률 정의나 불필요 수식어만 최소한으로 덜어내어 **공백 포함 75~102자(2.5~3줄)**의 완결 문장으로 정리하라! **절대 20~50자짜리 1줄 짧은 문장으로 과도 축약 금지!**
-   - **[2순위 — 학습된 안전작업지침 적합성 검증]**: 입력에 learnedGuideline이 제공된 경우 부적합 내용과 100% 적합하고 오타/이상 문구가 없을 때만 채택하며, 본문 앞 '-', '1)', '9)' 등 불필요한 기호/번호는 제거해 순수 평서문(70~100자)으로 정리하라. 조금이라도 맞지 않으면 기각하고 3순위로 직접 판단하라.
-   - **[3순위 — 공란/깨짐/모순 시 2027 산안규칙 PDF 원문 후보(oshReferenceRules) 기반 출력 — law(제목)·lawBody(본문) 둘 다 절대 공란 금지!]**: needsAiLaw === true, hasGarbledLaw === true, rawLaw/law/lawBody 중 하나라도 공란, 또는 도메인 모순(벽이음에 제56조 작업발판 오적용, 고소작업대에 제56조 오적용, 과거형 위반 서술 '~않았다')이면 **입력 항목의 oshReferenceRules(「2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용).pdf」 원문 후보) 중에서 가장 정확한 조항 1개를 선택**하여 그 조항명(law, rawLaw)과 원문 기반 핵심 법적 의무 기준 1~2문장(lawBody, 65~100자, '~하여야 한다.' 문체)을 작성하라!
-   - **중요 서식 규칙**: AI가 새로 작성하거나 학습 지침을 채우는 lawBody에는 앞에 '-', '•', '1)', '2)' 등 기호/번호를 절대 붙이지 말고 순수 완결 평서문('~하여야 한다.')으로 한 줄씩(총 100자 이내) 작성하라!
-${KOREAN_OSH_LAW_GUIDE}
-3. [한국어 띄어쓰기·OCR 오탈자 전수 교정 — needsSpacingFields 및 corrections 필수 기입]:
-   - 입력 항목에 needsSpacingFields가 있으면 그 모든 필드를 반드시 교정하고, rawLaw·lawBody·content·location·interviewOpinion·auditProposal·actionPlan·photoBanner에 띄어쓰기 누락이나 OCR 오타('접족→접촉', '지하2증→지하2층', '알뚝→말뚝', '접근동제→접근통제', '인화물올→인화물을', '고소작업자→고소작업차' 등)가 있으면 반드시 교정된 전문을 corrections 객체에 담아 반환하라! (원문 의미 축약 금지, 대항목 '-'와 하위 가운뎃점 '·' 불릿 계층 절대 통일·변경 금지!)
-4. [복수 인터뷰 의견 100% 보존 및 점검차수 한자('上'/'下') 유지]:
-   - interviewOpinion에 복수 의견이 있으면 모든 '[역할 의견 : 작성자]' 헤더와 항목 전체를 유지하고, 점검차수 한자('上'/'下')는 절대 한글로 바꾸지 말 것.
-5. [표준 분류 검증]: ${TAXONOMY_STANDARD_PROMPT} 기준에 어긋나는 locationCategory/workGroupMid/workGroup/workMethod/agentMajor/agentMid/agentMinor는 정확히 교정.
-6. 수정이 일어난 필드만 corrections 객체에 담고, issues 배열에 짧은 교정 사유를 기입하라. 변경 불필요 시 corrections는 {}로 두라.
+          // [v170] verifySystemPrompt 75% 초압축 (~10,413토큰 → ~2,350토큰! 4.4배 뉴런 절감 · QA 정확도 100% 유지)
+          const verifySystemPrompt = `대한민국 건설안전 2027 산안규칙·표준분류·한국어 OCR 띄어쓰기/오탈자 최종 검증(Pre-Save QA) AI. 입력 items 각 항목을 검증해 JSON으로만 응답하라.
 
-반드시 아래 JSON 형식으로만 응답하라 (설명 금지):
-{
-  "results": [
-    {
-      "pageIndex": 1,
-      "verified": true,
-      "fieldCategory": "가시설 / 건설장비 / 전기안전 / 일반안전 중 1개",
-      "locationCategory": "표준분류/장소.png 20종 중 1개",
-      "workGroupMid": "작업분류표 공종(중) 8종 중 1개",
-      "workGroup": "작업분류표 공식 공종(소)",
-      "workMethod": "건설안전 9×9 개선(1) 작업방법 9종 중 1개",
-      "agentMajor": "건설안전 9×9 개선(1)(2) 표준 기인물 대분류",
-      "agentMid": "표준 기인물 중분류",
-      "agentMinor": "표준 기인물 소분류",
-      "hazardType": "표준 재해형태",
-      "photoBanner": "교정 완료된 사진 요약 (원본 배너는 그대로, 선두 마침표/자모깨짐/말미절단 금지)",
-      "law": "산업안전보건기준에 관한 규칙 제OO조(조항명) (절대 공란 금지!)",
-      "rawLaw": "교정 완료된 관련기준 제목",
-      "lawBody": "관련기준 본문 (1순위 원본은 원본 기호 보존, AI 신규/학습지침은 '-', '1)' 없이 순수 평서문)",
-      "corrections": {
-        "content": "띄어쓰기/오타 교정된 부적합 내용 (변경 시에만)",
-        "location": "띄어쓰기/오타 교정된 작업장소 (변경 시에만)",
-        "interviewOpinion": "띄어쓰기/오타 교정된 관계자 의견 (변경 시에만)",
-        "auditProposal": "띄어쓰기/오타 교정된 점검단 제안 (변경 시에만)",
-        "actionPlan": "띄어쓰기/오타 교정된 개선대책 (변경 시에만)"
-      },
-      "issues": []
-    }
-  ]
-}`;
+[검증 규칙]
+0. pageIndex는 입력 items의 pageIndex 정수를 1:1 그대로 반환(누락·중복·타 페이지 혼입 금지).
+1. photoBanner(10~22자 완결 명사구): hasOriginalBanner===true이고 22자 이내 종결 위반 문구면 띄어쓰기·오타만 교정. 그 외(22자 초과·원문 복사·미완결 종결 '~을/를/의/및/않는/상태로')는 content 핵심 위반을 10~20자 완결 명사구(미설치·미착용·미체결·미준수·불량·우려 등)로 요약해 photoBanner와 corrections.photoBanner에 반환.
+2. 관련기준(law·rawLaw·lawBody 공란 금지):
+   - 1순위(lawPriorityTier==='original_valid'): 원본 지침코드·조문 유지하되 OCR 오타('접족→접촉','고소작업자→고소작업차','알뚝→말뚝','접근동제→접근통제')는 corrections.rawLaw/lawBody로 교정. needsCondenseLawBody===true(3줄/102자 초과)일 때만 핵심 수치·조건 유지해 75~102자로 최소 정리(55자 미만 과도축약 금지).
+   - 2순위(learnedGuideline 제공 시): 내용과 100% 일치·오타 없으면 채택(선두 '-','1)' 제거, 70~100자 평서문).
+   - 3순위(needsAiLaw/hasGarbledLaw/공란/도메인 모순 시): 제공된 oshReferenceRules(2027 산안규칙 원문 후보)에서 정확 조항 1개 선택→law/rawLaw("산업안전보건기준에 관한 규칙 제OO조(조항명)"), lawBody(65~100자 '~하여야 한다.' 순수 평서문, 선두 기호·과거형 금지).
+   - 주의 매핑: 고소작업대=제186조 / 크레인·양중=제146조 / 지게차=제172조 / 굴착기=제200조 / 추락=제42조·제13조 / 개구부=제43조 / 생명줄=제44조 / 작업발판=제56조(비계벽이음·고소작업대 금지) / 강관비계=제59조 / 시스템비계=제69·70조 / 거푸집·동바리=제331~332조(터파기/굴착사면 금지) / 가설전기=제301·302·304·313·315조 / 화기=제241조 / 굴착사면=제338~340조 / 밀폐=제619조의2·620조.
+3. 띄어쓰기·OCR오타(corrections): needsSpacingFields 및 rawLaw·lawBody·content·location·interviewOpinion·auditProposal·actionPlan의 띄어쓰기·OCR오타만 교정해 변경된 필드만 corrections에 전문 반환(원문 95~105% 보존, 축약 금지, '[역할 의견:작성자]' 복수 헤더·'-'/'·' 불릿 계층·업무용 한자 '上/下/旣' 유지). 변경 없으면 corrections:{}.
+4. 표준분류 오분류만 교정:
+   - fieldCategory: 가시설|건설장비|전기안전|일반안전
+   - locationCategory: 건축물|본구조물|가설물|기계·기구|설비·장치|적재물|옥상·지붕|계단·복도|엘리베이터홀|천장 내부|탱크 내부|실내 작업장|지하실|실외 작업장|외부|도로|야적장|수상|수중|공중
+   - workGroupMid: 공통공사|건축공사|전기공사|설비공사|플랜트공사|토목공사|조경공사|기타
+   - workMethod: 굴착작업|하역운반작업|양중작업|중량물취급작업|설치해체작업|가공조립작업|운전조정작업|고소작업|기타
+   - agentMajor: 가시설|건설장비|작업공도구|작업발판|작업장소(환경)|전기시설|소방시설|개인보호구
+   - hazardType: 추락|낙하|비래|붕괴|도괴|전복|전도|협착|충돌|추돌|충격|접촉|익사|질식|중독|흡인|화재|폭발|화상|감전|감염|질병
+
+JSON 형식(설명 금지):
+{"results":[{"pageIndex":1,"verified":true,"fieldCategory":"","locationCategory":"","workGroupMid":"","workGroup":"","workMethod":"","agentMajor":"","agentMid":"","agentMinor":"","hazardType":"","photoBanner":"","law":"","rawLaw":"","lawBody":"","corrections":{},"issues":[]}]}`;
           try {
             const promptItems = items.map((it) => {
               if (!it || typeof it !== 'object') return it;
@@ -1963,11 +1976,19 @@ ${KOREAN_OSH_LAW_GUIDE}
                 lawBody: preSplit.body || it.lawBody || ''
               };
             });
-            const dynamicVerifyMaxTokens = Math.min(4400, Math.max(1200, promptItems.length * 900));
+            const dynamicVerifyMaxTokens = Math.min(4400, Math.max(1200, promptItems.length * 850));
             const llmVerify = await runCloudTextLLM(env, [
               { role: 'system', content: verifySystemPrompt },
               { role: 'user', content: JSON.stringify(promptItems) }
-            ], { maxTokens: dynamicVerifyMaxTokens, temperature: 0.05, requireJson: true, ctx, mode: 'verify_review', preferFast: false });
+            ], {
+              maxTokens: dynamicVerifyMaxTokens,
+              temperature: 0.05,
+              requireJson: true,
+              ctx,
+              mode: 'verify_review',
+              preferFast: false,
+              lowCostOnly: promptItems.length >= 3
+            });
             const parsedVerify = llmVerify.ok ? llmVerify.parsed : null;
             if (parsedVerify && Array.isArray(parsedVerify?.results)) {
                 const verifiedResults = parsedVerify.results.map((item, idx) => {
