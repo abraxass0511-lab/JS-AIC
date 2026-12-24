@@ -262,13 +262,108 @@ export function analyzeSheetLayout(img) {
   const { data, width: W, height: H } = img;
 
   // 1) 우측 패널 황색 헤더 (발생원인 / 개선대책)
+  // [v171] 부적합 내용 줄의 주황/황색 강조 텍스트(예: P.55 '↔ 보의 양쪽 슬래브...', 19px)가 헤더로 오인되지 않도록
+  //        y >= H*0.30, 황색 밀도 >= 36%, 높이 >= H*0.022인 진짜 황색 헤더 바만 채택!
   const rx0 = Math.floor(W * 0.55), rx1 = Math.floor(W * 0.98);
-  const yBands = bands(H, y => {
+  const rawYBands = bands(H, y => {
     let c = 0;
     for (let x = rx0; x < rx1; x += 2) if (isYellow(data, (y * W + x) * 4)) c++;
-    return c > ((rx1 - rx0) / 2) * 0.22;
-  }, Math.max(8, Math.round(H * 0.015)));
-  if (yBands.length < 2) return { ok: false, reason: 'yellow-headers-not-found' };
+    return c > ((rx1 - rx0) / 2) * 0.36;
+  }, Math.max(14, Math.round(H * 0.022))).filter(b => b[0] >= Math.round(H * 0.30));
+  const yBands = rawYBands.length >= 2
+    ? rawYBands
+    : bands(H, y => {
+        let c = 0;
+        for (let x = rx0; x < rx1; x += 2) if (isYellow(data, (y * W + x) * 4)) c++;
+        return c > ((rx1 - rx0) / 2) * 0.24;
+      }, Math.max(12, Math.round(H * 0.020))).filter(b => b[0] >= Math.round(H * 0.32));
+
+  // [v171] 우측 발생원인/개선대책 패널이 없는 전체폭 2사진 '[경부적합]' 양식(예: P.09) 전용 레이아웃 분기
+  if (yBands.length < 2) {
+    const lxEndFull = Math.floor(W * 0.09);
+    const rawLBandsFull = bands(H, y => {
+      let c = 0;
+      for (let x = 0; x < lxEndFull; x++) if (isYellow(data, (y * W + x) * 4)) c++;
+      return c > W * 0.012;
+    }, Math.max(5, Math.round(H * 0.005))).filter(b => b[0] >= Math.round(H * 0.14) && b[1] <= Math.round(H * 0.42));
+    if (!rawLBandsFull.length) return { ok: false, reason: 'yellow-headers-not-found' };
+    const maxMergeGapF = Math.max(24, Math.round(H * 0.032));
+    const lBandsF = [];
+    for (const b of rawLBandsFull) {
+      if (lBandsF.length > 0 && b[0] - lBandsF[lBandsF.length - 1][1] <= maxMergeGapF && (b[1] - lBandsF[lBandsF.length - 1][0]) <= Math.round(H * 0.13)) {
+        lBandsF[lBandsF.length - 1][1] = b[1];
+      } else {
+        lBandsF.push([...b]);
+      }
+    }
+    const lbF = lBandsF.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a));
+    const ly0F = lbF[0], ly1F = lbF[1];
+    const lmidF = Math.round((ly0F + ly1F) / 2);
+    let lx0F = lxEndFull, lx1F = 0;
+    for (let x = 0; x < W * 0.15; x++) {
+      if (isYellow(data, (lmidF * W + x) * 4)) {
+        if (x < lx0F) lx0F = x;
+        if (x > lx1F) lx1F = x;
+      }
+    }
+    // 우측 끝 테두리 탐색
+    let x1F = Math.round(W * 0.975);
+    for (let x = W - 1; x >= Math.round(W * 0.85); x--) {
+      if (colDarkFrac(img, x, ly0F, ly1F) >= 0.45) { x1F = x; break; }
+    }
+    const x0F = lx0F, fwF = Math.max(100, x1F - x0F);
+    let hy0F = Math.max(0, ly0F - Math.round(H * 0.14));
+    const blueBandsF = bands(ly0F, y => {
+      let c = 0;
+      const xe = x0F + Math.round(fwF * 0.12);
+      for (let x = x0F; x < xe; x++) {
+        const k = (y * W + x) * 4;
+        const r = data[k], g = data[k + 1], b = data[k + 2];
+        if (b > r + 20 && b > 160 && r < 210 && g > r) c++;
+      }
+      return c > fwF * 0.12 * 0.4;
+    }, Math.max(8, Math.round(H * 0.009)));
+    if (blueBandsF.length) hy0F = blueBandsF[blueBandsF.length - 1][0];
+    const hy1F = ly0F - Math.max(3, Math.round(H * 0.004));
+    const lawX0F = Math.round(x0F + fwF * 0.365);
+    const lawX1F = Math.round(x0F + fwF * 0.803);
+    const metaX0F = lx1F + Math.max(4, Math.round(W * 0.003));
+    let metaSplitF = ly0F + Math.round((ly1F - ly0F) * 0.36);
+    const mLinesF = findHLines(img, ly0F + Math.round((ly1F - ly0F) * 0.18), ly0F + Math.round((ly1F - ly0F) * 0.58), metaX0F, x1F, 0.72);
+    if (mLinesF.length) metaSplitF = mLinesF[0][1];
+    const mRowF = rect(metaX0F, ly0F + 2, x1F - 2, metaSplitF);
+    const mwF = mRowF.w, my0F = mRowF.y + 3, my1F = Math.max(mRowF.y + 4, mRowF.y + mRowF.h - 3);
+    let mv1F = findVLine(img, mRowF.x + Math.round(mwF * 0.15), mRowF.x + Math.round(mwF * 0.25), my0F, my1F, 0.65);
+    if (mv1F < 0) mv1F = mRowF.x + Math.round(mwF * 0.195);
+    let mv2F = findVLine(img, mRowF.x + Math.round(mwF * 0.36), mRowF.x + Math.round(mwF * 0.48), my0F, my1F, 0.65);
+    if (mv2F < 0) mv2F = mRowF.x + Math.round(mwF * 0.418);
+    let mv3F = findVLine(img, mRowF.x + Math.round(mwF * 0.60), mRowF.x + Math.round(mwF * 0.72), my0F, my1F, 0.65);
+    if (mv3F < 0) mv3F = mRowF.x + Math.round(mwF * 0.680);
+    let mv4F = findVLine(img, mRowF.x + Math.round(mwF * 0.78), mRowF.x + Math.round(mwF * 0.88), my0F, my1F, 0.65);
+    if (mv4F < 0) mv4F = mRowF.x + Math.round(mwF * 0.840);
+    const botY = Math.round(H * 0.88);
+    return {
+      ok: true,
+      isFullWidthMinor: true,
+      frame: rect(x0F, hy0F, x1F, botY),
+      typeCell: rect(x0F + fwF * 0.152, hy0F, x0F + fwF * 0.29, hy1F),
+      lawCell: rect(lawX0F, hy0F, lawX1F, hy1F),
+      checkCell: rect(x0F + fwF * 0.805, hy0F, x1F, hy1F),
+      metaRow: mRowF,
+      subCell: rect(mRowF.x + 2, mRowF.y + 2, mv1F - 3, metaSplitF - 2),
+      workCell: rect(mv1F + 3, mRowF.y + 2, mv2F - 3, metaSplitF - 2),
+      locCell: rect(mv2F + 2, mRowF.y + 2, mv3F - 1, metaSplitF - 2),
+      userCell: rect(mv3F + 3, mRowF.y + 2, mv4F - 3, metaSplitF - 2),
+      roundCell: rect(mv4F + 3, mRowF.y + 2, x1F - 2, metaSplitF - 2),
+      contentRow: rect(metaX0F, metaSplitF + 2, x1F - 2, Math.max(metaSplitF + 10, ly1F - 4)),
+      photoArea: rect(x0F + 8, ly1F + 10, x1F - 8, botY - 6),
+      interview: null,
+      proposalType: null,
+      proposalText: null,
+      countermeasure: null,
+      pmCell: null
+    };
+  }
   const band1 = yBands[0];
   const band2 = yBands[yBands.length - 1];
 
@@ -372,9 +467,9 @@ export function analyzeSheetLayout(img) {
   if (blueBands.length) hy0 = blueBands[blueBands.length - 1][0];
   const hy1 = ly0 - Math.max(3, Math.round(H * 0.004));
 
-  // 관련기준(lawCell) 상단 제목('안전작업지침...' 등) 윗부분이 잘리지 않도록 상단 테두리 직하단 순백 여백 행 탐색
+  // 관련기준(lawCell) 상단 제목('안전작업지침...' 등) 윗부분·우측 끝('띠장설치]' 등)이 잘리지 않도록 여유 확보
   const lawX0 = Math.round(x0 + fw * 0.365);
-  const lawX1 = Math.round(x0 + fw * 0.797);
+  const lawX1 = Math.round(x0 + fw * 0.803);
   let lawTopY = Math.max(0, hy0 - Math.round(H * 0.003));
   for (let y = Math.max(0, hy0 - Math.round(H * 0.015)); y <= hy0 + Math.round(H * 0.012); y++) {
     let darkCnt = 0;
