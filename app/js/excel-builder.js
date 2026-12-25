@@ -858,7 +858,7 @@
   function resolvePhotoBanner(r) {
     const norm = _getNorm();
     const stripLeadingJunk = (txt = '') => String(txt || '')
-      .replace(/^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\(?\d{1,2}\)?[.)]|[-•·ㆍ.,:;\s↑↓←→▲▼▶◀])+/g, '')
+      .replace(/^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\(\d{1,2}\)|\d{1,2}\)|\d{1,2}\.(?!\d)|[-•·ㆍ.,:;\s↑↓←→▲▼▶◀])+/g, '')
       .replace(/[\s↑↓←→▲▼▶◀]+$/g, '')
       .trim();
     const stripSecondItem = (txt = '') => {
@@ -992,6 +992,7 @@
       .replace(/,\s*-\s*/g, '\n- ')
       .trim();
 
+    const isCompleteEnd = (txt) => /(?:[.!?。必要]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
     const rawLines = cleanedStr.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (const line of rawLines) {
@@ -1002,19 +1003,19 @@
       const mSub = !mDot && line.match(/^([*→↔])\s*(.*)$/);
       const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
       const mCirc = !mDot && !mSub && !mDash && line.match(/^([①②③④⑤⑥⑦⑧⑨⑩])\s*(.*)$/);
-      const mNum = !mDot && !mSub && !mDash && !mCirc && line.match(/^\d+[\).]\s*(.*)$/);
+      const mNum = !mDot && !mSub && !mDash && !mCirc && line.match(/^(\d+[\).])(?!\d)\s*(.*)$/);
       const isNoteLine = !mDot && !mSub && !mDash && !mCirc && !mNum && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
       if (mDot) { prefix = '· '; rawBody = mDot[1]; hasExplicitBullet = true; }
       else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; hasExplicitBullet = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; hasExplicitBullet = true; }
       else if (mCirc) { prefix = `${mCirc[1]} `; rawBody = mCirc[2]; hasExplicitBullet = true; }
-      else if (mNum) { prefix = ''; rawBody = mNum[1]; hasExplicitBullet = true; }
+      else if (mNum) { prefix = `${mNum[1]} `; rawBody = mNum[2]; hasExplicitBullet = true; }
       else if (isNoteLine) { prefix = ''; rawBody = line; hasExplicitBullet = true; }
       let cl = rawBody.replace(/^[\s|ㅣ¦_!~—\-*•·ㆍ∙․.&]+/, '').replace(/[\s|ㅣ¦_!~—\-&]+$/, '').trim();
       if (!cl || cl.length < 2) continue;
       if (/^(?:사각후크|그림\s*참조|상하\s*방향|900mm|보강\s*예|시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]\s*징계|&제레)$/i.test(cl) || /[&제테텍레]{3,}/.test(cl)) continue;
 
-      if (items.length === 0 || hasExplicitBullet) {
+      if (items.length === 0 || hasExplicitBullet || isCompleteEnd(items[items.length - 1].text)) {
         items.push({ text: cl, prefix });
       } else {
         // 불릿 없는 줄바꿈 줄은 한국어 어절/음절 규칙에 따라 이전 항목에 병합

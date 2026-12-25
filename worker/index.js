@@ -181,11 +181,10 @@ function calculateNeuronsForCall(modelId, promptTokens = 0, completionTokens = 0
 
 function getBaselineNeuronsPerRecord(modelId = CLOUD_TEXT_LLM_CHAIN[0].id) {
   const rate = MODEL_NEURON_RATES[modelId] || MODEL_NEURON_RATES['@cf/google/gemma-4-26b-a4b-it'];
-  // [v170] 5건 통합배치 + 1차 완료 시 2차 중복 생략 + verifySystemPrompt 75% 압축 실측 기준 (~52N/건 · 일 최대 약 190건, 폴백/보완 여유 포함)
-  // Pass1(5건: ~6500in/~2000out => ~23N/건) + 선별 Pass2(~15%: ~4N/건) + 여유계수(폴백·재시도 포함) ≈ 52N/건
-  const pdfPerRec = Math.max(52, Math.round((((6500 * rate.inPer1M) + (2000 * rate.outPer1M)) / 1000000) / 5 * 2.25));
-  // 실측 프롬프트 기준: 수기 1건 AI 정밀분석(입력 ~6,500tok, 출력 ~520tok × 보수계수 1.3배)
-  const manualPerRec = Math.max(55, Math.round((((6500 * rate.inPer1M) + (520 * rate.outPer1M)) / 1000000) * 1.3));
+  // [v174] 실측 기반 정직한 건당 뉴런 산출 (Pass1 5건 배치 ~7,500in/~2,800out + 선별 Pass2 + 재시도/폴백 포함 평균 ~80N/건 → 일 약 125건 안정 처리)
+  const pdfPerRec = Math.max(80, Math.round((((7500 * rate.inPer1M) + (2800 * rate.outPer1M)) / 1000000) / 5 * 2.75));
+  // 실측 프롬프트 기준: 수기 1건 AI 정밀분석(입력 ~6,500tok, 출력 ~520tok × 보수계수 1.4배)
+  const manualPerRec = Math.max(70, Math.round((((6500 * rate.inPer1M) + (520 * rate.outPer1M)) / 1000000) * 1.4));
   return { pdfPerRec, manualPerRec };
 }
 
@@ -1617,7 +1616,7 @@ export default {
               requireJson: true,
               ctx,
               mode: 'batch_classify',
-              lowCostOnly: items.length >= 3,
+              lowCostOnly: true,
               pdfPass1Items: body.isPass1 ? items.length : 0
             });
             const parsedBatch = llmRes.ok ? llmRes.parsed : null;
@@ -1988,7 +1987,7 @@ JSON 형식(설명 금지):
               ctx,
               mode: 'verify_review',
               preferFast: false,
-              lowCostOnly: promptItems.length >= 3
+              lowCostOnly: true
             });
             const parsedVerify = llmVerify.ok ? llmVerify.parsed : null;
             if (parsedVerify && Array.isArray(parsedVerify?.results)) {

@@ -186,6 +186,74 @@ if (fs.existsSync(DB_PATH)) {
     if ([4, 5, 34].includes(p)) assert(sXml.includes('val="2F5597"'), `Slide P.${p} missing blue #2F5597 *note`);
   }
   console.log(`  Verified ${showcase.length} generated PPTX R1 slides cleanly.`);
+
+  // 6. Full Live DB (112 new batch records: 261224 부적합4_112건.pdf) Zero-Defect & PPT-vs-Excel Parity
+  const batch112 = db.records.filter(r => String(r.id || '').startsWith('20261224-172524'));
+  if (batch112.length > 0) {
+    console.log('\n=== [6/6] 112-RECORD LIVE DB ZERO-DEFECT & PPT-VS-EXCEL PARITY ===');
+    assert(batch112.length === 112, `Expected 112 batch112 records, got ${batch112.length}`);
+    const wb2 = await SafeExcel.build(ExcelJS, { records: batch112, taxonomy: {}, customValues: {}, sites: [], loadImage: null });
+    const ws2 = wb2.worksheets[0];
+    const hdr2 = [];
+    for (let c = 1; c <= ws2.columnCount; c++) hdr2.push(String(ws2.getRow(2).getCell(c).value || ''));
+    const col2 = (name) => hdr2.indexOf(name) + 1;
+
+    let st2 = {
+      emptyLawTitle: 0, emptyLawBody: 0, pptExcelBannerDiff: 0, pptExcelSubDiff: 0,
+      pptExcelPropTypeDiff: 0, pptExcelApDiff: 0, hpMismatch: 0, propMismatch: 0,
+      genericBanner: 0, typoResidual: 0, fakeDash: 0, unsplitCircled: 0, missingPhoto: 0,
+    };
+    batch112.forEach((r, idx) => {
+      const row = ws2.getRow(idx + 3);
+      const ppt = SafePPT.normalizeJangpyoData(r);
+      const exSub = String(row.getCell(col2('협력사')).value || '');
+      const exBan = String(row.getCell(col2('사진 요약(배너)')).value || '');
+      const exPropT = String(row.getCell(col2('점검자 의견 구분')).value || '');
+      const exAp = String(row.getCell(col2('조치내용')).value || '');
+
+      if (!ppt.lawTitle) { st2.emptyLawTitle++; console.error(`  [112 EMPTY_LAW_TITLE] P.${r.pdfPage}`); }
+      if (!ppt.lawBody) { st2.emptyLawBody++; console.error(`  [112 EMPTY_LAW_BODY] P.${r.pdfPage}`); }
+      if (ppt.photoBanner !== exBan) { st2.pptExcelBannerDiff++; console.error(`  [112 BANNER_DIFF] P.${r.pdfPage}: "${ppt.photoBanner}" vs "${exBan}"`); }
+      if (ppt.subcontractor !== exSub) { st2.pptExcelSubDiff++; console.error(`  [112 SUB_DIFF] P.${r.pdfPage}: "${ppt.subcontractor}" vs "${exSub}"`); }
+      const pptPT = [...new Set((ppt.proposalItems || []).map(x => x.type))].join(', ');
+      if (pptPT !== exPropT) { st2.pptExcelPropTypeDiff++; console.error(`  [112 PROPT_DIFF] P.${r.pdfPage}: "${pptPT}" vs "${exPropT}"`); }
+      if ((ppt.countermeasureContent || '(미조치)') !== exAp) { st2.pptExcelApDiff++; console.error(`  [112 AP_DIFF] P.${r.pdfPage}: ${JSON.stringify(ppt.countermeasureContent)} vs ${JSON.stringify(exAp)}`); }
+      if (Boolean(ppt.isHoldPoint) !== Boolean(r.isHoldPoint)) { st2.hpMismatch++; console.error(`  [112 HP_DIFF] P.${r.pdfPage}`); }
+      if ((ppt.proposalItems || []).length !== (r.proposalItems || []).length) { st2.propMismatch++; console.error(`  [112 PROP_DIFF] P.${r.pdfPage}`); }
+      if (genericRe.test(ppt.photoBanner || '')) { st2.genericBanner++; console.error(`  [112 GENERIC_BANNER] P.${r.pdfPage}: "${ppt.photoBanner}"`); }
+      if (typoRe.test(`${ppt.photoBanner} ${ppt.mainContent} ${ppt.interviewOpinion} ${ppt.proposalContent} ${ppt.countermeasureContent} ${ppt.inspector}`)) {
+        st2.typoResidual++; console.error(`  [112 TYPO] P.${r.pdfPage}`);
+      }
+      if (/\n-\s*(?:\(|:|Cross|\*)/i.test(`${ppt.proposalContent}\n${ppt.countermeasureContent}`)) { st2.fakeDash++; console.error(`  [112 FAKE_DASH] P.${r.pdfPage}`); }
+      if (/[^\n\s][②③④⑤⑥⑦⑧⑨⑩]/.test(ppt.mainContent || '')) { st2.unsplitCircled++; console.error(`  [112 UNSPLIT_NUM] P.${r.pdfPage}`); }
+      for (const ph of (r.photos || [])) {
+        if (!fs.existsSync(`${SCRATCH}/db-repo/${ph}`)) { st2.missingPhoto++; console.error(`  [112 MISSING_PHOTO] P.${r.pdfPage}: ${ph}`); }
+      }
+    });
+    console.log('  112-batch invariant summary:', JSON.stringify(st2));
+    for (const [k, v] of Object.entries(st2)) assert(v === 0, `112-batch ${k} = ${v}`);
+
+    // Real PPTX R1 generation test on key batch112 showcase pages (incl. P.65 green minor, 5 Hold Points, multi-proposals)
+    const show112 = [1, 5, 15, 18, 40, 53, 65, 70, 74, 98, 105, 112];
+    const byP112 = Object.fromEntries(batch112.map(r => [r.pdfPage, r]));
+    const res112 = await PptEngine.buildInspectionSheetPptxBlob({
+      records: show112.map(p => byP112[p]),
+      download: false,
+      templateLoader: async (name) => {
+        const buf = name.includes('minor') ? tplMinor : tplMajor;
+        return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+      },
+    });
+    const zip112 = await JSZip.loadAsync(await res112.blob.arrayBuffer());
+    for (let i = 0; i < show112.length; i++) {
+      const p = show112[i];
+      const sXml = await zip112.file(`ppt/slides/slide${i + 1}.xml`).async('string');
+      const txt = [...sXml.matchAll(/<a:t[^>]*>([^<]*)<\/a:t>/g)].map(m => m[1]).join(' ');
+      if (p === 65) assert(txt.includes('웰시스템') && txt.includes('간이피난유도선'), 'Slide 112 P.65 missing content');
+      if ([40, 70, 74, 98, 105].includes(p)) assert(sXml.includes('Chk_HoldPoint') || txt.includes('Hold Point'), `Slide 112 P.${p} missing Hold Point`);
+    }
+    console.log(`  Verified ${show112.length} generated batch112 PPTX R1 slides cleanly.`);
+  }
 }
 
 console.log(`\n=== FINAL RESULT: ${failures === 0 ? 'ALL CHECKS PASSED (0 FAILURES)' : `${failures} FAILURE(S)`} ===`);

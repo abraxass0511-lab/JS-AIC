@@ -17,6 +17,12 @@ function isYellow(d, k) {
   return r > 160 && g > 135 && (r - b) > 22 && (g - b) > 15 && b < 218;
 }
 
+function isSheetGreen(d, k) {
+  const r = d[k], g = d[k + 1], b = d[k + 2];
+  // [v174] 녹색 음영 [경부적합] 점검장표의 좌상단 '시설물/법규' 및 좌측 '부적합 개요' 셀 (#70AD47, #548235 등)
+  return g > r + 10 && g > b + 12 && g >= 65 && g <= 195 && r <= 155 && b <= 125;
+}
+
 function isRedBanner(d, k) {
   const r = d[k], g = d[k + 1], b = d[k + 2];
   return r > 135 && g < 152 && b < 152 && (r - g) > 30 && (r - b) > 30;
@@ -418,13 +424,23 @@ export function analyzeSheetLayout(img) {
   }
   const pw = px2 - px1;
 
-  // 2) 좌측 '부적합 개요' 황색 셀 (내부 '부적합' 검은 글자로 인해 끊어진 황색 띠 자동 병합 — 해상도 비례 임계값 적용)
+  // 2) 좌측 '부적합 개요' 황색(또는 녹색 테마 경부적합) 셀 (내부 '부적합' 검은 글자로 인해 끊어진 띠 자동 병합 — 해상도 비례 임계값 적용)
   const lxEnd = Math.floor(W * 0.09);
-  const rawLBands = bands(H, y => {
+  const rawYellowLBands = bands(H, y => {
     let c = 0;
     for (let x = 0; x < lxEnd; x++) if (isYellow(data, (y * W + x) * 4)) c++;
     return c > W * 0.012;
   }, Math.max(5, Math.round(H * 0.005))).filter(b => b[1] < band1[1]);
+  let useGreenOverview = false;
+  let rawLBands = rawYellowLBands;
+  if (!rawLBands.length) {
+    rawLBands = bands(H, y => {
+      let c = 0;
+      for (let x = 0; x < lxEnd; x++) if (isSheetGreen(data, (y * W + x) * 4)) c++;
+      return c > W * 0.012;
+    }, Math.max(5, Math.round(H * 0.005))).filter(b => b[0] >= Math.round(H * 0.14) && b[1] < band1[1]);
+    useGreenOverview = rawLBands.length > 0;
+  }
   if (!rawLBands.length) return { ok: false, reason: 'overview-cell-not-found' };
   const maxMergeGap = Math.max(24, Math.round(H * 0.032));
   const lBands = [];
@@ -443,8 +459,9 @@ export function analyzeSheetLayout(img) {
   const ly0 = lb[0], ly1 = lb[1];
   const lmid = Math.round((ly0 + ly1) / 2);
   let lx0 = lxEnd, lx1 = 0;
+  const isOverviewPx = useGreenOverview ? isSheetGreen : isYellow;
   for (let x = 0; x < W * 0.15; x++) {
-    if (isYellow(data, (lmid * W + x) * 4)) {
+    if (isOverviewPx(data, (lmid * W + x) * 4)) {
       if (x < lx0) lx0 = x;
       if (x > lx1) lx1 = x;
     }
@@ -452,7 +469,7 @@ export function analyzeSheetLayout(img) {
   const x0 = lx0, x1 = px2;
   const fw = x1 - x0;
 
-  // 3) 상단 헤더 행 (재해유형/관련기준/발생요인) 상단 경계: '시설물/법규' 청회색 셀 및 관련기준 상단 여백 정밀 탐색
+  // 3) 상단 헤더 행 (재해유형/관련기준/발생요인) 상단 경계: '시설물/법규' 청회색(또는 녹색) 셀 및 관련기준 상단 여백 정밀 탐색
   let hy0 = Math.max(0, ly0 - Math.round(H * 0.14));
   const blueBands = bands(ly0, y => {
     let c = 0;
@@ -460,7 +477,7 @@ export function analyzeSheetLayout(img) {
     for (let x = x0; x < xe; x++) {
       const k = (y * W + x) * 4;
       const r = data[k], g = data[k + 1], b = data[k + 2];
-      if (b > r + 20 && b > 160 && r < 210 && g > r) c++;
+      if ((b > r + 20 && b > 160 && r < 210 && g > r) || (useGreenOverview && isSheetGreen(data, k))) c++;
     }
     return c > fw * 0.12 * 0.4;
   }, Math.max(8, Math.round(H * 0.009)));
