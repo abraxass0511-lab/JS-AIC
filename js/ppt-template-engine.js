@@ -3765,7 +3765,18 @@
     const normalizeFn = options.normalizeRecord
       || (globalObj && globalObj.SafePPT && globalObj.SafePPT.normalizeJangpyoData)
       || ((r) => r);
-    const isMinorFn = options.isRiskAssessmentSheet || ((r) => Boolean(r && (r.severity === '경부적합' || r.sheetType === '위험성평가' || r.isRiskAssessment === true)));
+    const isMinorFn = options.isRiskAssessmentSheet || ((r, data) => {
+      if (!r) return false;
+      if (r.sheetType === '위험성평가' || r.isRiskAssessment === true) return true;
+      if (r.severity !== '경부적합') return false;
+      // [v174] 발생원인·점검단 제안·개선대책·Hold Point가 포함된 '시설물/법규 [경부적합]' 풀 장표(P.40, P.43, P.65 등)는
+      //        위험성평가 간이양식(sheet_minor_r1)으로 보내 내용을 날리지 않고, 2패널 풀 양식(sheet_major_r1)에 '[경부적합]' 배지로 출력!
+      const hasFullPanel = Boolean(
+        (data && (data.isHoldPoint || data.interviewOpinion || data.proposalContent || data.countermeasureContent)) ||
+        r.isHoldPoint || r.interviewOpinion || r.auditProposal || r.actionPlan
+      );
+      return !hasFullPanel;
+    });
 
     const prepared = list.map((rec) => {
       const data = normalizeFn(rec);

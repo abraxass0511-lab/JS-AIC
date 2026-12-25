@@ -5487,10 +5487,10 @@ function initLmStudio() {
     }
     const estPdf = Math.max(0, Number(q.estRemainingPdfRecords ?? 0));
     const estManual = Math.max(0, Number(q.estRemainingManualRecords ?? 0));
-    const maxPdf = Number(q.dailyMaxPdfRecords || 256);
-    const maxManual = Number(q.dailyMaxManualRecords || 102);
-    const nPerPdf = Number(q.neuronsPerPdfRecord || 39);
-    const nPerManual = Number(q.neuronsPerManualRecord || 98);
+    const maxPdf = Number(q.dailyMaxPdfRecords || 125);
+    const maxManual = Number(q.dailyMaxManualRecords || 140);
+    const nPerPdf = Number(q.neuronsPerPdfRecord || 80);
+    const nPerManual = Number(q.neuronsPerManualRecord || 70);
     const modelShort = String(q.primaryModelShortName || 'Gemma-4-26B');
     const modelLabel = String(q.primaryModelLabel || `${modelShort} (Cloudflare 24h 무료 클라우드)`);
     const fallbackNames = Array.isArray(q.fallbackChainNames) && q.fallbackChainNames.length > 1
@@ -5505,7 +5505,7 @@ function initLmStudio() {
     }
     if (dropQuotaLine) {
       if (isExhausted) {
-        dropQuotaLine.textContent = `⚠️ 오늘 PDF 일괄 등록 가능: 0건 (한도 소진 · 연결 AI: ${modelShort} · 내일 09시 약 ${maxPdf}건 충전)`;
+        dropQuotaLine.textContent = `⚠️ 오늘 PDF 일괄 등록 가능: 0건 (한도 소진 · 연결 AI: ${modelShort} · 09시 초기화 / 직전 소진 시 최대 24시간 지연 · 일 약 ${maxPdf}건)`;
         dropQuotaLine.style.background = '#fee2e2';
         dropQuotaLine.style.borderColor = '#fca5a5';
         dropQuotaLine.style.color = '#991b1b';

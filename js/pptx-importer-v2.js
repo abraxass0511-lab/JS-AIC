@@ -134,6 +134,7 @@ function measureHeaderSignature(canvas) {
   let maxTopLeftGreen = 0;
   let greenRowCount = 0;
   let leftGreenRowCount = 0;
+  let topLeftGreenPx = 0;
   const topScanEnd = Math.min(sH, minY + Math.max(8, Math.round(fH * 0.16)));
   const topLeftEnd = Math.min(sW, minX + Math.max(10, Math.round(fW * 0.20)));
   const topLeftW = Math.max(1, topLeftEnd - minX);
@@ -143,9 +144,12 @@ function measureHeaderSignature(canvas) {
     for (let x = minX; x < minX + fW; x++) {
       const idx = (y * sW + x) * 4;
       const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-      if (g > r + 10 && g > b + 12 && g >= 55 && g <= 175 && r <= 120 && b <= 110) {
+      if (g > r + 10 && g > b + 12 && g >= 55 && g <= 185 && r <= 145 && b <= 115) {
         rowG++;
-        if (x < topLeftEnd) leftG++;
+        if (x < topLeftEnd) {
+          leftG++;
+          topLeftGreenPx++;
+        }
       }
     }
     if (rowG > maxTopRowGreen) maxTopRowGreen = rowG;
@@ -155,6 +159,16 @@ function measureHeaderSignature(canvas) {
   }
   const topRowGreenRatio = maxTopRowGreen / Math.max(1, fW);
   const topLeftGreenRatio = maxTopLeftGreen / topLeftW;
+
+  // [v174] 녹색 테마 [경부적합] 점검장표의 좌측 녹색 '부적합 개요' 셀(tx 0%~10%, ty 14%~36%) 픽셀 수
+  let leftGreenPx = 0;
+  for (let y = minY + Math.round(fH * 0.14); y < minY + Math.round(fH * 0.36); y++) {
+    for (let x = minX; x < minX + Math.round(fW * 0.10); x++) {
+      const idx = (y * sW + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (g > r + 10 && g > b + 12 && g >= 55 && g <= 185 && r <= 145 && b <= 115) leftGreenPx++;
+    }
+  }
 
   // [v170] 작업중지요청서(WORK STOP NOTICE) 전용 시그니처 감지 (좌상단 짙은 남색 헤더 박스 + 좌측 적갈색 '위반사항' 바)
   let topLeftDarkNavy = 0;
@@ -218,15 +232,18 @@ function measureHeaderSignature(canvas) {
   }
   const photoDensity = photoPixels / (photoTotal || 1);
 
-  const score = topLeftBlue * 2 + leftYellow * 3 + rightYellowOrPeach;
-  // [v170] 실제 '[첨부]' 배너(4행 이상 굵은 녹색 바)만 제외하고, 1px 초록 외곽선을 가진 '[경부적합]' 점검장표 오탐 원천 차단!
-  const hasStrongSheetHeaders = topLeftBlue >= 200 && leftYellow >= 100 && rightYellowOrPeach >= 250;
+  const score = topLeftBlue * 2 + leftYellow * 3 + rightYellowOrPeach + (topLeftGreenPx >= 120 && leftGreenPx >= 40 ? topLeftGreenPx + leftGreenPx : 0);
+  // [v174] 녹색 음영 [경부적합] 점검장표(좌상단 '시설물/법규' 녹색 + 좌측 '부적합 개요' 녹색 + 우측 '발생원인/개선대책' 황색, 상단 전체폭 녹색 배너 없음) 정상 인식!
+  const isGreenThemedSheet = topLeftGreenPx >= 120 && leftGreenPx >= 40 && rightYellowOrPeach >= 180 && greenRowCount < 4;
+  // [v170/v174] 실제 '[첨부]' 배너(4행 이상 굵은 녹색 바)만 제외하고, 1px 초록 외곽선·녹색 음영 '[경부적합]' 점검장표 오탐 원천 차단!
+  const hasStrongSheetHeaders = (topLeftBlue >= 200 && leftYellow >= 100 && rightYellowOrPeach >= 250) || isGreenThemedSheet;
   const isAttachment = (leftGreenRowCount >= 4 || greenRowCount >= 4) && !(hasStrongSheetHeaders && greenRowCount < 6);
-  const isWorkStopNotice = topLeftDarkNavy >= 100 && leftRedBrownBar >= 100 && leftYellow < 80;
-  // [v125] 일반 글씨 페이지/간지 및 '[첨부]' 배너 페이지 제외 + 좌측 황색('부적합 개요') 없는 안전관리시스템 참고표 오탐 방지
+  const isWorkStopNotice = topLeftDarkNavy >= 100 && leftRedBrownBar >= 100 && leftYellow < 80 && !isGreenThemedSheet;
+  // [v125/v174] 일반 글씨 페이지/간지 및 '[첨부]' 배너 페이지 제외 + 녹색 음영 '[경부적합]' 장표(P.65 등) 100% 허용
   const isSheet = !isAttachment && !isWorkStopNotice && heightCoverage >= 0.38 &&
     ((topLeftBlue >= 25 && leftYellow >= 35 && rightYellowOrPeach >= 60) ||
-      (leftYellow >= 40 && rightYellowOrPeach >= 80));
+      (leftYellow >= 40 && rightYellowOrPeach >= 80) ||
+      isGreenThemedSheet);
 
   return {
     isSheet,

@@ -1023,7 +1023,7 @@ export function stripBannerSecondItemTail(text = '') {
   s = s.replace(/(?:^|\r?\n|\s+|(?<=[가-힣A-Za-z.)\]]))\s*(?<![0-9(])[2-9]\)\s*[\s\S]*$/g, '');
   s = s.replace(/(?:\r?\n|\s+)\s*[2-9]\.\s+(?=[가-힣A-Za-z\[])[\s\S]*$/g, '');
   s = s.replace(/(?<=.{4})\s*[②③④⑤⑥⑦⑧⑨⑩][\s\S]*$/g, '');
-  s = s.replace(/^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\(?1\)?[.)]|[-•*·ㆍ.,:;])+\s*/g, '');
+  s = s.replace(/^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\(1\)|1\)|1\.(?!\d)|[-•*·ㆍ.,:;])+\s*/g, '');
   return s.trim();
 }
 
