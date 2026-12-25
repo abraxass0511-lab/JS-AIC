@@ -2087,7 +2087,7 @@ export default {
    - 2순위(learnedGuideline 제공 시): 내용과 100% 일치·오타 없으면 채택(선두 '-','1)' 제거, 70~100자 평서문).
    - 3순위(needsAiLaw/hasGarbledLaw/공란/도메인 모순 시): 제공된 oshReferenceRules(2027 산안규칙 원문 후보)에서 정확 조항 1개 선택→law/rawLaw("산업안전보건기준에 관한 규칙 제OO조(조항명)"), lawBody(65~100자 '~하여야 한다.' 순수 평서문, 선두 기호·과거형 금지).
    - 주의 매핑: 고소작업대=제186조 / 크레인·양중=제146조 / 지게차=제172조 / 굴착기=제200조 / 추락=제42조·제13조 / 개구부=제43조 / 생명줄=제44조 / 작업발판=제56조(비계벽이음·고소작업대 금지) / 강관비계=제59조 / 시스템비계=제69·70조 / 거푸집·동바리=제331~332조(터파기/굴착사면 금지) / 가설전기=제301·302·304·313·315조 / 화기=제241조 / 굴착사면=제338~340조 / 밀폐=제619조의2·620조.
-3. 띄어쓰기·OCR오타(corrections): needsSpacingFields 및 rawLaw·lawBody·content·location·interviewOpinion·auditProposal·actionPlan의 띄어쓰기·OCR오타만 교정해 변경된 필드만 corrections에 전문 반환(원문 95~105% 보존, 축약 금지, '[역할 의견:작성자]' 복수 헤더·'-'/'·' 불릿 계층·업무용 한자 '上/下/旣' 유지). 변경 없으면 corrections:{}.
+3. 띄어쓰기·OCR오타(corrections): needsSpacingFields 및 rawLaw·lawBody·content·location·interviewOpinion·auditProposal·actionPlan의 띄어쓰기·OCR오타·깨짐 노이즈(예: '운전워→운전원', '안전대미착요→안전대 미착용', 문장 끝 '1—-—ㅂ· 0는”' 같은 스캔 깨짐 잔재 제거)를 교정해 변경된 필드만 corrections에 전문 반환(원문 95~105% 보존, 축약 금지, '[역할 의견:작성자]' 복수 헤더·'-'/'·' 불릿 계층·업무용 한자 '上/下/旣' 및 '"ㄷ"자' 도형 표기 유지; 단, 동/층 고유번호가 완전히 깨져 추측 불가능한 location은 임의 창작 금지). 변경 없으면 corrections:{}.
 4. 표준분류 오분류만 교정:
    - fieldCategory: 가시설|건설장비|전기안전|일반안전
    - locationCategory: 건축물|본구조물|가설물|기계·기구|설비·장치|적재물|옥상·지붕|계단·복도|엘리베이터홀|천장 내부|탱크 내부|실내 작업장|지하실|실외 작업장|외부|도로|야적장|수상|수중|공중
