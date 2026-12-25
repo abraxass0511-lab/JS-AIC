@@ -98,8 +98,10 @@ const CLOUD_TEXT_LLM_CHAIN = [
   { id: '@cf/qwen/qwen3.8-27b', shortName: 'Qwen-3.8-27B', label: 'Qwen-3.8-27B (Cloudflare 24h 무료 클라우드)', noThinkSuffix: true, supportsJsonFormat: false, timeoutMs: 16000, lowCost: false }
 ];
 
-// ── [v66] Cloudflare Workers AI 일일 무료 한도(10,000 Neurons/일 · UTC 00:00 = 한국시간 09:00 초기화) 실시간 계량기 ──
+// ── [v66/v176] Cloudflare Workers AI 일일 무료 한도(10,000 Neurons/일 · 9,500N 안전 상한 보호 · 실시간 4006 자동 복구) ──
 const DAILY_FREE_NEURONS_LIMIT = 10000;
+const SAFE_DAILY_NEURONS_CAP = 9500; // Cloudflare 4006 영구잠금(Stuck 4006) 예방용 9,500N 자체 안전 상한선
+const LIVE_PROBE_COOLDOWN_MS = 15 * 60 * 1000; // 4006 차단 시 15분마다 1토큰 자동 복구 프로브
 const QUOTA_FILE_PATH = 'data/ai_usage_daily.json';
 const MODEL_NEURON_RATES = {
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast': { inPer1M: 26668, outPer1M: 204805 },
@@ -134,8 +136,14 @@ function createEmptyQuotaState(dateUtc = getUtcDateKey()) {
   return {
     dateUtc,
     limitNeurons: DAILY_FREE_NEURONS_LIMIT,
+    safeCapNeurons: SAFE_DAILY_NEURONS_CAP,
     usedNeurons: 0,
     quotaExceeded: false,
+    safetyCapReached: false,
+    cfHardBlocked: false,
+    lastProbeAt: null,
+    lastProbeResult: null,
+    recoveredAt: null,
     callCount: 0,
     totalPromptTokens: 0,
     totalCompletionTokens: 0,
@@ -244,8 +252,25 @@ async function loadDailyQuotaState(env, forceRefresh = false) {
     const remote = await fetchRemoteQuotaFile(env);
     const base = (_quotaState && _quotaState.dateUtc === todayUtc) ? _quotaState : createEmptyQuotaState(todayUtc);
     if (remote.exists && remote.data && remote.data.dateUtc === todayUtc) {
-      base.usedNeurons = Math.max(Number(base.usedNeurons || 0), Number(remote.data.usedNeurons || 0));
-      base.quotaExceeded = Boolean(base.quotaExceeded || remote.data.quotaExceeded || base.usedNeurons >= DAILY_FREE_NEURONS_LIMIT);
+      const remRecovered = remote.data.recoveredAt && (!base.recoveredAt || remote.data.recoveredAt > base.recoveredAt);
+      const localRecoveredNewer = base.recoveredAt && (!remote.data.recoveredAt || base.recoveredAt > remote.data.recoveredAt);
+      if (remRecovered) {
+        base.usedNeurons = Number(remote.data.usedNeurons || 0);
+        base.quotaExceeded = Boolean(remote.data.quotaExceeded);
+        base.safetyCapReached = Boolean(remote.data.safetyCapReached);
+        base.cfHardBlocked = Boolean(remote.data.cfHardBlocked);
+        base.recoveredAt = remote.data.recoveredAt;
+      } else if (!localRecoveredNewer) {
+        base.usedNeurons = Math.max(Number(base.usedNeurons || 0), Number(remote.data.usedNeurons || 0));
+        base.safetyCapReached = Boolean(base.safetyCapReached || remote.data.safetyCapReached || base.usedNeurons >= SAFE_DAILY_NEURONS_CAP);
+        const remHard = Boolean(remote.data.cfHardBlocked || (remote.data.quotaExceeded && !remote.data.safetyCapReached && Number(remote.data.callCount || 0) === 0));
+        base.cfHardBlocked = Boolean(base.cfHardBlocked || remHard);
+        base.quotaExceeded = Boolean(base.quotaExceeded || remote.data.quotaExceeded || base.safetyCapReached || base.cfHardBlocked);
+      }
+      if (remote.data.lastProbeAt && (!base.lastProbeAt || remote.data.lastProbeAt > base.lastProbeAt)) {
+        base.lastProbeAt = remote.data.lastProbeAt;
+        base.lastProbeResult = remote.data.lastProbeResult || base.lastProbeResult;
+      }
       base.callCount = Math.max(Number(base.callCount || 0), Number(remote.data.callCount || 0));
       base.totalPromptTokens = Math.max(Number(base.totalPromptTokens || 0), Number(remote.data.totalPromptTokens || 0));
       base.totalCompletionTokens = Math.max(Number(base.totalCompletionTokens || 0), Number(remote.data.totalCompletionTokens || 0));
@@ -274,11 +299,11 @@ async function loadDailyQuotaState(env, forceRefresh = false) {
   return _quotaState;
 }
 
-async function persistDailyQuotaState(env, { immediate = false } = {}) {
+async function persistDailyQuotaState(env, { immediate = false, forceOverwrite = false } = {}) {
   if (!_quotaState) return;
   const now = Date.now();
-  if (!immediate && (now - _quotaLastPersistAt < 3500)) return;
-  if (_quotaPersistInFlight && !immediate) return _quotaPersistInFlight;
+  if (!immediate && !forceOverwrite && (now - _quotaLastPersistAt < 3500)) return;
+  if (_quotaPersistInFlight && !immediate && !forceOverwrite) return _quotaPersistInFlight;
 
   const doPut = async () => {
     const { ghOwner, ghRepo, ghToken } = getQuotaGithubConfig(env);
@@ -287,8 +312,14 @@ async function persistDailyQuotaState(env, { immediate = false } = {}) {
     const serializeState = (st) => JSON.stringify({
       dateUtc: st.dateUtc,
       limitNeurons: DAILY_FREE_NEURONS_LIMIT,
+      safeCapNeurons: SAFE_DAILY_NEURONS_CAP,
       usedNeurons: Math.round(Number(st.usedNeurons || 0)),
       quotaExceeded: Boolean(st.quotaExceeded),
+      safetyCapReached: Boolean(st.safetyCapReached),
+      cfHardBlocked: Boolean(st.cfHardBlocked),
+      lastProbeAt: st.lastProbeAt || null,
+      lastProbeResult: st.lastProbeResult || null,
+      recoveredAt: st.recoveredAt || null,
       callCount: Number(st.callCount || 0),
       totalPromptTokens: Number(st.totalPromptTokens || 0),
       totalCompletionTokens: Number(st.totalCompletionTokens || 0),
@@ -323,7 +354,7 @@ async function persistDailyQuotaState(env, { immediate = false } = {}) {
         const cur = await fetchRemoteQuotaFile(env);
         if (cur.exists) {
           sha = cur.sha;
-          if (cur.data && cur.data.dateUtc === _quotaState.dateUtc) {
+          if (!forceOverwrite && cur.data && cur.data.dateUtc === _quotaState.dateUtc) {
             _quotaState.usedNeurons = Math.max(_quotaState.usedNeurons, Number(cur.data.usedNeurons || 0));
             _quotaState.quotaExceeded = Boolean(_quotaState.quotaExceeded || cur.data.quotaExceeded);
             _quotaState.callCount = Math.max(_quotaState.callCount, Number(cur.data.callCount || 0));
@@ -335,7 +366,7 @@ async function persistDailyQuotaState(env, { immediate = false } = {}) {
         const cur = await fetchRemoteQuotaFile(env);
         if (cur.exists) {
           sha = cur.sha;
-          if (cur.data && cur.data.dateUtc === _quotaState.dateUtc) {
+          if (!forceOverwrite && cur.data && cur.data.dateUtc === _quotaState.dateUtc) {
             _quotaState.usedNeurons = Math.max(_quotaState.usedNeurons, Number(cur.data.usedNeurons || 0));
             _quotaState.quotaExceeded = Boolean(_quotaState.quotaExceeded || cur.data.quotaExceeded);
             _quotaState.callCount = Math.max(_quotaState.callCount, Number(cur.data.callCount || 0));
@@ -355,7 +386,65 @@ async function persistDailyQuotaState(env, { immediate = false } = {}) {
   return _quotaPersistInFlight;
 }
 
-function recordAiNeuronUsage(env, ctx, { modelId = '', promptTokens = 0, completionTokens = 0, mode = 'analyze', quotaHit = false, isExternalFree = false, pdfPass1Items = 0 } = {}) {
+// [v176] Cloudflare 4006 실시간 해제 감지용 초저비용(1토큰 ≈ 0.04N) 프로브 및 자동 복구기
+async function probeCloudflareAiUnlocked(env, ctx, { force = false } = {}) {
+  const todayUtc = getUtcDateKey();
+  const st = await loadDailyQuotaState(env, force);
+  if (!env?.AI) return { probed: false, recovered: false, state: st };
+  // 우리 자체 9,500N 안전 상한선 보호 정지 상태면 Cloudflare 4006 프로브 불필요 (의도적 보호 정지 유지!)
+  if (st.safetyCapReached && !st.cfHardBlocked && Number(st.callCount || 0) > 0) {
+    return { probed: false, recovered: false, state: st };
+  }
+  if (!st.quotaExceeded && !st.cfHardBlocked) {
+    return { probed: false, recovered: false, state: st };
+  }
+  const lastMs = st.lastProbeAt ? Date.parse(st.lastProbeAt) : 0;
+  if (!force && lastMs && (Date.now() - lastMs < LIVE_PROBE_COOLDOWN_MS)) {
+    return { probed: false, recovered: false, state: st };
+  }
+  const nowIso = new Date().toISOString();
+  st.lastProbeAt = nowIso;
+  st.updatedAt = nowIso;
+  const probeModel = CLOUD_TEXT_LLM_CHAIN[0];
+  try {
+    await runPromiseWithTimeout(
+      env.AI.run(probeModel.id, {
+        messages: [{ role: 'user', content: 'ok' }],
+        max_tokens: 1,
+        temperature: 0,
+        ...(probeModel.extraOpts || {})
+      }),
+      8000,
+      'probe_timeout'
+    );
+    // 프로브 성공! Cloudflare 4006 잠금이 실제로 풀렸으므로 즉시 자동 복구 및 GitHub 강제 덮어쓰기!
+    const actualUsed = Number(st.callCount || 0) === 0 ? 0 : Math.min(SAFE_DAILY_NEURONS_CAP - 100, Number(st.pdfNeuronsUsed || 0));
+    st.usedNeurons = actualUsed;
+    st.quotaExceeded = actualUsed >= SAFE_DAILY_NEURONS_CAP;
+    st.safetyCapReached = actualUsed >= SAFE_DAILY_NEURONS_CAP;
+    st.cfHardBlocked = false;
+    st.lastProbeResult = 'recovered';
+    st.recoveredAt = nowIso;
+    _quotaState = st;
+    _quotaLoadedAt = Date.now();
+    const p = persistDailyQuotaState(env, { immediate: true, forceOverwrite: true });
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p);
+    else await p;
+    return { probed: true, recovered: true, state: st };
+  } catch (e) {
+    const isQ = isDailyNeuronQuotaError(e);
+    st.lastProbeResult = isQ ? 'still_blocked_4006' : `probe_error:${String(e?.message || e).slice(0, 60)}`;
+    if (isQ) {
+      st.cfHardBlocked = true;
+      st.quotaExceeded = true;
+    }
+    const p = persistDailyQuotaState(env, { immediate: true, forceOverwrite: false });
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p);
+    return { probed: true, recovered: false, stillBlocked: isQ, state: st };
+  }
+}
+
+function recordAiNeuronUsage(env, ctx, { modelId = '', promptTokens = 0, completionTokens = 0, mode = 'analyze', quotaHit = false, safetyCapHit = false, isExternalFree = false, pdfPass1Items = 0 } = {}) {
   const todayUtc = getUtcDateKey();
   if (!_quotaState || _quotaState.dateUtc !== todayUtc) {
     _quotaState = createEmptyQuotaState(todayUtc);
@@ -364,11 +453,22 @@ function recordAiNeuronUsage(env, ctx, { modelId = '', promptTokens = 0, complet
   st.updatedAt = new Date().toISOString();
   if (modelId) st.lastModel = modelId;
   if (!isExternalFree) {
-    if (quotaHit) {
+    if (safetyCapHit) {
+      st.safetyCapReached = true;
+      st.quotaExceeded = true;
+      st.usedNeurons = Math.max(Number(st.usedNeurons || 0), SAFE_DAILY_NEURONS_CAP);
+    } else if (quotaHit) {
+      st.cfHardBlocked = true;
       st.quotaExceeded = true;
       st.usedNeurons = Math.max(Number(st.usedNeurons || 0), DAILY_FREE_NEURONS_LIMIT);
     } else {
       const delta = calculateNeuronsForCall(modelId, promptTokens, completionTokens);
+      // [v176] 이전에 4006 잠금(cfHardBlocked)이 걸려 있었더라도 실제 호출이 성공하면 자동 자가복구!
+      if (st.cfHardBlocked) {
+        st.cfHardBlocked = false;
+        st.recoveredAt = st.updatedAt;
+        if (Number(st.callCount || 0) === 0) st.usedNeurons = 0;
+      }
       st.usedNeurons = Number(st.usedNeurons || 0) + delta;
       st.callCount = Number(st.callCount || 0) + 1;
       st.totalPromptTokens = Number(st.totalPromptTokens || 0) + Math.max(0, Math.round(promptTokens));
@@ -382,9 +482,15 @@ function recordAiNeuronUsage(env, ctx, { modelId = '', promptTokens = 0, complet
       }
       if (!st.byMode || typeof st.byMode !== 'object') st.byMode = {};
       st.byMode[mode] = Number(st.byMode[mode] || 0) + 1;
-      if (st.usedNeurons >= DAILY_FREE_NEURONS_LIMIT) st.quotaExceeded = true;
+      if (st.usedNeurons >= SAFE_DAILY_NEURONS_CAP) {
+        st.safetyCapReached = true;
+        st.quotaExceeded = true;
+      } else {
+        st.safetyCapReached = false;
+        st.quotaExceeded = false;
+      }
     }
-    const p = persistDailyQuotaState(env, { immediate: Boolean(quotaHit) });
+    const p = persistDailyQuotaState(env, { immediate: Boolean(quotaHit || safetyCapHit || st.recoveredAt === st.updatedAt), forceOverwrite: Boolean(st.recoveredAt === st.updatedAt) });
     if (ctx && typeof ctx.waitUntil === 'function') {
       ctx.waitUntil(p);
     }
@@ -397,7 +503,6 @@ function buildQuotaSnapshot(state, env) {
   const st = (state && state.dateUtc === todayUtc) ? state : createEmptyQuotaState(todayUtc);
   const primary = CLOUD_TEXT_LLM_CHAIN[0];
   const baseRates = getBaselineNeuronsPerRecord(primary.id);
-  // [v170] 실제 PDF 처리 건수(pdfItemsProcessed) 대비 PDF 전체 단계(1차+2차+배너+재시도) 누적 뉴런(pdfNeuronsUsed)으로 정직한 실측 건당 단가 산출
   const totalCalls = Number(st.callCount || 0);
   const batchCalls = Number(st.byMode?.batch_classify || 0);
   const pdfItems = Number(st.pdfItemsProcessed || 0);
@@ -408,7 +513,6 @@ function buildQuotaSnapshot(state, env) {
   let actualObservedPdfPerRec = null;
   if (pdfItems >= 5 && pdfNeurons > 0) {
     actualObservedPdfPerRec = Math.max(15, Math.round(pdfNeurons / pdfItems));
-    // 실측치가 충분히 쌓이면(>=10건) 실측 75% + 기준 25%, 적으면 50:50으로 즉시 현실화 (최대 4배까지 정직 반영)
     const wObs = pdfItems >= 10 ? 0.75 : 0.5;
     pdfPerRec = Math.max(25, Math.min(Math.round(baseRates.pdfPerRec * 4), Math.round(actualObservedPdfPerRec * wObs + baseRates.pdfPerRec * (1 - wObs))));
   } else if (totalCalls >= 5 && rawUsed > 0 && batchCalls >= 4) {
@@ -419,20 +523,31 @@ function buildQuotaSnapshot(state, env) {
     const observedPdfPerRec = Math.round(estTotalPdfN / estItems);
     pdfPerRec = Math.max(baseRates.pdfPerRec, Math.min(Math.round(baseRates.pdfPerRec * 3.5), Math.round((baseRates.pdfPerRec + observedPdfPerRec) / 2)));
   }
-  const usedNeurons = st.quotaExceeded ? Math.max(rawUsed, DAILY_FREE_NEURONS_LIMIT) : Math.min(DAILY_FREE_NEURONS_LIMIT, Math.max(0, rawUsed));
-  const remainingNeurons = st.quotaExceeded ? 0 : Math.max(0, DAILY_FREE_NEURONS_LIMIT - usedNeurons);
-  const usedPercent = Math.min(100, Math.round((usedNeurons / DAILY_FREE_NEURONS_LIMIT) * 100));
-  const remainingPercent = Math.max(0, 100 - usedPercent);
+  const cfHardBlocked = Boolean(st.cfHardBlocked);
+  const safetyCapReached = Boolean(!cfHardBlocked && (st.safetyCapReached || rawUsed >= SAFE_DAILY_NEURONS_CAP));
+  const isBlocked = Boolean(cfHardBlocked || safetyCapReached || st.quotaExceeded);
+  const usedNeurons = cfHardBlocked
+    ? Math.max(rawUsed, DAILY_FREE_NEURONS_LIMIT)
+    : Math.min(SAFE_DAILY_NEURONS_CAP, Math.max(0, rawUsed));
+  const remainingNeurons = isBlocked ? 0 : Math.max(0, SAFE_DAILY_NEURONS_CAP - usedNeurons);
+  const usedPercent = Math.min(100, Math.round((usedNeurons / SAFE_DAILY_NEURONS_CAP) * 100));
+  const remainingPercent = isBlocked ? 0 : Math.max(0, 100 - usedPercent);
   const resetInfo = getQuotaResetInfo();
   return {
     ok: true,
     dateUtc: todayUtc,
     limitNeurons: DAILY_FREE_NEURONS_LIMIT,
+    safeCapNeurons: SAFE_DAILY_NEURONS_CAP,
     usedNeurons,
     remainingNeurons,
     usedPercent,
     remainingPercent,
-    quotaExceeded: Boolean(st.quotaExceeded || remainingNeurons <= 0),
+    quotaExceeded: isBlocked,
+    safetyCapReached,
+    cfHardBlocked,
+    lastProbeAt: st.lastProbeAt || null,
+    lastProbeResult: st.lastProbeResult || null,
+    recoveredAt: st.recoveredAt || null,
     callCount: Number(st.callCount || 0),
     primaryModelId: primary.id,
     primaryModelShortName: primary.shortName || 'Gemma-4-26B',
@@ -444,8 +559,8 @@ function buildQuotaSnapshot(state, env) {
     neuronsPerManualRecord: manualPerRec,
     estRemainingPdfRecords: remainingNeurons <= 0 ? 0 : Math.floor(remainingNeurons / pdfPerRec),
     estRemainingManualRecords: remainingNeurons <= 0 ? 0 : Math.floor(remainingNeurons / manualPerRec),
-    dailyMaxPdfRecords: Math.floor(DAILY_FREE_NEURONS_LIMIT / pdfPerRec),
-    dailyMaxManualRecords: Math.floor(DAILY_FREE_NEURONS_LIMIT / manualPerRec),
+    dailyMaxPdfRecords: Math.floor(SAFE_DAILY_NEURONS_CAP / pdfPerRec),
+    dailyMaxManualRecords: Math.floor(SAFE_DAILY_NEURONS_CAP / manualPerRec),
     resetAtIso: resetInfo.resetAtIso,
     resetInMinutes: resetInfo.resetInMinutes,
     resetAtKstLabel: resetInfo.resetAtKstLabel,
@@ -503,8 +618,11 @@ function isDailyNeuronQuotaError(errOrStr) {
 
 function buildAiFailureReasonKo(quotaHit = false, errors = [], errMsg = '') {
   const joined = [String(errMsg || ''), ...(Array.isArray(errors) ? errors : [])].filter(Boolean).join(' | ');
+  if (/safety_cap_9500_reached/i.test(joined)) {
+    return 'Cloudflare 4006 잠금 예방을 위해 일일 안전 상한선(9,500 / 10,000 Neurons)에서 자동 보호 정지했습니다. 내일 오전 09:00에 깔끔하게 자동 초기화됩니다.';
+  }
   if (quotaHit || isDailyNeuronQuotaError(joined)) {
-    return 'Cloudflare Workers AI 일일 무료 사용 한도(10,000 Neurons)를 초과했습니다. (오류코드 4006 — 매일 오전 09:00 자동 초기화)';
+    return 'Cloudflare Workers AI 일일 무료 사용 한도(10,000 Neurons)를 초과했습니다. (오류코드 4006 — 15분마다 자동 복구 확인 / 매일 오전 09:00 초기화)';
   }
   if (/no_ai_binding|no_env_ai/i.test(joined)) {
     return 'Cloudflare Worker에 Workers AI 바인딩(env.AI)이 연결되어 있지 않습니다.';
@@ -531,6 +649,11 @@ function runPromiseWithTimeout(promise, timeoutMs, label = 'timeout') {
 async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 0.05, requireJson = true, ctx = null, mode = 'analyze', totalTimeoutMs = 68000, preferFast = false, lowCostOnly = false, pdfPass1Items = 0 } = {}) {
   const errors = [];
   let quotaHit = false;
+  // [v176] 9,500 뉴런 안전 상한선 도달 시 Cloudflare 4006 영구 잠금을 밟기 전에 즉시 안전 정지!
+  if (_quotaState && _quotaState.dateUtc === getUtcDateKey() && !_quotaState.cfHardBlocked && Number(_quotaState.usedNeurons || 0) >= SAFE_DAILY_NEURONS_CAP) {
+    recordAiNeuronUsage(env, ctx, { mode, safetyCapHit: true });
+    return { ok: false, parsed: null, raw: '', modelId: '', modelLabel: '', errors: ['safety_cap_9500_reached'], quotaHit: true, safetyCapHit: true };
+  }
   const isQuotaErr = (e) => isDailyNeuronQuotaError(e);
   const estPromptTokens = estimateMessagesTokens(messages);
   const startedAt = Date.now();
@@ -1371,11 +1494,21 @@ export default {
       });
     }
 
-    // ── 📊 [v66] 오늘의 Cloudflare AI 무료 한도(10,000 Neurons/일) & 예상 등록 가능 건수 실시간 조회 엔드포인트 ──
+    // ── 📊 [v66/v176] 오늘의 Cloudflare AI 무료 한도(9,500N 안전 상한) & 4006 실시간 자동 복구 프로브 엔드포인트 ──
     if (url.pathname === '/api/ai-quota' && request.method === 'GET') {
       const forceRefresh = url.searchParams.get('refresh') === '1';
-      const st = await loadDailyQuotaState(env, forceRefresh);
-      const snapshot = buildQuotaSnapshot(st, env);
+      const wantProbe = url.searchParams.get('probe') === '1' || forceRefresh;
+      let st = await loadDailyQuotaState(env, forceRefresh);
+      let probeMeta = { probed: false, recovered: false };
+      if (st.quotaExceeded && (st.cfHardBlocked || Number(st.callCount || 0) === 0)) {
+        probeMeta = await probeCloudflareAiUnlocked(env, ctx, { force: wantProbe });
+        st = probeMeta.state || st;
+      }
+      const snapshot = {
+        ...buildQuotaSnapshot(st, env),
+        probedNow: Boolean(probeMeta.probed),
+        justRecovered: Boolean(probeMeta.recovered)
+      };
       return new Response(JSON.stringify(snapshot), {
         status: 200,
         headers: {

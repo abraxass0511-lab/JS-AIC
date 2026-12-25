@@ -5470,8 +5470,15 @@ function initLmStudio() {
       tGreen.style.background = (!isExhausted && !isLow) ? '#22c55e' : '#475569';
       tGreen.style.boxShadow = (!isExhausted && !isLow) ? '0 0 7px #22c55e' : 'none';
     }
+    const safeCap = Number(q.safeCapNeurons || 9500);
+    const isSafetyCap = Boolean(q.safetyCapReached && !q.cfHardBlocked);
+    const isCf4006 = Boolean(q.cfHardBlocked || (isExhausted && !isSafetyCap));
     if (tLabel) {
-      if (isExhausted) {
+      if (isSafetyCap) {
+        tLabel.textContent = '🛡️ 안전정지 (9,500N)';
+        tLabel.style.background = '#fef3c7';
+        tLabel.style.color = '#92400e';
+      } else if (isExhausted) {
         tLabel.textContent = '🔴 불가';
         tLabel.style.background = '#fee2e2';
         tLabel.style.color = '#b91c1c';
@@ -5504,13 +5511,20 @@ function initLmStudio() {
       qFallbackChain.textContent = `자동 폴백: ${fallbackNames}`;
     }
     if (dropQuotaLine) {
-      if (isExhausted) {
-        dropQuotaLine.textContent = `⚠️ 오늘 PDF 일괄 등록 가능: 0건 (한도 소진 · 연결 AI: ${modelShort} · 09시 초기화 / 직전 소진 시 최대 24시간 지연 · 일 약 ${maxPdf}건)`;
+      if (isSafetyCap) {
+        dropQuotaLine.textContent = `🛡️ 일일 안전 상한선(${safeCap.toLocaleString()}N) 보호 정지 · 4006 잠금 예방 완료 · 내일 09시 정상 초기화 (일 약 ${maxPdf}건)`;
+        dropQuotaLine.style.background = '#fef3c7';
+        dropQuotaLine.style.borderColor = '#fcd34d';
+        dropQuotaLine.style.color = '#92400e';
+      } else if (isExhausted) {
+        const probeNote = q.lastProbeResult === 'still_blocked_4006' ? '실시간 확인: 4006 유지 중 · 15분마다 자동 복구 감시' : '15분마다 자동 복구 감시 · 새로고침 시 즉시 재확인';
+        dropQuotaLine.textContent = `⚠️ 오늘 PDF 일괄 등록 가능: 0건 (Cloudflare 4006 · ${probeNote})`;
         dropQuotaLine.style.background = '#fee2e2';
         dropQuotaLine.style.borderColor = '#fca5a5';
         dropQuotaLine.style.color = '#991b1b';
       } else {
-        dropQuotaLine.textContent = `⚡ 오늘 PDF 일괄 등록 가능: 약 ${estPdf}건 (일 최대 약 ${maxPdf}건 · 연결 AI: ${modelShort})`;
+        const recTag = q.justRecovered ? '🟢 자동 복구됨! ' : '';
+        dropQuotaLine.textContent = `${recTag}⚡ 오늘 PDF 일괄 등록 가능: 약 ${estPdf}건 (안전 한도 ${safeCap.toLocaleString()}N · 일 최대 약 ${maxPdf}건 · ${modelShort})`;
         dropQuotaLine.style.background = isLow ? '#fef3c7' : '#ffffff';
         dropQuotaLine.style.borderColor = isLow ? '#fcd34d' : '#c7d2fe';
         dropQuotaLine.style.color = isLow ? '#92400e' : '#3730a3';
@@ -5525,8 +5539,12 @@ function initLmStudio() {
       widget.style.borderColor = isExhausted ? '#fca5a5' : (isLow ? '#fcd34d' : '#86efac');
     }
     if (qBadge) {
-      if (isExhausted) {
-        qBadge.textContent = '한도 소진 (4006)';
+      if (isSafetyCap) {
+        qBadge.textContent = '안전 상한 보호정지 (9,500N)';
+        qBadge.style.background = '#fef3c7';
+        qBadge.style.color = '#92400e';
+      } else if (isExhausted) {
+        qBadge.textContent = '한도 소진 (4006 · 자동감시 중)';
         qBadge.style.background = '#fee2e2';
         qBadge.style.color = '#b91c1c';
       } else if (isLow) {
@@ -5534,13 +5552,13 @@ function initLmStudio() {
         qBadge.style.background = '#fef3c7';
         qBadge.style.color = '#b45309';
       } else {
-        qBadge.textContent = `여유 (${remPct}%)`;
+        qBadge.textContent = q.justRecovered ? `자동 복구 완료 (${remPct}%)` : `여유 (${remPct}%)`;
         qBadge.style.background = '#dcfce7';
         qBadge.style.color = '#15803d';
       }
     }
     if (qNumbers) {
-      qNumbers.textContent = `남은 ${remaining.toLocaleString()} / ${limit.toLocaleString()} N`;
+      qNumbers.textContent = `남은 ${remaining.toLocaleString()} / ${safeCap.toLocaleString()} N (안전상한)`;
       qNumbers.style.color = isExhausted ? '#b91c1c' : (isLow ? '#b45309' : '#166534');
     }
     if (qBar) {
@@ -5603,15 +5621,20 @@ function initLmStudio() {
     const btn = $('#btnRefreshAiQuota');
     if (btn && forceRefresh) {
       btn.disabled = true;
-      btn.textContent = '조회 중...';
+      btn.textContent = '실시간 확인 중...';
     }
     try {
-      const q = await window.SafeLocalAI.fetchAiQuota({ forceRefresh });
-      if (q) renderAiQuotaWidget(q);
+      const q = await window.SafeLocalAI.fetchAiQuota({ forceRefresh, probe: forceRefresh });
+      if (q) {
+        renderAiQuotaWidget(q);
+        if (q.justRecovered && typeof showToast === 'function') {
+          showToast('🟢 Cloudflare AI 한도 잠금이 해제되어 자동 복구되었습니다!', 'success');
+        }
+      }
     } finally {
       if (btn && forceRefresh) {
         btn.disabled = false;
-        btn.textContent = '🔄 새로고침';
+        btn.textContent = '🔄 실시간 재확인';
       }
     }
   }
@@ -5627,6 +5650,12 @@ function initLmStudio() {
       $('#aiQuotaResetInfo').textContent = formatResetCountdownText(_lastRenderedQuota);
     }
   }, 60000);
+  // [v176] 4006 차단 상태일 때 15분마다 자동으로 Cloudflare 실제 해제 여부를 프로브하여 자동 복구!
+  setInterval(() => {
+    if (_lastRenderedQuota && _lastRenderedQuota.quotaExceeded && !_lastRenderedQuota.safetyCapReached) {
+      refreshAiQuotaWidget(false);
+    }
+  }, 15 * 60 * 1000);
 
   // 초기 상태 확인 (1초 후 비동기 호출)
   setTimeout(() => {

@@ -404,14 +404,17 @@
     return { ok: false, res: lastRes, data: lastData, status: lastStatus, error: lastErr, quotaExceeded: false, reason: lastReason || 'AI 응답 실패' };
   }
 
-  async function fetchAiQuota({ forceRefresh = false } = {}) {
+  async function fetchAiQuota({ forceRefresh = false, probe = false } = {}) {
     const pin = getAuthPin();
     if (!pin) return _lastQuotaSnapshot;
     const workerUrl = (typeof window !== 'undefined' ? window.SAFEPATROL_CONFIG?.workerUrl : null) || CLOUDFLARE_AI_URL;
-    const url = `${workerUrl.replace(/\/$/, '')}/api/ai-quota${forceRefresh ? '?refresh=1' : ''}`;
+    const params = [];
+    if (forceRefresh) params.push('refresh=1');
+    if (probe || forceRefresh) params.push('probe=1');
+    const url = `${workerUrl.replace(/\/$/, '')}/api/ai-quota${params.length ? '?' + params.join('&') : ''}`;
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 5000);
+      const timer = setTimeout(() => ctrl.abort(), (probe || forceRefresh) ? 12000 : 8000);
       const res = await fetch(url, {
         method: 'GET',
         headers: { 'X-PIN': pin },
@@ -422,6 +425,10 @@
       if (res.ok) {
         const q = await res.json();
         if (q && typeof q === 'object') {
+          // [v176] 실시간 프로브로 4006 잠금 해제가 확인되면 브라우저 측 20분 쿨다운도 즉시 해제!
+          if (!q.quotaExceeded) {
+            _cfQuotaCooldownUntil = 0;
+          }
           notifyQuotaUpdated(q);
           return q;
         }
