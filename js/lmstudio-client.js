@@ -2348,7 +2348,22 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           const isTruncatedRawBanner = (s) => /\([^)]*$/.test(s) || /^[^(]*\)/.test(s) || /(?:[을를의와과및]|상태로|않는|없는|하는|되는|있는)$/.test(String(s || '').trim());
           const hasDefectPredicate = (s) => /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|없음|않음|근접\s*작업|미실시|작업\s*중\s*미착용)/.test(String(s || '').trim());
           const isLocBanner = (s) => typeof window !== 'undefined' && window.SafeTextNormalizer?.isLocationOnlyBanner?.(s, rec.location);
-          const isGenericAiBanner = (s) => /^(?:안전기준\s*미준수|현장\s*부적합\s*작업\s*전경|안전시설\s*불량)$/.test(String(s || '').trim());
+          const isGenericAiBanner = (s) => /^(?:안전기준\s*미준수|현장\s*부적합\s*작업\s*전경|안전시설\s*불량|부적절한\s*작업방법|불안전한\s*동작·자세|위험구역\s*접근|방호장치\s*기능\s*무효화|기계·기구\s*무단\s*취급|보호구\s*미착용|작업방법\s*불량)$/.test(String(s || '').trim());
+          // [v172] 적색 배너 흰글씨 OCR 오타(예: 외부나가/논이/미석치/먹티코세트/허용전르)가 원본 배너로 오인되어 AI 교정본을 덮어쓰던 버그 차단!
+          const hasBannerOcrTypo = (s, ctx) => {
+            const txt = String(s || '').trim();
+            if (!txt) return true;
+            if (/외부나가|논이\s*부족|미석치|먹티코세트|멀티코세트|허용전르|미실시[가-힣]|미설치[가-힣]/.test(txt)) return true;
+            const ctxCompact = String(ctx || '').replace(/\s+/g, '');
+            if (ctxCompact.length >= 8) {
+              const tokens = txt.match(/[가-힣]{2,}/g) || [];
+              if (tokens.length >= 2) {
+                const matched = tokens.filter(t => ctxCompact.includes(t) || (t.length >= 3 && ctxCompact.includes(t.slice(0, 2)))).length;
+                if (matched / tokens.length < 0.45) return true;
+              }
+            }
+            return false;
+          };
           const hasValidOriginalSheetBanner = Boolean(
             rec._hasOriginalBanner &&
             rawBannerFromSheet &&
@@ -2357,6 +2372,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             hasDefectPredicate(rawBannerFromSheet) &&
             !isLocBanner(rawBannerFromSheet) &&
             !isTruncatedRawBanner(rawBannerFromSheet) &&
+            !hasBannerOcrTypo(rawBannerFromSheet, rec.content) &&
             (normH?.isValidOriginalSheetBanner
               ? normH.isValidOriginalSheetBanner(rawBannerFromSheet, rec.content, rec.location)
               : hasUsefulSpaces(rawBannerFromSheet))
@@ -2366,13 +2382,13 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             !isTruncatedRawBanner(aiBanner) && isCompleteClosingBanner(aiBanner) &&
             isBannerRelevantToContent(aiBanner, rec.content) && aiBanner.length >= 5 && aiBanner.length <= 26
           );
-          if (hasValidOriginalSheetBanner) {
-            // [1순위] 진짜 원본 PDF/PPTX 적색 배너가 22자 이내 완결 위반 문구인 경우만 보존
+          if (hasValidOriginalSheetBanner && (!canUseAiBanner || !hasBannerOcrTypo(rawBannerFromSheet, rec.content))) {
+            // [1순위] 진짜 원본 PDF/PPTX 적색 배너가 22자 이내 오타 없는 완결 위반 문구인 경우만 보존
             rec.photoBanner = rawBannerFromSheet;
             rec._hasOriginalBanner = true;
             rec._originalBannerText = rawBannerFromSheet;
           } else if (canUseAiBanner) {
-            // [2순위 - 핵심] AI가 부적합 내용을 10~20자 완결 명사구로 요약한 결과를 우선 적용!
+            // [2순위 - 핵심] AI가 부적합 내용을 10~22자 구체적 완결 명사구로 요약·교정한 결과를 우선 적용!
             rec.photoBanner = aiBanner;
             rec._hasOriginalBanner = false;
             rec._aiBannerVerified = true;

@@ -807,19 +807,25 @@
   }
 
   /**
-   * 통계 분류 카테고리 레이블 판별기 (이러한 레이블은 사진 상단 배너에 노출 금지)
+   * 통계 분류 카테고리 레이블 판별기 (이러한 일반 분류명만 단독으로 사진 상단 배너에 노출 금지)
+   * - [v172] 기존 s.includes(bad) 부분문자열 매칭이 '양중계획 미수립'(←'계획 미수립'), '작업방법 불량(사면 상단부 작업)'(←'작업방법 불량')
+   *   같은 구체적 배너까지 오탐 차단하고 r.action('부적절한 작업방법')으로 덮어쓰던 치명 버그 근본 해결!
    */
   function isGenericTaxonomyLabel(str) {
     if (!str) return true;
-    const s = String(str).trim();
-    const BAD_LABELS = [
+    const s = String(str).replace(/\s+/g, ' ').trim();
+    if (s.length < 4) return true;
+    const BAD_EXACT = new Set([
       '작업방법 불량', '동작/자세 불량', '작업방법 불량(동작/자세 불량)',
+      '부적절한 작업방법', '불안전한 동작·자세', '불안전한 동작/자세', '위험구역 접근',
+      '방호장치 기능 무효화', '기계·기구 무단 취급', '보호구 미착용',
       '보호구 착용 불량', '기계기구 취급 불량', '불안전한 행동', '불안전한 상태',
       '불안전 행동', '불안전 상태', '관리적', '물적', '인적', '계획 미수립', '계획 미이행',
       '해당없음', '해당 없음', '기타', '표준 안전작업절차 및 안전수칙 미준수', '안전수칙 미준수',
-      '표준 안전작업절차', '현장 안전수칙'
-    ];
-    return BAD_LABELS.some(bad => s.includes(bad)) || s.length < 4;
+      '표준 안전작업절차', '현장 안전수칙', '안전작업절차 미준수', '작업환경 및 안전시설 미흡',
+      '위험구역 임의 접근', '현장 부적합 작업 전경', '안전기준 미준수'
+    ]);
+    return BAD_EXACT.has(s);
   }
 
   function cleanBannerText(rawBanner, content) {
@@ -941,11 +947,7 @@
       }
     }
 
-    // 사용자가 입력한 구체적 불안전 행동이 일반 카테고리가 아니면 사용
-    if (r.action && !isGenericTaxonomyLabel(r.action) && r.action.length <= 25) {
-      return r.action.trim();
-    }
-
+    // [v172] 통계 불안전행동(r.action='부적절한 작업방법' 등)을 사진 배너로 폴백하는 경로 영구 제거 — 반드시 구체적 부적합 내용(r.content)에서 도출!
     // 19. 지적사항(r.content) 직접 파싱 및 정제
     if (r.content && typeof r.content === 'string') {
       let c = r.content.replace(/^부적합\s*(?:내용|사항)\s*[:;：]?\s*/, '').trim();
@@ -1265,7 +1267,7 @@
     }
 
     const holdPointCode = (r.holdPointCode || '').trim();
-    const isHoldPoint = Boolean(holdPointCode && r.holdPoint);
+    const isHoldPoint = Boolean(r.isHoldPoint === true || r.holdPoint === true || (holdPointCode && r.holdPoint !== false && r.isHoldPoint !== false));
 
     const rawContent = cleanContent(r.content || '');
     const text = `${rawContent} ${r.item || ''} ${r.agent || ''} ${r.workMethod || ''} ${r.workName || ''}`;
@@ -1450,18 +1452,18 @@
       proposalContent = cleanProposalText(proposalContent);
     }
 
-    // 점검단 제안 분류 (복수 선택 지원 - 입력/추출된 분류가 있을 때만 표시, 구버전 공란 자동 오염 '시스템 개선'도 원천 차단!)
-    const isLegacyAutoPollutedProp = Boolean(
+    // 점검단 제안 분류 (복수 선택 지원 - [v172] proposalItems가 실제 존재하면 과거 _hasExplicitPropType===false 잔재 플래그로 절대 지우지 않음!)
+    const hasExplicitPropArray = Array.isArray(r.proposalItems) && r.proposalItems.length > 0;
+    const isLegacyAutoPollutedProp = !hasExplicitPropArray && Boolean(
       r._hasExplicitPropType === false ||
       (
         !r._hasExplicitPropType &&
-        !(Array.isArray(r.proposalItems) && r.proposalItems.length) &&
         !proposalContent &&
         !String(r.inspectorOpinionSub || '').trim() &&
         String(r.inspectorOpinionType || r.auditType || '').trim() === '시스템 개선'
       )
     );
-    let proposalItems = (!isLegacyAutoPollutedProp && Array.isArray(r.proposalItems) && r.proposalItems.length > 0) ? r.proposalItems : [];
+    let proposalItems = hasExplicitPropArray ? r.proposalItems : [];
     if (!isLegacyAutoPollutedProp && proposalItems.length === 0) {
       const rawProp = (r.inspectorOpinionType || r.auditType || '').trim();
       if (/시스템\s*개선|시스템개선/i.test(rawProp)) {
@@ -1499,13 +1501,13 @@
       countermeasureContent = cleanActionPlan(countermeasureContent);
     }
 
-    // PM 판정결과 분류 (Point #6: PDF/사용자 입력에 실제 명시된 경우에만 표시, 없으면 완전 공란 — '시스템 개선' 강제 주입 금지!)
+    // PM 판정결과 분류 ([v172] pmVerdictItems가 실제 존재하면 과거 _hasExplicitPmVerdict===false 잔재 플래그로 절대 지우지 않음!)
     const rawPmType = String(r.pmVerdictType || r.pmVerdict || '').trim();
-    const isLegacyAutoPollutedPm = Boolean(
+    const hasExplicitPmArray = Array.isArray(r.pmVerdictItems) && r.pmVerdictItems.length > 0;
+    const isLegacyAutoPollutedPm = !hasExplicitPmArray && Boolean(
       r._hasExplicitPmVerdict === false ||
       (
         !r._hasExplicitPmVerdict &&
-        !(Array.isArray(r.pmVerdictItems) && r.pmVerdictItems.length) &&
         !String(r.pmVerdictSub || '').trim() &&
         !rawPlan &&
         !rawFix &&
@@ -1513,9 +1515,7 @@
         (rawPmType === String(r.inspectorOpinionType || '').trim() || rawPmType === '시스템 개선')
       )
     );
-    let pmVerdictItems = (!isLegacyAutoPollutedPm && Array.isArray(r.pmVerdictItems) && r.pmVerdictItems.length > 0)
-      ? r.pmVerdictItems
-      : [];
+    let pmVerdictItems = hasExplicitPmArray ? r.pmVerdictItems : [];
     if (!isLegacyAutoPollutedPm && pmVerdictItems.length === 0 && rawPmType) {
       const parenMatch = rawPmType.match(/(\([^)]+\))/);
       const rawPmSub = String(r.pmVerdictSub || (parenMatch ? parenMatch[1] : '') || '').trim();

@@ -1097,16 +1097,16 @@ export function findPhotoBoxes(img, area, banners = [], holdPointBox = undefined
 
     r = rect(r.x, ty0, r.x + r.w, ty1 + 1);
 
-    // 박스 내부 순백 종이 비율 + 문서 줄무늬 비율 동시 측정
-    // - 중요: 상/하단에 고유 적색 지적 배너('① ...', '② 협력사 가설컨테이너 반입시 점검 불량' 등)가 붙어 있는 사진은
-    //   100% 실제 지적사항 사진이므로(참조 가이드 문서에는 적색 번호 배너가 붙지 않음) 절대 참조 이미지로 제외하지 않음!
-    // - 또한 흰색 플라스틱 누전차단기/타공 분전반 철판(lum 190~235)이 종이 문서로 오판되지 않도록 순백 종이 기준(lum > 240, 채도 < 15) 적용
+    // 박스 내부 순백 종이 비율 + 문서 줄무늬 비율 + HOLD POINT 인지카드 판별 동시 측정
+    // - [v172] 우측 상단 Hold Point 박스 바로 아래 배치되는 세로형 'HOLD POINT 인지카드'는 참조 카드(isReference=true)로 명시 분류!
+    // - [v172] 반대로 좌측 메인 영역(x < area.x + area.w*0.30, 폭 >= area.w*0.42)에 현장 사진+적색 배너+세부표가 결합된 콜라주(예: P.35)는
+    //          하단 표에 흰 배경이 섞여 있더라도 절대 참조문서로 버리지 않고 메인 사진으로 100% 보존!
     const hasOwnBanner = banners.some(b => {
       const overlapX = Math.max(0, Math.min(r.x + r.w, b.x + b.w) - Math.max(r.x, b.x));
-      return overlapX >= r.w * 0.28 && b.w <= area.w * 0.72;
+      return overlapX >= r.w * 0.28 && b.w <= area.w * 0.78;
     });
 
-    let white = 0, tot = 0;
+    let white = 0, vividColor = 0, blueCardPx = 0, tot = 0;
     for (let y = r.y; y < r.y + r.h; y += 2) {
       for (let x = r.x; x < r.x + r.w; x += 2) {
         tot++;
@@ -1115,9 +1115,13 @@ export function findPhotoBoxes(img, area, banners = [], holdPointBox = undefined
         const mx = Math.max(rv, gv, bv), mn = Math.min(rv, gv, bv);
         const lum = 0.299 * rv + 0.587 * gv + 0.114 * bv;
         if (lum > 238 && (mx - mn) < 16) white++;
+        if ((mx - mn) > 38 && lum < 220) vividColor++;
+        if (bv > 165 && gv > 110 && rv < 120 && (bv - rv) > 65) blueCardPx++;
       }
     }
     const whiteRatio = white / Math.max(1, tot);
+    const vividRatio = vividColor / Math.max(1, tot);
+    const blueCardRatio = blueCardPx / Math.max(1, tot);
 
     const tx0 = r.x + Math.round(r.w * 0.04);
     const tx1 = r.x + Math.round(r.w * 0.96);
@@ -1138,15 +1142,36 @@ export function findPhotoBoxes(img, area, banners = [], holdPointBox = undefined
       }
     }
     const whiteRowFrac = whiteRows / Math.max(1, r.h);
-    const isReference = !hasOwnBanner && (whiteRatio > 0.54 || (whiteRowFrac >= 0.11 && whiteRatio > 0.29));
-    results.push({ ...r, whiteRatio, whiteRowFrac, hasOwnBanner, isReference });
+
+    // [v172] 우측 세로형 HOLD POINT 인지카드 판별 (우측 55% 이후, 세로형 h > w*1.12, 좁은 폭 w < area.w*0.36, 카드 테두리 파랑/하늘색 존재)
+    const isHoldPointCard = Boolean(
+      !hasOwnBanner &&
+      r.x >= area.x + area.w * 0.54 &&
+      r.w <= area.w * 0.38 &&
+      r.h >= r.w * 1.10 &&
+      (blueCardRatio >= 0.04 || (hpBox && Math.abs(r.x - hpBox.x) <= area.w * 0.12))
+    );
+    // [v172] 좌측 주영역 대형 콜라주(내부에 사진+배너 포함) 보호
+    const isLeftPrimaryCollage = Boolean(
+      r.x <= area.x + area.w * 0.18 &&
+      r.w >= area.w * 0.44 &&
+      r.h >= area.h * 0.55 &&
+      (hasOwnBanner || vividRatio >= 0.14)
+    );
+    const isReference = isHoldPointCard || (
+      !hasOwnBanner &&
+      !isLeftPrimaryCollage &&
+      (whiteRatio > 0.54 || (whiteRowFrac >= 0.11 && whiteRatio > 0.29))
+    );
+    results.push({ ...r, whiteRatio, whiteRowFrac, hasOwnBanner, isHoldPointCard, isReference });
   }
 
-  // [v62] 모든 후보가 참고문서(isReference)로 오판되어 사진이 0장이 되는 사고 방지 (순백 문서 72% 초과는 제외)
+  // [v62] 모든 후보가 참고문서(isReference)로 오판되어 사진이 0장이 되는 사고 방지 (HOLD POINT 카드 제외, 순백 문서 72% 초과 제외)
   if (results.length > 0 && results.every(x => x.isReference)) {
     const best = results
-      .filter(x => x.whiteRatio <= 0.72)
-      .sort((a, b) => (b.w * b.h) - (a.w * a.h))[0];
+      .filter(x => !x.isHoldPointCard && x.whiteRatio <= 0.72)
+      .sort((a, b) => (b.w * b.h) - (a.w * a.h))[0]
+      || results.sort((a, b) => (b.w * b.h) - (a.w * a.h))[0];
     if (best) best.isReference = false;
   }
 
