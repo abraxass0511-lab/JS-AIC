@@ -2,7 +2,7 @@ import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEma
 import { store } from './store.js?v=20261220_v160';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v173';
+import { parsePPTX, parsePDF, parseImage, countFilePagesQuick, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v177';
 import { computeImageDHash, findDuplicateMatches } from './duplicate-detector.js?v=20261220_v169';
 import {
   WORK_GROUP_TREE,
@@ -7281,12 +7281,118 @@ function hydrateAuthPhotoThumbs(roots = [], renderSeq = 0) {
 
 let _importedSkippedDetails = [];
 
+// [v177] 1단계 사전 한도 판정 / 2단계 AI 직전 정밀 확인 선택 모달
+function openAiQuotaGateModal({
+  stage = 1,
+  title = '',
+  desc = '',
+  stats = [],
+  canTrim = false,
+  suggestedTrim = 0,
+  maxTrim = 1,
+  trimUnit = '장',
+  showProceed = true,
+  showSkipAi = true,
+  resetLabel = '매일 오전 09:00 초기화'
+} = {}) {
+  const modal = $('#aiQuotaGateModal');
+  if (!modal) {
+    // 모달 DOM이 없을 때 안전 폴백
+    const ok = confirm(`${title}\n\n${desc}`);
+    return Promise.resolve({ action: ok ? (canTrim ? 'trim' : 'skip_ai') : 'cancel', limit: suggestedTrim });
+  }
+  const badgeEl = $('#aiQuotaGateStageBadge');
+  const resetEl = $('#aiQuotaGateResetTag');
+  const titleEl = $('#aiQuotaGateTitle');
+  const descEl = $('#aiQuotaGateDesc');
+  const statsEl = $('#aiQuotaGateStats');
+  const trimBox = $('#aiQuotaGateTrimBox');
+  const trimInput = $('#aiQuotaGateTrimInput');
+  const trimUnitEl = $('#aiQuotaGateTrimUnit');
+  const btnTrim = $('#btnQuotaGateTrim');
+  const btnProceed = $('#btnQuotaGateProceed');
+  const btnSkipAi = $('#btnQuotaGateSkipAi');
+  const btnCancel = $('#btnQuotaGateCancel');
+
+  if (badgeEl) {
+    badgeEl.textContent = stage === 1 ? '⚡ 1단계 사전 한도 판정 (OCR 전)' : '🎯 2단계 AI 직전 정밀 확인';
+    badgeEl.style.background = stage === 1 ? '#fef3c7' : '#dbeafe';
+    badgeEl.style.color = stage === 1 ? '#92400e' : '#1e40af';
+  }
+  if (resetEl) resetEl.textContent = resetLabel;
+  if (titleEl) titleEl.textContent = title;
+  if (descEl) descEl.textContent = desc;
+  if (statsEl) {
+    statsEl.innerHTML = stats.map(s => `
+      <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 9px;">
+        <div style="font-size: 0.72rem; color: #64748b; font-weight: 600;">${s.label}</div>
+        <div style="font-size: 0.9rem; font-weight: 800; color: ${s.color || '#0f172a'}; margin-top: 2px;">${s.value}</div>
+      </div>
+    `).join('');
+  }
+
+  const safeSuggested = Math.max(1, Math.min(maxTrim, Math.round(suggestedTrim || 1)));
+  if (trimBox) trimBox.style.display = canTrim ? 'block' : 'none';
+  if (trimUnitEl) trimUnitEl.textContent = trimUnit;
+  if (trimInput) {
+    trimInput.min = '1';
+    trimInput.max = String(Math.max(1, maxTrim));
+    trimInput.value = String(safeSuggested);
+  }
+  const syncTrimLabel = () => {
+    if (!btnTrim || !trimInput) return;
+    const v = Math.max(1, Math.min(maxTrim, parseInt(trimInput.value, 10) || safeSuggested));
+    btnTrim.textContent = `✅ 가능한 앞 ${v}${trimUnit}만 먼저 AI 100% 등록 (추천)`;
+  };
+  syncTrimLabel();
+  if (btnProceed) btnProceed.style.display = showProceed ? 'block' : 'none';
+  if (btnSkipAi) btnSkipAi.style.display = showSkipAi ? 'block' : 'none';
+
+  modal.style.display = 'flex';
+
+  return new Promise((resolve) => {
+    const cleanup = (result) => {
+      modal.style.display = 'none';
+      if (trimInput) trimInput.removeEventListener('input', syncTrimLabel);
+      if (btnTrim) btnTrim.onclick = null;
+      if (btnProceed) btnProceed.onclick = null;
+      if (btnSkipAi) btnSkipAi.onclick = null;
+      if (btnCancel) btnCancel.onclick = null;
+      resolve(result);
+    };
+    if (trimInput) trimInput.addEventListener('input', syncTrimLabel);
+    if (btnTrim) btnTrim.onclick = () => {
+      const v = Math.max(1, Math.min(maxTrim, parseInt(trimInput?.value, 10) || safeSuggested));
+      cleanup({ action: 'trim', limit: v });
+    };
+    if (btnProceed) btnProceed.onclick = () => cleanup({ action: 'proceed', limit: 0 });
+    if (btnSkipAi) btnSkipAi.onclick = () => cleanup({ action: 'skip_ai', limit: 0 });
+    if (btnCancel) btnCancel.onclick = () => cleanup({ action: 'cancel', limit: 0 });
+  });
+}
+
+// [v177] 2단계 정밀 확인용: OCR 완료된 점검장표 중 2차 보정(법규 누락·칸초과·오타·배너 누락) 예상 건수 산출
+function estimateExtraVerifyCount(recs = []) {
+  let cnt = 0;
+  for (const r of (Array.isArray(recs) ? recs : [])) {
+    if (!r) continue;
+    const lawT = String(r.rawLaw || r.law || '').trim();
+    const lawB = String(r.lawBody || '').trim();
+    const ban = String(r.photoBanner || '').trim();
+    const content = String(r.content || '').trim();
+    const needsLaw = !lawT || !lawB || lawB.length > 105 || (window.SafeTextNormalizer?.isLawBodyOverflowing?.(lawB));
+    const needsBanner = !ban || ban.length < 5 || ban.length > 28;
+    const hasNoise = /\uFFFD|[ㄱ-ㅎㅏ-ㅣ]|(?:미석치|먹티|허용전르)/.test(`${content} ${lawT} ${lawB} ${ban}`);
+    if (needsLaw || needsBanner || hasNoise) cnt++;
+  }
+  return cnt;
+}
+
 // ── PDF / PPTX / 장표 파일 임포트 처리 ──
 async function handlePptxImportChange(e) {
   const files = Array.from(e.target.files || []);
   if (!files.length) return;
 
-  toast(`${files.length}개 파일 분석 중...`, 'info', 2500);
   importedRecords = [];
   let totalSkippedPages = 0;
   _importedSkippedDetails = [];
@@ -7297,11 +7403,177 @@ async function handlePptxImportChange(e) {
   const progBar = $('#importProgressBar');
 
   if (progBox) progBox.style.display = 'block';
-  if (progStatus) progStatus.textContent = '📄 파일 분석 준비 중...';
+  if (progStatus) progStatus.textContent = '⚡ 1단계: 파일 쪽수 및 AI 잔여 뉴런 사전 판정 중...';
+  if (progPct) progPct.textContent = '2%';
+  if (progBar) progBar.style.width = '2%';
+
+  // ── [v177] 1단계 (0.2초 사전 판정 · OCR 전): 총 쪽수 vs 실시간 안전 뉴런(9,500N) 대조 ──
+  const isLocalOnly = localStorage.getItem('sp_ai_provider') === 'local';
+  let stage1MaxPages = 0;
+  let stage1SkipAi = false;
+  let stage1ProceedAllConfirmed = false;
+
+  if (!isLocalOnly && window.SafeLocalAI?.fetchAiQuota) {
+    try {
+      const [pageCounts, quotaInfo] = await Promise.all([
+        Promise.all(files.map(f => countFilePagesQuick(f))),
+        window.SafeLocalAI.fetchAiQuota({
+          forceRefresh: Boolean(_lastRenderedQuota?.quotaExceeded),
+          probe: Boolean(_lastRenderedQuota?.quotaExceeded)
+        })
+      ]);
+      if (quotaInfo) renderAiQuotaWidget(quotaInfo);
+      const totalPrePages = pageCounts.reduce((a, b) => a + (Number(b) || 0), 0);
+      const remN = Math.max(0, Number(quotaInfo?.remainingNeurons ?? 0));
+      const safeCapN = Number(quotaInfo?.safeCapNeurons || 9500);
+      const nPerPdf = Math.max(55, Number(quotaInfo?.neuronsPerPdfRecord || 80));
+      const estAvail = quotaInfo?.quotaExceeded ? 0 : Math.max(0, Number(quotaInfo?.estRemainingPdfRecords ?? Math.floor(remN / nPerPdf)));
+      const estNeedN = totalPrePages * nPerPdf;
+      const resetTxt = formatResetCountdownText(quotaInfo || {});
+
+      if (quotaInfo && (quotaInfo.quotaExceeded || estAvail <= 0)) {
+        const isSafeStop = Boolean(quotaInfo.safetyCapReached && !quotaInfo.cfHardBlocked);
+        const choice = await openAiQuotaGateModal({
+          stage: 1,
+          title: isSafeStop
+            ? `🛡️ 오늘 AI 안전 상한선(${safeCapN.toLocaleString()}N)에 도달했습니다`
+            : `⛔ 오늘 AI 무료 한도가 소진되었습니다 (0건 가능)`,
+          desc: isSafeStop
+            ? `Cloudflare 4006 잠금 예방을 위해 9,500N에서 자동 보호 정지된 상태입니다. 내일 오전 09:00에 깔끔하게 초기화되므로 내일 등록하시는 것을 추천합니다.`
+            : `현재 Cloudflare 4006 한도 잠금 상태라 AI 정밀 분석을 진행할 수 없습니다. (${quotaInfo.lastProbeResult === 'still_blocked_4006' ? '방금 실시간 확인 완료: 아직 잠금 유지 중' : '15분마다 자동 복구 감시 중'})`,
+          stats: [
+            { label: '업로드 대상', value: `총 ${totalPrePages}장`, color: '#0f172a' },
+            { label: '오늘 AI 가능', value: '0건 (한도 소진)', color: '#dc2626' },
+            { label: '잔여 안전 뉴런', value: `0 / ${safeCapN.toLocaleString()} N`, color: '#dc2626' },
+            { label: '초기화 예정', value: '매일 오전 09:00', color: '#1d4ed8' }
+          ],
+          canTrim: false,
+          showProceed: false,
+          showSkipAi: true,
+          resetLabel: resetTxt
+        });
+        if (choice.action === 'cancel') {
+          if (progBox) progBox.style.display = 'none';
+          if (e?.target) e.target.value = '';
+          toast('업로드를 취소했습니다. (내일 09시 초기화 후 등록 추천)', 'info', 3000);
+          return;
+        }
+        if (choice.action === 'skip_ai') {
+          stage1SkipAi = true;
+        }
+      } else if (quotaInfo && totalPrePages > estAvail) {
+        const shortfall = totalPrePages - estAvail;
+        const safeSuggested = Math.max(1, Math.min(totalPrePages - 1, Math.floor(estAvail * 0.92) || estAvail));
+        const choice = await openAiQuotaGateModal({
+          stage: 1,
+          title: `⚠️ 전체 ${totalPrePages}장 중 오늘 AI 가능 약 ${estAvail}건 (약 ${shortfall}건 부족 예상)`,
+          desc: `9,500N 안전 상한 기준 전체 ${totalPrePages}장을 한 번에 끝내기 어렵습니다. 아래에서 오늘 가능한 앞부분만 먼저 AI 100% 완료하시거나, 파일을 2개로 나누어 등록해 주세요.`,
+          stats: [
+            { label: '업로드 파일', value: `총 ${totalPrePages}장`, color: '#0f172a' },
+            { label: '오늘 AI 가능 (추정)', value: `약 ${estAvail}건 (~${nPerPdf}N/건)`, color: '#1d4ed8' },
+            { label: '예상 필요 뉴런', value: `약 ${estNeedN.toLocaleString()} N`, color: '#b45309' },
+            { label: '잔여 안전 뉴런', value: `${remN.toLocaleString()} / ${safeCapN.toLocaleString()} N`, color: '#15803d' }
+          ],
+          canTrim: estAvail >= 1 && files.length === 1 && (files[0].name.toLowerCase().endsWith('.pdf') || files[0].type === 'application/pdf'),
+          suggestedTrim: safeSuggested,
+          maxTrim: Math.max(1, totalPrePages - 1),
+          trimUnit: '장',
+          showProceed: true,
+          showSkipAi: true,
+          resetLabel: resetTxt
+        });
+        if (choice.action === 'cancel') {
+          if (progBox) progBox.style.display = 'none';
+          if (e?.target) e.target.value = '';
+          toast('업로드를 취소했습니다. 파일을 나누어 등록해 주세요.', 'info', 3000);
+          return;
+        }
+        if (choice.action === 'trim' && choice.limit > 0) {
+          stage1MaxPages = choice.limit;
+          toast(`✅ 앞 ${stage1MaxPages}장만 먼저 AI 100% 정밀 등록을 시작합니다.`, 'info', 3000);
+        } else if (choice.action === 'skip_ai') {
+          stage1SkipAi = true;
+        } else if (choice.action === 'proceed') {
+          stage1ProceedAllConfirmed = true;
+        }
+      } else if (quotaInfo && totalPrePages > Math.floor(estAvail * 0.85)) {
+        toast(`⚡ 잔여 한도 경계 구간(${totalPrePages}장 / 잔여 약 ${estAvail}건) — OCR 후 2단계 정밀 확인 예정`, 'info', 3500);
+      }
+    } catch (preErr) {
+      console.warn('[SafePatrol] Stage 1 preflight quota check skipped:', preErr?.message || preErr);
+    }
+  }
+
+  toast(`${files.length}개 파일 분석 중...`, 'info', 2500);
+  if (progStatus) progStatus.textContent = stage1MaxPages > 0
+    ? `📄 파일 앞 ${stage1MaxPages}장 분석 준비 중...`
+    : '📄 파일 분석 준비 중...';
   if (progPct) progPct.textContent = '0%';
   if (progBar) progBar.style.width = '0%';
 
+  let userCancelledInStage2 = false;
+  let stage2SkipAiSelected = false;
+
+  // ── [v177] 2단계 (OCR 직후 · AI 호출 직전 정밀 확인) 콜백 ──
+  const runStage2BeforeAiGate = async ({ records, skippedCount, totalPages, fileName }) => {
+    if (isLocalOnly || stage1SkipAi || stage1ProceedAllConfirmed || !window.SafeLocalAI?.fetchAiQuota) {
+      return { action: 'proceed' };
+    }
+    try {
+      const q = await window.SafeLocalAI.fetchAiQuota({ forceRefresh: false });
+      if (!q) return { action: 'proceed' };
+      renderAiQuotaWidget(q);
+      const actualCount = records.length;
+      const extraVerifyCount = estimateExtraVerifyCount(records);
+      const remN = Math.max(0, Number(q.remainingNeurons ?? 0));
+      const safeCapN = Number(q.safeCapNeurons || 9500);
+      const baseN = Math.max(55, Number(q.neuronsPerPdfRecord || 80));
+      // 1차 통합배치(~68%) + 실제 2차 보정 대상(extraVerifyCount) 가중 정밀 예측
+      const estNeededN = Math.max(
+        actualCount * 55,
+        Math.round(actualCount * (baseN * 0.68) + extraVerifyCount * (baseN * 0.42))
+      );
+      const perRecPrecise = Math.max(55, Math.round(estNeededN / Math.max(1, actualCount)));
+      const safeCount = q.quotaExceeded ? 0 : Math.max(0, Math.min(actualCount, Math.floor(remN / perRecPrecise)));
+
+      if (!q.quotaExceeded && estNeededN <= remN) {
+        if (progStatus) {
+          progStatus.textContent = `✅ 2단계 정밀 확인 통과: 점검장표 ${actualCount}건(2차 보정 예상 ${extraVerifyCount}건 · 약 ${estNeededN.toLocaleString()}N) AI 분석 시작...`;
+        }
+        return { action: 'proceed' };
+      }
+
+      const choice = await openAiQuotaGateModal({
+        stage: 2,
+        title: safeCount > 0
+          ? `🎯 실제 점검장표 ${actualCount}건 중 앞 ${safeCount}건까지 AI 100% 가능`
+          : `⛔ AI 직전 정밀 확인: 잔여 뉴런 부족 (0건 가능)`,
+        desc: `[${fileName}] OCR 완료 결과 비점검 ${skippedCount}장을 제외한 실제 점검장표는 ${actualCount}건(이 중 2차 보정 예상 ${extraVerifyCount}건)입니다. 예상 소모량(${estNeededN.toLocaleString()}N)이 잔여 안전 뉴런(${remN.toLocaleString()}N)을 초과합니다.`,
+        stats: [
+          { label: '실제 점검장표 (간지 제외)', value: `${actualCount}건 (생략 ${skippedCount}장)`, color: '#0f172a' },
+          { label: '2차 보정 예상', value: `${extraVerifyCount}건 (건당 ~${perRecPrecise}N)`, color: '#7c3aed' },
+          { label: '예상 필요 뉴런', value: `약 ${estNeededN.toLocaleString()} N`, color: '#b45309' },
+          { label: '잔여 안전 뉴런', value: `${remN.toLocaleString()} / ${safeCapN.toLocaleString()} N`, color: safeCount > 0 ? '#15803d' : '#dc2626' }
+        ],
+        canTrim: safeCount >= 1 && safeCount < actualCount,
+        suggestedTrim: safeCount,
+        maxTrim: Math.max(1, actualCount - 1),
+        trimUnit: '건',
+        showProceed: safeCount > 0,
+        showSkipAi: true,
+        resetLabel: formatResetCountdownText(q)
+      });
+      if (choice.action === 'skip_ai') stage2SkipAiSelected = true;
+      if (choice.action === 'cancel') userCancelledInStage2 = true;
+      return choice;
+    } catch (s2Err) {
+      console.warn('[SafePatrol] Stage 2 precision gate skipped:', s2Err?.message || s2Err);
+      return { action: 'proceed' };
+    }
+  };
+
   for (const f of files) {
+    if (userCancelledInStage2) break;
     try {
       const lowerName = f.name.toLowerCase();
       if (lowerName.endsWith('.pdf') || f.type === 'application/pdf') {
@@ -7321,7 +7593,16 @@ async function handlePptxImportChange(e) {
           }
           if (progPct) progPct.textContent = `${pct}%`;
           if (progBar) progBar.style.width = `${pct}%`;
+        }, {
+          maxPages: stage1MaxPages > 0 ? stage1MaxPages : 0,
+          skipAi: stage1SkipAi,
+          beforeAiGate: runStage2BeforeAiGate
         });
+        if (pdfRes && pdfRes._cancelled) {
+          userCancelledInStage2 = true;
+          break;
+        }
+        if (pdfRes && pdfRes._skipAiSelected) stage2SkipAiSelected = true;
         const records = Array.isArray(pdfRes) ? pdfRes : ((pdfRes && pdfRes.records) || []);
         totalSkippedPages += (pdfRes && (pdfRes._skippedPages || pdfRes.skippedCount)) || 0;
         const pageDetails = (pdfRes && (pdfRes.skippedPages || pdfRes._skippedPageDetails)) || [];
@@ -7358,6 +7639,14 @@ async function handlePptxImportChange(e) {
     }
   }
 
+  if (userCancelledInStage2) {
+    if (progBox) progBox.style.display = 'none';
+    if (e?.target) e.target.value = '';
+    toast('2단계 정밀 확인에서 업로드를 취소했습니다.', 'info', 3000);
+    return;
+  }
+
+  const skipAllPostAi = Boolean(stage1SkipAi || stage2SkipAiSelected);
   const skipDetailShort = _importedSkippedDetails.length > 0
     ? ` (${_importedSkippedDetails.length}장 생략: ${_importedSkippedDetails.slice(0, 6).map(d => `P.${d.pageNumber} ${d.reason}`).join(', ')}${_importedSkippedDetails.length > 6 ? ' 외' : ''})`
     : (totalSkippedPages > 0 ? ` (비점검 ${totalSkippedPages}페이지 자동 생략)` : '');
@@ -7383,7 +7672,7 @@ async function handlePptxImportChange(e) {
       }
     });
     const remainingUnverified = importedRecords.filter(r => r && String(r.content || '').trim() && (!r._aiVerified || !r._aiRealVerified || !String(r.law || r.rawLaw || '').trim() || !String(r.lawBody || '').trim()));
-    if (remainingUnverified.length > 0 && window.SafeLocalAI?.verifyRecordsBeforeSave) {
+    if (!skipAllPostAi && remainingUnverified.length > 0 && window.SafeLocalAI?.verifyRecordsBeforeSave) {
       try {
         if (progPct) progPct.textContent = '94%';
         if (progBar) progBar.style.width = '94%';
@@ -7395,7 +7684,7 @@ async function handlePptxImportChange(e) {
         console.warn('Auto pre-save AI verify fallback:', verifyErr);
       }
     }
-    if (window.SafeLocalAI?.condenseOverflowLawBodiesWithAI) {
+    if (!skipAllPostAi && window.SafeLocalAI?.condenseOverflowLawBodiesWithAI) {
       const stillOverflow = importedRecords.filter(r => r && window.SafeTextNormalizer?.isLawBodyOverflowing?.(r.lawBody || ''));
       if (stillOverflow.length > 0) {
         try {

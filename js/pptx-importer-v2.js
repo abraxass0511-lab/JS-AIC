@@ -7,8 +7,8 @@
  * - 디지털 PDF 텍스트 레이어 + 영역별 클린 OCR + Qwen AI(LM Studio / 24h 클라우드) 연동으로 엑셀 대장 완벽 기록
  */
 
-import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, detectHoldPointFromLayout, detectHalfYearHanjaFromCanvas, preprocessCellCanvas } from './sheet-layout.js?v=20261225_v173';
-import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261225_v173';
+import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, detectHoldPointFromLayout, detectHalfYearHanjaFromCanvas, preprocessCellCanvas } from './sheet-layout.js?v=20261225_v177';
+import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261225_v177';
 import {
   normalizeRoundText,
   normalizeFieldText,
@@ -32,7 +32,7 @@ import {
   inferSafetyDomain,
   SafeGuidelineMemory,
   parseInterviewOpinions
-} from './text-normalizer.js?v=20261220_v164';
+} from './text-normalizer.js?v=20261225_v177';
 
 function cropCanvas(sourceCanvas, rect) {
   const c = document.createElement('canvas');
@@ -3092,11 +3092,54 @@ async function detectDividerFieldFromCanvas(canvas, digitalText = '') {
   return '';
 }
 
-export async function parsePDF(file, onProgress = () => { }) {
+/**
+ * [v177] 1단계 사전 한도 판정용 초고속 페이지/슬라이드 수 카운터 (OCR 없이 0.1초 이내)
+ */
+export async function countFilePagesQuick(file) {
+  if (!file) return 0;
+  const lower = String(file.name || '').toLowerCase();
+  try {
+    if (lower.endsWith('.pdf') || file.type === 'application/pdf') {
+      const buf = await file.arrayBuffer();
+      const bin = extractJpegPagesFromPdfBinary(buf);
+      if (bin && bin.declaredPageCount > 0) return bin.declaredPageCount;
+      if (bin && bin.jpegPages && bin.jpegPages.length > 0) return bin.jpegPages.length;
+      if (typeof window !== 'undefined' && window.pdfjsLib) {
+        if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+        const doc = await window.pdfjsLib.getDocument({ data: buf }).promise;
+        const n = Number(doc?.numPages || 0);
+        try { await doc.destroy(); } catch (_) {}
+        return n || 1;
+      }
+      return 1;
+    }
+    if (lower.endsWith('.pptx')) {
+      const JSZipLib = (typeof window !== 'undefined' && window.JSZip) || globalThis.JSZip;
+      if (JSZipLib) {
+        const zip = await JSZipLib.loadAsync(await file.arrayBuffer());
+        const slides = Object.keys(zip.files).filter(k => /^ppt\/slides\/slide\d+\.xml$/i.test(k));
+        return Math.max(1, slides.length);
+      }
+      return 1;
+    }
+    return 1;
+  } catch (e) {
+    console.warn('[SafePatrol] countFilePagesQuick fallback:', e?.message || e);
+    return 1;
+  }
+}
+
+export async function parsePDF(file, onProgress = () => { }, options = {}) {
+  const maxPagesOpt = Number(options?.maxPages || 0);
+  const skipAiOpt = Boolean(options?.skipAi);
+  const beforeAiGate = typeof options?.beforeAiGate === 'function' ? options.beforeAiGate : null;
   const arrayBuffer = await file.arrayBuffer();
   const records = [];
   const skippedPages = [];
   let totalPages = 0;
+  let originalTotalPages = 0;
   let skippedCount = 0;
   let currentDividerField = '';
 
@@ -3106,13 +3149,17 @@ export async function parsePDF(file, onProgress = () => { }) {
     binaryResult.jpegPages.length >= binaryResult.declaredPageCount;
 
   if (hasFullBinaryJpegs) {
-    totalPages = binaryResult.jpegPages.length;
+    originalTotalPages = binaryResult.jpegPages.length;
+    const targetJpegPages = (maxPagesOpt > 0 && maxPagesOpt < originalTotalPages)
+      ? binaryResult.jpegPages.slice(0, maxPagesOpt)
+      : binaryResult.jpegPages;
+    totalPages = targetJpegPages.length;
     const BATCH_SIZE = 3;
     let processedCount = 0;
     const aiPromises = [];
 
-    for (let i = 0; i < binaryResult.jpegPages.length; i += BATCH_SIZE) {
-      const batch = binaryResult.jpegPages.slice(i, i + BATCH_SIZE);
+    for (let i = 0; i < targetJpegPages.length; i += BATCH_SIZE) {
+      const batch = targetJpegPages.slice(i, i + BATCH_SIZE);
       const batchResults = [];
       for (const pg of batch) {
         onProgress({
@@ -3217,7 +3264,31 @@ export async function parsePDF(file, onProgress = () => { }) {
 
     records.sort((a, b) => (a.pageNumber || 0) - (b.pageNumber || 0));
 
-    if (records.length > 0 && window.SafeLocalAI && typeof window.SafeLocalAI.classifyBatchRecords === 'function') {
+    let runAiNow = !skipAiOpt;
+    if (records.length > 0 && runAiNow && beforeAiGate) {
+      const gateRes = await beforeAiGate({
+        records,
+        skippedCount,
+        totalPages,
+        originalTotalPages,
+        fileName: file.name
+      });
+      if (gateRes?.action === 'cancel') {
+        records.length = 0;
+        records._cancelled = true;
+        records.records = records;
+        return records;
+      }
+      if (gateRes?.action === 'skip_ai') {
+        runAiNow = false;
+        records._skipAiSelected = true;
+      } else if (gateRes?.action === 'trim' && Number(gateRes.limit) > 0 && gateRes.limit < records.length) {
+        records._trimmedOutCount = records.length - gateRes.limit;
+        records.splice(gateRes.limit);
+      }
+    }
+
+    if (runAiNow && records.length > 0 && window.SafeLocalAI && typeof window.SafeLocalAI.classifyBatchRecords === 'function') {
       onProgress({
         phase: 'ai',
         current: totalPages,
@@ -3279,7 +3350,8 @@ export async function parsePDF(file, onProgress = () => { }) {
     initPaddleOcr().catch(() => { });
   }
   const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  totalPages = pdfDoc.numPages;
+  originalTotalPages = pdfDoc.numPages;
+  totalPages = (maxPagesOpt > 0 && maxPagesOpt < originalTotalPages) ? maxPagesOpt : originalTotalPages;
 
   let lastKnownLocation = '';
   const BATCH_SIZE = 4;
@@ -3474,7 +3546,31 @@ export async function parsePDF(file, onProgress = () => { }) {
     });
   }
 
-  if (records.length > 0 && window.SafeLocalAI && typeof window.SafeLocalAI.classifyBatchRecords === 'function') {
+  let runAiNowPdf = !skipAiOpt;
+  if (records.length > 0 && runAiNowPdf && beforeAiGate) {
+    const gateRes = await beforeAiGate({
+      records,
+      skippedCount,
+      totalPages,
+      originalTotalPages,
+      fileName: file.name
+    });
+    if (gateRes?.action === 'cancel') {
+      records.length = 0;
+      records._cancelled = true;
+      records.records = records;
+      return records;
+    }
+    if (gateRes?.action === 'skip_ai') {
+      runAiNowPdf = false;
+      records._skipAiSelected = true;
+    } else if (gateRes?.action === 'trim' && Number(gateRes.limit) > 0 && gateRes.limit < records.length) {
+      records._trimmedOutCount = records.length - gateRes.limit;
+      records.splice(gateRes.limit);
+    }
+  }
+
+  if (runAiNowPdf && records.length > 0 && window.SafeLocalAI && typeof window.SafeLocalAI.classifyBatchRecords === 'function') {
     onProgress({
       phase: 'ai',
       current: totalPages,
@@ -3489,10 +3585,6 @@ export async function parsePDF(file, onProgress = () => { }) {
     await window.SafeLocalAI.classifyBatchRecords(records).catch(e => {
       console.warn('[SafePatrol] Unified Batch AI classify warning:', e);
     });
-    records.length = 0;
-    for (const r of orderedResults) {
-      if (r) records.push(r);
-    }
   }
 
   onProgress({
