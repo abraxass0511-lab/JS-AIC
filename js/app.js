@@ -2,7 +2,7 @@ import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEma
 import { store } from './store.js?v=20261220_v160';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, countFilePagesQuick, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v178';
+import { parsePPTX, parsePDF, parseImage, countFilePagesQuick, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v179';
 import { computeImageDHash, findDuplicateMatches } from './duplicate-detector.js?v=20261220_v169';
 import {
   WORK_GROUP_TREE,
@@ -7664,22 +7664,24 @@ async function handlePptxImportChange(e) {
     const fallbackRegRound = fallbackRegRoundRaw
       ? (window.SafeTextNormalizer?.normalizeRoundText ? window.SafeTextNormalizer.normalizeRoundText(fallbackRegRoundRaw) : normalizeRoundText(fallbackRegRoundRaw))
       : '';
-    // [v178] 최종 선별 검증(verify_review) 정밀 이상 감지기:
-    // 1차에서 법규가 채워져 _aiRealVerified=true여도, OCR 깨짐(단독 자음·노이즈 기호)·명백한 오타·장문 미띄어쓰기·일반분류 배너가 남아 있으면 무조건 최종 검증에 편입!
+    // [v178/v179] 최종 선별 검증(verify_review) 정밀 이상 감지기:
+    // 1차에서 _aiRealVerified=true여도 OCR 깨짐·법규 오타('세14소'/'L_o'/'와세메망'/'사업추는')·장문 미띄어쓰기·원문복사/22자초과 배너가 남아 있으면 무조건 최종 검증에 편입!
     const hasResidualOcrDefect = (r) => {
       if (!r) return false;
-      const fields = [r.content, r.photoBanner, r.rawLaw, r.lawBody, r.interviewOpinion, r.auditProposal, r.actionPlan, r.location, r.inspectUser];
+      const fields = [r.content, r.photoBanner, r.rawLaw, r.lawBody, r.interviewOpinion, r.auditProposal, r.actionPlan, r.location, r.inspectUser, r.subcontractor];
       const joined = fields.map(v => String(v || '')).join(' ');
       if (!joined.trim()) return false;
-      // 합법적 도형 표기("ㄷ"자, ㄷ자형, "ㅁ" 형태, ㄱ자, ㄴ자 등)는 제외하고 진짜 단독 자모 OCR 깨짐만 감지
       const withoutShapeJamo = joined
         .replace(/["'“”‘’]?\s*[ㄱㄴㄷㄹㅁㅅㅇㅈㅋㅌㅍㅎ]\s*["'“”‘’]?\s*(?:자형?|형태|모양|형)/g, ' ');
       if (/\uFFFD|[ㄱ-ㅎㅏ-ㅣ]/.test(withoutShapeJamo)) return true;
       if (/[—\-]{3,}|[0-9][—\-]{2,}|[가-힣]\d[—\-]/.test(joined)) return true;
-      if (/(?:운전워|미착요|안전대미착|미석치|먹티코세트|멀티코세트|허용전르|외부나가|논이\s*부족|프뢰|박순아|낙군아|이애싱|어린이십)/.test(joined)) return true;
-      if (/[가-힣]{13,}/.test(String(r.content || '') + ' ' + String(r.auditProposal || '') + ' ' + String(r.actionPlan || ''))) return true;
+      // [v179] 관련기준 제목 깨짐('L_o' 등 한글 2자 미만/6자 미만, '세14소', '와세메망', '선사 안전', '작'') 및 본문 오타('사업추는', '원스', '음하않로', '얼음시안다') 즉시 포착
+      const lawT = String(r.rawLaw || r.law || '').trim();
+      if (!lawT || lawT.length < 6 || !/[가-힣]{2,}/.test(lawT) || /(?:세\d+소|의안|망시|와세메망|시\s*범|선사\s*안전|안선시공|작['‘’`]|^Z12B)/.test(lawT)) return true;
+      if (/(?:운전워|미착요|안전대미착|미석치|먹티코세트|멀티코세트|허용전르|외부나가|논이\s*부족|프뢰|박순아|낙군아|이애싱|어린이십|사업추는|접근금지\s*원스|자바라\s*흰스|음하않로|얼음시안다|거치아r|책\s*서포트|AL\s*품|가설\s*사물실|단열범칠|서으영프|저거자하츠서|공종명$)/.test(joined)) return true;
+      if (/[가-힣]{11,}/.test(String(r.content || '') + ' ' + String(r.auditProposal || '') + ' ' + String(r.actionPlan || ''))) return true;
       const ban = String(r.photoBanner || '').trim();
-      if (!ban || /^(?:부적절한 작업방법|작업방법 불량|안전기준 미준수|불안전한 행동|현장 부적합 작업 전경)$/.test(ban)) return true;
+      if (!ban || ban.length > 22 || /^(?:부적절한 작업방법|작업방법 불량|안전기준 미준수|불안전한 행동|현장 부적합 작업 전경)$/.test(ban) || /(?:구간|상태로)$/.test(ban)) return true;
       return false;
     };
 
@@ -7731,6 +7733,32 @@ async function handlePptxImportChange(e) {
         });
       } catch (verifyErr) {
         console.warn('Auto pre-save AI verify fallback:', verifyErr);
+      }
+    }
+    if (!skipAllPostAi && window.SafeLocalAI?.batchSummarizePhotoBanners) {
+      // [v179] 전체 importedRecords 중 22자 초과·원문 복사·위치단독('할석 작업구간') 배너를 예외 없이 10~20자 완결 요약 배너로 AI 확정!
+      const badBannerRecs = importedRecords.filter(r => {
+        if (!r || !String(r.content || '').trim()) return false;
+        const b = String(r.photoBanner || '').trim();
+        const cClean = String(r.content || '').replace(/^부적합\s*(?:내용|사항)\s*[:;：]?\s*/, '').replace(/^[①-⑩0-9.)\s]+/, '').replace(/\s+/g, '');
+        const bClean = b.replace(/\s+/g, '');
+        const isVerbatim = cClean.length > 24 && bClean.length >= cClean.length * 0.72 && cClean.includes(bClean.slice(0, Math.min(18, bClean.length)));
+        const badEnd = /(?:구간|상태로|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는)$/.test(b);
+        return !b || b.length < 6 || b.length > 22 || isVerbatim || badEnd;
+      });
+      if (badBannerRecs.length > 0) {
+        try {
+          if (progStatus) progStatus.textContent = `✨ 사진 요약 배너 최종 압축 중 (${badBannerRecs.length}건)...`;
+          const bMap = await window.SafeLocalAI.batchSummarizePhotoBanners(badBannerRecs);
+          badBannerRecs.forEach(r => {
+            const sumB = bMap?.[String(r.id || '')];
+            if (sumB && sumB.length >= 5) {
+              r.photoBanner = sumB;
+              r._originalBannerText = sumB;
+              r._aiBannerVerified = true;
+            }
+          });
+        } catch (_) { }
       }
     }
     if (!skipAllPostAi && window.SafeLocalAI?.condenseOverflowLawBodiesWithAI) {

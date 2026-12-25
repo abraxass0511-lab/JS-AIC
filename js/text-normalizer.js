@@ -263,6 +263,48 @@ const DOMAIN_TYPO_MAP = [
   [/안선모건규식\s*세\s*13\s*소/g, '안전보건규칙 제13조'],
   [/안선난간의\s*구소\s*및\s*실시요건/g, '안전난간의 구조 및 설치요건'],
   [/안선모건규식/g, '안전보건규칙'],
+  // [v179] 117건 실전 OCR 대량 검증으로 발굴된 건설안전 법규·본문 확정 오타 사전
+  [/안전보건규칙\s*세\s*(\d+)\s*소/g, '안전보건규칙 제$1조'],
+  [/안선보건규식\s*세\s*(\d+)\s*소/g, '안전보건규칙 제$1조'],
+  [/제\s*(\d+)\s*소(?=\s*\(|$|\s)/g, '제$1조'],
+  [/의안\s*위[험엄]의\s*[망방]시/g, '의한 위험의 방지'],
+  [/안전작업\s*시\s*범/g, '안전작업지침'],
+  [/와세메망/g, '화재예방'],
+  [/선사\s*안전(작업|보건)지침/g, '전사 안전$1지침'],
+  [/안선시공계획/g, '안전시공계획'],
+  [/싣거나\s*내리는\s*작['‘’`]/g, '싣거나 내리는 작업'],
+  [/사업추는/g, '사업주는'],
+  [/접근금지\s*(?:원스|흰스)/g, '접근금지 휀스'],
+  [/자바라\s*(?:원스|흰스)/g, '자바라 휀스'],
+  [/토사붕과/g, '토사붕괴'],
+  [/일반사할/g, '일반사항'],
+  [/작업\s*증\s*점검/g, '작업 중 점검'],
+  [/책\s*서포트/g, '잭서포트'],
+  [/원치(?=\s*(?:이용|와이어|점검|에\s*걸릴))/g, '윈치'],
+  [/콘크리크/g, '콘크리트'],
+  [/가설\s*사물실/g, '가설 사무실'],
+  [/단열범칠/g, '단열뿜칠'],
+  [/지속적\s*발\s*시/g, '지속 적발 시'],
+  [/작업\s*시\s*작전(?=\s*[가-힣])/g, '작업 시작 전'],
+  [/직하부에\s*서신호/g, '직하부에서 신호'],
+  [/거치아r/g, '거치하거나'],
+  [/토질\s*이약화/g, '토질 이완화'],
+  [/껍임(?=\s*손상)/g, '꺾임'],
+  [/안전벨트\s*좀줄/g, '안전벨트 죔줄'],
+  [/AL\s*품(?=[을를이가은는\s])/g, 'AL 폼'],
+  [/연결꽃이/g, '연결꽂이'],
+  [/여러운(?=\s*부분)/g, '어려운'],
+  [/작업\s*중간섭/g, '작업 중 간섭'],
+  [/거푸집\s*해체\s*시간\s*섭/g, '거푸집 해체 시 간섭'],
+  [/탈형시간\s*섭/g, '탈형 시 간섭'],
+  [/행기하지\s*못했음/g, '챙기지 못했음'],
+  [/직경\s*2\.7m\s*이상/g, '직경 2.7cm 이상'],
+  [/운전워(?=\s|$)/g, '운전원'],
+  [/안전대\s*미착요/g, '안전대 미착용'],
+  [/미착요(?=\s|$)/g, '미착용'],
+  [/음하않로자자사한을[\s\S]*$/g, ''],
+  [/음금지하다\s*얼음시안다\.?/g, '을 금지한다.'],
+  [/^Z12B?-/g, 'IZ12B-'],
   [/난간기등/g, '난간기둥'],
   [/바\s+닥면등/g, '바닥면등'],
   [/안선삭업시심|안[선전]\s*[작삭][업입엄]\s*[지시][침심]/g, '안전작업지침'],
@@ -1082,7 +1124,8 @@ export function extractCoreViolationBanner(rawBanner = '', contentText = '', loc
   const cleanSingleClause = (clause) => {
     let s = stripBannerSecondItemTail(normalizeKoreanSpacing(String(clause || '')))
       .replace(/^부적합\s*(?:내용|사항)\s*[:;：]?\s*/, '')
-      .replace(/^[①②③④⑤⑥⑦⑧⑨⑩\d)\.\-•·:,;\s]+/, '')
+      // [v179] 목록 번호('1.', '1)', '①')만 제거 — '1톤 롤러', '4m 철근망', '2개걸이', '303동' 같은 선두 수량 숫자 절단 금지!
+      .replace(/^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\(?\d{1,2}\)\s*|\d{1,2}\.(?!\d)\s+|[-•·:,;\s])+/, '')
       .trim();
 
     // 장소 콜론 접두사 제거 (예: "근생 주변 흙막이 상부: 가설분전반 관리 불량(...)", "104동 수방컨테이너: ...")
@@ -1608,6 +1651,9 @@ export function hasGarbledKoreanNoise(text = '') {
   if (/\uFFFD|[ㄱ-ㅎㅏ-ㅣ]/.test(s)) return true;
   if (/^[|ㅣ¦!~—_=;:\s]{2,}/.test(s)) return true;
   if (/\[[^\]]*$/.test(s) || /^[^\[]*\]/.test(s)) return true;
+  // [v179] 'L_o' 같은 짧은 비한글 깨짐 파편 및 법규/본문 대표 OCR 깨짐('세14소', '의안', '망시', '와세메망', '사업추는', '원스', '음하않로', '얼음시안다') 즉시 감지
+  if (/^[A-Za-z0-9_.\-\s]{1,8}$/.test(s) && /_/.test(s)) return true;
+  if (/(?:세\s*\d+\s*소|의안\s*위[험엄]|위[험엄]의\s*망시|와세메망|안전작업\s*시\s*범|사업추는|음하않로|얼음시안다|산급인신기문|유칙세|선노의\s*방시|동로의\s*실시|외선축능|위험망시|싣거나\s*내리는\s*작['‘’`]|선사\s*안전|안선시공|토사붕과|일반사할|작업\s*증\s*점검)/i.test(s)) return true;
   if (/(?:시심|주탁|수탁|닥아|낙아|방시시실|방지시실|작입|삭입|삭보|식보|업적|화새|와새|에빙|예빙|에방|연상꽃|꽃가실|가실건물|와기|직게차|지게사|지계차|지게하|상비독는|활갈지원|태집해야|of\s*xi|\/\(K\)|\[\s*직게차|피장|안전인증증품|구조경로|능세|보서으|구으)/i.test(s)) return true;
   if (/[꽃뀛뜛뿧쬫폋긘뒨듼묠붜쀠쒸쯰]/.test(s)) return true;
   // 대괄호 [IZ...] 뒤에 1글자 이하만 남거나 비정상 짧은 파편으로 끊긴 경우
@@ -1724,10 +1770,12 @@ export const SafeGuidelineMemory = (() => {
   const isValidGuidelineQuality = (cleanTitle = '', cleanBody = '') => {
     const t = String(cleanTitle || '').trim();
     const b = String(cleanBody || '').trim();
-    if (!t || t.length < 4 || hasGarbledKoreanNoise(t) || isGarbledBannerText(t)) return false;
+    if (!t || t.length < 4 || !/[가-힣]{2,}/.test(t) || hasGarbledKoreanNoise(t) || isGarbledBannerText(t)) return false;
     if (/^(?:산업안전보건(?:기준에\s*관한\s*)?규칙|안전보건규칙|관계법규\s*적용\s*항목)$/.test(t)) return false;
+    if (/^Z12B?-|\]\s*\]$|['‘’`]$/.test(t)) return false;
     // 본문이 없거나 단순 절 제목('7.2.3 분전반' 등 18자 미만 파편)만 있는 불완전 지침은 무조건 배제
     if (!b || b.length < 18 || hasGarbledKoreanNoise(b) || isGarbledBannerText(b)) return false;
+    if (/(?:원스|흰스|직경\s*2\.7m\s*이상|울\s+타리|가\s+진\s+구조|·-·-·-)/.test(b)) return false;
     // [v62] 법적 의무 기준('~하여야 한다')이 아닌 과거형 위반 서술('~이루어지지 않았다', '~확보되지 않았다') 또는 제56조+벽이음 혼용 지침 배제
     if (/(?:이루어지지\s*않았다|확보되지\s*않았다|설치되지\s*않았다|준수되지\s*않았다)/.test(b)) return false;
     if (/제56조|작업발판의\s*구조/.test(t) && /벽이음|벽버팀/.test(b)) return false;
@@ -2270,12 +2318,13 @@ export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', co
 
   const titleConflictsWithCtx = !preserveValidSaved && Boolean(title && areSafetyDomainsConflicting(titleDomain, ctxDomain, title, `${ctxFull} ${body}`));
   const titleConflictsWithBody = !preserveValidSaved && Boolean(title && body && areSafetyDomainsConflicting(titleDomain, bodyDomain, title, body));
-  const titleGarbled = hasGarbledKoreanNoise(title);
+  const titleTooShortOrNoKorean = Boolean(title && (title.length < 5 || !/[가-힣]{2,}/.test(title)));
+  const titleGarbled = hasGarbledKoreanNoise(title) || titleTooShortOrNoKorean;
 
   // 모순되거나 심각하게 손상된 원본 제목은 1순위로 신뢰할 수 없으므로 비우고(코드만 유지) 2순위/3순위로 넘김
   const preservedCode = extractGuidelineCode(title);
-  if (titleConflictsWithCtx || titleConflictsWithBody || (!preserveValidSaved && hasScaffArt56WallTieMix)) {
-    mismatchReason = mismatchReason || (titleConflictsWithBody ? 'title_body_mismatch' : 'title_ctx_mismatch');
+  if (titleConflictsWithCtx || titleConflictsWithBody || titleTooShortOrNoKorean || (!preserveValidSaved && hasScaffArt56WallTieMix)) {
+    mismatchReason = mismatchReason || (titleTooShortOrNoKorean ? 'title_garbled_stub' : (titleConflictsWithBody ? 'title_body_mismatch' : 'title_ctx_mismatch'));
     title = '';
   }
 

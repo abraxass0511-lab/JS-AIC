@@ -716,7 +716,7 @@
       const mSub = line.match(/^([·*→↔])\s*(.*)$/);
       const mDash = !mSub && line.match(/^[-—•▪]+\s*(.*)$/);
       const mNum = !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
-      const isNoteLine = !mSub && !mDash && !mNum && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
+      const isNoteLine = !mSub && !mDash && !mNum && /^(?:\(|[:："'"“‘\*※\[])/.test(line);
       if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; isBulletStart = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; isBulletStart = true; }
       else if (mNum) { prefix = ''; rawBody = mNum[1]; isBulletStart = true; }
@@ -725,7 +725,8 @@
       if (!cl || cl.length < 2 || /^[블를클르]$/.test(cl)) continue;
       const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
       if (items.length === 0 || isBulletStart || prevEndsSentence) {
-        items.push({ text: cl, prefix });
+        const finalPrefix = prefix || (isNoteLine ? '' : '- ');
+        items.push({ text: cl, prefix: finalPrefix });
       } else {
         items[items.length - 1].text = _joinWrapped(items[items.length - 1].text, cl);
       }
@@ -767,7 +768,7 @@
       const mDash = !mSub && line.match(/^[-—•▪]+\s*(.*)$/);
       const mCirc = !mSub && !mDash && line.match(/^([①②③④⑤⑥⑦⑧⑨⑩])\s*(.*)$/);
       const mNum = !mSub && !mDash && !mCirc && line.match(/^(\d+[\).])(?!\d)\s*(.*)$/);
-      const isNoteLine = !mSub && !mDash && !mCirc && !mNum && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
+      const isNoteLine = !mSub && !mDash && !mCirc && !mNum && /^(?:\(|[:："'"“‘\*※\[])/.test(line);
       if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; hasExplicitBullet = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; hasExplicitBullet = true; }
       else if (mCirc) { prefix = `${mCirc[1]} `; rawBody = mCirc[2]; hasExplicitBullet = true; }
@@ -784,7 +785,8 @@
       ));
 
       if (items.length === 0 || isDistinctNewItem) {
-        items.push({ text: cl, prefix });
+        const finalPrefix = prefix || (isNoteLine ? '' : '- ');
+        items.push({ text: cl, prefix: finalPrefix });
       } else {
         items[items.length - 1].text = _joinWrapped(items[items.length - 1].text, cl);
       }
@@ -858,7 +860,8 @@
     }
 
     s = s
-      .replace(/^[①②③④⑤⑥⑦⑧⑨⑩123458\s()\[\].\-_]+(?=[가-힣A-Za-z])/, '')
+      // [v179] 목록 번호('1.', '1)', '①')만 제거 — '1톤', '4m', '2개걸이', '303동' 선두 수량 숫자 절단 금지!
+      .replace(/^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\(?\d{1,2}\)\s*|\d{1,2}\.(?!\d)\s+|[\s()\[\].\-_])+/, '')
       .replace(/^[①②③④⑤⑥⑦⑧⑨⑩]\s*/, '')
       .replace(/벽의음/g, '벽이음')
       .replace(/상부0버팀대8/g, '상부 버팀대 ')
