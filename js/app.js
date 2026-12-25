@@ -2,7 +2,7 @@ import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEma
 import { store } from './store.js?v=20261220_v160';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, countFilePagesQuick, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v177';
+import { parsePPTX, parsePDF, parseImage, countFilePagesQuick, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v178';
 import { computeImageDHash, findDuplicateMatches } from './duplicate-detector.js?v=20261220_v169';
 import {
   WORK_GROUP_TREE,
@@ -7664,14 +7664,63 @@ async function handlePptxImportChange(e) {
     const fallbackRegRound = fallbackRegRoundRaw
       ? (window.SafeTextNormalizer?.normalizeRoundText ? window.SafeTextNormalizer.normalizeRoundText(fallbackRegRoundRaw) : normalizeRoundText(fallbackRegRoundRaw))
       : '';
+    // [v178] 최종 선별 검증(verify_review) 정밀 이상 감지기:
+    // 1차에서 법규가 채워져 _aiRealVerified=true여도, OCR 깨짐(단독 자음·노이즈 기호)·명백한 오타·장문 미띄어쓰기·일반분류 배너가 남아 있으면 무조건 최종 검증에 편입!
+    const hasResidualOcrDefect = (r) => {
+      if (!r) return false;
+      const fields = [r.content, r.photoBanner, r.rawLaw, r.lawBody, r.interviewOpinion, r.auditProposal, r.actionPlan, r.location, r.inspectUser];
+      const joined = fields.map(v => String(v || '')).join(' ');
+      if (!joined.trim()) return false;
+      // 합법적 도형 표기("ㄷ"자, ㄷ자형, "ㅁ" 형태, ㄱ자, ㄴ자 등)는 제외하고 진짜 단독 자모 OCR 깨짐만 감지
+      const withoutShapeJamo = joined
+        .replace(/["'“”‘’]?\s*[ㄱㄴㄷㄹㅁㅅㅇㅈㅋㅌㅍㅎ]\s*["'“”‘’]?\s*(?:자형?|형태|모양|형)/g, ' ');
+      if (/\uFFFD|[ㄱ-ㅎㅏ-ㅣ]/.test(withoutShapeJamo)) return true;
+      if (/[—\-]{3,}|[0-9][—\-]{2,}|[가-힣]\d[—\-]/.test(joined)) return true;
+      if (/(?:운전워|미착요|안전대미착|미석치|먹티코세트|멀티코세트|허용전르|외부나가|논이\s*부족|프뢰|박순아|낙군아|이애싱|어린이십)/.test(joined)) return true;
+      if (/[가-힣]{13,}/.test(String(r.content || '') + ' ' + String(r.auditProposal || '') + ' ' + String(r.actionPlan || ''))) return true;
+      const ban = String(r.photoBanner || '').trim();
+      if (!ban || /^(?:부적절한 작업방법|작업방법 불량|안전기준 미준수|불안전한 행동|현장 부적합 작업 전경)$/.test(ban)) return true;
+      return false;
+    };
+
+    // [v178] 좌측 [점검단 제안] 구분이 비었는데 우측 auditProposal 끝/앞에 표준 괄호 구분('(모니터링/점검 강화)' 등)이 경계 넘침으로 붙어 들어온 경우 자동 분리·복구!
+    const recoverLeakedProposalFromAuditText = (r) => {
+      if (!r || (Array.isArray(r.proposalItems) && r.proposalItems.length > 0)) return;
+      const ap = String(r.auditProposal || '').trim();
+      if (!ap) return;
+      const leakPatterns = [
+        { re: /\(\s*(?:작업\s*점검\s*\/\s*)?(?:현장\s*)?모니터링(?:\s*\/\s*점검)?\s*강화\s*\)/, type: '시스템 개선', sub: '(모니터링/점검 강화)' },
+        { re: /\(\s*현장\s*시설\s*개선\s*\)/, type: '시스템 개선', sub: '(현장 시설 개선)' },
+        { re: /\(\s*계획\s*재수립\s*\)/, type: '시스템 개선', sub: '(계획 재수립)' },
+        { re: /\(\s*(?:\(협력사\)\s*)?이행\s*강화\s*방안\s*수립\s*\)/, type: '시스템 개선', sub: '(이행강화방안 수립)' },
+        { re: /\(\s*(?:해당\s*)?(?:작업팀|근로자|관리감독자|관리자|협력사)\s*교육\s*\)/, type: '교육', sub: null },
+        { re: /\(\s*(?:관리감독자\s*경고|해당\s*작업팀\s*대기|작업팀\s*대기|1-OUT|2-OUT|Q-?Fix)\s*\)/i, type: '페널티', sub: null }
+      ];
+      for (const pat of leakPatterns) {
+        const m = ap.match(pat.re);
+        if (m) {
+          const recoveredSub = pat.sub || m[0].replace(/\s+/g, ' ').trim();
+          r.proposalItems = [{ type: pat.type, sub: recoveredSub }];
+          r.inspectorOpinionType = pat.type;
+          r.inspectorOpinionSub = recoveredSub;
+          r.proposalType = pat.type;
+          r.proposalSub = recoveredSub;
+          r._hasExplicitPropType = true;
+          r.auditProposal = ap.replace(m[0], '').replace(/[ \t]+\n/g, '\n').replace(/[ \t]{2,}/g, ' ').trim();
+          break;
+        }
+      }
+    };
+
     importedRecords.forEach(r => {
       if (!r) return;
       r.photoLayoutRatio = 'auto';
       if (!String(r.inspectRound || '').replace(/^점검\s*차수\s*[:：.]?\s*/g, '').trim() && fallbackRegRound) {
         r.inspectRound = fallbackRegRound;
       }
+      recoverLeakedProposalFromAuditText(r);
     });
-    const remainingUnverified = importedRecords.filter(r => r && String(r.content || '').trim() && (!r._aiVerified || !r._aiRealVerified || !String(r.law || r.rawLaw || '').trim() || !String(r.lawBody || '').trim()));
+    const remainingUnverified = importedRecords.filter(r => r && String(r.content || '').trim() && (!r._aiVerified || !r._aiRealVerified || !String(r.law || r.rawLaw || '').trim() || !String(r.lawBody || '').trim() || hasResidualOcrDefect(r)));
     if (!skipAllPostAi && remainingUnverified.length > 0 && window.SafeLocalAI?.verifyRecordsBeforeSave) {
       try {
         if (progPct) progPct.textContent = '94%';
