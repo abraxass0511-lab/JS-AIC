@@ -1384,11 +1384,22 @@ export function resolveUnifiedPhotoBanner(record = {}) {
     /전등|소켓|조명|심선/.test(content) &&
     !/분전함|분전반|차단기/.test(content)
   );
-  const isGenericBanner = (cand) => !cand || /^(?:가시설|건설장비|작업방법|작업공도구|작업발판|보호구|전기시설|소방시설|작업장|추락|낙하|비래|붕괴|도괴|전복|전도|협착|충돌|감전|화재|폭발|질식|기타|해당없음|미확인|현장 부적합 작업 전경|안전기준 미준수)$/.test(cand);
+  const isGenericBanner = (cand) => !cand || /^(?:가시설|건설장비|작업방법|작업공도구|작업발판|보호구|전기시설|소방시설|작업장|추락|낙하|비래|붕괴|도괴|전복|전도|협착|충돌|감전|화재|폭발|질식|기타|해당없음|미확인|현장 부적합 작업 전경|안전기준 미준수|부적절한 작업방법|불안전한 동작·자세|위험구역 접근|방호장치 기능 무효화|기계·기구 무단 취급|보호구 미착용|안전작업절차 미준수|작업환경 및 안전시설 미흡)$/.test(cand);
 
-  // [v92] 1순위: DB에 확정 저장된 photoBanner 원문을 변형/절단 없이 그대로 반환!
-  const directBanner = String(record.photoBanner || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
-  if (directBanner && !isStaleLightDistributionBanner(directBanner) && !isGenericBanner(directBanner)) {
+  // [v172] 1순위: DB 저장 photoBanner 원문을 보존하되, 적색 배너 흰글씨 OCR 대표 오타는 자동 치유!
+  const healBannerOcrTypos = (str) => String(str || '')
+    .replace(/외부나가/g, '외부난간')
+    .replace(/논이\s*부족/g, '높이 부족')
+    .replace(/미석치/g, '미설치')
+    .replace(/먹티코세트|멀티코세트/g, '멀티콘센트')
+    .replace(/허용전르/g, '허용전류')
+    .replace(/판재\s*작업/g, '판개 작업')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const directBanner = healBannerOcrTypos(record.photoBanner || '');
+  if (directBanner && !isStaleLightDistributionBanner(directBanner) && !isGenericBanner(directBanner) && !hasGarbledKoreanNoise(directBanner) && !isGarbledBannerText(directBanner)) {
     return directBanner;
   }
 
