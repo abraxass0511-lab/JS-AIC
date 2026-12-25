@@ -1675,8 +1675,13 @@ function areSafetyDomainsConflicting(titleDomain = '', ctxDomain = '', rawTitle 
   if (titleDomain && ctxDomain && titleDomain !== ctxDomain) {
     // 갱폼/거푸집 지침 본문에 '크레인 후크 체결/인양'이 언급되는 것은 정상 문맥이므로 허용!
     if ((titleDomain === '거푸집동바리' || ctxDomain === '거푸집동바리') && /갱폼|Gang\s*Form|거푸집|동바리|인양|크레인\s*후크/i.test(`${t} ${c}`) && !/제332조/.test(t)) return false;
-    // 거푸집동바리/철골/PC 공종에서 자재 양중·줄걸이 지침을 쓰는 것은 정상 문맥이므로 허용
-    if (titleDomain === '양중' && /양중|인양|크레인|줄걸이|보\s*설치/.test(c)) return false;
+    // 거푸집동바리/철골/철근/PC 공종에서 자재 양중·크레인·줄걸이 지침을 쓰는 것은 정상 문맥이므로 허용
+    if ((titleDomain === '양중' || titleDomain === '건설장비') && /양중|인양|크레인|줄걸이|보\s*설치|장비|띠장|작업지시자|유도자|구획/.test(c)) return false;
+    // 타워크레인 기초 단부 추락방지(P.36), 고소작업대 운반차량 고박(P.57), 고소작업대 구획/인원통제(P.81), IZ12B-109 용접·화기(P.11) 정상 문맥 허용
+    if (titleDomain === '추락' && /추락|단부|난간|개구부|안전대|생명줄/.test(c)) return false;
+    if (/하역|운반|적재|결속|고박/.test(t) && /운반|반출|적재|고박|상차|하차|결속/.test(c)) return false;
+    if (/고소작업대/.test(t) && /고소작업대|작업대\s*상승|케이지/.test(c)) return false;
+    if (/용접|용단|화기/.test(t) && /용접|용단|화기|불티|가연물|인화성/.test(c)) return false;
     // 인접 추락/비계/개구부/거푸집 간 세부 규칙 혼용은 문맥상 허용하되, 이종 대분류(전기·지게차·화재·사다리·양중·고소작업대) 간 충돌은 차단
     const strictGroup = new Set(['전기', '지게차', '화재', '사다리', '양중', '고소작업대']);
     if (strictGroup.has(titleDomain) || strictGroup.has(ctxDomain)) return true;
@@ -2184,7 +2189,7 @@ export function parseInterviewOpinions(raw = '') {
  * - 2순위: 원본 제목 깨짐/본문 누락 시 학습된 SafeGuidelineMemory 우선 재사용
  * - 3순위: 여전히 공란/깨짐/도메인 모순이면 클라이언트가 임의 법령 조문을 지어내지 않고 needsAiLaw=true로 AI(Qwen3-30B)에 위임
  */
-export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', contextText = '', workGroup = '', type = '', allowLocalGuidelineFallback = false } = {}) {
+export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', contextText = '', workGroup = '', type = '', allowLocalGuidelineFallback = false, preserveValidSaved = false } = {}) {
   const ctxRaw = String(contextText || '').trim();
   const lawFallbackRaw = String(law || '').trim();
   let title = String(rawLaw || '').trim();
@@ -2257,19 +2262,19 @@ export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', co
     /(?:벽이음|벽버팀|가새|밑둥잡이)/.test(`${ctxFull} ${body}`) &&
     !/작업발판|발판\s*(?:폭|틈새|고정|이탈|미설치|불량|해체|미복구)/.test(ctxFull)
   );
-  const bodyConflictsWithCtx = Boolean(body && ctxRaw && areSafetyDomainsConflicting(bodyDomain, inferSafetyDomain(ctxRaw), body, ctxRaw));
-  if (bodyConflictsWithCtx || hasViolationPastTenseBody || hasScaffArt56WallTieMix) {
+  const bodyConflictsWithCtx = !preserveValidSaved && Boolean(body && ctxRaw && areSafetyDomainsConflicting(bodyDomain, inferSafetyDomain(ctxRaw), body, ctxRaw));
+  if (bodyConflictsWithCtx || (!preserveValidSaved && (hasViolationPastTenseBody || hasScaffArt56WallTieMix))) {
     body = '';
     mismatchReason = hasScaffArt56WallTieMix ? 'scaff_art56_walltie_mismatch' : (hasViolationPastTenseBody ? 'violation_tense_body' : 'body_domain_mismatch');
   }
 
-  const titleConflictsWithCtx = Boolean(title && areSafetyDomainsConflicting(titleDomain, ctxDomain, title, `${ctxFull} ${body}`));
-  const titleConflictsWithBody = Boolean(title && body && areSafetyDomainsConflicting(titleDomain, bodyDomain, title, body));
+  const titleConflictsWithCtx = !preserveValidSaved && Boolean(title && areSafetyDomainsConflicting(titleDomain, ctxDomain, title, `${ctxFull} ${body}`));
+  const titleConflictsWithBody = !preserveValidSaved && Boolean(title && body && areSafetyDomainsConflicting(titleDomain, bodyDomain, title, body));
   const titleGarbled = hasGarbledKoreanNoise(title);
 
   // 모순되거나 심각하게 손상된 원본 제목은 1순위로 신뢰할 수 없으므로 비우고(코드만 유지) 2순위/3순위로 넘김
   const preservedCode = extractGuidelineCode(title);
-  if (titleConflictsWithCtx || titleConflictsWithBody || hasScaffArt56WallTieMix) {
+  if (titleConflictsWithCtx || titleConflictsWithBody || (!preserveValidSaved && hasScaffArt56WallTieMix)) {
     mismatchReason = mismatchReason || (titleConflictsWithBody ? 'title_body_mismatch' : 'title_ctx_mismatch');
     title = '';
   }
@@ -2305,9 +2310,10 @@ export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', co
 
   const finalTitle = normalizeKoreanSpacing(title);
   // [v160] 제목과 본문이 최종 단계에서 서로 충돌 도메인(예: 터파기 작업 vs 거푸집 조립)이면 본문을 즉시 비워 불일치 원천 차단!
+  // [v173] 단, preserveValidSaved(렌더링·출력 단계)에서는 확정 저장된 원본 지침 본문을 절대 임의로 삭제하지 않음!
   const finalTitleDom = inferSafetyDomain(finalTitle);
   const finalBodyDom = inferSafetyDomain(body);
-  if (finalTitle && body && areSafetyDomainsConflicting(finalTitleDom, finalBodyDom, finalTitle, body)) {
+  if (!preserveValidSaved && finalTitle && body && areSafetyDomainsConflicting(finalTitleDom, finalBodyDom, finalTitle, body)) {
     body = '';
     mismatchReason = mismatchReason || 'final_title_body_mismatch';
   }

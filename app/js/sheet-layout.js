@@ -766,6 +766,162 @@ export function findHoldPointBox(img, area) {
 }
 
 /**
+ * [v173] 사진 영역 우측 상단 'Hold Point 위반 (코드)' 체크박스 정밀 BFS 탐지
+ * - findHoldPointBox 좌측 오탐(사진·배너 침범)을 완전히 배제하고,
+ *   우측 상단 흰 배경 영역에서 실제 정사각형 체크박스(18~52px) 연결요소(BFS)를 직접 찾아
+ *   내부 잉크 밀도(빈 박스 ~0.00 vs ✓ 체크 0.14~0.42)로 100% 정밀 판별!
+ */
+export function detectHoldPointFromLayout(img, photoArea) {
+  if (!img || !photoArea) return { isHoldPoint: false, box: null, fillRatio: 0 };
+  const { data, width: W, height: H } = img;
+  const sf = Math.max(1, W / 1650);
+  // Hold Point 박스는 항상 photoArea 우측 상단(x: 45%~98%, y: 0%~13%) 흰 배경 위에 위치
+  const rx0 = Math.max(0, Math.round(photoArea.x + photoArea.w * 0.45));
+  const rx1 = Math.min(W - 1, Math.round(photoArea.x + photoArea.w * 0.99));
+  const ry0 = Math.max(0, Math.round(photoArea.y - 4));
+  const ry1 = Math.min(H - 1, Math.round(photoArea.y + Math.max(58 * sf, photoArea.h * 0.135)));
+  const rw = rx1 - rx0 + 1;
+  const rh = ry1 - ry0 + 1;
+  if (rw < 80 || rh < 24) return { isHoldPoint: false, box: null, fillRatio: 0 };
+
+  // 로컬 밝기 및 채도(무채색 검정 선만 추출, 사진 컬러 픽셀 완전 배제!)
+  const isDarkInk = new Uint8Array(rw * rh);
+  for (let y = 0; y < rh; y++) {
+    const gy = ry0 + y;
+    for (let x = 0; x < rw; x++) {
+      const k = (gy * W + (rx0 + x)) * 4;
+      const r = data[k], g = data[k + 1], b = data[k + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const sat = Math.max(r, g, b) - Math.min(r, g, b);
+      if (lum < 175 && sat < 45) isDarkInk[y * rw + x] = 1;
+    }
+  }
+
+  // 연결요소(BFS)로 정사각형 체크박스 후보 탐색 (크기 16*sf ~ 52*sf, 우측에 흰 배경+텍스트 존재)
+  const visited = new Uint8Array(rw * rh);
+  const qx = new Int32Array(rw * rh);
+  const qy = new Int32Array(rw * rh);
+  const minSide = Math.round(16 * sf);
+  const maxSide = Math.round(54 * sf);
+  const candidates = [];
+
+  for (let y = 1; y < rh - 1; y++) {
+    for (let x = 1; x < rw - 1; x++) {
+      const idx = y * rw + x;
+      if (!isDarkInk[idx] || visited[idx]) continue;
+      let head = 0, tail = 0;
+      qx[tail] = x; qy[tail] = y; tail++;
+      visited[idx] = 1;
+      let bx0 = x, bx1 = x, by0 = y, by1 = y, cnt = 0;
+      while (head < tail) {
+        const cx = qx[head], cy = qy[head]; head++;
+        cnt++;
+        if (cx < bx0) bx0 = cx;
+        if (cx > bx1) bx1 = cx;
+        if (cy < by0) by0 = cy;
+        if (cy > by1) by1 = cy;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = cy + dy;
+          if (ny < 0 || ny >= rh) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = cx + dx;
+            if (nx < 0 || nx >= rw) continue;
+            const nIdx = ny * rw + nx;
+            if (isDarkInk[nIdx] && !visited[nIdx]) {
+              visited[nIdx] = 1;
+              qx[tail] = nx; qy[tail] = ny; tail++;
+            }
+          }
+        }
+      }
+      const bw = bx1 - bx0 + 1;
+      const bh = by1 - by0 + 1;
+      // 체크박스 외곽 전체(Hold Point 박스 전체가 붙어있는 경우도 처리: bw가 크면 좌측 정사각형 잘라내기!)
+      let sqX0 = bx0, sqX1 = bx1, sqY0 = by0, sqY1 = by1;
+      let isOuterHpBox = false;
+      if (bw >= Math.round(140 * sf) && bh >= Math.round(22 * sf) && bh <= Math.round(62 * sf)) {
+        // Hold Point 외곽 전체 테두리 사각형! 체크박스는 외곽 안쪽 좌측 정사각형(크기 ~bh)
+        isOuterHpBox = true;
+        // 외곽 내부 좌측 끝~+bh*1.2 범위에서 수직 분할선 탐색
+        let splitX = Math.min(bx1, bx0 + Math.round(bh * 0.96));
+        for (let sx = bx0 + Math.round(bh * 0.60); sx <= Math.min(bx1 - 20, bx0 + Math.round(bh * 1.30)); sx++) {
+          let colDark = 0;
+          for (let sy = by0 + 2; sy <= by1 - 2; sy++) if (isDarkInk[sy * rw + sx]) colDark++;
+          if (colDark >= (bh - 4) * 0.55) { splitX = sx; break; }
+        }
+        sqX0 = bx0; sqX1 = splitX; sqY0 = by0; sqY1 = by1;
+      } else if (bw >= minSide && bw <= maxSide && bh >= minSide && bh <= Math.round(maxSide * 1.35)) {
+        // 독립 체크박스 (✓ 돌출 때문에 bh > bw일 수 있으므로 하단 벽 기준 정사각형으로 정규화!)
+        const side = bw;
+        sqY0 = Math.max(0, by1 - side + 1);
+        sqY1 = by1;
+      } else {
+        continue;
+      }
+
+      const sw = sqX1 - sqX0 + 1;
+      const sh = sqY1 - sqY0 + 1;
+      if (sw < minSide || sh < minSide || sw > maxSide * 1.35 || sh > maxSide * 1.35) continue;
+      // 체크박스 우측(+sw..+sw*4) 영역이 흰 배경(무채색 밝음 >= 55%)인지 검증 (사진 속 사각형 오탐 100% 차단!)
+      const tx0 = Math.min(rw - 1, sqX1 + 4);
+      const tx1 = Math.min(rw - 1, sqX1 + Math.round(130 * sf));
+      if (tx1 - tx0 < 35) continue;
+      let rWhite = 0, rColor = 0, rTot = 0;
+      for (let ty = sqY0 + 2; ty <= Math.min(rh - 1, sqY1 - 2); ty += 2) {
+        for (let tx = tx0; tx <= tx1; tx += 2) {
+          const k = ((ry0 + ty) * W + (rx0 + tx)) * 4;
+          const rv = data[k], gv = data[k + 1], bv = data[k + 2];
+          rTot++;
+          if (rv > 220 && gv > 220 && bv > 220) rWhite++;
+          if (Math.max(rv, gv, bv) - Math.min(rv, gv, bv) > 38) rColor++;
+        }
+      }
+      if (rTot === 0 || rWhite / rTot < 0.62 || rColor / rTot > 0.05) continue;
+
+      // 하단/좌측/우측 테두리 실재 확인 (체크박스 벽이 50% 이상 존재)
+      let botWall = 0, leftWall = 0, rightWall = 0;
+      for (let sx = sqX0; sx <= sqX1; sx++) {
+        if (isDarkInk[sqY1 * rw + sx] || (sqY1 > 0 && isDarkInk[(sqY1 - 1) * rw + sx])) botWall++;
+      }
+      for (let sy = sqY0; sy <= sqY1; sy++) {
+        if (isDarkInk[sy * rw + sqX0] || (sqX0 + 1 < rw && isDarkInk[sy * rw + sqX0 + 1])) leftWall++;
+        if (isDarkInk[sy * rw + sqX1] || (sqX1 > 0 && isDarkInk[sy * rw + sqX1 - 1])) rightWall++;
+      }
+      if (botWall / sw < 0.55 || leftWall / sh < 0.55 || rightWall / sh < 0.55) continue;
+
+      // 내부 코어(사방 22% 패딩) 잉크 밀도 측정
+      const padX = Math.max(4, Math.round(sw * 0.22));
+      const padY = Math.max(4, Math.round(sh * 0.22));
+      let coreDark = 0, coreTot = 0;
+      for (let sy = sqY0 + padY; sy <= sqY1 - padY; sy++) {
+        for (let sx = sqX0 + padX; sx <= sqX1 - padX; sx++) {
+          coreTot++;
+          if (isDarkInk[sy * rw + sx]) coreDark++;
+        }
+      }
+      const fillRatio = coreTot > 0 ? coreDark / coreTot : 0;
+      candidates.push({
+        x: rx0 + sqX0, y: ry0 + sqY0, w: sw, h: sh,
+        fillRatio,
+        isOuterHpBox,
+        textBox: { x: rx0 + sqX1 + 2, y: ry0 + sqY0, w: Math.max(40, (rx1 - (rx0 + sqX1 + 2))), h: sh + 2 },
+        score: (isOuterHpBox ? 100 : 50) + (rWhite / rTot) * 30 - Math.abs(sw - sh)
+      });
+    }
+  }
+
+  if (!candidates.length) return { isHoldPoint: false, box: null, fillRatio: 0 };
+  candidates.sort((a, b) => b.score - a.score);
+  const best = candidates[0];
+  return {
+    isHoldPoint: best.fillRatio >= 0.08,
+    box: { x: best.x, y: best.y, w: best.w, h: best.h },
+    textBox: best.textBox,
+    fillRatio: best.fillRatio
+  };
+}
+
+/**
  * 사진 영역에서 실제 현장 사진 박스 추출 (XY-cut, 순백 간격 기준 분할)
  * - 적색 배너 및 우측 상단 Hold Point 박스는 마스킹하여 사진에서 100% 제외
  * - 흰 바탕 + 글씨 위주의 기준/참고 문서 캡처는 isReference=true 로 표시

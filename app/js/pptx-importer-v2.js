@@ -7,8 +7,8 @@
  * - 디지털 PDF 텍스트 레이어 + 영역별 클린 OCR + Qwen AI(LM Studio / 24h 클라우드) 연동으로 엑셀 대장 완벽 기록
  */
 
-import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, detectHalfYearHanjaFromCanvas, preprocessCellCanvas } from './sheet-layout.js?v=20261225_v172';
-import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261225_v172';
+import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, detectHoldPointFromLayout, detectHalfYearHanjaFromCanvas, preprocessCellCanvas } from './sheet-layout.js?v=20261225_v173';
+import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261225_v173';
 import {
   normalizeRoundText,
   normalizeFieldText,
@@ -2628,6 +2628,7 @@ export async function parseSheetCanvas(canvas, options = {}) {
     const photo2 = photos[1] || null;
 
     const mgmtCauses = detectCheckboxesFromLayout(imgData, layout.checkCell);
+    const hpInfo = detectHoldPointFromLayout(imgData, layout.photoArea);
 
     const hasDigitalText = !!(digitalText && digitalText.trim().length >= 30);
     const cellSpecsList = [
@@ -2647,7 +2648,8 @@ export async function parseSheetCanvas(canvas, options = {}) {
       { key: 'cm', box: layout.countermeasure },
       { key: 'pm', box: layout.pmCell },
       { key: 'banner', box: banners.length > 0 ? banners[0] : null },
-      { key: 'banner2', box: (photos.length > 1 && banners.length > 1) ? banners[1] : null }
+      { key: 'banner2', box: (photos.length > 1 && banners.length > 1) ? banners[1] : null },
+      { key: 'hpText', box: hpInfo.isHoldPoint ? hpInfo.textBox : null }
     ];
     const {
       texts: cellTexts,
@@ -2662,6 +2664,16 @@ export async function parseSheetCanvas(canvas, options = {}) {
     } = await ocrCellsSinglePass(canvas, cellSpecsList, { hasDigitalText, digitalText, digitalItems, buildStrip: false });
     const hadCellText = Object.values(cellTexts).some(v => v && String(v).trim().length > 0);
     const parsedFields = parseCellTextsIntoFields(cellTexts, canvas, layout, mgmtCauses, hadCellText);
+    // [v173] Hold Point 체크박스 픽셀 실측 및 코드('15-3', '18-2' 등) 자동 반영
+    parsedFields.isHoldPoint = Boolean(hpInfo && hpInfo.isHoldPoint);
+    parsedFields.holdPoint = parsedFields.isHoldPoint;
+    if (parsedFields.isHoldPoint && cellTexts.hpText) {
+      const mCode = String(cellTexts.hpText).match(/\(([^()]{1,20})\)/);
+      const rawCode = mCode ? mCode[1].trim() : '';
+      parsedFields.holdPointCode = (rawCode && !/^N\/?A$/i.test(rawCode)) ? rawCode : '';
+    } else {
+      parsedFields.holdPointCode = '';
+    }
     if (photos.length <= 1) {
       parsedFields.photo2Banner = '';
     }

@@ -1001,11 +1001,15 @@
       const mDot = line.match(/^(?:[·ㆍ•∙․]|\.(?=\s+[가-힣A-Za-z(\[]))\s*(.*)$/);
       const mSub = !mDot && line.match(/^([*→↔])\s*(.*)$/);
       const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
-      const mNum = !mDot && !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
+      const mCirc = !mDot && !mSub && !mDash && line.match(/^([①②③④⑤⑥⑦⑧⑨⑩])\s*(.*)$/);
+      const mNum = !mDot && !mSub && !mDash && !mCirc && line.match(/^\d+[\).]\s*(.*)$/);
+      const isNoteLine = !mDot && !mSub && !mDash && !mCirc && !mNum && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
       if (mDot) { prefix = '· '; rawBody = mDot[1]; hasExplicitBullet = true; }
       else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; hasExplicitBullet = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; hasExplicitBullet = true; }
+      else if (mCirc) { prefix = `${mCirc[1]} `; rawBody = mCirc[2]; hasExplicitBullet = true; }
       else if (mNum) { prefix = ''; rawBody = mNum[1]; hasExplicitBullet = true; }
+      else if (isNoteLine) { prefix = ''; rawBody = line; hasExplicitBullet = true; }
       let cl = rawBody.replace(/^[\s|ㅣ¦_!~—\-*•·ㆍ∙․.&]+/, '').replace(/[\s|ㅣ¦_!~—\-&]+$/, '').trim();
       if (!cl || cl.length < 2) continue;
       if (/^(?:사각후크|그림\s*참조|상하\s*방향|900mm|보강\s*예|시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]\s*징계|&제레)$/i.test(cl) || /[&제테텍레]{3,}/.test(cl)) continue;

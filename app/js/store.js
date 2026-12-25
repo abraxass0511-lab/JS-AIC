@@ -711,23 +711,29 @@ export const store = {
           .replace(/\s+/g, ' ')
           .trim() || '가설공사';
       }
-      if (rec.interviewOpinion) {
-        const cleanOp = window.SafeExcel?.cleanOpinionText;
-        rec.interviewOpinion = typeof cleanOp === 'function'
-          ? cleanOp(rec.interviewOpinion)
-          : String(rec.interviewOpinion).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
+      // [v173] 이미 검증 완료된 DB 레코드(_aiRealVerified/_v171Rebuilt/_manualEntry)는 조회 시 임의 변조 금지!
+      // 레거시 미검증 레코드에 한해 끝단 OCR 노이즈만 최소 정제하고, Hold Point 이중 필드는 항상 동기화
+      const isCleanRecord = Boolean(rec._aiRealVerified || rec._v171Rebuilt || rec._manualEntry);
+      if (!isCleanRecord) {
+        if (rec.interviewOpinion) {
+          const cleanOp = window.SafeExcel?.cleanOpinionText;
+          rec.interviewOpinion = typeof cleanOp === 'function'
+            ? cleanOp(rec.interviewOpinion)
+            : String(rec.interviewOpinion).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
+        }
+        if (rec.auditProposal) {
+          const cleanProp = window.SafeExcel?.cleanProposalText;
+          rec.auditProposal = typeof cleanProp === 'function'
+            ? cleanProp(rec.auditProposal)
+            : String(rec.auditProposal).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
+        }
+        if (rec.actionPlan) {
+          rec.actionPlan = String(rec.actionPlan).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
+        }
       }
-      if (rec.auditProposal) {
-        const cleanProp = window.SafeExcel?.cleanProposalText;
-        rec.auditProposal = typeof cleanProp === 'function'
-          ? cleanProp(rec.auditProposal)
-          : String(rec.auditProposal).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
-      }
-      if (rec.actionPlan) {
-        const cleanPlan = window.SafeExcel?.cleanProposalText;
-        rec.actionPlan = typeof cleanPlan === 'function'
-          ? cleanPlan(rec.actionPlan)
-          : String(rec.actionPlan).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
+      if (rec.isHoldPoint === true || rec.holdPoint === true) {
+        rec.isHoldPoint = true;
+        rec.holdPoint = true;
       }
       // 모든 레코드 공통: 건설안전 9×9 표준 기인물(중) '거푸집/동바리' 통일 (기존 '동바리'/'거푸집동바리' 표기 자동 보정)
       const FORM_SHORING_ALIASES = ['동바리', '거푸집동바리', '거푸집 동바리'];
