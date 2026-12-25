@@ -1224,7 +1224,7 @@
     if (Array.isArray(r.proposalItems) && r.proposalItems.length > 0) {
       const subs = [];
       for (const p of r.proposalItems) {
-        const normS = normalizeJustCultureSub(p && p.sub);
+        const normS = normalizeJustCultureSub(p && (p.sub || p.detail));
         if (normS) normS.split(', ').forEach(s => { if (s && !subs.includes(s)) subs.push(s); });
       }
       if (subs.length > 0) return subs.join(', ');
@@ -1237,7 +1237,7 @@
     if (Array.isArray(r.pmVerdictItems) && r.pmVerdictItems.length > 0) {
       const subs = [];
       for (const p of r.pmVerdictItems) {
-        const normS = normalizeJustCultureSub(p && p.sub);
+        const normS = normalizeJustCultureSub(p && (p.sub || p.detail));
         if (normS) normS.split(', ').forEach(s => { if (s && !subs.includes(s)) subs.push(s); });
       }
       if (subs.length > 0) return subs.join(', ');

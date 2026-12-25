@@ -1468,7 +1468,9 @@
         String(r.inspectorOpinionType || r.auditType || '').trim() === '시스템 개선'
       )
     );
-    let proposalItems = hasExplicitPropArray ? r.proposalItems : [];
+    let proposalItems = hasExplicitPropArray
+      ? r.proposalItems.map(x => ({ ...x, sub: x.sub ?? x.detail ?? '' }))
+      : [];
     if (!isLegacyAutoPollutedProp && proposalItems.length === 0) {
       const rawProp = (r.inspectorOpinionType || r.auditType || '').trim();
       if (/시스템\s*개선|시스템개선/i.test(rawProp)) {
@@ -1520,7 +1522,9 @@
         (rawPmType === String(r.inspectorOpinionType || '').trim() || rawPmType === '시스템 개선')
       )
     );
-    let pmVerdictItems = hasExplicitPmArray ? r.pmVerdictItems : [];
+    let pmVerdictItems = hasExplicitPmArray
+      ? r.pmVerdictItems.map(x => ({ ...x, sub: x.sub ?? x.detail ?? '' }))
+      : [];
     if (!isLegacyAutoPollutedPm && pmVerdictItems.length === 0 && rawPmType) {
       const parenMatch = rawPmType.match(/(\([^)]+\))/);
       const rawPmSub = String(r.pmVerdictSub || (parenMatch ? parenMatch[1] : '') || '').trim();
