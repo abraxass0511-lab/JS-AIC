@@ -765,9 +765,11 @@
       let hasExplicitBullet = false;
       const mSub = line.match(/^([·*→↔])\s*(.*)$/);
       const mDash = !mSub && line.match(/^[-—•▪]+\s*(.*)$/);
-      const isNoteLine = !mSub && !mDash && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
+      const mCirc = !mSub && !mDash && line.match(/^([①②③④⑤⑥⑦⑧⑨⑩])\s*(.*)$/);
+      const isNoteLine = !mSub && !mDash && !mCirc && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
       if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; hasExplicitBullet = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; hasExplicitBullet = true; }
+      else if (mCirc) { prefix = `${mCirc[1]} `; rawBody = mCirc[2]; hasExplicitBullet = true; }
       else if (isNoteLine) { prefix = ''; rawBody = line; hasExplicitBullet = true; }
       let cl = rawBody.replace(/^[|ㅣ¦_!~—.\s&]+/, '').replace(/[|ㅣ¦_!~—\-&]+$/, '').trim();
       if (!cl || cl.length < 2) continue;
@@ -1303,7 +1305,8 @@
         contextText: `${text} ${r.workGroup || ''} ${r.type || ''}`,
         workGroup: r.workGroup || '',
         type: r.type || '',
-        allowLocalGuidelineFallback: true
+        allowLocalGuidelineFallback: true,
+        preserveValidSaved: true
       });
       lawTitle = resolvedSpec.title || '';
       lawBody = resolvedSpec.body !== undefined ? resolvedSpec.body : lawBody;
