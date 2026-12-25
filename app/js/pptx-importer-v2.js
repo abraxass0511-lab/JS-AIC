@@ -7,8 +7,8 @@
  * - 디지털 PDF 텍스트 레이어 + 영역별 클린 OCR + Qwen AI(LM Studio / 24h 클라우드) 연동으로 엑셀 대장 완벽 기록
  */
 
-import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, detectHoldPointFromLayout, detectHalfYearHanjaFromCanvas, preprocessCellCanvas } from './sheet-layout.js?v=20261225_v178';
-import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261225_v178';
+import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, detectHoldPointFromLayout, detectHalfYearHanjaFromCanvas, preprocessCellCanvas } from './sheet-layout.js?v=20261225_v179';
+import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261225_v179';
 import {
   normalizeRoundText,
   normalizeFieldText,
@@ -32,7 +32,7 @@ import {
   inferSafetyDomain,
   SafeGuidelineMemory,
   parseInterviewOpinions
-} from './text-normalizer.js?v=20261225_v178';
+} from './text-normalizer.js?v=20261225_v179';
 
 function cropCanvas(sourceCanvas, rect) {
   const c = document.createElement('canvas');
@@ -520,8 +520,9 @@ export function cleanSubcontractor(mSubText) {
     .replace(/[^가-힣a-zA-Z0-9()주\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  // [v129] OCR 괄호 유실('주)백광도시개발' -> '(주)백광도시개발', '대서건영주)' -> '대서건영(주)') 및 오타 보정
+  // [v129/v179] OCR 괄호 유실 + 우측 인접 컬럼 라벨 침범('우창건설공종명' / '(주)우창건설공종') 제거
   cleaned = cleaned
+    .replace(/\s*공종명?$/g, '')
     .replace(/^(?:\(\s*주\s*\)|주\s*\))\s*/g, '(주)')
     .replace(/\s*(?:\(\s*주\s*\)|주\s*\))$/g, '(주)')
     .replace(/도시개빌/g, '도시개발')
@@ -660,7 +661,7 @@ export function cleanLocation(rawLoc, fallbackLocText = '', contentText = '') {
     .replace(/T\/C/gi, '@@TC@@')
     .replace(/G\/F/gi, '@@GF@@')
     .replace(/(^|\s)\/C(?=\s*\d|호기|$)/gi, '$1@@LC@@')
-    .replace(/^(?:작[업엄]\s*[장상창]소|[장상]\s*소)\s*[:;：.]?\s*/i, '')
+    .replace(/^(?:작[업엄]\s*[장상창]소|[장상]\s*소|소(?=\s+(?:\d|지하|옥상|근생|상가|주차|커뮤니|어린이|노인|북측|남측|동측|서측|외부|내부|협력|타워|싸일로)))\s*[:;：.]?\s*/i, '')
     .replace(/\[\s*ERE\b[^\]\n]*\]?/gi, '')
     .replace(/\b(?:EERE|ERE|EEE|ee|ere|MAK|261k|SEAT|CERNE|EEL|드로|리로)\b(?:\s*[:;=]?\s*[a-zA-Z0-9]+)*/gi, ' ')
     .replace(/(?:[점섬정겸]검\s*[자차]?|[점섬정겸]검차수|[집점]십[사차]수|\b차수\b|\b\d+\s*차\b)[\s\S]*$/i, '')
@@ -887,9 +888,12 @@ export function cleanOpinionText(raw, options = {}) {
     let text = rawBody.replace(/^[|\sㅣ¦_!~—©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
     if (!text || text.length < 2) continue;
     if (/^\[?\s*(?:관리자|근로자|관계자|담당자|시공자|해당\s*근로자)?\s*의견\s*[:;：]/i.test(text)) continue;
+    // [v179] 일반 본문 항목 줄은 OCR이 얇은 '-'를 누락해도 '- ' 복원 (괄호/콜론/인용/주석/헤더/번호/하위불릿 제외!)
+    const isNonBulletNote = /^(?:\(|[:："'"“‘\*※\[①-⑩]|\d+[\).])/.test(text);
     const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
-    if (items.length === 0 || isBulletStart || prevEndsSentence) {
-      items.push({ text, prefix });
+    if (items.length === 0 || isBulletStart || isNonBulletNote || prevEndsSentence) {
+      const finalPrefix = prefix || (isNonBulletNote ? '' : '- ');
+      items.push({ text, prefix: finalPrefix });
     } else {
       items[items.length - 1].text = joinWrappedKoreanLines(items[items.length - 1].text, text);
     }
@@ -926,10 +930,11 @@ export function cleanProposalText(raw) {
     else if (mNum) { prefix = ''; rawBody = mNum[1]; isBulletStart = true; }
     let cl = rawBody.replace(/^[|\sㅣ¦_!~—©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
     if (!cl || cl.length < 2 || /^[블를클르]$/.test(cl)) continue;
-    const isSubNote = !isBulletStart && (/^\([^)]+\)$/.test(cl) || /^[:：]\s*/.test(cl));
+    const isSubNote = !isBulletStart && /^(?:\(|[:："'"“‘\*※\[])/.test(cl);
     const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
     if (items.length === 0 || isBulletStart || isSubNote || prevEndsSentence) {
-      items.push({ text: cl, prefix });
+      const finalPrefix = prefix || (isSubNote ? '' : '- ');
+      items.push({ text: cl, prefix: finalPrefix });
     } else {
       items[items.length - 1].text = joinWrappedKoreanLines(items[items.length - 1].text, cl);
     }
@@ -971,10 +976,11 @@ export function cleanActionPlan(raw) {
     if (!cl || cl.length < 2) continue;
     if (/^(?:W\s*\/\s*[가-힣A-Za-z0-9\s]{2,14}|사각후크|그림\s*참조|상하\s*방향|900mm|보강\s*예|시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]?\s*징계|해당\s*작업팀\s*대기)$/i.test(cl) || /[&제테텍레]{3,}/.test(cl)) continue;
 
-    const isSubNote = !hasExplicitBullet && (/^\([^)]+\)$/.test(cl) || /^[:：]\s*/.test(cl));
+    const isSubNote = !hasExplicitBullet && /^(?:\(|[:："'"“‘\*※\[])/.test(cl);
     const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
     if (items.length === 0 || hasExplicitBullet || isSubNote || prevEndsSentence) {
-      items.push({ text: cl, prefix });
+      const finalPrefix = prefix || (isSubNote ? '' : '- ');
+      items.push({ text: cl, prefix: finalPrefix });
     } else {
       items[items.length - 1].text = joinWrappedKoreanLines(items[items.length - 1].text, cl);
     }
@@ -1779,8 +1785,10 @@ export function sanitizeInspectorValue(raw) {
   if (!s || /^(?:[점적정서섬성선심첨기][점검겸견금김겯][자사시차김]|[점적정심섬][검겸금김]|검자|금사|기점김)$/i.test(s) || s.length <= 1) {
     return '';
   }
-  // [v129] 직급 OCR 오인식('프토'/'프르'/'프도' -> '프로') 치유 및 이름-직급 사이 띄어쓰기 통일('박춘하프토' -> '박춘하 프로')
+  // [v129/v179] 직급 OCR 오인식('프토'/'프르'/'프도'/'프$' -> '프로') 및 이름 깨짐 치유
   s = s
+    .replace(/서으영\s*프(?:로)?/g, '서은영 프로')
+    .replace(/^저거자\s*하츠서$/g, '')
     .replace(/프[토트르도모](?=$|[\s,.)\]])/g, '프로')
     .replace(/([가-힣]{2,4})\s*(프로|수석|책임|선임|부장|차장|과장|대리|사원|소장|팀장|실장|이사|상무|전무|반장|기사|주임|매니저)(?=$|[\s,.)\]])/g, '$1 $2')
     .replace(/\s+/g, ' ')

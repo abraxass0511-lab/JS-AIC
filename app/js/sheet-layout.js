@@ -373,22 +373,28 @@ export function analyzeSheetLayout(img) {
   const band1 = yBands[0];
   const band2 = yBands[yBands.length - 1];
 
-  // 패널 좌우 경계: 사진 내부의 우발적 황색 픽셀(안전모/스티커 등)에 끌리지 않도록 band1·band2 공통 연속 황색 바만 채택
-  const panelRows = [];
-  for (let y = band1[0]; y <= band1[1]; y++) panelRows.push(y);
-  for (let y = band2[0]; y <= band2[1]; y++) panelRows.push(y);
-  const xScan0 = Math.floor(W * 0.40);
-  const maxXGap = Math.max(18, Math.round(W * 0.015));
-  const colYellowReq = Math.max(4, panelRows.length * 0.35);
+  // [v179] 패널 좌우 경계: 사진 내부 베이지/황색 배경(예: P.61)이 band1 한쪽만 황색을 채워 px1을 왼쪽 사진으로 끌어당기는 버그 원천 차단!
+  // band1(발생원인)과 band2(개선대책) 두 헤더 띠가 독립적으로 모두 황색인 열(x)만 우측 패널로 인정한다.
+  const b1Rows = [];
+  for (let y = band1[0]; y <= band1[1]; y++) b1Rows.push(y);
+  const b2Rows = [];
+  for (let y = band2[0]; y <= band2[1]; y++) b2Rows.push(y);
+  const xScan0 = Math.floor(W * 0.45);
+  const maxXGap = Math.max(12, Math.round(W * 0.010));
+  const b1Req = Math.max(2, b1Rows.length * 0.40);
+  const b2Req = Math.max(2, b2Rows.length * 0.40);
   const colYellow = new Uint8Array(W);
   const ySegs = [];
   let segS = -1, segLast = -1;
   for (let x = xScan0; x < W; x++) {
-    let yCnt = 0;
-    for (let i = 0; i < panelRows.length; i++) {
-      if (isYellow(data, (panelRows[i] * W + x) * 4)) yCnt++;
+    let c1 = 0, c2 = 0;
+    for (let i = 0; i < b1Rows.length; i++) {
+      if (isYellow(data, (b1Rows[i] * W + x) * 4)) c1++;
     }
-    if (yCnt >= colYellowReq) {
+    for (let i = 0; i < b2Rows.length; i++) {
+      if (isYellow(data, (b2Rows[i] * W + x) * 4)) c2++;
+    }
+    if (c1 >= b1Req && c2 >= b2Req) {
       colYellow[x] = 1;
       if (segS < 0) segS = x;
       segLast = x;
@@ -421,6 +427,11 @@ export function analyzeSheetLayout(img) {
         if (x > px2) px2 = x;
       }
     }
+  }
+  // [v179] 우측 패널 좌측 실제 수직 테두리선 정밀 검증 (사진 영역 우발적 황색 침범 2중 방어)
+  if (px1 < Math.round(W * 0.56)) {
+    const snappedBorder = findVLine(img, Math.round(W * 0.56), Math.round(W * 0.66), band1[0], band2[1], 0.55);
+    if (snappedBorder > px1) px1 = snappedBorder;
   }
   const pw = px2 - px1;
 

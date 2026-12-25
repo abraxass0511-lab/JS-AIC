@@ -1004,7 +1004,7 @@
       const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
       const mCirc = !mDot && !mSub && !mDash && line.match(/^([①②③④⑤⑥⑦⑧⑨⑩])\s*(.*)$/);
       const mNum = !mDot && !mSub && !mDash && !mCirc && line.match(/^(\d+[\).])(?!\d)\s*(.*)$/);
-      const isNoteLine = !mDot && !mSub && !mDash && !mCirc && !mNum && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
+      const isNoteLine = !mDot && !mSub && !mDash && !mCirc && !mNum && /^(?:\(|[:："'"“‘\*※\[])/.test(line);
       if (mDot) { prefix = '· '; rawBody = mDot[1]; hasExplicitBullet = true; }
       else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; hasExplicitBullet = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; hasExplicitBullet = true; }
@@ -1016,7 +1016,8 @@
       if (/^(?:사각후크|그림\s*참조|상하\s*방향|900mm|보강\s*예|시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]\s*징계|&제레)$/i.test(cl) || /[&제테텍레]{3,}/.test(cl)) continue;
 
       if (items.length === 0 || hasExplicitBullet || isCompleteEnd(items[items.length - 1].text)) {
-        items.push({ text: cl, prefix });
+        const finalPrefix = prefix || (isNoteLine ? '' : '- ');
+        items.push({ text: cl, prefix: finalPrefix });
       } else {
         // 불릿 없는 줄바꿈 줄은 한국어 어절/음절 규칙에 따라 이전 항목에 병합
         items[items.length - 1].text = _joinWrapped(items[items.length - 1].text, cl);

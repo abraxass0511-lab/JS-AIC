@@ -1211,7 +1211,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     if (typeof window !== 'undefined' && window.SafeTextNormalizer?.extractCoreViolationBanner) {
       let b = String(rawBanner || '').replace(/[\u2460-\u2487\u2776-\u277F]/g, ' ').trim();
       b = healSafetyKoreanLexicon(b)
-        .replace(/^[123458\s()\[\].\-_]+(?=[가-힣A-Za-z])/, '')
+        // [v179] 목록 번호('1.', '1)')만 제거 — '1톤', '4m', '2개걸이', '303동' 선두 수량 숫자 절단 금지!
+        .replace(/^(?:\(?\d{1,2}\)\s*|\d{1,2}\.(?!\d)\s+|[\s()\[\].\-_])+/, '')
         .replace(/벽의음/g, '벽이음')
         .replace(/6055/g, '60도↓')
         .replace(/6\/『|6\//g, 'E/V')
@@ -1319,9 +1320,11 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       let text = rawBody.replace(/^[|\sㅣ¦_!~—©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
       if (!text || text.length < 2) continue;
       if (/^\[?\s*(?:관리자|근로자|관계자|담당자|시공자|해당\s*근로자)?\s*의견\s*[:;：]/i.test(text)) continue;
+      const isNonBulletNote = /^(?:\(|[:："'"“‘\*※\[①-⑩]|\d+[\).])/.test(text);
       const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
-      if (items.length === 0 || isBulletStart || prevEndsSentence) {
-        items.push({ text, prefix });
+      if (items.length === 0 || isBulletStart || isNonBulletNote || prevEndsSentence) {
+        const finalPrefix = prefix || (isNonBulletNote ? '' : '- ');
+        items.push({ text, prefix: finalPrefix });
       } else {
         items[items.length - 1].text = norm?.joinWrappedKoreanLines
           ? norm.joinWrappedKoreanLines(items[items.length - 1].text, text)
@@ -1336,28 +1339,15 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     }).join('\n');
   }
 
-  // [v171] 원본(PDF/사용자 입력)의 '-', '·', '→', '*' 기호 유무 그대로 보존 (괄호 '(...)', 콜론 ': ...', '*주석', 영문 이어짐 줄에는 절대 임의 '-' 부여 금지!)
+  // [v179] 일반 본문 항목 줄은 OCR이 얇은 '-'를 누락해도 '- ' 표준 불릿 보장 (괄호/콜론/인용/주석/헤더/번호/하위불릿 제외!)
   function preserveOriginalDashPresence(origRaw, cleanedNew) {
-    const o = String(origRaw || '').trim();
     const n = String(cleanedNew || '').trim();
-    if (!o || !n) return n;
-    const origBody = o.replace(/^\[[^\]]*(?:제안|의견)[^\]]*\]\s*/i, '').trim();
-    const origHasAnyBullet = /(?:^|\n)\s*[-—•*·▪→↔]/.test(origBody);
+    if (!n) return n;
     const newLines = n.split('\n').map(l => l.trim()).filter(Boolean);
-    const newHasAnyBullet = newLines.some(l => /^[-—•*·▪→↔]/.test(l));
-    // 1) 원본에 불릿이 있었는데 AI가 1번째 줄의 '-'를 통째로 지워버린 경우에만 1번째 줄 불릿 복구 (괄호/콜론/인용/주석 줄은 절대 건드리지 않음)
-    if (origHasAnyBullet && !newHasAnyBullet) {
-      const firstPrefixMatch = origBody.match(/(?:^|\n)\s*([-•▪·ㆍ∙․*→↔])\s*/);
-      const pfx = firstPrefixMatch
-        ? (/[•·ㆍ∙․]/.test(firstPrefixMatch[1]) ? '· ' : (firstPrefixMatch[1] === '▪' ? '- ' : `${firstPrefixMatch[1]} `))
-        : '- ';
-      return newLines.map(ln => (!/^[-•▪·ㆍ∙․*→↔\[(:："']/.test(ln) ? `${pfx}${ln}` : ln)).join('\n');
-    }
-    // 2) 원본이 불릿이 전혀 없는 순수 산문인데 AI가 임의로 '-'를 덧붙인 경우 제거
-    if (!origHasAnyBullet && /^[-•▪]\s+/.test(n) && !/\n\s*[-•▪·*→↔]\s+/.test(n)) {
-      return n.replace(/^[-•▪]\s+/, '').trim();
-    }
-    return n;
+    return newLines.map(ln => {
+      if (/^(?:[-—•▪·ㆍ∙․*→↔※\[(:："'"“‘①-⑩]|\d{1,2}[\).])/.test(ln)) return ln;
+      return `- ${ln}`;
+    }).join('\n');
   }
 
   function cleanProposalText(txt) {
@@ -1388,7 +1378,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       const mSub = !mDot && line.match(/^([*→↔])\s*(.*)$/);
       const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
       const mNum = !mDot && !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
-      const isNoteLine = !mDot && !mSub && !mDash && !mNum && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
+      const isNoteLine = !mDot && !mSub && !mDash && !mNum && /^(?:\(|[:："'"“‘\*※\[])/.test(line);
       if (mDot) { prefix = '· '; rawBody = mDot[1]; isBulletStart = true; }
       else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; isBulletStart = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; isBulletStart = true; }
@@ -1398,7 +1388,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       if (!cl || cl.length < 2 || /^[블를클르]$/.test(cl)) continue;
       const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
       if (items.length === 0 || isBulletStart || prevEndsSentence) {
-        items.push({ text: cl, prefix });
+        const finalPrefix = prefix || (isNoteLine ? '' : '- ');
+        items.push({ text: cl, prefix: finalPrefix });
       } else {
         items[items.length - 1].text = window.SafeTextNormalizer?.joinWrappedKoreanLines
           ? window.SafeTextNormalizer.joinWrappedKoreanLines(items[items.length - 1].text, cl)
@@ -1440,7 +1431,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       const mSub = !mDot && line.match(/^([*→↔])\s*(.*)$/);
       const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
       const mNum = !mDot && !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
-      const isNoteLine = !mDot && !mSub && !mDash && !mNum && /^(?:\([^)]+\)|[:：]\s*)/.test(line);
+      const isNoteLine = !mDot && !mSub && !mDash && !mNum && /^(?:\(|[:："'"“‘\*※\[])/.test(line);
       if (mDot) { prefix = '· '; rawBody = mDot[1]; hasExplicitBullet = true; }
       else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; hasExplicitBullet = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; hasExplicitBullet = true; }
@@ -1452,7 +1443,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
 
       const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
       if (items.length === 0 || hasExplicitBullet || prevEndsSentence) {
-        items.push({ text: cl, prefix });
+        const finalPrefix = prefix || (isNoteLine ? '' : '- ');
+        items.push({ text: cl, prefix: finalPrefix });
       } else {
         items[items.length - 1].text = window.SafeTextNormalizer?.joinWrappedKoreanLines
           ? window.SafeTextNormalizer.joinWrappedKoreanLines(items[items.length - 1].text, cl)
@@ -2069,6 +2061,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           list.push(name);
         }
       };
+      checkField('rawLaw', rec.rawLaw || rec.law);
+      checkField('lawBody', rec.lawBody);
       checkField('location', rec.location);
       checkField('content', rec.content);
       checkField('interview', rec.interviewOpinion);
@@ -2102,13 +2096,17 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
       return textBigramOverlap(b, c) >= 0.14;
     };
-    const isCompleteClosingBanner = (b) => {
+    const isCompleteClosingBanner = (b, contentForCheck = '') => {
       const s = String(b || '').trim();
-      if (!s || s.length < 5 || s.length > 26) return false;
+      if (!s || s.length < 5 || s.length > 22) return false;
       if (/^[↑↓←→▲▼▶◀•·\-]|[\uFFFD]/.test(s)) return false;
       if ((s.match(/\(/g) || []).length !== (s.match(/\)/g) || []).length) return false;
-      if (/(?:시동|경계구역|일부\s*점검|운전원|작업반경|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는|상태로)$/.test(s)) return false;
-      return /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|미결속|미폐합|미배치|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|불가|없음|상태|해체|작업|사용|통제|초과|미달|오작동|전도|붕괴|추락|낙하|충돌|협착|감전|화재|이동|진입|적치|걸침)$/.test(s);
+      if (/(?:시동|경계구역|일부\s*점검|운전원|작업반경|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는|상태로|구간)$/.test(s)) return false;
+      // [v179] 24자 초과 부적합 내용(content)을 그대로 복사한 경우 요약 미완료 판정
+      const cClean = String(contentForCheck || '').replace(/^부적합\s*(?:내용|사항)\s*[:;：]?\s*/, '').replace(/^[①-⑩0-9.)\s]+/, '').replace(/\s+/g, '');
+      const bClean = s.replace(/\s+/g, '');
+      if (cClean.length > 24 && bClean.length >= cClean.length * 0.75 && cClean.includes(bClean.slice(0, Math.min(18, bClean.length)))) return false;
+      return /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|미결속|미폐합|미배치|미시건|미제거|미작성|미부착|미반영|불량|미흡|누락|위반|방치|노출|손상|파손|훼손|이탈|간섭|우려|위험|부족|과다|금지|불가|없음|상태|해체|작업|사용|통제|초과|미달|오작동|전도|붕괴|추락|낙하|충돌|협착|감전|화재|이동|진입|적치|걸침|거치됨|거치|발생|과열|운행|부적정|불일치|돌출|미연동|과적재)$/.test(s);
     };
 
     const runSingleBatchChunk = async (chunkRecords, { isPass1 = false } = {}) => {
@@ -2314,9 +2312,10 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                 applyFixedField('lawBody', ff.lawBody || aiItem.lawBody, null, null, 3.0);
               }
             } else {
-              // [v164] original_valid라도 '접족→접촉', '고소작업자→고소작업차' 등 OCR 오타 교정은 반드시 반영!
-              if (candRawLawVal && rec.rawLaw && candRawLawVal !== rec.rawLaw && textBigramOverlap(rec.rawLaw, candRawLawVal) >= 0.65) {
-                applyFixedField('rawLaw', candRawLawVal, null, null, 1.35);
+              // [v164/v179] original_valid라도 OCR 오타 교정(또는 깨진 짧은 제목 'L_o'/세14소/와세메망 교체)은 반드시 반영!
+              const isOrigLawBroken = !rec.rawLaw || rec.rawLaw.length < 6 || !/[가-힣]{2,}/.test(rec.rawLaw) || /(?:세\d+소|의안|망시|와세메망|시\s*범|선사\s*안전|안선시공|작['‘’`]|^Z12B)/.test(rec.rawLaw);
+              if (candRawLawVal && candRawLawVal !== rec.rawLaw && (isOrigLawBroken || textBigramOverlap(rec.rawLaw, candRawLawVal) >= 0.50)) {
+                applyFixedField('rawLaw', candRawLawVal, null, null, 2.8);
                 if (rec.rawLaw) {
                   rec.law = rec.rawLaw;
                   if (rec.basis) rec.basis.law = rec.rawLaw;
@@ -2455,11 +2454,12 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           // [v170] 1차 AI(batch_classify) 성공 시: 실제 결함(법규 누락·칸초과·잔여 OCR깨짐·미완결 배너·10자 이상 극심한 붙여쓰기)이 없으면
           // 즉시 1차 완료(_aiVerified=true, _aiRealVerified=true) 확정하여 불필요한 2차 중복 AI 호출(뉴런 2~3배 낭비) 원천 차단!
           const combinedBodyForCheck = [rec.content, rec.interviewOpinion, rec.auditProposal, rec.actionPlan].join(' ');
-          const remainingUnspaced = /[가-힣]{10,}/.test(combinedBodyForCheck.replace(SAFE_COMPOUND_SPACING_RE, ' '));
-          const hasResidualOcrGarble = /작업반경치|운선석|미설치N|죄하사섬|묵측|그회\s*미석적|통제\s*물량|거푸집\s*석치|형들\s*근로자|작업상소|오니터링|정검강화|W\/일렉/.test(`${combinedBodyForCheck} ${rec.location || ''} ${rec.photoBanner || ''}`);
+          const remainingUnspaced = /[가-힣]{9,}/.test(combinedBodyForCheck.replace(SAFE_COMPOUND_SPACING_RE, ' '));
+          const hasResidualOcrGarble = /작업반경치|운선석|미설치N|죄하사섬|묵측|그회\s*미석적|통제\s*물량|거푸집\s*석치|형들\s*근로자|작업상소|오니터링|정검강화|W\/일렉|세\d+소|의안\s*위|망시|와세메망|사업추는|음하않로|얼음시안다|원스|흰스|운전워|미착요|거치아r|책\s*서포트|AL\s*품|가설\s*사물실|단열범칠|공종명$/.test(`${combinedBodyForCheck} ${rec.rawLaw || ''} ${rec.lawBody || ''} ${rec.location || ''} ${rec.photoBanner || ''} ${rec.subcontractor || ''}`);
+          const hasBrokenLawTitle = !rec.rawLaw || rec.rawLaw.length < 6 || !/[가-힣]{2,}/.test(rec.rawLaw);
           const stillOverflow = Boolean(normH?.isLawBodyOverflowing?.(rec.lawBody || ''));
-          const bannerOk = isCompleteClosingBanner(rec.photoBanner) && isBannerRelevantToContent(rec.photoBanner, rec.content);
-          if (!finalLawState.needAi && rec.rawLaw && rec.lawBody && bannerOk && !remainingUnspaced && !hasResidualOcrGarble && !stillOverflow) {
+          const bannerOk = isCompleteClosingBanner(rec.photoBanner, rec.content) && isBannerRelevantToContent(rec.photoBanner, rec.content);
+          if (!finalLawState.needAi && !hasBrokenLawTitle && rec.rawLaw && rec.lawBody && bannerOk && !remainingUnspaced && !hasResidualOcrGarble && !stillOverflow) {
             rec._aiVerified = true;
             rec._aiRealVerified = true;
             rec._aiVerifySource = 'cloud_ai_batch';
@@ -2672,6 +2672,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           (rawSheetBanner && norm?.isValidOriginalSheetBanner?.(rawSheetBanner, rec.content, rec.location))
         );
         const needsSpacingFields = [];
+        if (rec.rawLaw && (rec.rawLaw.length < 6 || !/[가-힣]{2,}/.test(rec.rawLaw) || /(?:세\d+소|의안|망시|와세메망|시\s*범|선사|안선|작['‘’`]|^Z12B)/.test(rec.rawLaw))) needsSpacingFields.push('rawLaw');
+        if (rec.lawBody && (/[가-힣]{8,}/.test(rec.lawBody) || /(?:사업추는|원스|흰스|토사붕과|일반사할|작업\s*증|음하않로|얼음시안다|2\.7m)/.test(rec.lawBody))) needsSpacingFields.push('lawBody');
         if (/[가-힣]{7,}|\d+동[가-힣0-9]|\d+층[가-힣0-9]/.test(rec.location || '')) needsSpacingFields.push('location');
         if (/[가-힣]{7,}/.test(rec.content || '')) needsSpacingFields.push('content');
         if (/[가-힣]{7,}/.test(rec.interviewOpinion || '')) needsSpacingFields.push('interviewOpinion');
@@ -2810,7 +2812,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         const candRawLaw = corr.rawLaw || aiRes.rawLaw;
         if (candRawLaw && typeof candRawLaw === 'string' && !/\uFFFD/.test(candRawLaw) && !isFieldKeyLiteral(candRawLaw)) {
           const cleanedCandTitle = healSafetyKoreanLexicon(candRawLaw.trim()).replace(/\s+\]$/, '').trim();
-          const isSameTitleTypoFix = Boolean(rec.rawLaw && verifyBigramOverlap(rec.rawLaw, cleanedCandTitle) >= 0.65);
+          const isSameTitleTypoFix = Boolean(rec.rawLaw && (rec.rawLaw.length < 6 || !/[가-힣]{2,}/.test(rec.rawLaw) || verifyBigramOverlap(rec.rawLaw, cleanedCandTitle) >= 0.50));
           if (!preserveOrigTitle || /지침|IZ12B|IZSW/i.test(cleanedCandTitle) || isSameTitleTypoFix) {
             rec.rawLaw = cleanedCandTitle;
             if (isSameTitleTypoFix) {
@@ -2954,10 +2956,13 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       const needBannerTargets = records.filter((r) => {
         if (!r || !String(r.content || '').trim()) return false;
         const b = String(r.photoBanner || '').trim();
+        const cClean = String(r.content || '').replace(/^부적합\s*(?:내용|사항)\s*[:;：]?\s*/, '').replace(/^[①-⑩0-9.)\s]+/, '').replace(/\s+/g, '');
+        const bClean = b.replace(/\s+/g, '');
+        const isVerbatimCopy = cClean.length > 24 && bClean.length >= cClean.length * 0.72 && cClean.includes(bClean.slice(0, Math.min(18, bClean.length)));
         const oc = (b.match(/\(/g) || []).length;
         const cc = (b.match(/\)/g) || []).length;
-        const badEnding = /(?:시동|경계구역|일부\s*점검|운전원|작업반경|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는|상태로)$/.test(b);
-        return !b || b.length < 5 || b.length > 22 || oc !== cc || /[↑↓←→]/.test(b) || badEnding;
+        const badEnding = /(?:시동|경계구역|일부\s*점검|운전원|작업반경|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는|상태로|구간)$/.test(b);
+        return !b || b.length < 6 || b.length > 22 || isVerbatimCopy || oc !== cc || /[↑↓←→]/.test(b) || badEnding;
       });
       if (needBannerTargets.length > 0 && typeof batchSummarizePhotoBanners === 'function' && Date.now() >= _cfQuotaCooldownUntil) {
         if (typeof onProgress === 'function') {
