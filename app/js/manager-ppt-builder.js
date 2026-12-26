@@ -229,6 +229,44 @@
     const workGroupSet = new Set();
     const monthlyCounts = Array(12).fill(0);
     const monthlyFixed = Array(12).fill(0);
+    const roundMap = new Map();
+
+    // [v182] 점검차수 정규화 및 시간순 정렬 키 생성 ('26년上 1차 / 26년上1차 -> 동일 차수 통합!)
+    const parseRoundInfo = (rawRound) => {
+      const s = String(rawRound || '')
+        .replace(/^점검\s*차수\s*[:：.]?\s*/g, '')
+        .replace(/['’‘`]/g, '')
+        .replace(/\s+/g, '')
+        .trim();
+      if (!s || /^(?:미기재|없음|-|null|undefined)$/i.test(s)) {
+        return { key: '미기재', shortLabel: '미기재', fullLabel: '미기재', sortKey: 999999 };
+      }
+      const mFull = s.match(/^(\d{2,4})년?(상반기|하반기|상|하|上|下)(\d{1,2})차?$/i);
+      if (mFull) {
+        const yr = Number(mFull[1].slice(-2));
+        const isLower = /하|下/.test(mFull[2]);
+        const halfCh = isLower ? '下' : '上';
+        const num = Number(mFull[3]);
+        return {
+          key: `${yr}년${halfCh}${num}차`,
+          shortLabel: `${yr}${halfCh}${num}차`,
+          fullLabel: `${yr}년${halfCh}${num}차`,
+          sortKey: yr * 1000 + (isLower ? 200 : 100) + num
+        };
+      }
+      const mNum = s.match(/^(\d{1,2})차?$/);
+      if (mNum) {
+        const num = Number(mNum[1]);
+        return {
+          key: `${num}차`,
+          shortLabel: `${num}차`,
+          fullLabel: `${num}차`,
+          sortKey: 900000 + num
+        };
+      }
+      const clean = s.slice(0, 8);
+      return { key: clean, shortLabel: clean, fullLabel: clean, sortKey: 950000 };
+    };
 
     let cPlanMissing = 0, cPlanFail = 0, cUnsafeCond = 0, cUnsafeAct = 0;
     const condSamples = [];
@@ -249,6 +287,14 @@
       const mIdx = mM ? Math.min(11, Math.max(0, Number(mM[1]) - 1)) : 10;
       monthlyCounts[mIdx]++;
       if (isFixed) monthlyFixed[mIdx]++;
+
+      const rInfo = parseRoundInfo(r.inspectRound || r.round || '');
+      if (!roundMap.has(rInfo.key)) {
+        roundMap.set(rInfo.key, { ...rInfo, total: 0, fixed: 0 });
+      }
+      const rm = roundMap.get(rInfo.key);
+      rm.total++;
+      if (isFixed) rm.fixed++;
 
       const wgRaw = (ex && ex.cleanWorkGroup ? ex.cleanWorkGroup(r.workGroup) : String(r.workGroup || '').trim()) || '기타공사';
       const wg = cleanDisplayWorkGroup(wgRaw);
@@ -350,6 +396,18 @@
     const maxMonth = activeMonths.length ? activeMonths.reduce((a, b) => b.cnt > a.cnt ? b : a) : { m: 11, cnt: total };
     const minMonth = activeMonths.length ? activeMonths.reduce((a, b) => b.cnt < a.cnt ? b : a) : { m: 11, cnt: total };
 
+    let roundSeries = Array.from(roundMap.values()).sort((a, b) => a.sortKey - b.sortKey || a.key.localeCompare(b.key));
+    if (roundSeries.length === 0) {
+      roundSeries = [{ key: '1차', shortLabel: '1차', fullLabel: '1차', sortKey: 1, total: 0, fixed: 0 }];
+    } else if (roundSeries.length > 11) {
+      // 12개 초과 장기 누적 시 오래된 차수를 '이전'으로 합산해 표/차트 가독성 유지
+      const head = roundSeries.slice(0, roundSeries.length - 10);
+      const tail = roundSeries.slice(roundSeries.length - 10);
+      const prevSum = head.reduce((acc, x) => ({ total: acc.total + x.total, fixed: acc.fixed + x.fixed }), { total: 0, fixed: 0 });
+      roundSeries = [{ key: '이전', shortLabel: '이전', fullLabel: '이전 차수', sortKey: 0, total: prevSum.total, fixed: prevSum.fixed }, ...tail];
+    }
+    const maxRound = roundSeries.reduce((a, b) => (b.total > a.total ? b : a), roundSeries[0]);
+
     return {
       total, cntCrit, cntMajor, cntMinor, cntFixed,
       fixRate: total > 0 ? Math.round((cntFixed * 100) / total) : 0,
@@ -362,6 +420,8 @@
       monthlyFixed,
       maxMonth,
       minMonth,
+      roundSeries,
+      maxRound,
       causes: {
         planMissing: cPlanMissing,
         planFail: cPlanFail,
@@ -1479,26 +1539,34 @@
     // 중앙 세로 헤어라인
     s2.addShape(pptx.ShapeType.rect, { x: 6.78, y: 1.24, w: 0.012, h: 5.78, fill: { color: C.LINE } });
 
-    // 우측 컬럼: 월별 발생 및 조치 추이 (하단 y=7.02" 좌측과 완벽 수평 정렬!)
-    addSectionLabel(s2, pptx, '월별 발생 및 조치 추이', 6.94, 1.24, 6.01);
+    // 우측 컬럼: 차수별 발생 및 조치 추이 (v182: 월별 → 차수별 동적 현황, 하단 y=7.02" 좌측과 완벽 수평 정렬!)
+    const rSeries = (Array.isArray(st.roundSeries) && st.roundSeries.length > 0)
+      ? st.roundSeries
+      : [{ key: '1차', shortLabel: '1차', fullLabel: '1차', total: st.total, fixed: st.cntFixed }];
+    const topRnd = st.maxRound || rSeries[0];
+
+    addSectionLabel(s2, pptx, '차수별 발생 및 조치 추이', 6.94, 1.24, 6.01, `총 ${rSeries.length}개 차수`);
     s2.addShape(pptx.ShapeType.rect, { x: 6.94, y: 1.58, w: 6.01, h: 0.50, fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.75 } });
     s2.addShape(pptx.ShapeType.rect, { x: 6.94, y: 1.58, w: 0.06, h: 0.50, fill: { color: C.BLUE } });
     s2.addText([
-      { text: `최다 발생  ${st.maxMonth.m}월 `, options: { fontFace: FONT, fontSize: 10.5, color: C.SLATE } },
-      { text: `${st.maxMonth.cnt}건`, options: { fontFace: FONT, fontSize: 12, bold: true, color: C.RED } },
+      { text: `최다 발생  ${topRnd.fullLabel} `, options: { fontFace: FONT, fontSize: 10.5, color: C.SLATE } },
+      { text: `${topRnd.total}건`, options: { fontFace: FONT, fontSize: 12, bold: true, color: C.RED } },
       { text: `   |   조치완료 `, options: { fontFace: FONT, fontSize: 10.5, color: C.SLATE } },
       { text: `${st.cntFixed}건 (${st.fixRate}%)`, options: { fontFace: FONT, fontSize: 11.5, bold: true, color: C.BLUE } },
       { text: `   |   미조치 ${st.total - st.cntFixed}건`, options: { fontFace: FONT, fontSize: 10, color: C.MUTED } }
     ], { x: 7.10, y: 1.58, w: 5.76, h: 0.50, valign: 'middle', margin: 0 });
 
+    const rLabels = rSeries.map(r => r.shortLabel);
+    const rTotals = rSeries.map(r => r.total);
+    const rFixeds = rSeries.map(r => r.fixed);
     s2.addChart(pptx.ChartType.bar, [
-      { name: '발생 건수', labels: ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'], values: st.monthlyCounts },
-      { name: '조치 완료', labels: ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'], values: st.monthlyFixed }
+      { name: '발생 건수', labels: rLabels, values: rTotals },
+      { name: '조치 완료', labels: rLabels, values: rFixeds }
     ], {
       x: 6.90, y: 2.20, w: 6.05, h: 3.58,
       barDir: 'col', chartColors: [C.BLUE, '93C5FD'],
       showLegend: true, legendPos: 't', legendFontFace: FONT, legendFontSize: 9.2,
-      catAxisLabelFontFace: FONT, catAxisLabelFontSize: 8.5, catAxisLabelColor: C.MUTED,
+      catAxisLabelFontFace: FONT, catAxisLabelFontSize: rSeries.length >= 9 ? 7.8 : 8.5, catAxisLabelColor: C.MUTED,
       valAxisLabelFontSize: 8.5, valAxisLabelColor: C.MUTED,
       valGridLine: { color: C.LINE, style: 'solid', size: 0.5 },
       catGridLine: { style: 'none' },
@@ -1506,23 +1574,31 @@
       plotArea: { fill: { color: C.WHITE } }
     });
 
-    // 1~12월 표 (연한 헤더, y=5.90 ~ y=7.02 — 좌측 회사별 표와 바닥 완벽 일치!)
+    // 차수별 요약표 (동적 열 너비 계산으로 '324' 같은 3~4자리 숫자 2줄 깨짐 원천 차단! y=5.90 ~ y=7.02)
     let runSum = 0;
-    const cumArr = st.monthlyCounts.map(v => { runSum += v; return String(runSum); });
-    const mHdr = ['구분', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '계'].map(t => hdrCell(t, { fontSize: 8.6 }));
+    const cumArr = rTotals.map(v => { runSum += v; return String(runSum); });
+    const rCount = rSeries.length;
+    const tblHdrSz = rCount <= 6 ? 8.6 : (rCount <= 9 ? 7.6 : 6.9);
+    const tblValSz = rCount <= 6 ? 8.8 : (rCount <= 9 ? 8.2 : 7.5);
+    const firstColW = 0.62;
+    const sumColW = 0.60;
+    const dataColW = Number(((6.01 - firstColW - sumColW) / Math.max(1, rCount)).toFixed(3));
+    const rColW = [firstColW, ...Array(rCount).fill(dataColW), sumColW];
+
+    const mHdr = ['구분', ...rLabels, '계'].map(t => hdrCell(t, { fontSize: tblHdrSz }));
     const mRow = [
-      { text: '월별', options: { fill: C.SURFACE, bold: true, color: C.SLATE, border: hBorder(C.LINE, 0.6) } },
-      ...st.monthlyCounts.map(v => ({ text: String(v), options: { fill: C.WHITE, bold: v > 0, color: v > 0 ? C.DARK : C.LIGHT_TEXT, border: hBorder(C.LINE, 0.6) } })),
-      { text: String(st.total), options: { fill: C.SURFACE, bold: true, color: C.NAVY, border: hBorder(C.LINE, 0.6) } }
+      { text: '차수별', options: { fill: C.SURFACE, bold: true, fontSize: tblValSz, color: C.SLATE, border: hBorder(C.LINE, 0.6) } },
+      ...rTotals.map(v => ({ text: String(v), options: { fill: C.WHITE, bold: v > 0, fontSize: tblValSz, color: v > 0 ? C.DARK : C.LIGHT_TEXT, border: hBorder(C.LINE, 0.6) } })),
+      { text: String(st.total), options: { fill: C.SURFACE, bold: true, fontSize: tblValSz, color: C.NAVY, border: hBorder(C.LINE, 0.6) } }
     ];
     const cRow = [
-      { text: '누계', options: { fill: C.SURFACE_ALT, bold: true, color: C.NAVY, border: hBorder(C.NAVY, 1.2) } },
-      ...cumArr.map(v => ({ text: v, options: { fill: C.SURFACE, color: C.SLATE, border: hBorder(C.NAVY, 1.2) } })),
-      { text: String(st.total), options: { fill: C.SURFACE_ALT, bold: true, color: C.BLUE, border: hBorder(C.NAVY, 1.2) } }
+      { text: '누계', options: { fill: C.SURFACE_ALT, bold: true, fontSize: tblValSz, color: C.NAVY, border: hBorder(C.NAVY, 1.2) } },
+      ...cumArr.map(v => ({ text: v, options: { fill: C.SURFACE, fontSize: tblValSz, color: C.SLATE, border: hBorder(C.NAVY, 1.2) } })),
+      { text: String(st.total), options: { fill: C.SURFACE_ALT, bold: true, fontSize: tblValSz, color: C.BLUE, border: hBorder(C.NAVY, 1.2) } }
     ];
     s2.addTable([mHdr, mRow, cRow], {
-      x: 6.94, y: 5.90, w: 6.01, colW: [0.54, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.39, 0.42, 0.39, 0.56],
-      rowH: [0.34, 0.39, 0.39], fontFace: FONT, fontSize: 8.8, align: 'center', valign: 'middle'
+      x: 6.94, y: 5.90, w: 6.01, colW: rColW,
+      rowH: [0.34, 0.39, 0.39], fontFace: FONT, fontSize: tblValSz, align: 'center', valign: 'middle'
     });
 
     // ───────────────────────── SLIDE 3 & 4 공용 경향분석 렌더러 (스토리 ②) ─────────────────────────
