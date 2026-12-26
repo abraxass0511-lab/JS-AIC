@@ -7,8 +7,8 @@
  * - 디지털 PDF 텍스트 레이어 + 영역별 클린 OCR + Qwen AI(LM Studio / 24h 클라우드) 연동으로 엑셀 대장 완벽 기록
  */
 
-import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, detectHoldPointFromLayout, detectHalfYearHanjaFromCanvas, preprocessCellCanvas } from './sheet-layout.js?v=20261225_v179';
-import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261225_v179';
+import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, detectHoldPointFromLayout, detectHalfYearHanjaFromCanvas, preprocessCellCanvas } from './sheet-layout.js?v=20261225_v180';
+import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261225_v180';
 import {
   normalizeRoundText,
   normalizeFieldText,
@@ -32,7 +32,7 @@ import {
   inferSafetyDomain,
   SafeGuidelineMemory,
   parseInterviewOpinions
-} from './text-normalizer.js?v=20261225_v179';
+} from './text-normalizer.js?v=20261225_v180';
 
 function cropCanvas(sourceCanvas, rect) {
   const c = document.createElement('canvas');
@@ -2688,6 +2688,96 @@ export async function parseSheetCanvas(canvas, options = {}) {
       cellDigitalUsed
     } = await ocrCellsSinglePass(canvas, cellSpecsList, { hasDigitalText, digitalText, digitalItems, buildStrip: false });
     const hadCellText = Object.values(cellTexts).some(v => v && String(v).trim().length > 0);
+
+    // [v180] 원본 PDF 셀 픽셀 잉크 실측 + 잉크는 있는데 OCR이 공란/깨짐('L_o', 자모 등)인 셀만 로컬 2배 확대 고대비 재-OCR (보안 100% · 뉴런 0N)
+    const measureCellDarkInk = (box, skipTopRatio = 0.08) => {
+      if (!box || box.w < 14 || box.h < 12 || !imgData) return false;
+      const x0 = Math.max(0, Math.floor(box.x + Math.min(8, box.w * 0.06)));
+      const x1 = Math.min(imgData.width - 1, Math.floor(box.x + box.w - Math.min(8, box.w * 0.06)));
+      const y0 = Math.max(0, Math.floor(box.y + Math.max(4, box.h * skipTopRatio)));
+      const y1 = Math.min(imgData.height - 1, Math.floor(box.y + box.h - Math.min(6, box.h * 0.08)));
+      if (x1 <= x0 + 4 || y1 <= y0 + 4) return false;
+      const d = imgData.data;
+      const W = imgData.width;
+      let darkPx = 0;
+      for (let y = y0; y <= y1; y += 2) {
+        for (let x = x0; x <= x1; x += 2) {
+          const k = (y * W + x) * 4;
+          const lum = 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2];
+          if (lum < 145) darkPx++;
+        }
+      }
+      return darkPx >= 28;
+    };
+    const origInkPresence = {
+      law: measureCellDarkInk(layout.lawCell, 0.06),
+      cm: measureCellDarkInk(layout.countermeasure, 0.08),
+      propType: measureCellDarkInk(layout.proposalType, 0.34),
+      pm: measureCellDarkInk(layout.pmCell, 0.34)
+    };
+
+    const reOcrTargets = [];
+    const lawRawChk = String(cellTexts.law || '').trim();
+    if (origInkPresence.law && (!lawRawChk || lawRawChk.length < 6 || !/[가-힣]{2,}/.test(lawRawChk.split(/\r?\n/)[0] || ''))) {
+      reOcrTargets.push({ key: 'law', box: layout.lawCell });
+    }
+    if (origInkPresence.cm && String(cellTexts.cm || '').trim().length < 4) {
+      reOcrTargets.push({ key: 'cm', box: layout.countermeasure });
+    }
+    if (origInkPresence.propType && !/(?:시스템|개선|교육|코칭|제재|징계|페널티|모니터링|계획|이행|시설|경고|대기|OUT)/i.test(String(cellTexts.propType || ''))) {
+      reOcrTargets.push({ key: 'propType', box: layout.proposalType });
+    }
+    if (origInkPresence.pm && !/(?:시스템|개선|교육|코칭|제재|징계|페널티|모니터링|계획|이행|시설|경고|대기|OUT)/i.test(String(cellTexts.pm || ''))) {
+      reOcrTargets.push({ key: 'pm', box: layout.pmCell });
+    }
+    const locRawChk = String(cellTexts.loc || '').trim();
+    if (locRawChk && /[ㄱ-ㅎㅏ-ㅣ]|·2n2/.test(locRawChk.replace(/["'“”‘’]?[ㄱ-ㅎ]["'“”‘’]?\s*자/g, ''))) {
+      reOcrTargets.push({ key: 'loc', box: layout.locCell });
+    }
+    const userRawChk = String(cellTexts.user || '').trim();
+    if (userRawChk && (/[ㄱ-ㅎㅏ-ㅣ]/.test(userRawChk) || /저거자|하츠서|서으영/.test(userRawChk))) {
+      reOcrTargets.push({ key: 'user', box: layout.userCell });
+    }
+    if (reOcrTargets.length > 0 && !hasDigitalText) {
+      try {
+        await initPaddleOcr();
+        for (const rt of reOcrTargets) {
+          if (!rt.box || rt.box.w < 10 || rt.box.h < 10) continue;
+          const trimPad = Math.min(4, Math.floor(rt.box.w * 0.02));
+          const cropped = cropCanvas(canvas, {
+            x: rt.box.x + trimPad,
+            y: rt.box.y + 2,
+            w: Math.max(8, rt.box.w - trimPad * 2),
+            h: Math.max(8, rt.box.h - 4)
+          });
+          const up2 = upscaleCanvas(cropped, 2);
+          // 대비 강화(선명화)로 흐릿한 스캔 글자 재판독 정확도 향상
+          try {
+            const uctx = up2.getContext('2d', { willReadFrequently: true });
+            const uimg = uctx.getImageData(0, 0, up2.width, up2.height);
+            const ud = uimg.data;
+            for (let p = 0; p < ud.length; p += 4) {
+              const g = 0.299 * ud[p] + 0.587 * ud[p + 1] + 0.114 * ud[p + 2];
+              const v = g < 168 ? Math.max(0, Math.round((g - 35) * 1.15)) : Math.min(255, Math.round(g + (255 - g) * 0.55));
+              ud[p] = ud[p + 1] = ud[p + 2] = v;
+            }
+            uctx.putImageData(uimg, 0, 0);
+          } catch (_) { }
+          const reRes = await recognizeCellWithPaddle(up2, rt.key);
+          const reTxt = String(reRes?.text || '').trim();
+          const prevTxt = String(cellTexts[rt.key] || '').trim();
+          const reHangul = (reTxt.match(/[가-힣]/g) || []).length;
+          const prevHangul = (prevTxt.match(/[가-힣]/g) || []).length;
+          const reJamo = (reTxt.match(/[ㄱ-ㅎㅏ-ㅣ]/g) || []).length;
+          const prevJamo = (prevTxt.match(/[ㄱ-ㅎㅏ-ㅣ]/g) || []).length;
+          if (reTxt && (reHangul > prevHangul || (reJamo < prevJamo && reHangul >= Math.max(2, prevHangul - 1)))) {
+            cellTexts[rt.key] = reTxt;
+            if (reRes?.confidence) cellConfidences[rt.key] = { confidence: reRes.confidence, lowConfidence: reRes.confidence < 0.72 };
+          }
+        }
+      } catch (_) { /* ignore local 2x re-OCR fallback error */ }
+    }
+
     const parsedFields = parseCellTextsIntoFields(cellTexts, canvas, layout, mgmtCauses, hadCellText);
     // [v173] Hold Point 체크박스 픽셀 실측 및 코드('15-3', '18-2' 등) 자동 반영
     parsedFields.isHoldPoint = Boolean(hpInfo && hpInfo.isHoldPoint);
@@ -2715,6 +2805,7 @@ export async function parseSheetCanvas(canvas, options = {}) {
       cellConfidences,
       lowConfidenceFields,
       _cellDigitalUsed: cellDigitalUsed,
+      _origInkPresence: origInkPresence,
       _rawCellTexts: cellTexts,
       _fullSheetContext: fullSheetContext,
       _hasDigitalText: hasDigitalText,

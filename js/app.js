@@ -2,7 +2,7 @@ import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEma
 import { store } from './store.js?v=20261220_v160';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
-import { parsePPTX, parsePDF, parseImage, countFilePagesQuick, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v179';
+import { parsePPTX, parsePDF, parseImage, countFilePagesQuick, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v180';
 import { computeImageDHash, findDuplicateMatches } from './duplicate-detector.js?v=20261220_v169';
 import {
   WORK_GROUP_TREE,
@@ -7770,6 +7770,9 @@ async function handlePptxImportChange(e) {
         } catch (_) { }
       }
     }
+    // [v180] 등록 전 원본 PDF 기준 최종 자동 검수기:
+    // 원본 잉크가 있는데 OCR이 공란인 셀(개선대책/제안구분/PM/관련기준) + AI 교정 후에도 남은 자모·깨짐·22자초과 배너를 전수 탐지해 카드에 즉시 경고+원본 크롭 표시!
+    runPreSaveOriginalAudit(importedRecords);
     const unverifiedAfterImport = importedRecords.filter(r => r && String(r.content || '').trim() && (!r._aiVerified || !r._aiRealVerified));
     const verifiedAfterImport = importedRecords.length - unverifiedAfterImport.length;
     const importAiFail = window.SafeLocalAI?.getAiFailureSummary?.();
@@ -7823,6 +7826,60 @@ async function handlePptxImportChange(e) {
 
 let _filterLowConfidenceOnly = false;
 let _retryUnverifiedInFlight = false;
+
+// [v180] 등록 전 원본 PDF 대조 최종 자동 검수 (원본 잉크 유무 + 잔여 OCR 깨짐·자모·장문 배너·법규 누락 전수 점검)
+function runPreSaveOriginalAudit(records = []) {
+  if (!Array.isArray(records)) return [];
+  const flagged = [];
+  for (const r of records) {
+    if (!r || typeof r !== 'object') continue;
+    const issues = [];
+    const lowSet = new Set(Array.isArray(r.lowConfidenceFields) ? r.lowConfidenceFields : []);
+    const ink = r._origInkPresence || {};
+    const act = String(r.actionPlan || r.countermeasure || '').trim();
+    if (ink.cm && (!act || act === '(미조치)' || act.length < 4)) {
+      issues.push({ cropKey: 'cm', label: '개선대책 누락 의심 (원본에 글씨 감지됨)' });
+      lowSet.add('cm');
+    }
+    if (ink.propType && (!Array.isArray(r.proposalItems) || r.proposalItems.length === 0)) {
+      issues.push({ cropKey: 'propType', label: '점검단 제안 구분 누락 의심 (원본 확인 필요)' });
+      lowSet.add('propText');
+    }
+    if (ink.pm && !String(r.pmVerdictType || r.pmVerdict || '').trim()) {
+      issues.push({ cropKey: 'pm', label: 'PM 판정결과 누락 의심 (원본 확인 필요)' });
+      lowSet.add('pm');
+    }
+    const lawT = String(r.rawLaw || r.law || '').trim();
+    if (!lawT || lawT.length < 5 || !/[가-힣]{2,}/.test(lawT) || /(?:세\d+소|의안\s*위|망시|와세메망|시\s*범|^Z12B)/.test(lawT)) {
+      issues.push({ cropKey: 'law', label: `관련기준 오타/누락 의심 ("${lawT || '공란'}")` });
+      lowSet.add('law');
+    }
+    const checkJamoGarble = (val, cropKey, fieldTitle) => {
+      const s = String(val || '').trim();
+      if (!s) return;
+      const noShape = s.replace(/["'“”‘’]?\s*[ㄱㄴㄷㄹㅁㅅㅇㅈㅋㅌㅍㅎ]\s*["'“”‘’]?\s*(?:자형?|형태|모양|형)/g, '');
+      if (/\uFFFD|[ㄱ-ㅎㅏ-ㅣ]|[—\-]{3,}|[0-9][—\-]{2,}|·2n2|저거자하츠서|서으영프|운전워|미착요/.test(noShape)) {
+        issues.push({ cropKey, label: `${fieldTitle} OCR 깨짐 잔존 ("${s.slice(0, 24)}")` });
+        lowSet.add(cropKey);
+      }
+    };
+    checkJamoGarble(r.location, 'loc', '작업장소');
+    checkJamoGarble(r.inspectUser || r.inspector, 'user', '점검자');
+    checkJamoGarble(r.content, 'content', '부적합 내용');
+    checkJamoGarble(r.interviewOpinion, 'interview', '관리자 의견');
+    checkJamoGarble(r.auditProposal, 'propText', '점검단 제안');
+    checkJamoGarble(act, 'cm', '개선대책');
+    const ban = String(r.photoBanner || '').trim();
+    if (!ban || ban.length > 24 || /^(?:부적절한 작업방법|작업방법 불량|안전기준 미준수|현장 부적합 작업 전경)$/.test(ban)) {
+      issues.push({ cropKey: 'banner', label: `사진 요약 확인 필요 (${ban.length}자)` });
+      lowSet.add('banner');
+    }
+    r._preSaveAuditIssues = issues;
+    r.lowConfidenceFields = [...lowSet];
+    if (issues.length > 0) flagged.push({ rec: r, issues });
+  }
+  return flagged;
+}
 
 function isImportedRecAiVerified(r) {
   if (!r || typeof r !== 'object') return true;
@@ -8038,9 +8095,9 @@ function renderImportedCards() {
         </div>
       </div>
 
-      <div class="crop-loupe-preview" style="display:none;background:#0f172a;padding:6px 8px;border-radius:6px;border:1px solid #334155;">
-        <div class="crop-loupe-label" style="font-size:0.68rem;color:#93c5fd;font-weight:700;margin-bottom:4px;">🔎 원본 PDF 1:1 셀 크롭 이미지 대조 (Loupe)</div>
-        <img class="crop-loupe-img" src="" style="max-width:100%;max-height:95px;object-fit:contain;background:#fff;border-radius:4px;display:block;">
+      <div class="crop-loupe-preview" style="display:${(rec._preSaveAuditIssues?.length && rec.cellCrops?.[rec._preSaveAuditIssues[0].cropKey]) ? 'block' : 'none'};background:#0f172a;padding:6px 8px;border-radius:6px;border:1px solid ${rec._preSaveAuditIssues?.length ? '#f97316' : '#334155'};">
+        <div class="crop-loupe-label" style="font-size:0.68rem;color:${rec._preSaveAuditIssues?.length ? '#fdba74' : '#93c5fd'};font-weight:700;margin-bottom:4px;">${rec._preSaveAuditIssues?.length ? `⚠️ 등록 전 원본 대조 감지: ${escapeAttr(rec._preSaveAuditIssues.map(x => x.label).join(' · '))}` : '🔎 원본 PDF 1:1 셀 크롭 이미지 대조 (Loupe)'}</div>
+        <img class="crop-loupe-img" src="${(rec._preSaveAuditIssues?.length && rec.cellCrops?.[rec._preSaveAuditIssues[0].cropKey]) ? rec.cellCrops[rec._preSaveAuditIssues[0].cropKey] : ''}" style="max-width:100%;max-height:95px;object-fit:contain;background:#fff;border-radius:4px;display:block;">
       </div>
 
       <div style="display: flex; gap: 10px;">
@@ -8519,6 +8576,30 @@ async function handleSaveImportedRecords() {
         }
       }
     }
+    // [v180] 등록 직전 원본 PDF 기준 최종 자동 검수 게이트 (원본 잉크 대조 누락 의심 + 잔여 자모/깨짐이 있으면 저장 전 1초 대조 유도!)
+    const preSaveFlagged = runPreSaveOriginalAudit(importedRecords);
+    if (preSaveFlagged.length > 0) {
+      const previewList = preSaveFlagged.slice(0, 6).map(({ rec, issues }) => {
+        const pTag = rec._sourceFile || `P.${rec.pageNumber || rec.slideNumber || '?'}`;
+        return `• ${pTag}: ${issues.map(i => i.label).join(', ')}`;
+      }).join('\n');
+      const proceedAnyway = confirm(
+        `🔍 [등록 전 원본 PDF 대조 최종 검수]\n\n` +
+        `전체 ${importedRecords.length}건 중 ${preSaveFlagged.length}건에서 원본과 대조 확인이 필요한 항목이 감지되었습니다:\n` +
+        `${previewList}${preSaveFlagged.length > 6 ? `\n... 외 ${preSaveFlagged.length - 6}건` : ''}\n\n` +
+        `• [취소] (권장): 확인 필요한 ${preSaveFlagged.length}건만 원본 PDF 셀 이미지와 함께 바로 펼치기\n` +
+        `• [확인]: 확인 완료 — 그대로 DB에 저장`
+      );
+      if (!proceedAnyway) {
+        _filterLowConfidenceOnly = true;
+        renderImportedCards();
+        btn.disabled = false;
+        btn.textContent = `📥 전체 대장 저장하기 (${importedRecords.length}건)`;
+        toast(`🔍 원본 대조가 필요한 ${preSaveFlagged.length}건만 필터링했습니다. 각 카드 상단의 원본 PDF 이미지를 보고 수정 후 저장해 주세요.`, 'warning', 6000);
+        return;
+      }
+    }
+
     btn.textContent = `저장 중 (0/${importedRecords.length})...`;
     // 현장 등록 확인 (백그라운드 동기화로 저장 지연 제거)
     let siteObj = store.sites.find(s => s.name === site);
