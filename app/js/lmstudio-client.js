@@ -2242,6 +2242,19 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             : ((aiItem.fixedFields && typeof aiItem.fixedFields === 'object') ? aiItem.fixedFields : null);
           if (!rec._visionCleaned && aiPatchObj) {
             const ff = aiPatchObj;
+            // [v180] OCR 쓰레기/고립 자모 노이즈 제거 교정이 minRatio(0.85)에 걸려 통째로 폐기되던 과잉 방어 버그 근본 수정!
+            const stripOcrNoiseForLen = (str = '') => String(str || '')
+              .replace(/["'“”‘’]?\s*[ㄱㄴㄷㄹㅁㅅㅇㅈㅋㅌㅍㅎ]\s*["'“”‘’]?\s*(?:자형?|형태|모양|형)/g, '도형')
+              .replace(/[ㄱ-ㅎㅏ-ㅣ\uFFFD]+/g, '')
+              .replace(/[—\-]{2,}[^\n]{0,12}/g, '')
+              .replace(/다\([가-힣\s]{4,}$/g, '')
+              .replace(/저거다제아[^\n]*$/g, '')
+              .replace(/\s+/g, '');
+            const hasVisibleOcrNoise = (str = '') => {
+              const s = String(str || '');
+              const noShape = s.replace(/["'“”‘’]?\s*[ㄱㄴㄷㄹㅁㅅㅇㅈㅋㅌㅍㅎ]\s*["'“”‘’]?\s*(?:자형?|형태|모양|형)/g, '');
+              return /[ㄱ-ㅎㅏ-ㅣ\uFFFD]|[—\-]{3,}|[0-9][—\-]{2,}|다\([가-힣\s]{4,}$|저거다제아|·2n2|운전워|미착요/.test(noShape);
+            };
             const applyFixedField = (key, rawVal, cleanerFn, syncKey, maxRatio = 2.2) => {
               if (typeof rawVal !== 'string') return;
               const v = rawVal.trim();
@@ -2250,25 +2263,30 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
               if (!orig && !['rawLaw', 'lawBody', 'law', 'photoBanner'].includes(key)) return;
               const vCompactLen = v.replace(/\s+/g, '').length;
               const oCompactLen = orig.replace(/\s+/g, '').length;
-              // [v162] AI 원문 축약·삭제 원천 차단: 본문 필드(content/interview/proposal/actionPlan)는 최소 원문 길이의 85% 이상 보존 강제!
+              const oCleanLen = stripOcrNoiseForLen(orig).length;
+              const origNoisy = hasVisibleOcrNoise(orig);
+              const nextClean = !hasVisibleOcrNoise(v);
+              // [v162/v180] 원문 축약은 차단하되, 원문에 OCR 쓰레기(자모·깨짐꼬리)가 있고 AI가 쓰레기를 제거한 정상 교정이면 깨끗한 코어 길이 기준(0.72)으로 통과!
               const isBodyField = ['content', 'interviewOpinion', 'auditProposal', 'actionPlan'].includes(key);
-              const minRatio = key === 'rawLaw' ? 0.15 : (key === 'lawBody' ? 0.25 : (isBodyField ? 0.85 : 0.45));
-              if (oCompactLen > 0 && (vCompactLen < oCompactLen * minRatio || vCompactLen > oCompactLen * maxRatio)) return;
-              // [v161] 타 페이지 텍스트 혼입·환각 차단: 원본 대비 문자 2-gram 겹침률이 0.28 미만이면 덮어쓰기 거부!
-              if (oCompactLen >= 8 && ['location', 'content', 'interviewOpinion', 'auditProposal', 'actionPlan'].includes(key)) {
+              const baseLen = (origNoisy && nextClean && oCleanLen >= 6) ? Math.min(oCompactLen, oCleanLen) : oCompactLen;
+              const minRatio = key === 'rawLaw' ? 0.15 : (key === 'lawBody' ? 0.25 : (isBodyField ? (origNoisy && nextClean ? 0.50 : 0.80) : 0.40));
+              if (baseLen > 0 && (vCompactLen < baseLen * minRatio || vCompactLen > oCompactLen * maxRatio)) return;
+              // [v161/v180] 타 페이지 혼입 차단(단, 원본 자체가 자모/깨짐 노이즈인 location·짧은 문장은 정상 교정 허용!)
+              if (oCompactLen >= 8 && ['location', 'content', 'interviewOpinion', 'auditProposal', 'actionPlan'].includes(key) && !(origNoisy && nextClean && key === 'location')) {
                 const overlap = textBigramOverlap(orig, v);
-                if (overlap < 0.28) return;
+                const minOverlap = (origNoisy && nextClean) ? 0.18 : 0.28;
+                if (overlap < minOverlap) return;
               }
               const normFn = (typeof window !== 'undefined' && window.SafeTextNormalizer?.normalizeFieldText)
                 ? (s) => window.SafeTextNormalizer.normalizeFieldText(s, key === 'interviewOpinion' ? 'interview' : key)
                 : (s) => s;
               const normalized = normFn(healSafetyKoreanLexicon(v));
               const cleaned = cleanerFn ? cleanerFn(normalized) : normalized;
-              // [v161] 원본에 2개 이상의 불릿('-'/'·') 줄이 있는데 AI가 1줄로 뭉쳐버린 경우 줄 수 손실 방지!
+              // [v161/v180] 원본에 2개 이상의 명시적 불릿 줄이 있는데 AI가 1줄로 뭉친 경우만 차단(15% 이상 축소 시에만)
               if (['auditProposal', 'actionPlan'].includes(key) && orig) {
                 const origBulletLines = orig.split(/\r?\n/).filter(l => /^\s*[-•·*▪]\s*/.test(l)).length;
                 const nextBulletLines = String(cleaned || '').split(/\r?\n/).filter(l => l.trim()).length;
-                if (origBulletLines >= 2 && nextBulletLines < origBulletLines) return;
+                if (origBulletLines >= 2 && nextBulletLines < origBulletLines && vCompactLen < oCompactLen * 0.85) return;
               }
               if (cleaned && cleaned.length >= 2 && !/\uFFFD/.test(cleaned) && !isFieldKeyLiteral(cleaned)) {
                 rec[key] = cleaned;
@@ -2836,29 +2854,46 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             rec.lawBody = healedBody;
           }
         }
+        // [v180] verify_review에서도 OCR 쓰레기/자모 제거 교정이 0.85 길이 컷에 버려지지 않도록 코어 길이 기준으로 검증!
+        const hasVerifyOcrNoise = (str = '') => {
+          const noShape = String(str || '').replace(/["'“”‘’]?\s*[ㄱㄴㄷㄹㅁㅅㅇㅈㅋㅌㅍㅎ]\s*["'“”‘’]?\s*(?:자형?|형태|모양|형)/g, '');
+          return /[ㄱ-ㅎㅏ-ㅣ\uFFFD]|[—\-]{3,}|[0-9][—\-]{2,}|다\([가-힣\s]{4,}$|저거다제아|·2n2|운전워|미착요/.test(noShape);
+        };
         const verifyKeepLen = (origTxt, nextTxt) => {
           const oL = String(origTxt || '').replace(/\s+/g, '').length;
           const nL = String(nextTxt || '').replace(/\s+/g, '').length;
-          return oL < 10 || (nL >= oL * 0.85 && nL <= oL * 1.45);
+          if (oL < 10) return true;
+          const origNoisy = hasVerifyOcrNoise(origTxt);
+          const nextClean = !hasVerifyOcrNoise(nextTxt);
+          const minR = (origNoisy && nextClean) ? 0.48 : 0.80;
+          return nL >= oL * minR && nL <= oL * 1.45;
         };
-        if (typeof corr.content === 'string' && corr.content.trim() && !/\uFFFD/.test(corr.content) && verifyBigramOverlap(rec.content, corr.content) >= 0.28 && verifyKeepLen(rec.content, corr.content)) rec.content = cleanContent(corr.content);
-        if (typeof corr.location === 'string' && corr.location.trim() && !/\uFFFD/.test(corr.location) && (!rec.location || verifyBigramOverlap(rec.location, corr.location) >= 0.25)) rec.location = cleanLocation(corr.location, rec.content);
+        const verifyOverlapOk = (origTxt, nextTxt, isLoc = false) => {
+          if (!origTxt) return true;
+          const origNoisy = hasVerifyOcrNoise(origTxt);
+          const nextClean = !hasVerifyOcrNoise(nextTxt);
+          if (isLoc && origNoisy && nextClean) return true;
+          const minOv = (origNoisy && nextClean) ? 0.18 : (isLoc ? 0.25 : 0.28);
+          return verifyBigramOverlap(origTxt, nextTxt) >= minOv;
+        };
+        if (typeof corr.content === 'string' && corr.content.trim() && !/\uFFFD/.test(corr.content) && verifyOverlapOk(rec.content, corr.content) && verifyKeepLen(rec.content, corr.content)) rec.content = cleanContent(corr.content);
+        if (typeof corr.location === 'string' && corr.location.trim() && !/\uFFFD/.test(corr.location) && verifyOverlapOk(rec.location, corr.location, true)) rec.location = cleanLocation(corr.location, rec.content);
         if (!rec._manualEntry) {
-          if (typeof corr.interviewOpinion === 'string' && corr.interviewOpinion.trim() && verifyBigramOverlap(rec.interviewOpinion, corr.interviewOpinion) >= 0.28 && verifyKeepLen(rec.interviewOpinion, corr.interviewOpinion)) {
+          if (typeof corr.interviewOpinion === 'string' && corr.interviewOpinion.trim() && verifyOverlapOk(rec.interviewOpinion, corr.interviewOpinion) && verifyKeepLen(rec.interviewOpinion, corr.interviewOpinion)) {
             const origIvRaw2 = rec._rawCellTexts?.interview || rec.interviewOpinion || '';
             rec.interviewOpinion = preserveOriginalDashPresence(origIvRaw2, cleanOpinionText(corr.interviewOpinion));
             syncParsedOpinionsOnRecord(rec);
           }
-          if (typeof corr.auditProposal === 'string' && corr.auditProposal.trim() && verifyBigramOverlap(rec.auditProposal, corr.auditProposal) >= 0.28 && verifyKeepLen(rec.auditProposal, corr.auditProposal)) {
+          if (typeof corr.auditProposal === 'string' && corr.auditProposal.trim() && verifyOverlapOk(rec.auditProposal, corr.auditProposal) && verifyKeepLen(rec.auditProposal, corr.auditProposal)) {
             const origPropRaw2 = rec._rawCellTexts?.propText || rec.auditProposal || '';
             const cleanedP2 = preserveOriginalDashPresence(origPropRaw2, cleanProposalText(corr.auditProposal));
             const origB = String(origPropRaw2).split(/\r?\n/).filter(l => /^\s*[-•·*▪]\s*/.test(l)).length;
             const nextB = String(cleanedP2).split(/\r?\n/).filter(l => l.trim()).length;
-            if (!(origB >= 2 && nextB < origB)) {
+            if (!(origB >= 2 && nextB < origB && cleanedP2.replace(/\s+/g, '').length < String(origPropRaw2).replace(/\s+/g, '').length * 0.85)) {
               rec.auditProposal = cleanedP2;
             }
           }
-          if (typeof corr.actionPlan === 'string' && corr.actionPlan.trim() && verifyBigramOverlap(rec.actionPlan, corr.actionPlan) >= 0.28 && verifyKeepLen(rec.actionPlan, corr.actionPlan)) {
+          if (typeof corr.actionPlan === 'string' && corr.actionPlan.trim() && verifyOverlapOk(rec.actionPlan, corr.actionPlan) && verifyKeepLen(rec.actionPlan, corr.actionPlan)) {
             const origCmRaw2 = rec._rawCellTexts?.cm || rec._rawCellTexts?.cmText || rec.actionPlan || '';
             rec.actionPlan = preserveOriginalDashPresence(origCmRaw2, cleanActionPlan(corr.actionPlan));
             rec.countermeasure = rec.actionPlan;
