@@ -7,8 +7,8 @@
  * - 디지털 PDF 텍스트 레이어 + 영역별 클린 OCR + Qwen AI(LM Studio / 24h 클라우드) 연동으로 엑셀 대장 완벽 기록
  */
 
-import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, detectHoldPointFromLayout, detectHalfYearHanjaFromCanvas, preprocessCellCanvas } from './sheet-layout.js?v=20261225_v180';
-import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261225_v180';
+import { analyzeSheetLayout, findRedBanners, findPhotoBoxes, detectCheckboxesFromLayout, detectHoldPointFromLayout, detectHalfYearHanjaFromCanvas, preprocessCellCanvas } from './sheet-layout.js?v=20261225_v181';
+import { initPaddleOcr, recognizeCellWithPaddle } from './paddle-ocr-client.js?v=20261225_v181';
 import {
   normalizeRoundText,
   normalizeFieldText,
@@ -32,7 +32,7 @@ import {
   inferSafetyDomain,
   SafeGuidelineMemory,
   parseInterviewOpinions
-} from './text-normalizer.js?v=20261225_v180';
+} from './text-normalizer.js?v=20261225_v181';
 
 function cropCanvas(sourceCanvas, rect) {
   const c = document.createElement('canvas');
@@ -1785,11 +1785,12 @@ export function sanitizeInspectorValue(raw) {
   if (!s || /^(?:[점적정서섬성선심첨기][점검겸견금김겯][자사시차김]|[점적정심섬][검겸금김]|검자|금사|기점김)$/i.test(s) || s.length <= 1) {
     return '';
   }
-  // [v129/v179] 직급 OCR 오인식('프토'/'프르'/'프도'/'프$' -> '프로') 및 이름 깨짐 치유
+  // [v129/v179/v181] 직급 OCR 오인식 + 이름 뒤 동명이인 구분 알파벳('정동윤A 프로' -> '정동윤 프로') 자동 정리
   s = s
     .replace(/서으영\s*프(?:로)?/g, '서은영 프로')
     .replace(/^저거자\s*하츠서$/g, '')
     .replace(/프[토트르도모](?=$|[\s,.)\]])/g, '프로')
+    .replace(/([가-힣]{2,4})\s*[A-Za-z]\s*(프로|수석|책임|선임|부장|차장|과장|대리|사원|소장|팀장|실장|이사|상무|전무|반장|기사|주임|매니저)(?=$|[\s,.)\]])/g, '$1 $2')
     .replace(/([가-힣]{2,4})\s*(프로|수석|책임|선임|부장|차장|과장|대리|사원|소장|팀장|실장|이사|상무|전무|반장|기사|주임|매니저)(?=$|[\s,.)\]])/g, '$1 $2')
     .replace(/\s+/g, ' ')
     .trim();
