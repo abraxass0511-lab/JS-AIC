@@ -196,8 +196,366 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 2. 데이터 집계 및 정규화 엔진
+  // 2. 데이터 집계 및 정규화 엔진 (+ 과거 1년 동일현장 반복부적합 분석 엔진 v184)
   // ═══════════════════════════════════════════════════════════════════════════
+  const SITE_EQUIV_CANON = {
+    'S1': '송도1', '송도1': '송도1', '송도1현장': '송도1',
+    'S2': '송도2', '송도2': '송도2', '송도2현장': '송도2',
+    'S3': '송도3', '송도3': '송도3', '송도3현장': '송도3',
+    'B3': '반포3', '반포3': '반포3', '반포3현장': '반포3'
+  };
+
+  function normalizeSiteKey(rawSite) {
+    const s = String(rawSite || '').replace(/\s+/g, '').trim();
+    if (!s) return '미지정';
+    const upper = s.toUpperCase();
+    if (SITE_EQUIV_CANON[s]) return SITE_EQUIV_CANON[s];
+    if (SITE_EQUIV_CANON[upper]) return SITE_EQUIV_CANON[upper];
+    return s.replace(/현장$/, '') || s;
+  }
+
+  // [v182/v184] 점검차수 정규화 및 시간순 정렬 키 생성 ('26년上 1차 / 26년上1차 -> 동일 차수 통합!)
+  function parseRoundInfo(rawRound) {
+    const s = String(rawRound || '')
+      .replace(/^점검\s*차수\s*[:：.]?\s*/g, '')
+      .replace(/['’‘`]/g, '')
+      .replace(/\s+/g, '')
+      .trim();
+    if (!s || /^(?:미기재|없음|-|null|undefined)$/i.test(s)) {
+      return { key: '미기재', shortLabel: '미기재', fullLabel: '미기재', sortKey: 999999, isStandard: false, yr: 0, half: 0, num: 0 };
+    }
+    const mFull = s.match(/^(\d{2,4})년?(상반기|하반기|상|하|上|下)(\d{1,2})차?$/i);
+    if (mFull) {
+      const yr = Number(mFull[1].slice(-2));
+      const isLower = /하|下/.test(mFull[2]);
+      const half = isLower ? 1 : 0;
+      const halfCh = isLower ? '下' : '上';
+      const num = Number(mFull[3]);
+      return {
+        key: `${yr}년${halfCh}${num}차`,
+        shortLabel: `${yr}${halfCh}${num}차`,
+        fullLabel: `${yr}년${halfCh} ${num}차`,
+        sortKey: yr * 1000 + (isLower ? 200 : 100) + num,
+        isStandard: true,
+        yr,
+        half,
+        num
+      };
+    }
+    const mNum = s.match(/^(\d{1,2})차?$/);
+    if (mNum) {
+      const num = Number(mNum[1]);
+      return {
+        key: `${num}차`,
+        shortLabel: `${num}차`,
+        fullLabel: `${num}차`,
+        sortKey: 900000 + num,
+        isStandard: false,
+        yr: 0,
+        half: 0,
+        num
+      };
+    }
+    const clean = s.slice(0, 8);
+    return { key: clean, shortLabel: clean, fullLabel: clean, sortKey: 950000, isStandard: false, yr: 0, half: 0, num: 0 };
+  }
+
+  function parseRecordDateMs(r) {
+    const dt = String(r?.inspectedDate || r?.date || r?.createdAt || '').trim();
+    const m = dt.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+    if (!m) return NaN;
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+
+  // 기준 차수 직전 1년 이내 이전 점검차수 판정
+  // 예) 26년上 4차 -> 26년上 1~3차(+ 25년下 1~4차) / 26년下 4차 -> 26년上 1~4차 + 26년下 1~3차 (1년 전체)
+  function isPastWithinOneYear(pastRound, baseRound, pastDateMs, baseMaxDateMs) {
+    if (!pastRound || !baseRound) return false;
+    if (pastRound.key === baseRound.key) return false;
+    if (pastRound.isStandard && baseRound.isStandard) {
+      if (pastRound.sortKey >= baseRound.sortKey) return false;
+      if (pastRound.yr === baseRound.yr) return true;
+      if (pastRound.yr === baseRound.yr - 1) {
+        if (pastRound.half > baseRound.half) return true;
+        if (pastRound.half === baseRound.half && pastRound.num > baseRound.num) return true;
+      }
+      return false;
+    }
+    if (pastRound.sortKey < 950000 && baseRound.sortKey < 950000) {
+      if (pastRound.sortKey >= baseRound.sortKey) return false;
+      if (!Number.isNaN(pastDateMs) && !Number.isNaN(baseMaxDateMs)) {
+        const diffDays = (baseMaxDateMs - pastDateMs) / 86400000;
+        return diffDays >= 0 && diffDays <= 366;
+      }
+      return true;
+    }
+    if (!Number.isNaN(pastDateMs) && !Number.isNaN(baseMaxDateMs)) {
+      const diffDays = (baseMaxDateMs - pastDateMs) / 86400000;
+      return diffDays > 0 && diffDays <= 366;
+    }
+    return false;
+  }
+
+  function cleanShortCauseLabel(raw) {
+    const s = String(raw || '')
+      .replace(/^\s*(?:\d+[\.\)]|[①-⑩]|[-•·])\s*/g, '')
+      .replace(/\s*\([^)]{5,}\)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!s || /^(?:해당없음|없음|미기재|-|기타)$/i.test(s)) return '';
+    return s;
+  }
+
+  // [v184] 과거 1년 동일 현장 내 반복부적합 분석 (중대·중부적합 전용 · 경부적합 제외)
+  function analyzeRepeatDefects(records = [], allRecords = [], options = {}, ex = null) {
+    const pool = (Array.isArray(allRecords) && allRecords.length > 0) ? allRecords : records;
+    const isMajorOrCrit = (r) => Boolean(r) && classifySev(r) !== '경';
+
+    // 1) 기준 차수 결정: 현재 보고서 대상 레코드 중 가장 최신(마지막) 유효 차수
+    const roundCandidates = new Map();
+    const scanSrc = records.filter(isMajorOrCrit).length > 0 ? records.filter(isMajorOrCrit) : records;
+    for (const r of scanSrc) {
+      if (!r) continue;
+      const ri = parseRoundInfo(r.inspectRound || r.round || '');
+      if (!roundCandidates.has(ri.key)) roundCandidates.set(ri.key, ri);
+    }
+    const validRounds = Array.from(roundCandidates.values())
+      .filter(ri => ri.key !== '미기재')
+      .sort((a, b) => a.sortKey - b.sortKey);
+    const baseRound = validRounds.length > 0
+      ? validRounds[validRounds.length - 1]
+      : (Array.from(roundCandidates.values())[0] || parseRoundInfo(''));
+
+    // 2) 기준 차수의 중대·중부적합 레코드 추출 & 대상 현장 집합 파악
+    const baseMajorRecords = records.filter(r => {
+      if (!isMajorOrCrit(r)) return false;
+      const ri = parseRoundInfo(r.inspectRound || r.round || '');
+      return ri.key === baseRound.key;
+    });
+
+    const scopeSiteKeys = new Set();
+    const filterSiteRaw = String(options.filterSite || '').trim();
+    if (filterSiteRaw && filterSiteRaw !== 'all') {
+      scopeSiteKeys.add(normalizeSiteKey(filterSiteRaw));
+    } else {
+      for (const r of records) {
+        if (r && r.site) scopeSiteKeys.add(normalizeSiteKey(r.site));
+      }
+    }
+
+    const baseDates = baseMajorRecords.map(parseRecordDateMs).filter(d => !Number.isNaN(d));
+    const baseMaxDateMs = baseDates.length ? Math.max(...baseDates) : NaN;
+
+    // 3) 과거 1년 동일 현장 중대·중부적합 이력 인덱싱 (key: siteKey || hazard || agent)
+    const pastIndex = new Map();
+    const pastRoundSet = new Map();
+    let pastMajorTotal = 0;
+
+    for (const r of pool) {
+      if (!isMajorOrCrit(r)) continue;
+      const siteKey = normalizeSiteKey(r.site);
+      if (scopeSiteKeys.size > 0 && !scopeSiteKeys.has(siteKey)) continue;
+      const ri = parseRoundInfo(r.inspectRound || r.round || '');
+      const dtMs = parseRecordDateMs(r);
+      if (!isPastWithinOneYear(ri, baseRound, dtMs, baseMaxDateMs)) continue;
+
+      pastMajorTotal++;
+      if (!pastRoundSet.has(ri.key)) pastRoundSet.set(ri.key, ri);
+
+      const hazardRaw = (ex && ex.mapAccidentType ? ex.mapAccidentType(r.type, r.content) : String(r.type || '기타').trim()) || '기타';
+      const hazard = normalizeHazardLabel(hazardRaw);
+      const agRes = resolveConcreteAgent(r, ex);
+      if (!agRes.concrete || !agRes.label) continue;
+      const agent = agRes.label;
+
+      const idxKey = `${siteKey}||${hazard}||${agent}`;
+      if (!pastIndex.has(idxKey)) {
+        pastIndex.set(idxKey, { siteKey, hazard, agent, count: 0, rounds: new Map(), records: [] });
+      }
+      const pe = pastIndex.get(idxKey);
+      pe.count++;
+      if (!pe.rounds.has(ri.key)) pe.rounds.set(ri.key, ri);
+      pe.records.push(r);
+    }
+
+    // 4) 당차 중대·중부적합 중 동일 현장 과거 1년 이력이 존재하는 반복부적합 집계
+    const groupMap = new Map();
+    let repeatTotal = 0;
+    let repeatCrit = 0;
+
+    for (const r of baseMajorRecords) {
+      const siteKey = normalizeSiteKey(r.site);
+      const hazardRaw = (ex && ex.mapAccidentType ? ex.mapAccidentType(r.type, r.content) : String(r.type || '기타').trim()) || '기타';
+      const hazard = normalizeHazardLabel(hazardRaw);
+      const agRes = resolveConcreteAgent(r, ex);
+      if (!agRes.concrete || !agRes.label) continue;
+      const agent = agRes.label;
+
+      const idxKey = `${siteKey}||${hazard}||${agent}`;
+      const pastHit = pastIndex.get(idxKey);
+      if (!pastHit || pastHit.count <= 0) continue;
+
+      repeatTotal++;
+      const sev = classifySev(r);
+      if (sev === '중대') repeatCrit++;
+
+      const grpKey = `${hazard}||${agent}`;
+      if (!groupMap.has(grpKey)) {
+        groupMap.set(grpKey, {
+          hazard,
+          agent,
+          currCount: 0,
+          currCrit: 0,
+          pastCount: 0,
+          pastSiteKeys: new Set(),
+          pastRounds: new Map(),
+          sites: new Set(),
+          currRecords: [],
+          pastRecords: []
+        });
+      }
+      const grp = groupMap.get(grpKey);
+      grp.currCount++;
+      if (sev === '중대') grp.currCrit++;
+      grp.sites.add(siteKey);
+      grp.currRecords.push(r);
+
+      // 동일 현장의 과거 1년 이력은 그룹당 1회만 합산 (중복 카운트 방지)
+      if (!grp.pastSiteKeys.has(siteKey)) {
+        grp.pastSiteKeys.add(siteKey);
+        grp.pastCount += pastHit.count;
+        pastHit.rounds.forEach((ri, rk) => { if (!grp.pastRounds.has(rk)) grp.pastRounds.set(rk, ri); });
+        grp.pastRecords.push(...pastHit.records);
+      }
+    }
+
+    // 5) DB 기반 "왜 반복 발생하는가?" 원인 자동 집계
+    const buildCauseAnalysis = (grp) => {
+      const allRecs = [...grp.currRecords, ...grp.pastRecords];
+      const n = Math.max(1, allRecs.length);
+      let cPlanM = 0, cPlanF = 0, cUCond = 0, cUAct = 0;
+      const rootMgmtMap = new Map();
+      const rootSysMap = new Map();
+      const condMap = new Map();
+      const actMap = new Map();
+      const subconMap = new Map();
+      const sampleVoices = [];
+
+      for (const r of allRecs) {
+        const isPlanM = ex && ex.markCause ? ex.markCause(r, '계획 미수립') === '●' : /계획\s*미수립/.test(JSON.stringify(r.mgmtCauses || r.causes || ''));
+        const isPlanF = ex && ex.markCause ? ex.markCause(r, '계획 미이행') === '●' : /계획\s*미이행/.test(JSON.stringify(r.mgmtCauses || r.causes || ''));
+        const isUCond = ex && ex.markCause ? ex.markCause(r, '불안전 상태') === '●' : Boolean(r.unsafeCondition || r.condition);
+        const isUAct  = ex && ex.markCause ? ex.markCause(r, '불안전 행동') === '●' : Boolean(r.unsafeAction || r.action);
+        if (isPlanM) cPlanM++;
+        if (isPlanF) cPlanF++;
+        if (isUCond) cUCond++;
+        if (isUAct)  cUAct++;
+
+        const rm = cleanShortCauseLabel(r.rootCauseMgmt);
+        const rs = cleanShortCauseLabel(r.rootCauseSystem);
+        const cd = cleanShortCauseLabel(r.condition || r.unsafeCondition);
+        const ac = cleanShortCauseLabel(r.action || r.unsafeAction);
+        if (rm) rootMgmtMap.set(rm, (rootMgmtMap.get(rm) || 0) + 1);
+        if (rs) rootSysMap.set(rs, (rootSysMap.get(rs) || 0) + 1);
+        if (cd) condMap.set(cd, (condMap.get(cd) || 0) + 1);
+        if (ac) actMap.set(ac, (actMap.get(ac) || 0) + 1);
+
+        const sc = cleanSubconName(r, ex);
+        if (sc) subconMap.set(sc, (subconMap.get(sc) || 0) + 1);
+
+        const voiceRaw = String(r.interview || r.inspectorOpinion || r.photoBanner || r.content || '').replace(/\s+/g, ' ').trim();
+        const voiceClean = summarizeCleanPhrase(voiceRaw, 34);
+        if (voiceClean && !sampleVoices.includes(voiceClean) && sampleVoices.length < 2) {
+          sampleVoices.push(voiceClean);
+        }
+      }
+
+      const pickTop = (m) => {
+        const arr = Array.from(m.entries()).sort((a, b) => b[1] - a[1]);
+        return arr.length ? arr[0][0] : '';
+      };
+
+      const planTot = cPlanM + cPlanF;
+      const domPlan = planTot > 0
+        ? (cPlanF >= cPlanM
+          ? { label: '계획 미이행', pct: Math.round((cPlanF * 100) / n) }
+          : { label: '계획 미수립', pct: Math.round((cPlanM * 100) / n) })
+        : (cUCond >= cUAct
+          ? { label: '불안전 상태', pct: Math.round((cUCond * 100) / n) }
+          : { label: '불안전 행동', pct: Math.round((cUAct * 100) / n) });
+
+      const topRootSys = pickTop(rootSysMap);
+      const topRootMgmt = pickTop(rootMgmtMap);
+      const topCond = pickTop(condMap);
+      const topAct = pickTop(actMap);
+      const topSubcon = pickTop(subconMap);
+
+      const primaryRoot = topRootSys || topRootMgmt || topCond || topAct || '작업 전 안전점검 미흡';
+      const secondaryDirect = (topCond && topCond !== primaryRoot) ? topCond : ((topAct && topAct !== primaryRoot) ? topAct : '');
+
+      // 표용 원인 요약 (절대 어절 중간 잘림 금지 — 2.78" 열 폭에서 1~2줄 자연 표시)
+      const domTag = domPlan.pct > 0 ? `${domPlan.label}(${domPlan.pct}%)` : domPlan.label;
+      const cleanRoot = summarizeCleanPhrase(primaryRoot, 24);
+      const tableReason = `${domTag} · ${cleanRoot}`;
+
+      // 우측 TOP 3 진단 카드용 원인 헤더 + 현장 양상 (괄호 중첩 잘림 방지)
+      const diagHeadline = `${domTag}  +  ${summarizeCleanPhrase(primaryRoot, 22)}`;
+      const voicePart = sampleVoices[0] || (secondaryDirect ? `${secondaryDirect} 지속 반복` : `${grp.agent} 안전조치 누락 반복`);
+      const cleanSub = topSubcon ? topSubcon.replace(/\(주\)|㈜/g, '').trim() : '';
+      const diagDetail = cleanSub
+        ? `${summarizeCleanPhrase(voicePart, 28)} · ${cleanSub}`
+        : summarizeCleanPhrase(voicePart, 38);
+
+      return {
+        domPlanLabel: domPlan.label,
+        domPlanPct: domPlan.pct,
+        primaryRoot,
+        secondaryDirect,
+        topSubcon,
+        tableReason,
+        diagHeadline,
+        diagDetail
+      };
+    };
+
+    const items = Array.from(groupMap.values()).map(grp => {
+      const sortedPastRounds = Array.from(grp.pastRounds.values()).sort((a, b) => a.sortKey - b.sortKey);
+      const cause = buildCauseAnalysis(grp);
+      return {
+        hazard: grp.hazard,
+        agent: grp.agent,
+        currCount: grp.currCount,
+        currCrit: grp.currCrit,
+        pastCount: grp.pastCount,
+        total1Y: grp.currCount + grp.pastCount,
+        pastRoundCount: sortedPastRounds.length,
+        pastRoundLabels: sortedPastRounds.map(r => r.shortLabel),
+        sites: Array.from(grp.sites),
+        cause
+      };
+    }).sort((a, b) =>
+      (b.currCount - a.currCount)
+      || (b.total1Y - a.total1Y)
+      || (b.pastRoundCount - a.pastRoundCount)
+      || a.hazard.localeCompare(b.hazard)
+    );
+
+    const sortedAllPastRounds = Array.from(pastRoundSet.values()).sort((a, b) => a.sortKey - b.sortKey);
+
+    return {
+      baseRound,
+      baseMajorTotal: baseMajorRecords.length,
+      pastMajorTotal,
+      pastRoundCount: sortedAllPastRounds.length,
+      pastRoundLabels: sortedAllPastRounds.map(r => r.shortLabel),
+      repeatTotal,
+      repeatCrit,
+      repeatRate: baseMajorRecords.length > 0 ? Math.round((repeatTotal * 100) / baseMajorRecords.length) : 0,
+      repeatPairCount: items.length,
+      items
+    };
+  }
+
   function classifySev(r) {
     const s = String(r?.severity || '중부적합').trim();
     if (s.includes('중대')) return '중대';
@@ -230,43 +588,6 @@
     const monthlyCounts = Array(12).fill(0);
     const monthlyFixed = Array(12).fill(0);
     const roundMap = new Map();
-
-    // [v182] 점검차수 정규화 및 시간순 정렬 키 생성 ('26년上 1차 / 26년上1차 -> 동일 차수 통합!)
-    const parseRoundInfo = (rawRound) => {
-      const s = String(rawRound || '')
-        .replace(/^점검\s*차수\s*[:：.]?\s*/g, '')
-        .replace(/['’‘`]/g, '')
-        .replace(/\s+/g, '')
-        .trim();
-      if (!s || /^(?:미기재|없음|-|null|undefined)$/i.test(s)) {
-        return { key: '미기재', shortLabel: '미기재', fullLabel: '미기재', sortKey: 999999 };
-      }
-      const mFull = s.match(/^(\d{2,4})년?(상반기|하반기|상|하|上|下)(\d{1,2})차?$/i);
-      if (mFull) {
-        const yr = Number(mFull[1].slice(-2));
-        const isLower = /하|下/.test(mFull[2]);
-        const halfCh = isLower ? '下' : '上';
-        const num = Number(mFull[3]);
-        return {
-          key: `${yr}년${halfCh}${num}차`,
-          shortLabel: `${yr}${halfCh}${num}차`,
-          fullLabel: `${yr}년${halfCh}${num}차`,
-          sortKey: yr * 1000 + (isLower ? 200 : 100) + num
-        };
-      }
-      const mNum = s.match(/^(\d{1,2})차?$/);
-      if (mNum) {
-        const num = Number(mNum[1]);
-        return {
-          key: `${num}차`,
-          shortLabel: `${num}차`,
-          fullLabel: `${num}차`,
-          sortKey: 900000 + num
-        };
-      }
-      const clean = s.slice(0, 8);
-      return { key: clean, shortLabel: clean, fullLabel: clean, sortKey: 950000 };
-    };
 
     let cPlanMissing = 0, cPlanFail = 0, cUnsafeCond = 0, cUnsafeAct = 0;
     const condSamples = [];
@@ -408,6 +729,8 @@
     }
     const maxRound = roundSeries.reduce((a, b) => (b.total > a.total ? b : a), roundSeries[0]);
 
+    const repeatStats = analyzeRepeatDefects(records, options.allRecords, options, ex);
+
     return {
       total, cntCrit, cntMajor, cntMinor, cntFixed,
       fixRate: total > 0 ? Math.round((cntFixed * 100) / total) : 0,
@@ -422,6 +745,7 @@
       minMonth,
       roundSeries,
       maxRound,
+      repeatStats,
       causes: {
         planMissing: cPlanMissing,
         planFail: cPlanFail,
@@ -1132,7 +1456,7 @@
    * headlineParts: 문자열 또는 PptxGenJS rich-text run 배열 ([{ text, options }, ...])
    * — 핵심 결론('~순 발생', 주요 수치 등)을 15~16.5pt Bold로 크게 강조!
    */
-  function addExecutiveChrome(slide, pptx, { storyStep, title, headlineParts, nextStoryCue = '', siteLabel, periodLabel, pageNum, totalPages = 7 }) {
+  function addExecutiveChrome(slide, pptx, { storyStep, title, headlineParts, nextStoryCue = '', siteLabel, periodLabel, pageNum, totalPages = 8 }) {
     slide.background = { color: C.WHITE };
 
     // 최상단 슬림 브랜드 라인
@@ -1369,10 +1693,10 @@
       fontFace: FONT, fontSize: 20, bold: true, color: C.WHITE, valign: 'top', margin: 0
     });
 
-    // 보고서 5단계 스토리 목차 (좌측 패널)
+    // 보고서 5단계 스토리 목차 (좌측 패널 · 총 8장: 현황 + 반복부적합 현황 포함)
     s1.addText([
       { text: 'REPORT FLOW\n', options: { fontFace: FONT, fontSize: 8.5, bold: true, color: '93C5FD' } },
-      { text: '01  부적합 발생 현황\n', options: { fontFace: FONT, fontSize: 10, color: 'E2E8F0' } },
+      { text: '01  부적합 현황 · 반복부적합\n', options: { fontFace: FONT, fontSize: 10, color: 'E2E8F0' } },
       { text: '02  유형·작업별 경향 분석\n', options: { fontFace: FONT, fontSize: 10, color: 'E2E8F0' } },
       { text: '03  부적합 핵심 원인 진단\n', options: { fontFace: FONT, fontSize: 10, color: 'E2E8F0' } },
       { text: '04  협력사별 안전점검 체크리스트\n', options: { fontFace: FONT, fontSize: 10, color: 'E2E8F0' } },
@@ -1427,7 +1751,7 @@
         { text: `  |  ${st.workGroupCount}개 공종 · ${st.companyCount}개사  |  `, options: { fontFace: FONT, fontSize: 13, color: C.SLATE } },
         { text: topComp0 ? `최다 ${topComp0.name}(${topComp0.total}건)` : `조치율 ${st.fixRate}%`, options: { fontFace: FONT, fontSize: 14.5, bold: true, color: C.BLUE } }
       ],
-      nextStoryCue: 'Next ▶ ② 유형별 경향분석 : 어떤 사고유형·기인물이 집중 발생했는가?',
+      nextStoryCue: 'Next ▶ 1-2. 반복부적합 현황 : 과거 1년간 동일 유형·기인물 재발 현황은?',
       siteLabel, periodLabel, pageNum: 2
     });
 
@@ -1601,6 +1925,256 @@
       rowH: [0.34, 0.39, 0.39], fontFace: FONT, fontSize: tblValSz, align: 'center', valign: 'middle'
     });
 
+    // ───────────────────────── SLIDE 3 (신규 v184): 1-2. 반복부적합 현황 (중대·중부적합 · 과거 1년 동일현장) ─────────────────────────
+    const s3 = pptx.addSlide();
+    const rep = st.repeatStats || {
+      baseRound: parseRoundInfo(''), baseMajorTotal: 0, pastMajorTotal: 0, pastRoundCount: 0,
+      pastRoundLabels: [], repeatTotal: 0, repeatCrit: 0, repeatRate: 0, repeatPairCount: 0, items: []
+    };
+    const repItems = Array.isArray(rep.items) ? rep.items : [];
+    const topRep0 = repItems[0];
+    const pastRangeNote = rep.pastRoundLabels.length > 0
+      ? (rep.pastRoundLabels.length <= 4
+        ? rep.pastRoundLabels.join('·')
+        : `${rep.pastRoundLabels[0]}~${rep.pastRoundLabels[rep.pastRoundLabels.length - 1]}`)
+      : '이전 1년 차수 없음';
+
+    const s3HeadlineParts = rep.repeatTotal > 0
+      ? [
+          { text: `${rep.baseRound.fullLabel} 중·중대 ${rep.baseMajorTotal}건 중 반복 `, options: { fontFace: FONT, fontSize: 14.5, bold: true, color: C.NAVY } },
+          { text: `${rep.repeatTotal}건 (${rep.repeatRate}%)`, options: { fontFace: FONT, fontSize: 16, bold: true, color: C.RED } },
+          { text: `  |  최다 반복: `, options: { fontFace: FONT, fontSize: 13, color: C.SLATE } },
+          { text: `${topRep0.hazard} · ${topRep0.agent} (당차 ${topRep0.currCount}건 · 1년 누적 ${topRep0.total1Y}건)`, options: { fontFace: FONT, fontSize: 14.5, bold: true, color: C.BLUE } }
+        ]
+      : [
+          { text: `${rep.baseRound.fullLabel} 중·중대 ${rep.baseMajorTotal}건 기준 `, options: { fontFace: FONT, fontSize: 14.5, bold: true, color: C.NAVY } },
+          { text: rep.pastRoundCount > 0 ? '과거 1년 동일 유형·기인물 반복 0건 (재발 없음)' : '직전 1년 비교 대상 이전 차수 없음 (최초 기준차수)', options: { fontFace: FONT, fontSize: 15, bold: true, color: C.GREEN } }
+        ];
+
+    addExecutiveChrome(s3, pptx, {
+      storyStep: 1,
+      title: '1-2. 반복부적합 현황 (중대·중부적합)',
+      headlineParts: s3HeadlineParts,
+      nextStoryCue: 'Next ▶ ② 유형별 경향분석 : 전체 사고유형·기인물 집중 분포 확인',
+      siteLabel, periodLabel, pageNum: 3
+    });
+
+    // 좌측 컬럼 (x: 0.38, w: 6.46, y: 1.24 ~ 7.02)
+    addSectionLabel(s3, pptx, '반복부적합 요약 및 다발 순위', 0.38, 1.24, 6.46, '동일현장·과거 1년·중대/중 기준');
+
+    // 상단 3 KPI 미니 카드 (y: 1.56 ~ 2.26)
+    const repKpis = [
+      {
+        lbl: `당차 반복 (${rep.baseRound.shortLabel})`,
+        val: `${rep.repeatTotal}건`,
+        sub: rep.baseMajorTotal > 0 ? `중·중대 대비 ${rep.repeatRate}%` : '당차 중·중대 0건',
+        accent: rep.repeatTotal > 0 ? C.RED : C.GREEN
+      },
+      {
+        lbl: '반복 유형 · 기인물',
+        val: `${rep.repeatPairCount}개`,
+        sub: topRep0 ? `최다 ${topRep0.hazard}·${topRep0.agent}` : '해당 항목 없음',
+        accent: C.BLUE
+      },
+      {
+        lbl: '과거 1년 비교 이력',
+        val: `${rep.pastRoundCount}개 차수`,
+        sub: `${pastRangeNote} · ${rep.pastMajorTotal}건`,
+        accent: C.NAVY
+      }
+    ];
+    repKpis.forEach((k, idx) => {
+      const kw = 2.08, kgap = 0.11;
+      const kx = 0.38 + idx * (kw + kgap);
+      const ky = 1.56;
+      s3.addShape(pptx.ShapeType.roundRect, {
+        x: kx, y: ky, w: kw, h: 0.72, rectRadius: 0.04,
+        fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.75 }
+      });
+      s3.addShape(pptx.ShapeType.rect, { x: kx, y: ky + 0.11, w: 0.045, h: 0.50, fill: { color: k.accent } });
+      s3.addText(k.lbl, {
+        x: kx + 0.12, y: ky + 0.06, w: kw - 0.18, h: 0.19,
+        fontFace: FONT, fontSize: 8.0, bold: true, color: C.MUTED, margin: 0
+      });
+      s3.addText(k.val, {
+        x: kx + 0.12, y: ky + 0.25, w: kw - 0.18, h: 0.25,
+        fontFace: FONT, fontSize: 14.5, bold: true, color: k.accent, valign: 'middle', margin: 0
+      });
+      s3.addText(k.sub, {
+        x: kx + 0.12, y: ky + 0.50, w: kw - 0.18, h: 0.18,
+        fontFace: FONT, fontSize: 7.4, color: C.SLATE, valign: 'middle', margin: 0
+      });
+    });
+
+    // 좌측 하단: 반복부적합 다발 순위 표 (많이 발생한 순 TOP 7, y: 2.38 ~ 7.02, 총 높이 4.64")
+    const showReps = repItems.slice(0, 7);
+    if (showReps.length > 0) {
+      const repRows = [
+        [
+          hdrCell('No', { fontSize: 8.4 }),
+          hdrCell('사고유형', { fontSize: 8.4 }),
+          hdrCell('기인물', { fontSize: 8.4 }),
+          hdrCell('당차', { fontSize: 8.4 }),
+          hdrCell('과거1년', { fontSize: 8.2 }),
+          hdrCell('누적', { fontSize: 8.4 }),
+          hdrCell('주요 반복 발생원인 (DB 분석)', { fontSize: 8.4 })
+        ]
+      ];
+      showReps.forEach((it, idx) => {
+        const isFirst = idx === 0;
+        const bg = isFirst ? C.RED_SOFT : C.WHITE;
+        const bd = hBorder(C.LINE, 0.6);
+        repRows.push([
+          { text: String(idx + 1), options: { fill: bg, bold: isFirst, color: isFirst ? C.RED : C.MUTED, fontSize: 8.8, border: bd } },
+          { text: it.hazard, options: { fill: bg, bold: true, color: isFirst ? C.RED_DARK : C.NAVY, fontSize: 8.8, border: bd } },
+          { text: it.agent, options: { fill: bg, bold: isFirst, color: C.DARK, fontSize: it.agent.length >= 8 ? 8.0 : 8.6, border: bd } },
+          { text: `${it.currCount}`, options: { fill: bg, bold: true, color: C.RED, fontSize: 9.4, border: bd } },
+          { text: `${it.pastCount}`, options: { fill: bg, bold: false, color: C.SLATE, fontSize: 8.8, border: bd } },
+          { text: `${it.total1Y}`, options: { fill: bg, bold: true, color: C.BLUE, fontSize: 9.2, border: bd } },
+          { text: summarizeCleanPhrase(it.cause.tableReason, 40), options: { fill: bg, align: 'left', color: C.DARK, fontSize: 8.2, border: bd } }
+        ]);
+      });
+      const repTotCurr = repItems.reduce((a, b) => a + b.currCount, 0);
+      const repTotPast = repItems.reduce((a, b) => a + b.pastCount, 0);
+      const repTotAll = repItems.reduce((a, b) => a + b.total1Y, 0);
+      const repTotBd = hBorder(C.NAVY, 1.2, C.NAVY, 0.9);
+      repRows.push([
+        { text: '합 계', options: { colspan: 3, fill: C.SURFACE_ALT, bold: true, color: C.NAVY, fontSize: 8.8, border: repTotBd } },
+        { text: `${repTotCurr}`, options: { fill: C.SURFACE_ALT, bold: true, color: C.RED, fontSize: 9.4, border: repTotBd } },
+        { text: `${repTotPast}`, options: { fill: C.SURFACE_ALT, bold: true, color: C.SLATE, fontSize: 9.0, border: repTotBd } },
+        { text: `${repTotAll}`, options: { fill: C.SURFACE_ALT, bold: true, color: C.BLUE, fontSize: 9.4, border: repTotBd } },
+        { text: `총 ${repItems.length}개 반복 유형·기인물 (상위 ${showReps.length}개 표기)`, options: { fill: C.SURFACE_ALT, align: 'left', bold: true, color: C.SLATE, fontSize: 8.0, border: repTotBd } }
+      ]);
+
+      const rHdrH = 0.34, rTotH = 0.36;
+      const rRowH = Number(((4.64 - rHdrH - rTotH) / showReps.length).toFixed(3));
+      s3.addTable(repRows, {
+        x: 0.38, y: 2.38, w: 6.46,
+        colW: [0.36, 0.74, 1.06, 0.48, 0.56, 0.48, 2.78],
+        rowH: [rHdrH, ...Array(showReps.length).fill(rRowH), rTotH],
+        fontFace: FONT, fontSize: 8.6, color: C.DARK, align: 'center', valign: 'middle'
+      });
+    } else {
+      s3.addShape(pptx.ShapeType.roundRect, {
+        x: 0.38, y: 2.38, w: 6.46, h: 4.64, rectRadius: 0.04,
+        fill: { color: C.GREEN_SOFT }, line: { color: C.GREEN, width: 0.85 }
+      });
+      s3.addText([
+        { text: rep.pastRoundCount > 0 ? '반복부적합 0건 — 우수 관리 상태\n\n' : '직전 1년 비교 이력 없음\n\n', options: { fontFace: FONT, fontSize: 15, bold: true, color: C.GREEN } },
+        { text: rep.pastRoundCount > 0
+          ? `${rep.baseRound.fullLabel} 중대·중부적합 ${rep.baseMajorTotal}건 중,\n동일 현장의 과거 1년(${pastRangeNote})과 유형·기인물이 일치하는 반복부적합이 없습니다.`
+          : `${rep.baseRound.fullLabel} 이전 1년 내 비교 가능한 과거 점검차수가 없습니다.\n차기 점검 데이터가 누적되면 동일 유형·기인물 반복 현황과 발생원인이 자동 분석됩니다.`,
+          options: { fontFace: FONT, fontSize: 10.5, color: C.SLATE } }
+      ], { x: 0.70, y: 2.80, w: 5.82, h: 3.60, align: 'center', valign: 'middle', lineSpacingMultiple: 1.4 });
+    }
+
+    // 중앙 세로 헤어라인
+    s3.addShape(pptx.ShapeType.rect, { x: 6.96, y: 1.24, w: 0.012, h: 5.78, fill: { color: C.LINE } });
+
+    // 우측 상단 (y: 1.24 ~ 3.96): 반복 TOP 5 당차 vs 과거 1년 비교 막대 차트
+    const top5Rep = repItems.slice(0, 5);
+    addSectionLabel(s3, pptx, '반복 TOP 5 발생 비교 (당차 vs 과거 1년)', 7.10, 1.24, 5.85, '건수 기준');
+    if (top5Rep.length > 0) {
+      const chartLabels = top5Rep.map(it => `${it.hazard}·${summarizeCleanPhrase(it.agent, 7)}`).reverse();
+      const chartCurr = top5Rep.map(it => it.currCount).reverse();
+      const chartPast = top5Rep.map(it => it.pastCount).reverse();
+      s3.addChart(pptx.ChartType.bar, [
+        { name: `당차 (${rep.baseRound.shortLabel})`, labels: chartLabels, values: chartCurr },
+        { name: '과거 1년 누적', labels: chartLabels, values: chartPast }
+      ], {
+        x: 7.04, y: 1.54, w: 5.92, h: 2.42,
+        barDir: 'bar', barGrouping: 'clustered',
+        chartColors: [C.RED, '93C5FD'],
+        showLegend: true, legendPos: 't', legendFontFace: FONT, legendFontSize: 8.8,
+        catAxisLabelFontFace: FONT, catAxisLabelFontSize: 8.8, catAxisLabelColor: C.DARK,
+        valAxisLabelFontSize: 8.2, valAxisLabelColor: C.MUTED,
+        valGridLine: { color: C.LINE, style: 'solid', size: 0.5 },
+        catGridLine: { style: 'none' },
+        showValue: true, dataLabelFontFace: FONT, dataLabelFontSize: 8.2, dataLabelColor: C.DARK, dataLabelPosition: 'outEnd',
+        plotArea: { fill: { color: C.WHITE } }
+      });
+    } else {
+      s3.addShape(pptx.ShapeType.roundRect, {
+        x: 7.10, y: 1.56, w: 5.85, h: 2.38, rectRadius: 0.04,
+        fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.75 }
+      });
+      s3.addText('반복부적합 발생 시 TOP 5 비교 차트가 자동 생성됩니다.', {
+        x: 7.20, y: 1.56, w: 5.65, h: 2.38,
+        fontFace: FONT, fontSize: 10, color: C.MUTED, align: 'center', valign: 'middle'
+      });
+    }
+
+    // 우측 하단 (y: 4.04 ~ 7.02): "왜 반복 발생하는가?" 핵심 원인 진단 TOP 3 카드
+    addSectionLabel(s3, pptx, '왜 반복 발생하는가? 핵심 원인 진단 (TOP 3)', 7.10, 4.04, 5.85, '4대요인·근본원인·사례');
+    const top3Rep = repItems.slice(0, 3);
+    if (top3Rep.length > 0) {
+      const cardGap = 0.09;
+      const diagStartY = 4.36;
+      const diagH = Number(((7.02 - diagStartY - cardGap * 2) / 3).toFixed(3)); // ~0.827"
+      for (let i = 0; i < 3; i++) {
+        const it = top3Rep[i];
+        const cy = diagStartY + i * (diagH + cardGap);
+        if (!it) {
+          s3.addShape(pptx.ShapeType.roundRect, {
+            x: 7.10, y: cy, w: 5.85, h: diagH, rectRadius: 0.04,
+            fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.65 }
+          });
+          s3.addText(`0${i + 1}  추가 반복부적합 항목 없음`, {
+            x: 7.24, y: cy, w: 5.56, h: diagH,
+            fontFace: FONT, fontSize: 9.2, color: C.LIGHT_TEXT, valign: 'middle', margin: 0
+          });
+          continue;
+        }
+        const isTop1 = i === 0;
+        const accent = isTop1 ? C.RED : C.BLUE;
+        const bgTint = isTop1 ? C.RED_SOFT : C.WHITE;
+        s3.addShape(pptx.ShapeType.roundRect, {
+          x: 7.10, y: cy, w: 5.85, h: diagH, rectRadius: 0.04,
+          fill: { color: bgTint }, line: { color: isTop1 ? 'FECACA' : C.LINE_STRONG, width: 0.85 }
+        });
+        s3.addShape(pptx.ShapeType.rect, { x: 7.10, y: cy + 0.08, w: 0.055, h: diagH - 0.16, fill: { color: accent } });
+
+        // 상단 행: 순위 원 + 유형·기인물 + 우측 이력 배지
+        s3.addShape(pptx.ShapeType.ellipse, { x: 7.23, y: cy + 0.07, w: 0.22, h: 0.22, fill: { color: accent } });
+        s3.addText(String(i + 1), {
+          x: 7.23, y: cy + 0.07, w: 0.22, h: 0.22,
+          fontFace: FONT, fontSize: 8.6, bold: true, color: C.WHITE, align: 'center', valign: 'middle', margin: 0
+        });
+        s3.addText(`${it.hazard} · ${it.agent}`, {
+          x: 7.50, y: cy + 0.06, w: 2.35, h: 0.24,
+          fontFace: FONT, fontSize: 10.2, bold: true, color: isTop1 ? C.RED_DARK : C.NAVY, valign: 'middle', margin: 0
+        });
+        const histTag = it.pastRoundLabels.length <= 3
+          ? it.pastRoundLabels.join('·')
+          : `${it.pastRoundLabels[0]}~${it.pastRoundLabels[it.pastRoundLabels.length - 1]}`;
+        s3.addText(`당차 ${it.currCount}건 · 과거 ${it.pastCount}건 (${histTag})`, {
+          x: 9.85, y: cy + 0.06, w: 3.00, h: 0.24,
+          fontFace: FONT, fontSize: 7.8, bold: true, color: accent, align: 'right', valign: 'middle', margin: 0
+        });
+
+        // 중단 행: 핵심 발생원인 (4대 요인 + 근본원인)
+        s3.addText([
+          { text: '핵심원인  ', options: { fontFace: FONT, fontSize: 8.4, bold: true, color: accent } },
+          { text: it.cause.diagHeadline, options: { fontFace: FONT, fontSize: 8.8, bold: true, color: C.DARK } }
+        ], { x: 7.24, y: cy + 0.33, w: 5.60, h: 0.22, valign: 'middle', margin: 0 });
+
+        // 하단 행: 현장 반복 양상 / 인터뷰·주요 협력사
+        s3.addText([
+          { text: '반복양상  ', options: { fontFace: FONT, fontSize: 8.2, bold: true, color: C.MUTED } },
+          { text: summarizeCleanPhrase(it.cause.diagDetail, 42), options: { fontFace: FONT, fontSize: 8.4, color: C.SLATE } }
+        ], { x: 7.24, y: cy + 0.56, w: 5.60, h: 0.22, valign: 'middle', margin: 0 });
+      }
+    } else {
+      s3.addShape(pptx.ShapeType.roundRect, {
+        x: 7.10, y: 4.36, w: 5.85, h: 2.66, rectRadius: 0.04,
+        fill: { color: C.SURFACE }, line: { color: C.LINE, width: 0.75 }
+      });
+      s3.addText('반복 발생 항목이 없어 핵심 원인 진단 대상이 없습니다.\n현재 예방점검 체계를 지속 유지하세요.', {
+        x: 7.24, y: 4.36, w: 5.56, h: 2.66,
+        fontFace: FONT, fontSize: 9.8, color: C.SLATE, align: 'center', valign: 'middle', lineSpacingMultiple: 1.4
+      });
+    }
+
     // ───────────────────────── SLIDE 3 & 4 공용 경향분석 렌더러 (스토리 ②) ─────────────────────────
     function buildTrendSlide(slide, { title, leftTitle, rightTitle, colName, list, pageNum, nextStoryCue }) {
       const top4 = list.slice(0, 4);
@@ -1702,7 +2276,7 @@
       rightTitle: '유형별 핵심 기인물 (TOP 4)',
       colName: '사고유형',
       list: st.types,
-      pageNum: 3,
+      pageNum: 4,
       nextStoryCue: 'Next ▶ ② 작업별 경향분석 : 어느 작업 단계에서 집중 발생하는가?'
     });
 
@@ -1712,7 +2286,7 @@
       rightTitle: '작업별 핵심 기인물 (TOP 4)',
       colName: '작업구분',
       list: st.works,
-      pageNum: 4,
+      pageNum: 5,
       nextStoryCue: 'Next ▶ ③ 원인분석 : 왜 이 작업에서 부적합이 반복되는가?'
     });
 
@@ -1755,7 +2329,7 @@
         { text: `시스템 개선 처방 ${sysPct}% (${st.propTypes.system}건) 최우선`, options: { fontFace: FONT, fontSize: 15.5, bold: true, color: C.NAVY } }
       ],
       nextStoryCue: 'Next ▶ ④ 협력사 안전점검 : 원인 처방을 협력사별 맞춤 체크리스트로 실행',
-      siteLabel, periodLabel, pageNum: 5
+      siteLabel, periodLabel, pageNum: 6
     });
 
     const shortFactorLbl = (s) => String(s || '').replace(/\s*\([^)]{4,}\)/g, '').trim();
@@ -2060,7 +2634,7 @@
         { text: `— 핵심 원인 처방을 협력사별 맞춤 안전점검표로 현장 집중 적용`, options: { fontFace: FONT, fontSize: 14, bold: true, color: C.NAVY } }
       ],
       nextStoryCue: 'Next ▶ ⑤ 리더십 의사결정 : 3E 개선대책 및 실행 일정 최종 확정',
-      siteLabel, periodLabel, pageNum: 6
+      siteLabel, periodLabel, pageNum: 7
     });
 
     const s6Rows = [
@@ -2165,7 +2739,7 @@
         { text: `① ${topHazard0}·${topWork0} 집중관리 승인   ② 협력사별 3E 실행계획·일정 확정   ③ 반복위반 제재·우수팀 포상 결정`, options: { fontFace: FONT, fontSize: 13, bold: true, color: C.NAVY } }
       ],
       nextStoryCue: 'Action ▶ 의결 사항 확정 즉시 현장 전파 · 차주 이행점검 실시',
-      siteLabel, periodLabel, pageNum: 7
+      siteLabel, periodLabel, pageNum: 8
     });
 
     // 상단 리더십 의사결정 3단 안건 스트립 (y: 1.24 ~ 2.02)
@@ -2258,8 +2832,8 @@
       }
       zip.file('[Content_Types].xml', ct);
 
-      let rels6 = await zip.file('ppt/slides/_rels/slide6.xml.rels').async('string');
-      let s6Xml = await zip.file('ppt/slides/slide6.xml').async('string');
+      let rels6 = await zip.file('ppt/slides/_rels/slide7.xml.rels').async('string');
+      let s6Xml = await zip.file('ppt/slides/slide7.xml').async('string');
       const EMU = 914400;
 
       const transparentPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQI12NgAAIAAAUAAeImBZsAAAAASUVORK5CYII=';
@@ -2326,8 +2900,8 @@
         s6Xml = s6Xml.replace('</p:spTree>', visPicXml + oleXml + '</p:spTree>');
       }
 
-      zip.file('ppt/slides/_rels/slide6.xml.rels', rels6);
-      zip.file('ppt/slides/slide6.xml', s6Xml);
+      zip.file('ppt/slides/_rels/slide7.xml.rels', rels6);
+      zip.file('ppt/slides/slide7.xml', s6Xml);
       finalOut = await zip.generateAsync({
         type: options.returnBuffer ? 'nodebuffer' : 'blob',
         compression: 'DEFLATE',

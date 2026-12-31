@@ -50,8 +50,8 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
-  <script src="js/config.js?v=20261212_v122"></script>
-  <script src="js/housing-edu-builder.js?v=20261212_v120"></script>
+  <script src="js/config.js?v=20261226_v185"></script>
+  <script src="js/housing-edu-builder.js?v=20261226_v185"></script>
 </head>
 <body>
   <div class="status-card" id="loaderCard">
@@ -108,6 +108,7 @@
           }
           eduOptions = {
             records: payload.records,
+            repeatStats: payload.repeatStats || null,
             siteLabel: payload.siteLabel || '전체 현장',
             periodLabel: payload.periodLabel || '최근 점검 L/L 연동',
             generatedAt: payload.generatedAt || undefined

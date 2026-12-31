@@ -1,15 +1,15 @@
 /**
- * SafePatrol — "주택현장, 안전관리" 신규 관리자 안전교육 HTML 생성기 (v111)
+ * SafePatrol — "주택현장, 안전관리" 신입직원 현장안전 온보딩 교육 HTML 생성기 (v185)
  *
- * [v111 전면 고도화]
- * - Zero-Scroll 카드형 100vh 대시보드 앱 (스크롤 최소화, 클릭 드릴다운 모달)
- * - Three.js 3D 인터랙티브 공동주택 공정·안전 시뮬레이션 (CDN 우선 로드 + 오프라인 2.5D 아이소메트릭 Canvas 자동 폴백)
- * - 다크 3D 하이퍼그래픽 기본 + 라이트(회의실 프로젝터) 테마 즉시 전환
- * - 요청된 4개 장 및 세부 소주제에 100% 정확히 매핑 (임의 추가 섹션 배제):
- *   1. 주택현장 특성: 공정진행 Process · 공정별 주요 공법/작업 · 공법별 주요 사용 기계/기구 · 작업별 주요 작업행동
- *   2. 주택현장 사고: 과거 10년간 중대재해 · 과거 5년간 중대위험사고 · 공종별·작업별 사고 (더미데이터, 추후 교체 용이)
- *   3. 주택현장 안전관리: 최근 중대부적합 사항 L/L (실데이터 연동) · 안전보건조치 방안 ('점검 point.png' 스타일 안전 수칙 카드 6종)
- *   4. 회사의 안전보건제도: 작업팀 TBM · 작업구체화 · 안전 Hold Point · 작업중지권
+ * [v185 신입직원 맞춤 4장 스토리라인 전면 개편]
+ * - 스토리 흐름: ① 주택현장 특성 이해 → ② 이런 주요 사고가 발생해요 → ③ 점검해 보니 이런 부적합이 나와요 → ④ 그래서 이 체크리스트로 점검해요!
+ *   1. 주택현장 특성: ① 공정진행 Progress (3D BIM 시뮬레이터) · ② 공종별 주요 건설장비 (8대 핵심 장비)
+ *   2. 주택현장 주요사고: ① 사망·중대재해(10년) · ② 중대위험사고(5년) · ③ 공종·작업별 사고 분포 (더미데이터)
+ *   3. 주택현장 주요 부적합: ① Work Stop (실데이터 우선 + 대표 더미 폴백) · ② 반복부적합 (관리자용 PPT 1년 동일현장 분석 연동) · ③ 중부적합 (DB 실데이터 연동)
+ *   4. 주택현장 점검요령 (클릭형 인터랙티브 체크리스트 3종):
+ *      - 안전 Hold Point (5대 고위험 전환점 체크리스트)
+ *      - 8대 가시설 점검 Point (주택현장 8대 가시설 체크리스트)
+ *      - 안전점검 5 Point (근로자용 PPT 4개 테마 5 Point 체크리스트 100% 연동)
  */
 (function (root, factory) {
   const api = factory();
@@ -303,80 +303,347 @@
   };
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // [4장] 회사 안전보건제도 표준 데이터 (웹 조사 기반 · 추후 사내 실제 데이터 교체)
+  // [3장-1] Work Stop 대표 예시 더미 데이터 (DB에 Work Stop/중대부적합이 없을 때 자동 폴백)
   // ═══════════════════════════════════════════════════════════════════════════
-  const CH4_SAFETY_SYSTEMS = [
+  const CH3_WORK_STOP_DUMMY = [
     {
-      num: '01', title: '작업팀 TBM', eng: 'Tool Box Meeting',
-      badge: '매일 작업 시작 전 10분', color: '#38bdf8', lightColor: '#1d4ed8', icon: '🗣️',
-      shortDesc: '작업팀장이 근로자와 눈높이를 맞춰 당일 핵심 위험 3가지와 통제방법을 소통하는 실행 회의',
-      keyPoints: ['당일 투입자 건강·신규근로자 확인', '오늘 위치·작업의 핵심 위험 3가지 특정', '보호구 맞점검 + 전일 부적합/아차사고 환류'],
-      steps: [
-        '① 컨디션·신규자 확인: 음주·숙면 부족 여부 및 당일 최초 투입 근로자 식별·멘토 지정',
-        '② 핵심 위험요인 3가지 공유: 구호 대신 오늘 작업구간의 직결 위험(추락·협착·감전) 구체 지목',
-        '③ 보호구 상호 맞점검: 안전모 턱끈, 안전대 2중 죔줄·고리, 보안경·안전화 착용 확인',
-        '④ Hold Point · 작업중지권 고지: 승인 대기 지점 및 급박한 위험 시 즉시 중지 원칙 안내',
-        '⑤ 기록 및 서명 환류: 전일 점검 부적합·아차사고 결과를 당일 수칙에 반영 후 서명'
-      ],
-      beforeAfter: {
-        before: '"오늘도 추락 조심하고 안전제일! 다들 서명하고 올라가세요."',
-        after: '"104동 15층 계단참 알폼 해체 시 하부 필러동바리 절대 해체 금지! 하부 통제원 홍길동 배치 후 시작합니다."'
-      },
-      managerTip: '신규 관리자 실무 팁: TBM에 5분만 참관해도 그 팀이 오늘 어디서 위험해질지 보입니다. "누가·어디서·무엇을 주의할지" 구체적으로 말하는지 확인하세요.'
+      id: 'WS-01', field: '가시설', severity: 'Work Stop', workGroup: '철근콘크리트공사',
+      type: '낙하·추락', agent: '갱폼', location: '104동 18층 외벽 갱폼',
+      title: '크레인 인양 로프 미체결 상태에서 갱폼 1단 고정볼트 선해체 시도',
+      reason: '갱폼 추락·탈락 직결 위험 — 선해체방지커버 미체결 및 Hold Point 승인 전 작업 강행',
+      releaseCond: '① 타워크레인 인양 로프 2줄 선체결 확인 ② 선해체방지커버 전수 복구 ③ 안전팀 합동검측(Release) 후 재개',
+      rookieTip: '신입직원 팁: 갱폼 인양 날에는 "크레인 줄이 걸렸는가 → 노란 방지커버가 닫혀 있는가" 2가지만 먼저 봐도 중대사고를 막을 수 있습니다.'
     },
     {
-      num: '02', title: '작업구체화', eng: 'Work Specification × RA',
-      badge: '작업 투입 전 확정', color: '#34d399', lightColor: '#047857', icon: '📋',
-      shortDesc: '포괄적 위험성평가를 실제 작업 순서·장비·동선·선행 안전시설·간섭공종 단위까지 쪼개 일치화',
-      keyPoints: ['4대 요소 특정: 위치 · 장비 · 선행시설 · 간섭공종', '서류상 계획과 실제 현장 손발 순서 100% 일치', '계획 미이행(L/L 최다 원인) 원천 차단'],
-      steps: [
-        '① 작업 위치·범위 특정: 동·층·구간 도면 표기 및 상·하부 동시작업 간섭 구역 사전 조율',
-        '② 투입 장비·공도구 확정: 장비 제원·작업반경·신호수 배치 위치·전원/가설전기 경로 확정',
-        '③ 선행 안전시설 확인: 작업 발판·안전난간·구획휀스·개구부 덮개 선설치 여부 대조',
-        '④ 작업 순서 단계화: 착수 → 본작업 → 해체/정리 단계별 위험요인과 담당자 1:1 매칭'
-      ],
-      beforeAfter: {
-        before: '"오전 중 102동 주변 지게차 자재 운반 및 야적장 정리"',
-        after: '"102동 남측 야적장→1코어 폭 4m 라바콘 구획 후 전담유도원 OOO 배치, 1팔레트 단위 운반, 타공종 통제(08:30~10:30)"'
-      },
-      managerTip: '신규 관리자 실무 팁: 실제 부적합 L/L의 대다수가 "계획 미이행"입니다. 일일 작업계획서와 현장 작업 순서가 다른 지점을 찾아 바로 맞추는 것이 작업구체화의 핵심입니다.'
+      id: 'WS-02', field: '가시설', severity: 'Work Stop', workGroup: '철근콘크리트공사',
+      type: '붕괴', agent: '시스템동바리', location: '지하 2층 슬래브 타설 하부구간',
+      title: '콘크리트 타설 직전 하부층 필러동바리 임의 선해체 및 U-head 편심 지지',
+      reason: '타설 하중 집중 시 슬래브 국부 붕괴 우려 — 타설 전 Hold Point 부적합 즉시 작업중지 발동',
+      releaseCond: '① 하부층·계단참 필러동바리 전량 원복 ② U-head 정중앙 밀착·수평가새 재체결 ③ 구조검측 승인 후 타설',
+      rookieTip: '신입직원 팁: 타설하는 층만 보지 말고 반드시 "바로 아래층(하부층)"에 내려가서 동바리가 빠지지 않았는지 확인하세요.'
     },
     {
-      num: '03', title: '안전 Hold Point', eng: 'Mandatory Safety Gate',
-      badge: '고위험 전환점 강제 승인', color: '#fbbf24', lightColor: '#b45309', icon: '🛑',
-      shortDesc: '붕괴·추락·폭발 직결 공정 전환점에서 작업을 강제 정지(Hold)하고 합동 검측·승인(Release) 후 진행',
-      keyPoints: ['승인(Release) 없이 후속 공정 진입 절대 금지', '5대 필수 관문: 타설·비계·갱폼·중장비·화기/밀폐', '승인 이후 임의해체 여부 지속 모니터링 포함'],
-      steps: [
-        '① 거푸집·동바리 → 콘크리트 타설 직전: 조립도·U-head 밀착·가새·하부층 필러동바리 검측',
-        '② 외부 비계 설치/변경 → 근로자 투입 직전: 벽이음·가새·밑둥잡이·작업발판 고정 검측',
-        '③ 갱폼 인상·볼트 해체 전: 타워크레인 인양 로프 체결 및 선해체방지커버 검측',
-        '④ 중장비 반입·양중·항타 전: 지반 보강·아웃트리거·신호수·출입통제 구획 검측',
-        '⑤ 밀폐공간·화기작업 전: 산소/가스 농도 측정·성능인증 방화포·소화기·감시자 검측'
-      ],
-      beforeAfter: {
-        before: '"어제 승인 받았으니까 오늘은 간섭되는 가새 2개만 잠깐 풀고 작업하자."',
-        after: '"변경·해체 시 즉시 Hold 상태 전환 → 안전팀 재검측 및 복구 승인(Release) 후 작업 재개"'
-      },
-      managerTip: '신규 관리자 실무 팁: 승인 당일보다 "승인 2~3일 후 후속 공정의 임의 해체"에서 사고가 납니다. Hold Point는 승인 후 상태 유지 확인까지가 끝입니다.'
+      id: 'WS-03', field: '건설장비', severity: 'Work Stop', workGroup: '공통공사',
+      type: '협착·충돌', agent: '지게차', location: '102동 남측 자재 야적장',
+      title: '작업반경 라바콘 미구획 · 전담 유도원 없이 지게차 자재 하역 강행',
+      reason: '보행자 동선과 장비 선회반경 혼재 — 운전원 사각지대 협착·충돌 임박 위험',
+      releaseCond: '① 하역 반경 라바콘+안전바 선구획 ② 전담 유도원(타업무 금지) 배치 ③ 보행자 우회통로 확보 후 재개',
+      rookieTip: '신입직원 팁: 장비가 움직이는데 유도원이 없거나 딴 일을 하고 있다면, 망설이지 말고 즉시 정지(Work Stop)를 요청해야 합니다.'
     },
     {
-      num: '04', title: '작업중지권', eng: 'Stop Work Authority (산안법 제52조)',
-      badge: '급박한 위험 시 누구나 즉시', color: '#f43f5e', lightColor: '#dc2626', icon: '✋',
-      shortDesc: '근로자·관리자 누구나 급박한 위험 인지 시 공정 지연 부담 없이 작업을 즉시 중단·대피하는 최우선 권리',
-      keyPoints: ['대피·중지 최우선 → 즉시 보고 → 조치 완료 후 재개', '정당한 행사에 대한 인사·임금·계약 불이익 절대 금지', '근로자 신고 시 신속 확인·피드백·포상 문화 정착'],
-      steps: [
-        '1단계 [즉시 중지 · 대피 우선]: 급박한 위험 인지 시 보고보다 작업 중단 및 안전구역 대피 우선',
-        '2단계 [지체 없는 보고]: 관리감독자·안전관리자·현장소장에게 위치와 위험내용 즉시 전파',
-        '3단계 [근원적 안전조치]: 위험요인 제거·방호 보강 실시 및 안전관리자 최종 확인',
-        '4단계 [공식 재개 · 불이익 금지]: 안전 확보 후 공식 재개 승인 및 신고 근로자 보호·격려'
-      ],
-      beforeAfter: {
-        before: '"공기 급한데 이 구역만 30분 빨리 끝내고 이따가 고치자."',
-        after: '"위험 발견 잘하셨습니다! 즉시 작업 중지하고 안전조치 완료 후 재개하겠습니다."'
-      },
-      managerTip: '신규 관리자 실무 팁: 현장에서 근로자가 처음 작업중지를 요청했을 때 관리자의 표정과 첫마디가 현장 안전문화 전체를 결정합니다. 즉시 멈추고 감사를 표하세요.'
+      id: 'WS-04', field: '가시설', severity: 'Work Stop', workGroup: '가설공사',
+      type: '추락·전도', agent: '시스템비계', location: '101동 북측 외부 시스템비계 7~9단',
+      title: '외부비계 벽이음 임의 해체 및 작업발판 2경간 미복구 방치',
+      reason: '강풍·작업하중 시 외부비계 전도 및 작업자 개구부 추락 직결 위험',
+      releaseCond: '① 해체된 벽이음(각도 60°↓)·가새 원복 ② 작업발판 빈틈없이 재고정 ③ 비계 승인 Tag 재발급 후 투입',
+      rookieTip: '신입직원 팁: 설치 승인이 끝난 비계라도 후속 공종(창호·석재)이 방해된다고 벽이음·발판을 몰래 푸는 경우가 가장 위험합니다.'
+    },
+    {
+      id: 'WS-05', field: '일반안전', severity: 'Work Stop', workGroup: '철근콘크리트공사',
+      type: '추락', agent: '개구부·덮개', location: '103동 12층 E/V PIT 개구부',
+      title: 'E/V PIT 대형 개구부 안전난간 해체 및 미고정 합판 방치',
+      reason: '밟고 이동 시 합판 밀림으로 30m 이상 수직 추락 사망 직결 위험',
+      releaseCond: '① 개구부 덮개 4면 앵커 고정·뒤집힘 방지 ② 추락위험 표지판 부착 ③ 작업자 안전대 2중고리 체결 확인',
+      rookieTip: '신입직원 팁: 바닥에 합판이 놓여 있으면 무조건 발로 밟지 말고, 먼저 "개구부 덮개인지 · 4면이 고정돼 있는지" 확인하세요.'
+    },
+    {
+      id: 'WS-06', field: '전기안전', severity: 'Work Stop', workGroup: '전기공사',
+      type: '감전·화재', agent: '분전반·차단기', location: '지하 1층 습윤구간 가설분전반',
+      title: '물고임 바닥 가설전선 방치 · 분전반 접지선 탈락 및 충전부 노출',
+      reason: '습윤 환경 누전 감전 및 단락 과열 화재 급박 위험',
+      releaseCond: '① 전원 차단 후 전선 절연고리 가공배선 전환 ② 접지선 체결·30mA 누전차단기 작동 시험 ③ 외함 시건 확인',
+      rookieTip: '신입직원 팁: 지하층 바닥에 물이 고여 있는데 주황색 전선이 깔려 있거나 분전반 문이 열려 있으면 즉시 전기담당자에게 차단 요청하세요.'
     }
   ];
+
+  // [3장-2] 반복부적합 데모 예시 (선택 DB에 과거 1년 다차수 반복이 0건일 때 신입직원 학습용 토글 제공)
+  const CH3_REPEAT_DEMO = {
+    isDemo: true,
+    baseRound: { fullLabel: '26년下 4차 (예시)', shortLabel: '26下4차' },
+    baseMajorTotal: 10,
+    pastMajorTotal: 14,
+    pastRoundCount: 7,
+    pastRoundLabels: ['26上1차', '26上2차', '26上3차', '26上4차', '26下1차', '26下2차', '26下3차'],
+    repeatTotal: 8,
+    repeatRate: 80,
+    repeatPairCount: 4,
+    items: [
+      {
+        hazard: '추락', agent: '시스템비계', currCount: 3, pastCount: 4, total1Y: 7,
+        pastRoundLabels: ['26上1차', '26上2차', '26上3차', '26上4차'],
+        cause: { diagHeadline: '계획 미이행(85%) + 작업발판 해체승인 누락', diagDetail: '자재 인양 후 안전난간·발판 재설치 지연 반복' }
+      },
+      {
+        hazard: '붕괴', agent: '시스템동바리', currCount: 2, pastCount: 3, total1Y: 5,
+        pastRoundLabels: ['26上1차', '26下1차', '26下3차'],
+        cause: { diagHeadline: '계획 미이행(80%) + 타설 전 Hold Point 검측 누락', diagDetail: '공기 압박으로 하부층 필러동바리 임의 선해체 반복' }
+      },
+      {
+        hazard: '낙하', agent: '갱폼', currCount: 2, pastCount: 2, total1Y: 4,
+        pastRoundLabels: ['26上2차', '26下2차'],
+        cause: { diagHeadline: '계획 미이행(75%) + 인양 전 체크리스트 미확인', diagDetail: '선해체방지커버 예비품 부족·유도로프 미사용 반복' }
+      },
+      {
+        hazard: '협착', agent: '지게차', currCount: 1, pastCount: 2, total1Y: 3,
+        pastRoundLabels: ['26上3차', '26下3차'],
+        cause: { diagHeadline: '계획 미수립(67%) + 신호수 배치 기준 미준수', diagDetail: '자재 하역 시 라바콘 미구획·유도원 타업무 병행 반복' }
+      }
+    ]
+  };
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // [4장] 주택현장 점검요령 — 클릭형 인터랙티브 체크리스트 3대 체계 (신입직원 실전용)
+  //   ① 안전 Hold Point (5대 고위험 전환점)
+  //   ② 8대 가시설 점검 Point (주택현장 8대 가시설)
+  //   ③ 안전점검 5 Point (근로자용 PPT 4개 테마 5 Point 100% 연동)
+  // ═══════════════════════════════════════════════════════════════════════════
+  const CH4_CHECKLISTS = {
+    holdPoint: {
+      id: 'holdPoint',
+      title: '안전 Hold Point',
+      shortTitle: '안전 Hold Point',
+      icon: '🛑',
+      color: '#f43f5e',
+      subtitle: '붕괴·추락·폭발 직결 5대 공정 전환점 — 승인(Release) 전 작업 절대 금지!',
+      rookieIntro: '신입직원이 꼭 기억할 원칙: Hold Point는 "잠깐 멈추고(Hold), 체크리스트를 전부 확인한 뒤 승인(Release)을 받아야" 다음 작업을 시작할 수 있는 필수 안전 관문입니다.',
+      groups: [
+        {
+          id: 'hp-1', badge: 'HOLD 01', icon: '🧱', name: '타설 전 거푸집 · 동바리',
+          timing: '콘크리트 타설 개시 직전', risk: '슬래브 붕괴 · 거푸집 터짐',
+          releaseRule: '하부층 동바리 전수 확인 및 구조·안전 합동 서명 완료 후 타설 승인',
+          rookieTip: '타설 층보다 "바로 아래층과 계단참"에서 필러동바리가 빠져 있는 경우가 가장 많습니다. 꼭 아래층을 먼저 확인하세요!',
+          items: [
+            { tag: '필수', text: '상부 타설 전 하부층·계단참 필러동바리 선해체·미복구 여부 전수 확인' },
+            { tag: '필수', text: 'U-head와 멍에재 정중앙 밀착 상태 확인 (편심 지지·이중동바리 금지)' },
+            { tag: '필수', text: '조립도 기준 수직재·수평연결재·대각 가새 및 꽂이핀 전량 체결 확인' },
+            { tag: '확인', text: '합벽지지대·유로폼 타이볼트·웨지핀 체결 및 거푸집 변형·틈새 점검' },
+            { tag: '확인', text: '타설 중 하부층 동바리 변형 감시자 배치 및 집중 타설 금지 계획 확인' }
+          ]
+        },
+        {
+          id: 'hp-2', badge: 'HOLD 02', icon: '🪜', name: '외부 비계 설치·변경 투입 전',
+          timing: '비계 조립 완료 또는 변경 후 근로자 투입 전', risk: '비계 전도 · 추락 · 낙하',
+          releaseRule: '벽이음·가새·발판 실측 적합 확인 후 비계 사용승인 Tag 부착',
+          rookieTip: '승인 Tag가 붙어 있더라도 며칠 뒤 마감팀이 벽이음이나 발판을 임의로 푸는 경우가 많으니, 순회 시 연결부 빈자리를 꼭 보세요.',
+          items: [
+            { tag: '필수', text: '벽이음 설치 간격(조립도 기준) 및 경사버팀대 각도 60° 이하 준수 확인' },
+            { tag: '필수', text: '최하단 밑둥잡이 설치 · 받침철물(잭베이스) 수평·겹침길이 1/3 이상 확인' },
+            { tag: '필수', text: '작업발판 폭 40cm↑, 틈새 3cm↓, 비계-벽체 이격 30cm 이하 및 고정 확인' },
+            { tag: '확인', text: '전면 X자 가새 누락 여부 및 안전난간(상부 90~120cm·중간대·발끝막이판) 확인' },
+            { tag: '확인', text: '승강통로(가설계단) 확보 및 비계 사용승인 Tag(승인자·일자) 부착 확인' }
+          ]
+        },
+        {
+          id: 'hp-3', badge: 'HOLD 03', icon: '🏗️', name: '갱폼 인양 · 고정볼트 해체 전',
+          timing: '타워크레인 갱폼 인상 개시 직전', risk: '갱폼 탈락 · 추락 · 대형 낙하',
+          releaseRule: '인양 로프 선체결 + 선해체방지커버 확인 + 하부 통제 완료 후 볼트 해체 승인',
+          rookieTip: '순서가 생명입니다! "① 크레인 로프 먼저 걸고 → ② 하부 출입통제·신호수 확인 후 → ③ 고정볼트 해체" 순서를 절대 거꾸로 하면 안 됩니다.',
+          items: [
+            { tag: '필수', text: '타워크레인 인양 로프·샤클 선체결 완료 전 1단 고정볼트 절대 선해체 금지' },
+            { tag: '필수', text: '노란색 선해체방지커버 정위치 체결 및 가이드철물·인접 부재 간섭 사전 확인' },
+            { tag: '필수', text: '양중 하부 출입통제 구획(라바콘·안전바) 설정 및 전담 신호수 배치 확인' },
+            { tag: '확인', text: '갱폼 하단 유도로프(Tag Line) 결속 및 안전거리 외부 유도원 위치 확인' },
+            { tag: '확인', text: '갱폼 최상부 작업발판·내측 안전난간 확인 및 작업자 안전대 고리 체결 확인' }
+          ]
+        },
+        {
+          id: 'hp-4', badge: 'HOLD 04', icon: '🚜', name: '중장비 반입 · 양중 · 항타 전',
+          timing: '장비 현장 최초 반입 및 일일 작업 개시 전', risk: '장비 전도 · 협착 · 충돌',
+          releaseRule: '장비 제원·자격·안전장치 검수 및 작업반경 선구획 완료 후 가동 승인',
+          rookieTip: '단발성으로 하루만 들어오는 외부 차량(집게차·카고·펌프카)에서 사고가 가장 많습니다. 반입 전 5분 구획·유도원 확인이 핵심입니다.',
+          items: [
+            { tag: '필수', text: '작업반경 라바콘·안전바 선구획 및 보행자 전용 통로 물리적 분리 확인' },
+            { tag: '필수', text: '전담 유도원 배치 확인 (타업무 병행 금지 · 운전원 시야 확보 측면 위치)' },
+            { tag: '필수', text: '지반 다짐·철판 보강 및 아웃트리거 최대 인출·받침목 설치 확인' },
+            { tag: '확인', text: '과부하방지장치·권과방지·후방경보기·퀵커플러 안전핀 등 방호장치 정상 작동' },
+            { tag: '확인', text: '운전원 자격증·장비 검사증 확인 및 운전석 이탈 시 시동OFF·키분리·고임목 교육' }
+          ]
+        },
+        {
+          id: 'hp-5', badge: 'HOLD 05', icon: '🔥', name: '화기 · 밀폐공간 작업 전',
+          timing: '용접·절단·방수·양생 등 화기/밀폐 작업 착수 전', risk: '화재 · 폭발 · 질식',
+          releaseRule: '작업허가서(PTW) 승인 + 가스측정/방화조치 완료 후 투입 승인',
+          rookieTip: '단열재·우레탄폼 근처 용접 불티 한 방울이 대형 화재로 이어집니다. 소화기가 "근처"가 아니라 "작업자 팔 닿는 곳"에 있는지 보세요.',
+          items: [
+            { tag: '필수', text: '화기작업 허가서 승인 및 주변 단열재·합판 등 가연물 2m 이상 격리·제거 확인' },
+            { tag: '필수', text: '성능인증 불티비산방지포(방화포) 설치 및 소화기·비상용수 즉시 사용 위치 비치' },
+            { tag: '필수', text: '전담 화재감시자 지정·배치 (작업 종료 후 30분 이상 잔불 감시 포함)' },
+            { tag: '확인', text: '밀폐공간 투입 전 산소(18~23.5%)·유해가스 농도 측정 및 강제 환기팬 가동 확인' },
+            { tag: '확인', text: '분전반 소화튜브·30mA 누전차단기 확인 및 1선 1기(문어발 콘센트 금지) 준수' }
+          ]
+        }
+      ]
+    },
+    eightFacilities: {
+      id: 'eightFacilities',
+      title: '8대 가시설 점검 Point',
+      shortTitle: '8대 가시설 점검',
+      icon: '🏗️',
+      color: '#38bdf8',
+      subtitle: '주택현장에서 가장 사고·부적합이 집중되는 8대 핵심 가시설별 필수 체크리스트',
+      rookieIntro: '가시설은 본 구조물을 짓기 위해 임시로 세우는 시설이지만, 사망사고의 절반 이상이 가시설에서 발생합니다. 8대 가시설을 하나씩 눌러 체크포인트를 익히세요!',
+      groups: [
+        {
+          id: 'fac-1', badge: '가시설 01', icon: '🪜', name: '시스템비계 (외부비계)',
+          timing: '외장·창호·마감 전 공정', risk: '비계 붕괴·전도 및 작업자 추락',
+          rookieTip: '눈으로 딱 3곳만 먼저 보세요: ① 바닥(밑둥잡이·잭베이스) ② 벽면 연결(벽이음) ③ 발판 위(안전난간·빈틈).',
+          items: [
+            { tag: '핵심', text: '지반 침하 방지 깔판·깔목 설치 및 잭베이스 나사산 겹침길이 1/3 이상 확보' },
+            { tag: '핵심', text: '최하단 밑둥잡이(수평재) 누락 없이 전 구간 체결 확인' },
+            { tag: '핵심', text: '벽이음·경사버팀대 조립도 간격 준수 (각도 60° 이하, 임의 해체 금지)' },
+            { tag: '확인', text: '작업발판 틈새 3cm↓ · 비계-벽체 이격 30cm↓ · 발판 고정걸이 이탈 방지' },
+            { tag: '확인', text: '외측 상부·중간 안전난간 및 발끝막이판(10cm↑) 전 구간 연속 설치' }
+          ]
+        },
+        {
+          id: 'fac-2', badge: '가시설 02', icon: '🧱', name: '시스템동바리',
+          timing: '지하·지상 골조 슬래브 타설', risk: '콘크리트 타설 중 대형 붕괴',
+          rookieTip: '동바리 맨 위 "U-head"가 나무(멍에재) 정가운데 딱 붙어 있는지, 수평재·가새 핀이 빠져 있지 않은지 고개를 들어 확인하세요.',
+          items: [
+            { tag: '핵심', text: '안전인증(KCs) 제품 사용 및 구조검토·조립도 기준 수직재 간격 준수' },
+            { tag: '핵심', text: 'U-head와 멍에재 정중앙 밀착 (편심 지지·쐐기 겹침·이중동바리 절대 금지)' },
+            { tag: '핵심', text: '수평연결재 및 대각 가새재 누락 없이 꽂이핀·볼트 완전 체결' },
+            { tag: '확인', text: '하부 받침철물 지반 수평 유지 및 수직도(기울기) 이상 유무 확인' },
+            { tag: '확인', text: '타설 전 하부층 필러동바리 존치기간 준수 및 선해체 여부 전수 점검' }
+          ]
+        },
+        {
+          id: 'fac-3', badge: '가시설 03', icon: '🏢', name: '갱폼 (Gang Form)',
+          timing: '지상 기준층 외벽 반복 골조', risk: '인양 중 갱폼 추락·탈락·낙하',
+          rookieTip: '갱폼은 아파트 한 면을 통째로 매다는 초대형 거푸집입니다. 노란색 선해체방지커버가 하나라도 풀려 있으면 즉시 멈춰야 합니다.',
+          items: [
+            { tag: '핵심', text: '인양 로프 선체결 전 1단 고정볼트 선해체 절대 금지 (노란 방지커버 체결)' },
+            { tag: '핵심', text: '갱폼 인양 고리(러그)·샤클·와이어로프 손상 및 체결 상태 사전 확인' },
+            { tag: '핵심', text: '하부 케이지 작업발판·수직사다리·내측 안전난간 및 틈새 낙하방지 확인' },
+            { tag: '확인', text: '고정볼트 풀림방지 및 가이드철물·외벽 돌출부 간섭 여부 사전 점검' },
+            { tag: '확인', text: '인양 시 하부 라바콘 출입통제 구획 설정 및 전담 신호수·유도로프 배치' }
+          ]
+        },
+        {
+          id: 'fac-4', badge: '가시설 04', icon: '📐', name: '알폼 (AL Form)',
+          timing: '지상 기준층 내부 벽체·슬래브', risk: '알폼 낙하 · 필러동바리 선해체 붕괴',
+          rookieTip: '알폼 해체 작업 시 "계단참·발코니의 필러동바리(빨간색 표시)"까지 같이 빼버리는 실수가 가장 잦습니다.',
+          items: [
+            { tag: '핵심', text: '콘크리트 압축강도 확인 후 해체 개시 및 필러동바리(A/F 서포트) 존치 준수' },
+            { tag: '핵심', text: '알폼 핀·웨지핀 정량 체결 및 슬래브 판재 인양구(해치) 덮개 고정 확인' },
+            { tag: '핵심', text: '해체 자재 상층부 운반 시 개구부 추락방호 및 하부 작업자 출입통제' },
+            { tag: '확인', text: '계단실·코어 알폼 해체 후 즉시 안전난간·개구부 덮개 복구 설치' },
+            { tag: '확인', text: '해체 알폼 적치 시 단부 2m 이상 이격 및 전도 방지 결속 유지' }
+          ]
+        },
+        {
+          id: 'fac-5', badge: '가시설 05', icon: '⛏️', name: '흙막이 가시설',
+          timing: '토공·기초 지하 굴착 단계', risk: '지반 붕괴 · 토사 매몰 · 장비 전도',
+          rookieTip: '비 온 다음 날(우기·해빙기)에는 흙막이 배면 균열과 물이 새어 나오는 곳(용수)을 가장 먼저 살펴봐야 합니다.',
+          items: [
+            { tag: '핵심', text: 'H-Pile·토류판·띠장·스트럿(버팀보) 연결부 변형·볼트 풀림 여부 점검' },
+            { tag: '핵심', text: '굴착 사면 기울기(안식각) 준수 및 강우 후 쇄굴·균열·용수 발생 확인' },
+            { tag: '핵심', text: '흙막이 상단 안전난간 설치 및 띠장 위 무방호 보행 절대 금지' },
+            { tag: '확인', text: '지하 굴착부 전용 승강계단(가설계단) 설치 및 상부 자재·장비 근접 적치 금지' },
+            { tag: '확인', text: '계측기(경사계·지하수위계·침하계) 관리기준치 초과 여부 정기 확인' }
+          ]
+        },
+        {
+          id: 'fac-6', badge: '가시설 06', icon: '🚶', name: '가설통로 · 가설계단',
+          timing: '전 공정 근로자 이동 동선', risk: '이동 중 추락 · 미끄러짐 · 전도',
+          rookieTip: '신입직원이 현장을 걸어 다닐 때 "내가 걸어가는 통로가 안전한가?"를 직접 체감하며 점검하기 가장 좋은 항목입니다.',
+          items: [
+            { tag: '핵심', text: '가설계단 경사 30° 이하(부득이 시 미끄럼방지 조치) 및 양측 핸드레일 설치' },
+            { tag: '핵심', text: '통로 바닥 자재·전선·폐기물 적치 금지 (보행폭 90cm 이상 상시 확보)' },
+            { tag: '핵심', text: '지하층·계단실 어두운 구간 조도 75 Lux 이상 작업등 점등 유지' },
+            { tag: '확인', text: '고정식 사다리 상부 60cm 이상 연장·전도방지 고정 및 발판-벽체 15cm↑ 이격' },
+            { tag: '확인', text: '장비 이동로와 근로자 보행통로 라바콘·휀스로 물리적 분리 유지' }
+          ]
+        },
+        {
+          id: 'fac-7', badge: '가시설 07', icon: '🔧', name: '말비계 · 이동식비계 (달비계)',
+          timing: '세대 내부 마감 · 천장 설비 · 외벽 도장', risk: '발판 이탈 전도 · 2m 이하 추락 사망',
+          rookieTip: '"높이가 낮아서 괜찮겠지" 하고 방심하는 말비계에서 실제 중대재해가 매우 많이 납니다. 최상단 발판 작업과 사다리 작업은 꼭 제지하세요!',
+          items: [
+            { tag: '핵심', text: '말비계 아웃트리거(전도방지대) 펼침 설치 및 지주부재 벌림방지 장치 체결' },
+            { tag: '핵심', text: '말비계 최상단 딛고 작업 금지 · 발판 폭 40cm 이상 · 2단 이상 시 안전난간 확인' },
+            { tag: '핵심', text: '이동식비계(B/T) 바퀴 브레이크 잠금 · 상부 탑승 상태 이동 절대 금지' },
+            { tag: '확인', text: '달비계 작업 시 수직구명줄 별도 설치 · 로프 보호대(마모방지) · 8자매듭 확인' },
+            { tag: '확인', text: 'A형 사다리 작업발판 대용 사용 금지 (경작업 시 2인 1조·아웃트리거 필수)' }
+          ]
+        },
+        {
+          id: 'fac-8', badge: '가시설 08', icon: '🛡️', name: '개구부 덮개 · 안전난간 · 낙하물방지망',
+          timing: '골조~마감 전 층 단부·개구부·외벽', risk: '수직 추락 사망 · 하부 낙하물 맞음',
+          rookieTip: '안전시설물은 "설치돼 있는가"보다 "흔들리지 않게 단단히 고정돼 있는가"를 손으로 직접 확인하는 습관이 중요합니다.',
+          items: [
+            { tag: '핵심', text: '개구부 덮개 4면 앵커/못 고정(밀림·뒤집힘 방지) 및 "추락위험" 표지 부착' },
+            { tag: '핵심', text: '슬래브·발코니·계단실 단부 안전난간(상부대·중간대·발끝막이판) 흔들림 없이 고정' },
+            { tag: '핵심', text: '낙하물방지망 내민길이 2m↑ · 수평면 각도 20~30° · 10m 이내마다 설치 확인' },
+            { tag: '확인', text: 'L/C(리프트) 방호선반과 낙하물방지망 사이 틈새 밀실 차단 및 적치물 제거' },
+            { tag: '확인', text: '안전난간 설치 곤란 구간 추락방호망 설치 및 근로자 안전대 2중고리 체결' }
+          ]
+        }
+      ]
+    },
+    fivePoints: {
+      id: 'fivePoints',
+      title: '안전점검 5 Point',
+      shortTitle: '안전점검 5 Point',
+      icon: '🦺',
+      color: '#34d399',
+      subtitle: '근로자용 TBM PPT 4개 핵심 테마와 100% 연동된 현장 필수 5 Point 체크리스트',
+      rookieIntro: '근로자 교육(TBM PPT)과 동일한 1~5번 순서입니다! 빨간색 항목은 작업 전 필수 확인(Hold Point), 파란색 항목은 작업 중 반드시 지켜야 할 근로자 수칙입니다.',
+      groups: [
+        {
+          id: 'fp-gangform', badge: '테마 01 · TBM 연동', icon: '🏗️', name: '갱폼 인양 · 크레인 양중',
+          timing: '지상 골조 양중·인양 작업', risk: '갱폼 탈락·양중물 낙하·추락',
+          rookieTip: '근로자용 PPT 그림의 1~5번(좌→우, 상→하) 순서와 완전히 동일합니다. TBM 때 근로자와 1번부터 5번까지 손으로 짚어가며 확인해 보세요.',
+          items: [
+            { num: 1, isHold: false, keyword: '난간·안전고리', text: '갱폼 발판·상부 안전난간 확인 및 고리 체결' },
+            { num: 2, isHold: true, keyword: '인양로프 선체결', text: '크레인 로프 먼저 체결 후 1단 고정볼트 해체' },
+            { num: 3, isHold: false, keyword: '유도로프 사용', text: '2줄 걸이·샤클 체결 및 유도로프 필수 사용' },
+            { num: 4, isHold: false, keyword: '출입통제·신호수', text: '양중 하부 라바콘 구획·전담 신호수 상시 배치' },
+            { num: 5, isHold: true, keyword: '선해체방지커버', text: '방지커버 정위치 체결·가이드철물 간섭 확인' }
+          ]
+        },
+        {
+          id: 'fp-shoring', badge: '테마 02 · TBM 연동', icon: '🧱', name: '시스템동바리 · 비계 작업',
+          timing: '골조 타설 · 외부비계 작업', risk: '동바리 붕괴 · 비계 추락',
+          rookieTip: '타설 전 빨간색 Hold Point(4번 하부 동바리 · 5번 U-head)가 통과되지 않으면 절대 타설을 시작해서는 안 됩니다.',
+          items: [
+            { num: 1, isHold: false, keyword: '발판·벽이음 고정', text: '벽이음·밑둥잡이·작업발판 임의해체 절대 금지' },
+            { num: 2, isHold: false, keyword: '안전대 2중 고리', text: '고소·단부 작업 시 2중 고리 선체결·생명줄 고정' },
+            { num: 3, isHold: false, keyword: '이상 시 작업중지', text: '침하·흔들림·부재 누락 시 즉시 작업중지·보고' },
+            { num: 4, isHold: true, keyword: '하부 동바리 유지', text: '타설 전 하부층·계단참 필러동바리 선해체 확인' },
+            { num: 5, isHold: true, keyword: 'U-head 밀착', text: 'U-head·멍에재 정중앙 밀착·수평가새 체결' }
+          ]
+        },
+        {
+          id: 'fp-equipment', badge: '테마 03 · TBM 연동', icon: '🚜', name: '지게차 · 굴착기 · 건설장비',
+          timing: '토공 · 하역 · 고소장비 작업', risk: '장비 협착 · 보행자 충돌 · 끼임',
+          rookieTip: '장비 반경에는 신입직원 본인도 절대 들어가면 안 됩니다! 반드시 파란 보행통로로 우회하고, 유도원 배치와 라바콘 구획부터 확인하세요.',
+          items: [
+            { num: 1, isHold: false, keyword: '보행통로 분리', text: '장비 작업반경 진입 금지·전용 보행통로 이용' },
+            { num: 2, isHold: true, keyword: '전담 유도원 배치', text: '타업무 병행 금지·시야 확보된 측면 전담 유도' },
+            { num: 3, isHold: false, keyword: '과상승방지 확인', text: '고소작업대 과상승방지장치 확인·상부 끼임 주의' },
+            { num: 4, isHold: true, keyword: '라바콘 선구획', text: '작업반경 라바콘 구획 완료 후 장비 작업 개시' },
+            { num: 5, isHold: false, keyword: '바퀴 고임목', text: '운전석 이탈 시 시동 OFF·키 분리·고임목 설치' }
+          ]
+        },
+        {
+          id: 'fp-electric', badge: '테마 04 · TBM 연동', icon: '⚡', name: '가설전기 · 화기 · 감전예방',
+          timing: '지하 골조 · 마감 전기·화기 작업', risk: '누전 감전 · 불티/과부하 화재',
+          rookieTip: '분전반 자물쇠, 소화기·불티방지포, 바닥 접지선, 천장 절연고리 순으로 1→5번을 따라가며 확인하세요.',
+          items: [
+            { num: 1, isHold: false, keyword: '작업등 방호·격리', text: '작업등 보호망 설치 및 단열재·합판 2m 격리' },
+            { num: 2, isHold: false, keyword: '분전반 시건 유지', text: '분전반 외함 도어 항상 시건 유지·소화튜브 확인' },
+            { num: 3, isHold: true, keyword: '소화기·불티방지', text: '화기작업 전 소화기·불티방지포 비치·가연물 격리' },
+            { num: 4, isHold: true, keyword: '접지·누전차단기', text: '분전반 접지선 체결·30mA 차단기·충전부 방호' },
+            { num: 5, isHold: false, keyword: '전선 가공배선', text: '전선 바닥 방치 금지·절연고리 가공배선 필수' }
+          ]
+        }
+      ]
+    }
+  };
+
+  // 하위 호환 alias 유지
+  const CH4_SAFETY_SYSTEMS = CH4_CHECKLISTS.holdPoint.groups;
 
   // ═══════════════════════════════════════════════════════════════════════════
   // [3장-2] '점검 point.png' 원본 디자인 계승 고품질 SVG 안전 수칙 카드 6종
@@ -788,24 +1055,104 @@
 
   function buildHtml(opts = {}) {
     const rawRecords = Array.isArray(opts.records) ? opts.records : [];
+    const allRecords = Array.isArray(opts.allRecords) && opts.allRecords.length > 0 ? opts.allRecords : rawRecords;
+    const filterSite = opts.filterSite || 'all';
+
+    // [v185] 1) 중부적합 DB 실데이터 추출 (실제 레코드 필드명 100% 호환)
     const majorRecords = rawRecords.filter(r => r && !String(r.severity || '중부적합').includes('경부적합'));
-    const llList = (majorRecords.length > 0 ? majorRecords : rawRecords).map((r, i) => ({
+    const mapRecToLL = (r, i) => ({
       no: i + 1,
       field: resolveField(r),
-      site: r.site || '테스트2',
-      date: r.date || '',
-      round: r.round || '',
+      site: r.site || '',
+      date: r.inspectedDate || r.date || '',
+      round: r.inspectRound || r.round || '',
+      severity: r.severity || '중부적합',
       workGroup: r.workGroup || '',
-      location: r.location || '',
+      location: r.locationDetail || r.location || '',
       type: r.type || '',
-      agent: r.agentMid || r.agentMajor || '',
-      content: cleanOneLine(r.content || ''),
-      cause: cleanOneLine(r.interview || r.unsafeState || r.unsafeAct || ''),
-      action: cleanOneLine(r.actionPlan || r.teamProposal || ''),
-      legal: cleanOneLine(r.legalBasis || ''),
-      pmResult: cleanOneLine(r.pmResult || ''),
-      checkPlan: r.checkPlan || ''
-    }));
+      agent: r.agentMinor || r.agentMid || r.agentMajor || r.agent || '',
+      content: cleanOneLine(r.photoBanner || r.content || ''),
+      fullContent: cleanOneLine(r.content || ''),
+      cause: cleanOneLine(r.interview || r.rootCauseSystem || r.rootCauseMgmt || r.condition || r.unsafeState || r.action || r.unsafeAct || ''),
+      action: cleanOneLine(r.actionPlan || r.teamProposal || (r.fix && r.fix.content) || r.inspectorOpinion || ''),
+      legal: cleanOneLine((r.basis && r.basis.law) || r.legalBasis || r.law || ''),
+      pmResult: cleanOneLine(r.pmVerdict || r.pmResult || ''),
+      holdPoint: Boolean(r.holdPoint)
+    });
+    const llList = (majorRecords.length > 0 ? majorRecords : rawRecords).map(mapRecToLL);
+
+    // [v185] 2) Work Stop 추출 (실DB에 작업중지/중대부적합/Hold Point 위반이 있으면 실데이터, 없으면 대표 더미 자동 폴백)
+    const realWorkStops = rawRecords.filter(r => {
+      if (!r) return false;
+      const sev = String(r.severity || '');
+      const pm = String(r.pmVerdict || r.pmResult || '');
+      const op = String(r.inspectorOpinion || r.actionPlan || '');
+      return sev.includes('중대') || Boolean(r.holdPoint) || /작업\s*중지|work\s*stop/i.test(pm + ' ' + op);
+    });
+    const workStopIsDummy = realWorkStops.length === 0;
+    const workStopList = workStopIsDummy
+      ? CH3_WORK_STOP_DUMMY
+      : realWorkStops.slice(0, 12).map((r, i) => ({
+          id: `WS-${String(i + 1).padStart(2, '0')}`,
+          field: resolveField(r),
+          severity: r.severity || 'Work Stop',
+          workGroup: r.workGroup || '현장 공통',
+          type: r.type || '중대위험',
+          agent: r.agentMinor || r.agentMid || r.agentMajor || r.agent || '가시설·장비',
+          location: r.locationDetail || r.location || (r.site || '현장 구간'),
+          title: cleanOneLine(r.photoBanner || r.content || '고위험 작업중지 발동 사례'),
+          reason: cleanOneLine(r.content || r.condition || r.rootCauseSystem || '즉시 작업중지(Work Stop) 대상 중대 위험요인 확인'),
+          releaseCond: cleanOneLine(r.actionPlan || r.teamProposal || (r.fix && r.fix.content) || '근원적 안전조치 완료 및 안전팀 합동검측(Release) 후 작업 재개'),
+          rookieTip: '신입직원 대응 팁: 현장 순회 중 동일 위험을 발견하면 즉시 작업을 멈추게 하고, 사진·위치를 기록해 관리감독자 및 안전팀에 바로 보고하세요.'
+        }));
+
+    // [v185] 3) 반복부적합 — 관리자용 PPT(SafeManagerPpt) 1년 동일현장 중대·중부적합 분석 데이터 100% 연동
+    let repeatStats = opts.repeatStats || null;
+    if (!repeatStats && typeof globalThis !== 'undefined' && globalThis.SafeManagerPpt && typeof globalThis.SafeManagerPpt.analyzeManagerData === 'function') {
+      try {
+        const mgrRes = globalThis.SafeManagerPpt.analyzeManagerData(rawRecords, { allRecords, filterSite });
+        if (mgrRes && mgrRes.repeatStats) repeatStats = mgrRes.repeatStats;
+      } catch (_) {}
+    }
+    if (!repeatStats) {
+      repeatStats = {
+        baseRound: { fullLabel: '기준차수 미확인', shortLabel: '기준차수' },
+        baseMajorTotal: majorRecords.length,
+        pastMajorTotal: 0,
+        pastRoundCount: 0,
+        pastRoundLabels: [],
+        repeatTotal: 0,
+        repeatRate: 0,
+        repeatPairCount: 0,
+        items: []
+      };
+    }
+
+    // [v185] 4) 안전점검 5 Point — 근로자용 PPT(SafeWorkerTbm) 4개 테마와 실시간 동기화
+    const syncedFivePoints = JSON.parse(JSON.stringify(CH4_CHECKLISTS.fivePoints));
+    if (typeof globalThis !== 'undefined' && globalThis.SafeWorkerTbm && Array.isArray(globalThis.SafeWorkerTbm.SAFETY_SHEET_CATALOG)) {
+      const cat = globalThis.SafeWorkerTbm.SAFETY_SHEET_CATALOG;
+      const byId = new Map(cat.map(c => [c.id, c]));
+      const idMap = [
+        ['fp-gangform', 'GANGFORM_CRANE'],
+        ['fp-shoring', 'SHORING_SCAFFOLD'],
+        ['fp-equipment', 'EQUIPMENT_FORKLIFT'],
+        ['fp-electric', 'ELECTRIC_FIRE']
+      ];
+      idMap.forEach(([grpId, catId]) => {
+        const src = byId.get(catId);
+        const dst = syncedFivePoints.groups.find(g => g.id === grpId);
+        if (src && dst && Array.isArray(src.points) && src.points.length) {
+          dst.name = src.title;
+          dst.items = src.points.map((pt, idx) => ({
+            num: pt.num || (idx + 1),
+            isHold: Boolean(pt.isHold),
+            keyword: pt.keyword || pt.tag || `Point ${idx + 1}`,
+            text: pt.text || ''
+          }));
+        }
+      });
+    }
 
     const fieldCounts = { '가시설': 0, '건설장비': 0, '전기안전': 0, '일반안전': 0 };
     llList.forEach(item => { fieldCounts[item.field] = (fieldCounts[item.field] || 0) + 1; });
@@ -815,7 +1162,7 @@
     const periodLabel = opts.periodLabel || '최근 점검 L/L 연동';
 
     const payload = {
-      meta: { generatedAt, siteLabel, periodLabel, llTotal: llList.length, fieldCounts },
+      meta: { generatedAt, siteLabel, periodLabel, llTotal: llList.length, fieldCounts, workStopIsDummy, workStopCount: workStopList.length },
       fieldOrder: FIELD_ORDER,
       fieldMeta: FIELD_META,
       ch1: {
@@ -825,10 +1172,18 @@
       },
       ch2: CH2_ACCIDENT_DUMMY,
       ch3: {
+        workStops: workStopList,
+        workStopIsDummy,
+        repeat: repeatStats,
+        repeatDemo: CH3_REPEAT_DEMO,
         ll: llList,
         safetyPoints: SAFETY_POINT_CARDS
       },
-      ch4: CH4_SAFETY_SYSTEMS
+      ch4: {
+        holdPoint: CH4_CHECKLISTS.holdPoint,
+        eightFacilities: CH4_CHECKLISTS.eightFacilities,
+        fivePoints: syncedFivePoints
+      }
     };
 
     return `<!DOCTYPE html>
@@ -836,7 +1191,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>주택현장, 안전관리 — 관리자 안전점검 인터랙티브 교육자료</title>
+<title>주택현장, 안전관리 — 신입직원 현장안전 온보딩 교육자료</title>
 <style>
   /* ═══ THEME TOKENS (Dark 3D Hypergraphic Default + Light Projector Mode) ═══ */
   :root, [data-theme="dark"] {
@@ -1332,32 +1687,84 @@
   }
   .sp-svg { width: 100%; height: 100%; object-fit: contain; display: block; }
 
-  /* ═══ VIEW 4: CH4 회사의 안전보건제도 ═══ */
-  .sys-flow {
-    flex-shrink: 0; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  /* ═══ VIEW 4: CH4 주택현장 점검요령 (클릭형 3대 체크리스트 허브) ═══ */
+  .chk-cat-row {
+    flex-shrink: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
   }
-  .sys-card {
-    padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+  .chk-cat-btn {
+    text-align: left; padding: 13px 16px; border-radius: 14px; cursor: pointer;
+    background: var(--surface); border: 1.5px solid var(--border); color: var(--text);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    transition: all 0.18s; box-shadow: var(--shadow-card); position: relative; overflow: hidden;
   }
-  .sys-card::before {
-    content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 5px;
-    background: var(--sys-c, #38bdf8);
+  .chk-cat-btn::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+    background: var(--cat-c, #38bdf8);
   }
-  .sys-top { display: flex; align-items: center; gap: 12px; padding-right: 54px; }
-  .sys-ico {
-    width: 46px; height: 46px; border-radius: 13px; font-size: 24px;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--surface-inner); border: 1.5px solid var(--sys-c, #38bdf8);
+  .chk-cat-btn:hover { transform: translateY(-2px); border-color: var(--cat-c, #38bdf8); }
+  .chk-cat-btn.active {
+    border-color: var(--cat-c, #38bdf8); background: var(--surface-hover);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.28), inset 0 0 0 1px var(--cat-c, #38bdf8);
   }
-  .sys-num-badge { font-size: 10.5px; font-weight: 900; color: var(--sys-c, #38bdf8); }
-  .sys-h3 { font-size: 19px; font-weight: 900; letter-spacing: -0.02em; }
-  .sys-eng { font-size: 11px; color: var(--text-muted); font-weight: 700; }
-  .sys-desc { font-size: 13px; color: var(--text-sub); line-height: 1.55; }
-  .sys-pts { display: flex; flex-direction: column; gap: 6px; }
-  .sys-pt {
-    font-size: 12.2px; font-weight: 700; background: var(--surface-inner);
-    border: 1px solid var(--border); border-radius: 9px; padding: 7px 11px;
-    display: flex; align-items: center; gap: 7px;
+  .chk-workbench {
+    flex: 1; min-height: 0; display: grid; grid-template-columns: 0.85fr 1.55fr; gap: 14px;
+  }
+  .chk-sidebar {
+    padding: 14px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+  }
+  .chk-grp-btn {
+    width: 100%; text-align: left; padding: 10px 12px; border-radius: 11px; cursor: pointer;
+    background: var(--surface-inner); border: 1px solid var(--border); color: var(--text);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; transition: all 0.15s;
+  }
+  .chk-grp-btn:hover { border-color: var(--accent); transform: translateX(2px); }
+  .chk-grp-btn.active {
+    background: linear-gradient(135deg, rgba(37,99,235,0.26), rgba(14,165,233,0.18));
+    border-color: var(--accent); box-shadow: 0 4px 14px var(--accent-glow);
+  }
+  .chk-panel {
+    padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+  }
+  .chk-list { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .chk-row {
+    display: flex; align-items: center; gap: 11px; padding: 10px 13px; border-radius: 11px;
+    background: var(--surface-inner); border: 1px solid var(--border); cursor: pointer;
+    transition: all 0.15s; user-select: none;
+  }
+  .chk-row:hover { border-color: var(--accent); }
+  .chk-row.checked {
+    background: rgba(16, 185, 129, 0.13); border-color: rgba(16, 185, 129, 0.45);
+  }
+  .chk-row.is-hold {
+    background: rgba(244, 63, 94, 0.10); border-color: rgba(244, 63, 94, 0.35);
+  }
+  .chk-row.is-hold.checked {
+    background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.48);
+  }
+  .chk-box {
+    width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+    border: 2px solid var(--border-hi); display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 900; color: #fff; background: transparent; transition: all 0.15s;
+  }
+  .chk-row.checked .chk-box { background: #10b981; border-color: #10b981; }
+  .chk-prog-track { height: 7px; border-radius: 999px; background: var(--surface-inner); overflow: hidden; border: 1px solid var(--border); }
+  .chk-prog-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2563eb, #10b981); transition: width 0.25s ease; }
+
+  /* ── Repeat Defect Cards (CH3-2) ── */
+  .rep-kpi-row {
+    flex-shrink: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+  }
+  .rep-kpi {
+    padding: 11px 14px; border-radius: 13px; border-left: 4px solid var(--rk-c, #38bdf8);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .rep-kpi small { font-size: 11px; font-weight: 800; color: var(--text-muted); }
+  .rep-kpi strong { font-size: 20px; font-weight: 900; color: var(--rk-c, var(--text)); }
+  .rep-kpi span { font-size: 11px; color: var(--text-sub); font-weight: 700; }
+  .story-strip {
+    flex-shrink: 0; padding: 9px 14px; border-radius: 11px; font-size: 12.4px; font-weight: 800;
+    background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent);
+    color: var(--text-sub); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   }
 
   /* ═══ DRILL-DOWN MODAL ═══ */
@@ -1417,7 +1824,9 @@
     .nav-sep { display: none; }
     .nav-pill { padding: 6px 10px; font-size: 11.5px; flex-shrink: 0; }
 
-    .home-grid, .proc-inspector, .acc10-grid, .matrix-layout { grid-template-columns: 1fr; }
+    .home-grid, .proc-inspector, .acc10-grid, .matrix-layout, .chk-workbench { grid-template-columns: 1fr; }
+    .chk-cat-row { grid-template-columns: 1fr; }
+    .rep-kpi-row { grid-template-columns: repeat(2, 1fr); }
     .proc-flow-row { grid-template-columns: repeat(3, 1fr); }
     .grid-3x2, .grid-4x2, .grid-2x2, .hub-cards { grid-template-columns: 1fr; grid-template-rows: auto; }
 
@@ -1514,7 +1923,7 @@
       <div class="brand-logo">🏗️</div>
       <div class="brand-txt">
         <strong>주택현장, 안전관리</strong>
-        <span>신규 관리자 안전점검 교육 · ${esc(siteLabel)}</span>
+        <span>신입직원 현장안전 온보딩 · ${esc(siteLabel)}</span>
       </div>
     </div>
 
@@ -1523,11 +1932,11 @@
       <span class="nav-sep">›</span>
       <button class="nav-pill" data-view="ch1" onclick="goView('ch1')">1. 주택현장 특성</button>
       <span class="nav-sep">→</span>
-      <button class="nav-pill" data-view="ch2" onclick="goView('ch2')">2. 주택현장 사고</button>
+      <button class="nav-pill" data-view="ch2" onclick="goView('ch2')">2. 주택현장 주요사고</button>
       <span class="nav-sep">→</span>
-      <button class="nav-pill" data-view="ch3" onclick="goView('ch3')">3. 주택현장 안전관리</button>
+      <button class="nav-pill" data-view="ch3" onclick="goView('ch3')">3. 주택현장 주요 부적합</button>
       <span class="nav-sep">→</span>
-      <button class="nav-pill" data-view="ch4" onclick="goView('ch4')">4. 회사 안전보건제도</button>
+      <button class="nav-pill" data-view="ch4" onclick="goView('ch4')">4. 주택현장 점검요령</button>
     </nav>
 
     <div class="top-actions">
@@ -1542,7 +1951,7 @@
   <main class="stage">
 
     <!-- ────────────────────────────────────────────────────────────────── -->
-    <!-- VIEW 0: HOME (3D 아파트 시뮬레이터 + 4대 주제 진입 허브)            -->
+    <!-- VIEW 0: HOME (3D 아파트 시뮬레이터 + 신입직원 4단계 스토리 허브)    -->
     <!-- ────────────────────────────────────────────────────────────────── -->
     <section class="view active" id="view-home">
       <div class="home-grid">
@@ -1550,9 +1959,9 @@
         <div class="g-card canvas-card">
           <div class="canvas-hud-top">
             <div class="hud-pill">
-              <div class="hud-kicker">DIGITAL TWIN · 3D BIM SAFETY SIMULATOR</div>
+              <div class="hud-kicker">NEW HIRE ONBOARDING · 3D BIM SAFETY SIMULATOR</div>
               <div class="hud-h1">주택현장, 안전관리</div>
-              <div class="hud-sub">드래그 360° 회전 · 휠 줌 · 3D 위험 핀 클릭으로 안전수칙 바로 확인</div>
+              <div class="hud-sub">신입직원을 위한 주택현장 안전 입문 · 3D 공정 체험 &amp; 실전 체크리스트</div>
             </div>
           </div>
           <div class="cam-bar">
@@ -1574,74 +1983,72 @@
           </div>
         </div>
 
-        <!-- Right: Golden Thread + 4 Chapter Cards -->
+        <!-- Right: New-Hire Golden Thread + 4 Chapter Cards -->
         <div class="home-right">
           <div class="g-card flow-banner">
             <div class="flow-steps">
-              <span class="flow-chip">특성 이해</span> →
-              <span class="flow-chip">사고 인식</span> →
-              <span class="flow-chip">부적합·조치</span> →
-              <span class="flow-chip">안전보건제도</span>
+              <span class="flow-chip">① 특성 이해</span> →
+              <span class="flow-chip">② 주요 사고</span> →
+              <span class="flow-chip">③ 주요 부적합</span> →
+              <span class="flow-chip">④ 체크리스트 점검</span>
             </div>
-            <span style="font-size:11px;color:var(--text-muted);font-weight:700;">카드 클릭 진입</span>
+            <span style="font-size:11px;color:var(--text-muted);font-weight:700;">신입직원 4단계 코스</span>
           </div>
 
           <div class="hub-cards">
             <div class="g-card clickable hub-card" style="--card-accent:#38bdf8;" onclick="goView('ch1')">
               <div>
-                <div class="hub-num">CHAPTER 01 · 특성</div>
-                <div class="hub-title">주택현장 특성</div>
-                <div class="hub-desc">공동주택 시공 공정 Process부터 공법·기계·작업행동까지 한눈에 파악</div>
+                <div class="hub-num">STEP 01 · 주택현장이란?</div>
+                <div class="hub-title">1. 주택현장 특성</div>
+                <div class="hub-desc">아파트가 지어지는 6단계 공정 흐름과 공종별로 투입되는 주요 건설장비를 익힙니다.</div>
                 <div class="hub-tags">
-                  <span class="mini-pill">공정진행 Process</span>
-                  <span class="mini-pill">공법·작업</span>
-                  <span class="mini-pill">기계·기구</span>
-                  <span class="mini-pill">작업행동</span>
+                  <span class="mini-pill">공정진행 Progress</span>
+                  <span class="mini-pill">공종별 주요 건설장비</span>
                 </div>
               </div>
-              <div class="hub-kpi"><strong>6단계</strong><span>공정 × 8대 기계 × 6대 작업행동</span></div>
+              <div class="hub-kpi"><strong>6단계 · 8대 장비</strong><span>3D BIM 공정 체험</span></div>
             </div>
 
             <div class="g-card clickable hub-card" style="--card-accent:#f43f5e;" onclick="goView('ch2')">
               <div>
-                <div class="hub-num">CHAPTER 02 · 사고</div>
-                <div class="hub-title">주택현장 사고</div>
-                <div class="hub-desc">과거 중대재해·중대위험사고 통계와 공종×작업별 취약 지점 분석</div>
+                <div class="hub-num">STEP 02 · 어떤 사고가 날까?</div>
+                <div class="hub-title">2. 주택현장 주요사고</div>
+                <div class="hub-desc">사망·중대재해와 아찔한 중대위험사고가 어느 공종·작업에서 발생하는지 확인합니다.</div>
                 <div class="hub-tags">
-                  <span class="mini-pill">10년 중대재해</span>
-                  <span class="mini-pill">5년 중대위험</span>
-                  <span class="mini-pill">공종×작업 매트릭스</span>
+                  <span class="mini-pill">사망·중대재해(10년)</span>
+                  <span class="mini-pill">중대위험사고(5년)</span>
+                  <span class="mini-pill">공종×작업 분포</span>
                 </div>
               </div>
-              <div class="hub-kpi"><strong>18 / 42건</strong><span>더미데이터 (추후 실DB 교체)</span></div>
+              <div class="hub-kpi"><strong>18 / 42건</strong><span>더미데이터 (사고 경각심)</span></div>
             </div>
 
             <div class="g-card clickable hub-card" style="--card-accent:#fbbf24;" onclick="goView('ch3')">
               <div>
-                <div class="hub-num">CHAPTER 03 · 부적합 &amp; 조치</div>
-                <div class="hub-title">주택현장 안전관리</div>
-                <div class="hub-desc">최근 실제 중대부적합 L/L 사례와 '점검 Point' 안전 수칙 카드</div>
+                <div class="hub-num">STEP 03 · 점검해보니 뭐가 나올까?</div>
+                <div class="hub-title">3. 주택현장 주요 부적합</div>
+                <div class="hub-desc">실제 현장 점검에서 적발된 Work Stop, 반복부적합(1년 이력), 중부적합 사례를 확인합니다.</div>
                 <div class="hub-tags">
-                  <span class="mini-pill">중대부적합 L/L (${llList.length}건)</span>
-                  <span class="mini-pill">안전 수칙 카드 6종</span>
+                  <span class="mini-pill">Work Stop (${workStopList.length}건)</span>
+                  <span class="mini-pill">반복부적합 (${repeatStats.repeatTotal}건)</span>
+                  <span class="mini-pill">중부적합 (${llList.length}건)</span>
                 </div>
               </div>
-              <div class="hub-kpi"><strong>${llList.length}건 실데이터</strong><span>${esc(periodLabel)}</span></div>
+              <div class="hub-kpi"><strong>DB · PPT 연동</strong><span>${esc(periodLabel)}</span></div>
             </div>
 
             <div class="g-card clickable hub-card" style="--card-accent:#34d399;" onclick="goView('ch4')">
               <div>
-                <div class="hub-num">CHAPTER 04 · 점검 &amp; 실행</div>
-                <div class="hub-title">회사의 안전보건제도</div>
-                <div class="hub-desc">현장 작동형 4대 안전보건제도를 통한 사고·부적합 원천 차단</div>
+                <div class="hub-num">STEP 04 · 어떻게 점검해야 할까?</div>
+                <div class="hub-title">4. 주택현장 점검요령</div>
+                <div class="hub-desc">신입직원이 현장에 나가 바로 꺼내 쓰는 3대 핵심 체크리스트를 클릭해 직접 연습합니다.</div>
                 <div class="hub-tags">
-                  <span class="mini-pill">작업팀 TBM</span>
-                  <span class="mini-pill">작업구체화</span>
-                  <span class="mini-pill">Hold Point</span>
-                  <span class="mini-pill">작업중지권</span>
+                  <span class="mini-pill">안전 Hold Point</span>
+                  <span class="mini-pill">8대 가시설 Point</span>
+                  <span class="mini-pill">안전점검 5 Point</span>
                 </div>
               </div>
-              <div class="hub-kpi"><strong>4대 제도</strong><span>사전 → 절차 → 비상 → 환류</span></div>
+              <div class="hub-kpi"><strong>3대 체크리스트</strong><span>클릭 체크 · A4 출력</span></div>
             </div>
           </div>
         </div>
@@ -1649,22 +2056,22 @@
     </section>
 
     <!-- ────────────────────────────────────────────────────────────────── -->
-    <!-- VIEW 1: 1. 주택현장 특성 (통합 공정진행 Process 단일 뷰 · 중복 제거) -->
+    <!-- VIEW 1: 1. 주택현장 특성 (① 공정진행 Progress · ② 공종별 주요 건설장비) -->
     <!-- ────────────────────────────────────────────────────────────────── -->
     <section class="view" id="view-ch1">
       <div class="ch-bar">
         <div class="ch-title-wrap">
           <span class="ch-num">CHAPTER 01</span>
-          <h2 class="ch-title">주택현장 특성 — 공정진행 Process</h2>
-          <span class="ch-badge">공정 클릭 → 3D 시뮬레이션 + 공법 · 기계 · 작업행동 통합 조회</span>
+          <h2 class="ch-title">1. 주택현장 특성</h2>
+          <span class="ch-badge">신입직원 입문 · "주택현장은 이렇게 진행되고 이런 장비를 씁니다"</span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <button class="icon-btn" id="btnCh1Seq" onclick="togglePhaseSequence()">▶ 6단계 공정 자동재생</button>
-          <button class="icon-btn" onclick="openProcessModal(currentPhaseIdx)">🔍 현재 공정 전체 상세</button>
+        <div class="sub-tabs" id="ch1Tabs">
+          <button class="sub-tab active" data-sub="ch1-proc" onclick="switchSub('ch1','ch1-proc')">① 공정진행 Progress (3D)</button>
+          <button class="sub-tab" data-sub="ch1-equip" onclick="switchSub('ch1','ch1-equip')">② 공종별 주요 건설장비 (8종)</button>
         </div>
       </div>
 
-      <!-- 통합 공정진행 Process (한눈에 Process + 실시간 3D BIM + 공법/기계/작업행동 상세 카드) -->
+      <!-- 1-1: 공정진행 Progress -->
       <div class="sub-panel active" id="ch1-proc">
         <div class="proc-stage">
           <div class="proc-flow-row" id="procFlowRow"></div>
@@ -1672,9 +2079,10 @@
             <div class="g-card proc-3d-box">
               <div class="canvas-hud-top">
                 <div class="hud-pill" style="padding:5px 10px;">
-                  <div class="hud-kicker">3D DIGITAL TWIN PHASE</div>
+                  <div class="hud-kicker">3D DIGITAL TWIN PROGRESS</div>
                   <div id="ch1Phase3dTitle" style="font-size:13.5px;font-weight:900;">STEP 04 · 지상 기준층 골조공사</div>
                 </div>
+                <button class="icon-btn" id="btnCh1Seq" style="pointer-events:auto;padding:5px 10px;font-size:11px;" onclick="togglePhaseSequence()">▶ 자동재생</button>
               </div>
               <div class="three-wrap" id="ch13dWrap"><div class="pin-layer" id="ch1PinLayer"></div></div>
             </div>
@@ -1682,31 +2090,40 @@
           </div>
         </div>
       </div>
+
+      <!-- 1-2: 공종별 주요 건설장비 -->
+      <div class="sub-panel" id="ch1-equip">
+        <div class="story-strip">
+          <span>🚜 <strong>신입직원 가이드:</strong> 주택현장 각 공종에 투입되는 8대 핵심 장비·가시설입니다. 카드를 클릭하면 <strong>투입 공정 · 대표 위험 · 필수 점검 포인트</strong>를 바로 확인할 수 있습니다.</span>
+          <button class="icon-btn" onclick="goView('ch2')">다음: 2. 주택현장 주요사고 →</button>
+        </div>
+        <div class="grid-4x2" id="ch1EquipGrid"></div>
+      </div>
     </section>
 
     <!-- ────────────────────────────────────────────────────────────────── -->
-    <!-- VIEW 2: 2. 주택현장 사고 (3개 정확 소주제 서브탭)                   -->
+    <!-- VIEW 2: 2. 주택현장 주요사고 (더미 데이터 활용)                     -->
     <!-- ────────────────────────────────────────────────────────────────── -->
     <section class="view" id="view-ch2">
       <div class="ch-bar">
         <div class="ch-title-wrap">
           <span class="ch-num" style="background:linear-gradient(135deg,#dc2626,#f97316);">CHAPTER 02</span>
-          <h2 class="ch-title">주택현장 사고</h2>
-          <span class="ch-badge dummy">예시(더미) 데이터 · 추후 실데이터 교체 예정</span>
+          <h2 class="ch-title">2. 주택현장 주요사고</h2>
+          <span class="ch-badge dummy">예시(더미) 데이터 · "주택현장에서는 이런 사고가 발생해요"</span>
         </div>
         <div class="sub-tabs" id="ch2Tabs">
-          <button class="sub-tab active" data-sub="ch2-10y" onclick="switchSub('ch2','ch2-10y')">① 과거 10년간 중대재해</button>
-          <button class="sub-tab" data-sub="ch2-5y" onclick="switchSub('ch2','ch2-5y')">② 과거 5년간 중대위험사고</button>
-          <button class="sub-tab" data-sub="ch2-matrix" onclick="switchSub('ch2','ch2-matrix')">③ 공종별·작업별 사고</button>
+          <button class="sub-tab active" data-sub="ch2-10y" onclick="switchSub('ch2','ch2-10y')">① 사망 · 중대재해 (10년)</button>
+          <button class="sub-tab" data-sub="ch2-5y" onclick="switchSub('ch2','ch2-5y')">② 중대위험사고 (5년)</button>
+          <button class="sub-tab" data-sub="ch2-matrix" onclick="switchSub('ch2','ch2-matrix')">③ 공종·작업별 사고 분포</button>
         </div>
       </div>
 
-      <!-- 2-1: 과거 10년간 중대재해 -->
+      <!-- 2-1: 과거 10년간 사망·중대재해 -->
       <div class="sub-panel active" id="ch2-10y">
         <div class="acc10-grid">
           <div class="chart-stack">
             <div class="g-card chart-card">
-              <h4><span>📈 연도별 중대재해 추이 (2016~2025)</span><span style="color:var(--danger);font-size:15px;">총 18건</span></h4>
+              <h4><span>📈 연도별 사망·중대재해 추이 (2016~2025)</span><span style="color:var(--danger);font-size:15px;">총 18건</span></h4>
               <div class="chart-box" id="chart10yBar"></div>
             </div>
             <div class="g-card chart-card">
@@ -1743,23 +2160,46 @@
     </section>
 
     <!-- ────────────────────────────────────────────────────────────────── -->
-    <!-- VIEW 3: 3. 주택현장 안전관리 (2개 정확 소주제 서브탭)                -->
+    <!-- VIEW 3: 3. 주택현장 주요 부적합 (① Work Stop · ② 반복부적합 · ③ 중부적합) -->
     <!-- ────────────────────────────────────────────────────────────────── -->
     <section class="view" id="view-ch3">
       <div class="ch-bar">
         <div class="ch-title-wrap">
           <span class="ch-num" style="background:linear-gradient(135deg,#d97706,#ea580c);">CHAPTER 03</span>
-          <h2 class="ch-title">주택현장 안전관리</h2>
-          <span class="ch-badge real">실데이터 연동 (${llList.length}건) · 점검 Point</span>
+          <h2 class="ch-title">3. 주택현장 주요 부적합</h2>
+          <span class="ch-badge real">"점검을 해보니 실제로 이런 부적합이 발생해요"</span>
         </div>
         <div class="sub-tabs" id="ch3Tabs">
-          <button class="sub-tab active" data-sub="ch3-ll" onclick="switchSub('ch3','ch3-ll')">① 최근 중대부적합 사항 L/L (${llList.length}건)</button>
-          <button class="sub-tab" data-sub="ch3-point" onclick="switchSub('ch3','ch3-point')">② 안전보건조치 방안 (점검 Point)</button>
+          <button class="sub-tab active" data-sub="ch3-ws" onclick="switchSub('ch3','ch3-ws')">① Work Stop (${workStopList.length}건)</button>
+          <button class="sub-tab" data-sub="ch3-repeat" onclick="switchSub('ch3','ch3-repeat')">② 반복부적합 (${repeatStats.repeatTotal}건)</button>
+          <button class="sub-tab" data-sub="ch3-ll" onclick="switchSub('ch3','ch3-ll')">③ 중부적합 DB (${llList.length}건)</button>
         </div>
       </div>
 
-      <!-- 3-1: 최근 중대부적합 사항 L/L (Zero-Scroll 페이지네이션 카드) -->
-      <div class="sub-panel active" id="ch3-ll">
+      <!-- 3-1: Work Stop -->
+      <div class="sub-panel active" id="ch3-ws">
+        <div class="story-strip" style="border-left-color:var(--danger);">
+          <span>🛑 <strong>Work Stop (즉시 작업중지):</strong> 중대재해로 직결되어 발견 즉시 작업을 멈추고 승인(Release) 후 재개해야 하는 대표 사례입니다. ${workStopIsDummy ? '<span class="ch-badge dummy" style="margin-left:6px;">예시(더미) 데이터 · DB Work Stop 미등록 시 자동 표시</span>' : '<span class="ch-badge real" style="margin-left:6px;">실데이터 연동</span>'}</span>
+          <button class="icon-btn" onclick="switchSub('ch3','ch3-repeat')">② 반복부적합 보기 →</button>
+        </div>
+        <div class="grid-3x2" id="ch3WorkStopGrid"></div>
+      </div>
+
+      <!-- 3-2: 반복부적합 (관리자용 PPT 1년 동일현장 중대·중부적합 분석 데이터 100% 연동) -->
+      <div class="sub-panel" id="ch3-repeat">
+        <div class="story-strip" style="border-left-color:#38bdf8;">
+          <span id="repBannerText">🔁 <strong>반복부적합 (관리자용 PPT 연동):</strong> 과거 1년간 동일 현장에서 같은 <strong>사고유형 · 기인물</strong>이 다시 적발된 고질적 중대·중부적합입니다.</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button class="icon-btn" id="btnToggleRepDemo" style="display:none;" onclick="toggleRepeatDemo()">📘 교육용 예시 보기</button>
+            <button class="icon-btn" onclick="switchSub('ch3','ch3-ll')">③ 중부적합 DB 보기 →</button>
+          </div>
+        </div>
+        <div class="rep-kpi-row" id="repKpiRow"></div>
+        <div class="grid-3x2" id="repCardGrid"></div>
+      </div>
+
+      <!-- 3-3: 중부적합 (DB 활용) -->
+      <div class="sub-panel" id="ch3-ll">
         <div class="ll-toolbar">
           <div class="filter-group" id="llFilterBar"></div>
           <input type="text" class="ll-search" id="llSearchInput" placeholder="🔍 공종·내용·기인물 검색…" oninput="onLLSearch(this.value)">
@@ -1767,38 +2207,32 @@
         <div class="grid-3x2" id="llCardGrid"></div>
         <div class="pager" id="llPager"></div>
       </div>
-
-      <!-- 3-2: 안전보건조치 방안 ('점검 point.png' 스타일 안전 수칙 카드 6종 + 출력 지원) -->
-      <div class="sub-panel" id="ch3-point">
-        <div class="ll-toolbar" style="padding:6px 12px;">
-          <div style="font-size:12.5px;font-weight:800;color:var(--text-sub);">🛡️ 카드를 클릭하면 확대 보기 · 현장 게시용 <strong>A4 인쇄</strong> 및 <strong>PNG 저장</strong>이 가능합니다.</div>
-          <div style="display:flex;gap:6px;">
-            <button class="icon-btn" style="background:linear-gradient(135deg,#2563eb,#0284c7);color:#fff;border:none;" onclick="printSafetyCards([0,1,2,3,4,5])">🖨️ 전체 안전수칙 6종 일괄 출력 (A4)</button>
-          </div>
-        </div>
-        <div class="grid-3x2" id="safetyPointGrid"></div>
-      </div>
     </section>
 
     <!-- ────────────────────────────────────────────────────────────────── -->
-    <!-- VIEW 4: 4. 회사의 안전보건제도 (정확히 4대 제도 2x2 대형 카드)      -->
+    <!-- VIEW 4: 4. 주택현장 점검요령 (클릭형 3대 체크리스트 허브)            -->
     <!-- ────────────────────────────────────────────────────────────────── -->
     <section class="view" id="view-ch4">
       <div class="ch-bar">
         <div class="ch-title-wrap">
           <span class="ch-num" style="background:linear-gradient(135deg,#059669,#0d9488);">CHAPTER 04</span>
-          <h2 class="ch-title">회사의 안전보건제도</h2>
-          <span class="ch-badge">웹 조사 표준 · 추후 사내 실제 제도 교체</span>
+          <h2 class="ch-title">4. 주택현장 점검요령</h2>
+          <span class="ch-badge real">"그래서 우리는 아래 체크리스트를 가지고 점검해야 해요!"</span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--text-sub);">
-          <span class="mini-pill" style="color:#38bdf8;">① 작업팀 TBM</span> →
-          <span class="mini-pill" style="color:#34d399;">② 작업구체화</span> →
-          <span class="mini-pill" style="color:#fbbf24;">③ 안전 Hold Point</span> →
-          <span class="mini-pill" style="color:#f43f5e;">④ 작업중지권</span>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button class="icon-btn" onclick="openSafetyCardGalleryModal()" title="현장 게시용 안전수칙 시각카드 6종 보기">🖼️ 안전수칙 카드 (6종)</button>
+          <button class="icon-btn" style="background:linear-gradient(135deg,#059669,#0d9488);color:#fff;border:none;" onclick="printCurrentChecklist()">🖨️ 현재 체크리스트 인쇄</button>
         </div>
       </div>
 
-      <div class="grid-2x2" id="ch4SystemGrid"></div>
+      <!-- 3대 점검요령 클릭 선택 카드 (누르면 아래 체크리스트가 즉시 열림!) -->
+      <div class="chk-cat-row" id="ch4CatRow"></div>
+
+      <!-- 좌측 세부 항목 목록 + 우측 인터랙티브 체크리스트 패널 -->
+      <div class="chk-workbench">
+        <div class="g-card chk-sidebar" id="ch4GroupSidebar"></div>
+        <div class="g-card chk-panel" id="ch4ChecklistPanel"></div>
+      </div>
     </section>
 
   </main>
@@ -1828,6 +2262,10 @@ let llFieldFilter = 'ALL';
 let llSearchQuery = '';
 let llPage = 1;
 const LL_PER_PAGE = 6;
+let useRepeatDemo = false;
+let activeChkCat = 'holdPoint'; // 'holdPoint' | 'eightFacilities' | 'fivePoints'
+const activeChkGroupIdx = { holdPoint: 0, eightFacilities: 0, fivePoints: 0 };
+const checkedState = {}; // key: "cat:grpId:itemIdx" -> true/false
 
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -1867,6 +2305,7 @@ function toggleTheme() {
   html.setAttribute('data-theme', isDark ? 'light' : 'dark');
   $('#btnTheme').textContent = isDark ? '🌙 다크' : '☀️ 라이트';
   update3DTheme(!isDark);
+  renderCh4();
 }
 
 // Modal Controls
@@ -1912,6 +2351,29 @@ function renderCh1() {
   }).join('');
 
   renderPhaseInspector();
+
+  // 1-2: 공종별 주요 건설장비 8종 카드 그리드
+  const eqWrap = $('#ch1EquipGrid');
+  if (eqWrap) {
+    eqWrap.innerHTML = DATA.ch1.equipment.map((eq, i) => {
+      const fm = DATA.fieldMeta[eq.field] || { color: '#38bdf8' };
+      return \`<div class="g-card clickable info-card" style="border-top:3px solid \${fm.color};" onclick="openEquipModal(\${i})">
+        <div>
+          <div class="ic-head">
+            <div class="ic-ico">\${eq.icon}</div>
+            <div>
+              <div class="ic-title">\${escH(eq.name)}</div>
+              <div class="ic-sub">\${escH(eq.processes)}</div>
+            </div>
+          </div>
+          <div style="margin-top:8px;font-size:11.6px;color:var(--text-sub);line-height:1.45;">
+            <strong style="color:var(--accent);">용도:</strong> \${escH(eq.methods)}
+          </div>
+        </div>
+        <div class="ic-foot">⚠️ \${escH(eq.risk)}</div>
+      </div>\`;
+    }).join('');
+  }
 }
 
 function selectPhase(idx, fromCh1) {
@@ -1950,8 +2412,8 @@ function renderPhaseInspector() {
       <div class="pd-col"><h5>👷 주요 작업행동</h5><ul>\${p.behaviors.map(x => \`<li class="pd-item-btn" onclick="openProcessModal(\${p.idx})">\${escH(x)}</li>\`).join('')}</ul></div>
     </div>
     <div class="pd-risk">
-      <div><strong>⚠️ 관리자 핵심 주시 포인트:</strong> \${escH(p.keyRisk)}</div>
-      <button class="icon-btn" style="flex-shrink:0;" onclick="jumpToLLByField('\${p.fields[0]}')">관련 L/L 보기 →</button>
+      <div><strong>⚠️ 신입직원 핵심 주시 포인트:</strong> \${escH(p.keyRisk)}</div>
+      <button class="icon-btn" style="flex-shrink:0;" onclick="jumpToLLByField('\${p.fields[0]}')">3장 관련 부적합 →</button>
     </div>
   \`;
 }
@@ -2138,10 +2600,33 @@ function openNearMissModal(i) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// RENDER CHAPTER 3: 주택현장 안전관리 (L/L 실데이터 + 점검 Point)
+// RENDER CHAPTER 3: 주택현장 주요 부적합 (① Work Stop · ② 반복부적합 · ③ 중부적합 DB)
 // ═══════════════════════════════════════════════════════════════════════════
 function renderCh3() {
-  // 3-1 Filter Bar
+  // 3-1: Work Stop 카드 (3x2)
+  const wsGrid = $('#ch3WorkStopGrid');
+  if (wsGrid) {
+    wsGrid.innerHTML = (DATA.ch3.workStops || []).slice(0, 6).map((ws, i) => {
+      const fm = DATA.fieldMeta[ws.field] || { color: '#f43f5e', icon: '🛑' };
+      return \`<div class="g-card clickable info-card" style="border-left:4px solid var(--danger);" onclick="openWorkStopModal(\${i})">
+        <div>
+          <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding-right:52px;margin-bottom:6px;">
+            <span class="ll-badge" style="background:rgba(244,63,94,0.2);color:var(--danger);">🛑 \${escH(ws.id)}</span>
+            <span class="mini-pill">\${fm.icon} \${escH(ws.field)}</span>
+            \${ws.agent ? \`<span class="mini-pill">\${escH(ws.agent)}</span>\` : ''}
+          </div>
+          <div style="font-size:13.5px;font-weight:900;line-height:1.4;margin-bottom:6px;">\${escH(ws.title)}</div>
+          <div style="font-size:11.6px;color:var(--text-sub);line-height:1.45;">\${escH(ws.reason)}</div>
+        </div>
+        <div class="ic-foot" style="color:var(--ok);">🔓 재개조건: \${escH(ws.releaseCond)}</div>
+      </div>\`;
+    }).join('');
+  }
+
+  // 3-2: 반복부적합 (관리자용 PPT 1년 동일현장 분석 데이터 연동)
+  renderRepeatSection();
+
+  // 3-3: 중부적합 DB 필터바 & 카드
   const fc = DATA.meta.fieldCounts;
   const pills = [
     { key: 'ALL', label: \`전체 (\${DATA.ch3.ll.length})\` },
@@ -2152,20 +2637,133 @@ function renderCh3() {
   ).join('');
 
   renderLLGrid();
+}
 
-  // 3-2 Safety Point Cards (6 cards in 3x2 + 개별 A4 출력 버튼)
-  $('#safetyPointGrid').innerHTML = DATA.ch3.safetyPoints.map((sp, i) => \`
-    <div class="sp-frame" onclick="openSafetyPointModal(\${i})">
-      <div class="sp-head">
-        <span class="sp-tab">안전 수칙 카드</span>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <span class="sp-title">\${escH(sp.title)}</span>
-          <button class="sp-print-mini" onclick="event.stopPropagation();printSafetyCards([\${i}])" title="A4 출력">🖨️ 출력</button>
+function toggleRepeatDemo() {
+  useRepeatDemo = !useRepeatDemo;
+  renderRepeatSection();
+}
+
+function renderRepeatSection() {
+  const realRep = DATA.ch3.repeat || { items: [] };
+  const hasReal = Array.isArray(realRep.items) && realRep.items.length > 0;
+  const rep = (!hasReal && useRepeatDemo) ? DATA.ch3.repeatDemo : realRep;
+  const btnDemo = $('#btnToggleRepDemo');
+  if (btnDemo) {
+    btnDemo.style.display = hasReal ? 'none' : 'inline-flex';
+    btnDemo.textContent = useRepeatDemo ? '📊 실제 DB 기준 보기' : '📘 교육용 예시 보기';
+  }
+  const bTxt = $('#repBannerText');
+  if (bTxt) {
+    bTxt.innerHTML = rep.isDemo
+      ? '📘 <strong>반복부적합 (신입직원 교육용 예시):</strong> 관리자용 PPT와 동일한 1년 동일현장 반복부적합 분석 화면 예시입니다.'
+      : '🔁 <strong>반복부적합 (관리자용 PPT 데이터 연동):</strong> 기준차수 직전 1년간 동일 현장에서 같은 <strong>사고유형 · 기인물</strong>이 재발한 중대·중부적합입니다.';
+  }
+
+  const pastNote = (rep.pastRoundLabels && rep.pastRoundLabels.length)
+    ? (rep.pastRoundLabels.length <= 4 ? rep.pastRoundLabels.join('·') : \`\${rep.pastRoundLabels[0]}~\${rep.pastRoundLabels[rep.pastRoundLabels.length - 1]}\`)
+    : '비교 대상 이전 차수 없음';
+  const top0 = (rep.items && rep.items[0]) || null;
+
+  $('#repKpiRow').innerHTML = \`
+    <div class="g-card rep-kpi" style="--rk-c:var(--danger);">
+      <small>당차 반복 (중대·중부적합)</small>
+      <strong>\${rep.repeatTotal || 0}건 (\${rep.repeatRate || 0}%)</strong>
+      <span>기준 \${escH((rep.baseRound && rep.baseRound.fullLabel) || '최근 차수')} · 총 \${rep.baseMajorTotal || 0}건 중</span>
+    </div>
+    <div class="g-card rep-kpi" style="--rk-c:var(--accent);">
+      <small>반복 유형 · 기인물</small>
+      <strong>\${rep.repeatPairCount || 0}개 항목</strong>
+      <span>\${top0 ? '최다: ' + escH(top0.hazard + ' · ' + top0.agent) : '반복 발생 없음'}</span>
+    </div>
+    <div class="g-card rep-kpi" style="--rk-c:var(--warn);">
+      <small>과거 1년 비교 차수</small>
+      <strong>\${rep.pastRoundCount || 0}개 차수</strong>
+      <span>\${escH(pastNote)} · \${rep.pastMajorTotal || 0}건</span>
+    </div>
+    <div class="g-card rep-kpi" style="--rk-c:var(--ok);">
+      <small>신입직원 핵심 체크</small>
+      <strong>1년 재발 집중감시</strong>
+      <span>반복 항목 → 4장 체크리스트 필수 적용</span>
+    </div>
+  \`;
+
+  const items = Array.isArray(rep.items) ? rep.items : [];
+  if (!items.length) {
+    $('#repCardGrid').innerHTML = \`<div class="g-card" style="grid-column:1/-1;grid-row:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;text-align:center;">
+      <div style="font-size:34px;">✅</div>
+      <div style="font-size:16px;font-weight:900;color:var(--ok);">현재 조회 기준 반복부적합 0건</div>
+      <div style="font-size:12.5px;color:var(--text-sub);max-width:520px;line-height:1.55;">
+        기준 차수(\${escH((rep.baseRound && rep.baseRound.fullLabel) || '최근 차수')}) 직전 1년간 동일 현장에서 같은 유형·기인물이 재발한 중대·중부적합이 없습니다.<br>
+        신입직원 교육용으로 반복부적합 사례를 함께 설명하려면 아래 버튼을 눌러주세요.
+      </div>
+      <button class="icon-btn" style="background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;border:none;padding:9px 16px;" onclick="toggleRepeatDemo()">📘 주택현장 대표 반복부적합 예시 보기</button>
+    </div>\`;
+    return;
+  }
+
+  $('#repCardGrid').innerHTML = items.slice(0, 6).map((it, idx) => {
+    const isTop1 = idx === 0;
+    const accent = isTop1 ? '#f43f5e' : '#38bdf8';
+    const hist = (it.pastRoundLabels || []).length <= 3
+      ? (it.pastRoundLabels || []).join('·')
+      : \`\${it.pastRoundLabels[0]}~\${it.pastRoundLabels[it.pastRoundLabels.length - 1]}\`;
+    return \`<div class="g-card clickable info-card" style="border-top:3px solid \${accent};" onclick="openRepeatModal(\${idx})">
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-right:52px;margin-bottom:6px;">
+          <span class="ll-badge" style="background:\${isTop1 ? 'rgba(244,63,94,0.2)' : 'rgba(56,189,248,0.18)'};color:\${accent};">TOP \${idx + 1} · \${escH(it.hazard)}</span>
+          <span style="font-size:11.5px;font-weight:900;color:\${accent};">당차 \${it.currCount}건 · 누적 \${it.total1Y}건</span>
+        </div>
+        <div style="font-size:16px;font-weight:900;margin-bottom:5px;">\${escH(it.hazard)} · \${escH(it.agent)}</div>
+        <div style="font-size:11.5px;color:var(--text-muted);font-weight:700;margin-bottom:7px;">📅 과거 1년 이력: \${escH(hist || '-')} (과거 \${it.pastCount}건)</div>
+        <div style="font-size:12px;color:var(--text-sub);line-height:1.45;">
+          <strong style="color:var(--warn);">왜 반복될까?</strong> \${escH((it.cause && it.cause.diagHeadline) || '계획 미이행 · 사전검측 누락')}
         </div>
       </div>
-      <div class="sp-body">\${sp.svg}</div>
+      <div class="ic-foot" style="color:var(--text-sub);">💬 \${escH((it.cause && it.cause.diagDetail) || '동일 구간 안전조치 누락 반복')}</div>
+    </div>\`;
+  }).join('');
+}
+
+function openWorkStopModal(i) {
+  const ws = DATA.ch3.workStops[i];
+  if (!ws) return;
+  openModal(\`3-1. Work Stop (즉시 작업중지) · \${ws.id} · \${ws.field}\`, \`🛑 \${ws.title}\`, \`
+    <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px;">
+      <span class="mini-pill" style="color:var(--danger);border-color:rgba(244,63,94,0.4);">\${escH(ws.type)}</span>
+      <span class="mini-pill">공종: \${escH(ws.workGroup)}</span>
+      <span class="mini-pill">기인물: \${escH(ws.agent)}</span>
+      <span class="mini-pill">위치: \${escH(ws.location)}</span>
     </div>
-  \`).join('');
+    <div class="m-sec" style="border-color:rgba(244,63,94,0.45);"><h5 style="color:var(--danger);">🚨 즉시 작업중지(Work Stop) 발동 사유</h5><p>\${escH(ws.reason)}</p></div>
+    <div class="m-sec" style="border-color:rgba(52,211,153,0.45);"><h5 style="color:var(--ok);">🔓 작업 재개(Release) 필수 승인 조건</h5><p>\${escH(ws.releaseCond)}</p></div>
+    <div class="m-sec" style="border-color:rgba(56,189,248,0.45);"><h5>💡 \${escH(ws.rookieTip)}</h5></div>
+    <div style="text-align:right;margin-top:8px;">
+      <button class="icon-btn" style="background:linear-gradient(135deg,#059669,#0d9488);color:#fff;border:none;padding:9px 15px;" onclick="closeModal();goView('ch4');selectChkCat('holdPoint');">4장 안전 Hold Point 체크리스트 확인 →</button>
+    </div>
+  \`);
+}
+
+function openRepeatModal(idx) {
+  const realRep = DATA.ch3.repeat || { items: [] };
+  const hasReal = Array.isArray(realRep.items) && realRep.items.length > 0;
+  const rep = (!hasReal && useRepeatDemo) ? DATA.ch3.repeatDemo : realRep;
+  const it = (rep.items || [])[idx];
+  if (!it) return;
+  openModal(\`3-2. 반복부적합 TOP \${idx + 1} · 1년 동일현장 중대·중부적합\`, \`🔁 \${it.hazard} · \${it.agent}\`, \`
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      <span class="mini-pill" style="color:var(--danger);">당차 \${it.currCount}건</span>
+      <span class="mini-pill" style="color:var(--accent);">과거 1년 \${it.pastCount}건</span>
+      <span class="mini-pill" style="color:var(--ok);">1년 누적 \${it.total1Y}건</span>
+      <span class="mini-pill">발생차수: \${escH((it.pastRoundLabels || []).join(', '))}</span>
+    </div>
+    <div class="m-sec" style="border-color:rgba(244,63,94,0.4);"><h5 style="color:var(--danger);">🔍 왜 계속 반복 발생하는가? (DB 원인 분석)</h5><p><strong>\${escH((it.cause && it.cause.diagHeadline) || '')}</strong></p></div>
+    <div class="m-sec"><h5>📍 현장 반복 양상</h5><p>\${escH((it.cause && it.cause.diagDetail) || '')}</p></div>
+    <div class="m-sec" style="border-color:rgba(56,189,248,0.45);"><h5>💡 신입직원 현장 점검 포인트</h5><p>이미 과거 1년 동안 여러 차수에서 지적된 고질 항목입니다. 4장의 <strong>안전 Hold Point · 8대 가시설 · 안전점검 5 Point</strong> 체크리스트로 작업 전부터 선제 확인하세요.</p></div>
+    <div style="text-align:right;margin-top:8px;">
+      <button class="icon-btn" style="background:linear-gradient(135deg,#059669,#0d9488);color:#fff;border:none;padding:9px 15px;" onclick="closeModal();goView('ch4');">4장 체크리스트로 점검요령 익히기 →</button>
+    </div>
+  \`);
 }
 
 function setLLFilter(key) {
@@ -2350,44 +2948,172 @@ function openSafetyPointModal(i) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// RENDER CHAPTER 4: 회사의 안전보건제도 (정확히 4대 제도 2x2 카드)
+// RENDER CHAPTER 4: 주택현장 점검요령 (클릭형 3대 체크리스트 워크벤치)
 // ═══════════════════════════════════════════════════════════════════════════
-function renderCh4() {
-  $('#ch4SystemGrid').innerHTML = DATA.ch4.map((s, i) => \`
-    <div class="g-card clickable sys-card" style="--sys-c:\${s.color};" onclick="openSystemModal(\${i})">
-      <div>
-        <div class="sys-top">
-          <div class="sys-ico">\${s.icon}</div>
-          <div>
-            <div class="sys-num-badge">SYSTEM \${s.num} · \${escH(s.badge)}</div>
-            <div class="sys-h3">\${escH(s.title)}</div>
-            <div class="sys-eng">\${escH(s.eng)}</div>
-          </div>
-        </div>
-        <p class="sys-desc" style="margin-top:10px;">\${escH(s.shortDesc)}</p>
-      </div>
-      <div class="sys-pts">
-        \${s.keyPoints.map(pt => \`<div class="sys-pt"><span style="color:\${s.color};">▸</span>\${escH(pt)}</div>\`).join('')}
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;font-size:11.2px;line-height:1.4;">
-          <div style="background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.3);border-radius:8px;padding:6px 9px;color:var(--text-sub);"><strong style="color:var(--danger);">❌ Before:</strong> \${escH(s.beforeAfter.before)}</div>
-          <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);border-radius:8px;padding:6px 9px;color:var(--text-sub);"><strong style="color:var(--ok);">✅ After:</strong> \${escH(s.beforeAfter.after)}</div>
-        </div>
-      </div>
-    </div>
-  \`).join('');
+function selectChkCat(catKey) {
+  activeChkCat = catKey;
+  renderCh4();
+}
+function selectChkGroup(idx) {
+  activeChkGroupIdx[activeChkCat] = idx;
+  renderCh4();
+}
+function toggleChkItem(key) {
+  checkedState[key] = !checkedState[key];
+  renderCh4();
+}
+function resetCurrentChecklist() {
+  const cat = DATA.ch4[activeChkCat];
+  const grp = cat.groups[activeChkGroupIdx[activeChkCat] || 0];
+  if (!grp) return;
+  grp.items.forEach((_, i) => { delete checkedState[\`\${activeChkCat}:\${grp.id}:\${i}\`]; });
+  renderCh4();
 }
 
-function openSystemModal(i) {
-  const s = DATA.ch4[i];
-  openModal(\`4. 회사의 안전보건제도 · SYSTEM \${s.num} (\${s.badge})\`, \`\${s.icon} \${s.title} — \${s.eng}\`, \`
-    <div class="m-sec"><h5>📌 제도 개요</h5><p>\${escH(s.shortDesc)}</p></div>
-    <div class="m-sec"><h5>🔄 현장 실행 단계</h5><ul>\${s.steps.map(st => \`<li>\${escH(st)}</li>\`).join('')}</ul></div>
-    <div class="m-ba">
-      <div class="m-ba-box m-ba-before"><strong style="color:var(--danger);">❌ 형식적 운영 (Before)</strong><p style="margin-top:6px;">\${escH(s.beforeAfter.before)}</p></div>
-      <div class="m-ba-box m-ba-after"><strong style="color:var(--ok);">✅ 현장 작동형 운영 (After)</strong><p style="margin-top:6px;">\${escH(s.beforeAfter.after)}</p></div>
+function renderCh4() {
+  const catOrder = ['holdPoint', 'eightFacilities', 'fivePoints'];
+  // 1) 상단 3대 점검요령 클릭 버튼
+  $('#ch4CatRow').innerHTML = catOrder.map((k, idx) => {
+    const cat = DATA.ch4[k];
+    const isAct = k === activeChkCat;
+    const totalItems = cat.groups.reduce((s, g) => s + g.items.length, 0);
+    let doneItems = 0;
+    cat.groups.forEach(g => g.items.forEach((_, ii) => { if (checkedState[\`\${k}:\${g.id}:\${ii}\`]) doneItems++; }));
+    return \`<button class="chk-cat-btn \${isAct ? 'active' : ''}" style="--cat-c:\${cat.color};" onclick="selectChkCat('\${k}')">
+      <div style="display:flex;align-items:center;gap:11px;">
+        <div style="width:42px;height:42px;border-radius:11px;background:var(--surface-inner);border:1.5px solid \${cat.color};display:flex;align-items:center;justify-content:center;font-size:21px;flex-shrink:0;">\${cat.icon}</div>
+        <div>
+          <div style="font-size:10.5px;font-weight:900;color:\${cat.color};">CHECKLIST 0\${idx + 1} · \${cat.groups.length}개 분류</div>
+          <div style="font-size:15.5px;font-weight:900;margin-top:2px;">\${escH(cat.title)}</div>
+          <div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-top:2px;">클릭하여 체크리스트 열기</div>
+        </div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;">
+        <div style="font-size:14px;font-weight:900;color:\${doneItems === totalItems && totalItems > 0 ? 'var(--ok)' : cat.color};">\${doneItems}/\${totalItems}</div>
+        <div style="font-size:10px;color:var(--text-muted);font-weight:700;">체크 완료</div>
+      </div>
+    </button>\`;
+  }).join('');
+
+  const cat = DATA.ch4[activeChkCat];
+  const gIdx = activeChkGroupIdx[activeChkCat] || 0;
+  const grp = cat.groups[gIdx] || cat.groups[0];
+
+  // 2) 좌측 세부 분류 선택 리스트
+  $('#ch4GroupSidebar').innerHTML = \`
+    <div style="padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:2px;">
+      <div style="font-size:11px;font-weight:900;color:\${cat.color};">\${cat.icon} \${escH(cat.title)} 세부 항목</div>
+      <div style="font-size:11.5px;color:var(--text-sub);margin-top:3px;line-height:1.45;">\${escH(cat.rookieIntro)}</div>
     </div>
-    <div class="m-sec" style="margin-top:12px;border-color:rgba(56,189,248,0.45);"><h5>💡 \${escH(s.managerTip)}</h5></div>
-  \`);
+    \${cat.groups.map((g, i) => {
+      const done = g.items.filter((_, ii) => checkedState[\`\${activeChkCat}:\${g.id}:\${ii}\`]).length;
+      const allDone = done === g.items.length;
+      return \`<button class="chk-grp-btn \${i === gIdx ? 'active' : ''}" onclick="selectChkGroup(\${i})">
+        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+          <span style="font-size:18px;flex-shrink:0;">\${g.icon}</span>
+          <div style="min-width:0;">
+            <div style="font-size:10px;font-weight:900;color:\${cat.color};">\${escH(g.badge)}</div>
+            <div style="font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">\${escH(g.name)}</div>
+          </div>
+        </div>
+        <span class="mini-pill" style="flex-shrink:0;\${allDone ? 'background:rgba(16,185,129,0.2);color:var(--ok);border-color:var(--ok);' : ''}">\${allDone ? '✓ 완료' : done + '/' + g.items.length}</span>
+      </button>\`;
+    }).join('')}
+  \`;
+
+  // 3) 우측 인터랙티브 체크리스트 패널
+  const doneCnt = grp.items.filter((_, ii) => checkedState[\`\${activeChkCat}:\${grp.id}:\${ii}\`]).length;
+  const pct = grp.items.length ? Math.round((doneCnt * 100) / grp.items.length) : 0;
+  const isFivePt = activeChkCat === 'fivePoints';
+
+  $('#ch4ChecklistPanel').innerHTML = \`
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--border);">
+      <div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="ll-badge" style="background:rgba(56,189,248,0.16);color:\${cat.color};">\${escH(grp.badge)}</span>
+          <span class="mini-pill">⏰ \${escH(grp.timing)}</span>
+          <span class="mini-pill" style="color:var(--danger);border-color:rgba(244,63,94,0.35);">⚠️ \${escH(grp.risk)}</span>
+        </div>
+        <h3 style="font-size:19px;font-weight:900;margin-top:6px;">\${grp.icon} \${escH(grp.name)} 체크리스트</h3>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span style="font-size:13px;font-weight:900;color:\${pct === 100 ? 'var(--ok)' : 'var(--accent)'};">\${pct === 100 ? '✅ 점검 완료!' : doneCnt + ' / ' + grp.items.length + ' 확인 (' + pct + '%)'}</span>
+        <button class="icon-btn" style="padding:5px 9px;font-size:11px;" onclick="resetCurrentChecklist()">🔄 초기화</button>
+      </div>
+    </div>
+
+    <div class="chk-prog-track"><div class="chk-prog-fill" style="width:\${pct}%;"></div></div>
+
+    \${grp.releaseRule ? \`<div style="padding:8px 12px;border-radius:10px;background:rgba(244,63,94,0.11);border:1px solid rgba(244,63,94,0.35);font-size:12px;font-weight:800;color:var(--text);"><strong style="color:var(--danger);">🔓 승인(Release) 필수 기준:</strong> \${escH(grp.releaseRule)}</div>\` : ''}
+
+    <div class="chk-list">
+      \${grp.items.map((it, ii) => {
+        const key = \`\${activeChkCat}:\${grp.id}:\${ii}\`;
+        const isCk = Boolean(checkedState[key]);
+        const isHold = isFivePt ? Boolean(it.isHold) : (it.tag === '필수' || it.tag === '핵심');
+        const numBadge = isFivePt ? it.num : (ii + 1);
+        const pillText = isFivePt ? it.keyword : (it.tag || '확인');
+        return \`<div class="chk-row \${isCk ? 'checked' : ''} \${isHold ? 'is-hold' : ''}" onclick="toggleChkItem('\${key}')">
+          <div class="chk-box">\${isCk ? '✓' : ''}</div>
+          <span style="width:24px;height:24px;border-radius:50%;background:\${isHold ? '#e03e3e' : '#2563eb'};color:#fff;font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">\${numBadge}</span>
+          <span class="ll-badge" style="flex-shrink:0;background:\${isHold ? 'rgba(224,62,62,0.22)' : 'rgba(37,99,235,0.2)'};color:\${isHold ? '#fda4af' : '#93c5fd'};\${document.documentElement.getAttribute('data-theme')==='light' ? (isHold ? 'color:#b91c1c;background:#fee2e2;' : 'color:#1d4ed8;background:#dbeafe;') : ''}">\${escH(pillText)}</span>
+          <div style="flex:1;font-size:13.2px;font-weight:800;line-height:1.45;\${isCk ? 'text-decoration:line-through;opacity:0.7;' : ''}">\${escH(it.text)}</div>
+        </div>\`;
+      }).join('')}
+    </div>
+
+    <div style="padding:10px 13px;border-radius:11px;background:rgba(56,189,248,0.11);border:1px solid rgba(56,189,248,0.35);font-size:12.2px;line-height:1.5;">
+      <strong style="color:var(--accent);">💡 신입직원 현장 꿀팁:</strong> \${escH(grp.rookieTip)}
+    </div>
+  \`;
+}
+
+function openSafetyCardGalleryModal() {
+  const html = \`<div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span style="font-size:12.5px;color:var(--text-sub);font-weight:700;">카드를 클릭하면 확대 보기 · A4 인쇄 · PNG 저장이 가능합니다.</span>
+    <button class="icon-btn" style="background:#2563eb;color:#fff;border:none;" onclick="printSafetyCards([0,1,2,3,4,5])">🖨️ 6종 일괄 A4 출력</button>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+    \${DATA.ch3.safetyPoints.map((sp, i) => \`<div class="sp-frame" style="height:210px;" onclick="openSafetyPointModal(\${i})">
+      <div class="sp-head"><span class="sp-tab">안전 수칙 카드</span><span class="sp-title">\${escH(sp.title)}</span></div>
+      <div class="sp-body">\${sp.svg}</div>
+    </div>\`).join('')}
+  </div>\`;
+  openModal('4장 참고자료 · 현장 게시용 안전 수칙 카드 6종', '🛡️ 안전 수칙 시각 카드 갤러리', html);
+}
+
+function printCurrentChecklist() {
+  const cat = DATA.ch4[activeChkCat];
+  const grp = cat.groups[activeChkGroupIdx[activeChkCat] || 0];
+  if (!grp) return;
+  const isFivePt = activeChkCat === 'fivePoints';
+  const rowsHtml = grp.items.map((it, i) => \`<tr>
+    <td style="text-align:center;font-weight:900;">\${isFivePt ? it.num : (i + 1)}</td>
+    <td style="text-align:center;font-weight:800;color:\${(isFivePt ? it.isHold : (it.tag==='필수'||it.tag==='핵심')) ? '#b91c1c' : '#1d4ed8'};">\${escH(isFivePt ? it.keyword : it.tag)}</td>
+    <td style="font-weight:700;">\${escH(it.text)}</td>
+    <td style="text-align:center;">□ 양호 &nbsp; □ 불량</td>
+    <td></td>
+  </tr>\`).join('');
+  const win = window.open('', '_blank', 'width=880,height=1040');
+  if (!win) { alert('팝업 허용 후 다시 시도해 주세요.'); return; }
+  win.document.write(\`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>\${escH(grp.name)} 체크리스트</title><style>
+    @page { size: A4 portrait; margin: 14mm; }
+    body { font-family: 'Malgun Gothic', sans-serif; color: #0f172a; padding: 12px; }
+    h1 { font-size: 20px; margin-bottom: 6px; color: #1e3a8a; }
+    .meta { font-size: 12px; color: #475569; margin-bottom: 14px; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { border: 1px solid #94a3b8; padding: 10px 8px; }
+    th { background: #ebf1f8; color: #0f172a; }
+    .tip { margin-top: 14px; padding: 10px 12px; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 8px; font-size: 12px; }
+  </style></head><body>
+    <h1>\${grp.icon} [\${escH(cat.title)}] \${escH(grp.name)} 점검 체크리스트</h1>
+    <div class="meta">현장: \${escH(DATA.meta.siteLabel)} &nbsp;|&nbsp; 점검시기: \${escH(grp.timing)} &nbsp;|&nbsp; 주요위험: \${escH(grp.risk)} &nbsp;|&nbsp; 점검일자: 202__. __. __ &nbsp;|&nbsp; 점검자: __________</div>
+    <table><thead><tr><th style="width:42px;">No</th><th style="width:125px;">핵심 구분</th><th>점검 항목</th><th style="width:120px;">점검 결과</th><th style="width:130px;">조치 / 비고</th></tr></thead><tbody>\${rowsHtml}</tbody></table>
+    \${grp.releaseRule ? \`<div class="tip" style="background:#fef2f2;border-color:#fca5a5;"><strong>🔓 승인(Release) 기준:</strong> \${escH(grp.releaseRule)}</div>\` : ''}
+    <div class="tip"><strong>💡 신입직원 현장 팁:</strong> \${escH(grp.rookieTip)}</div>
+    <script>setTimeout(function(){ window.print(); }, 350);<\\/script>
+  </body></html>\`);
+  win.document.close();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -3023,7 +3749,10 @@ init3DEngines();
     CH1_EQUIPMENT_CARDS,
     CH1_BEHAVIOR_CARDS,
     CH2_ACCIDENT_DUMMY,
+    CH3_WORK_STOP_DUMMY,
+    CH3_REPEAT_DEMO,
     SAFETY_POINT_CARDS,
+    CH4_CHECKLISTS,
     CH4_SAFETY_SYSTEMS
   };
 });

@@ -1513,6 +1513,8 @@
         JSZip: JSZipLib,
         ExcelJS: ExcelJSLib,
         records: stats.records || options.records || [],
+        allRecords: options.allRecords || [],
+        filterSite: options.filterSite || (stats.siteName === '전체 현장' ? 'all' : stats.siteName),
         siteName: siteLabel,
         periodLabel,
         authorName: options.authorName || options.inspector || '관리자',

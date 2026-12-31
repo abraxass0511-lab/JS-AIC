@@ -1513,6 +1513,8 @@
         JSZip: JSZipLib,
         ExcelJS: ExcelJSLib,
         records: stats.records || options.records || [],
+        allRecords: options.allRecords || [],
+        filterSite: options.filterSite || (stats.siteName === '전체 현장' ? 'all' : stats.siteName),
         siteName: siteLabel,
         periodLabel,
         authorName: options.authorName || options.inspector || '관리자',
@@ -3010,9 +3012,9 @@
     src.split('\n').forEach((line) => {
       const cleaned = line.trim();
       if (!cleaned) return;
-      // [v100] 문장 중간 하이픈('- ')으로 강제 분리 금지! 실제 번호 마커('2)', '(2)', '②' 등)만 인라인 분리
+      // [v171] '보관②', '미배치④'처럼 공백 없이 붙은 원문자 번호(②~⑩)도 빠짐없이 분리!
       const parts = cleaned
-        .split(/\s+(?=(?:\(\d{1,2}\)\s*|[2-9]\d?[\.)]\s+|[②③④⑤⑥⑦⑧⑨⑩]\s*))/)
+        .split(/(?:\s*(?=[②③④⑤⑥⑦⑧⑨⑩])|\s+(?=(?:\(\d{1,2}\)\s*|[2-9]\d?[\.)]\s+)))/)
         .map((s) => s.trim())
         .filter(Boolean);
       parts.forEach((p) => out.push(p));
@@ -3512,18 +3514,22 @@
         });
       }
       secLines.forEach((ln) => {
+        const isStarNote = /^\*/.test(ln);
+        const isParenOrColonNote = !isStarNote && (/^\([^)]+\)$/.test(ln) || /^[:：]\s*/.test(ln));
         const bl = computeBulletLayout(ln, chosenIvTier.bodyPt);
+        const noteIndentEmu = Math.round(145000 * (chosenIvTier.bodyPt / 12));
+        const lineSz = isStarNote ? Math.max(700, Math.round((chosenIvTier.bodyPt - 2) * 100)) : ivBodySzXml;
         ivParas.push({
-          text: ln,
-          sz: ivBodySzXml,
+          text: isStarNote ? ln.replace(/^\*\s*/, '*') : ln,
+          sz: lineSz,
           bold: false,
-          color: BLACK,
+          color: isStarNote ? '2F5597' : BLACK,
           algn: 'l',
           spcBef: 0,
           spcAft: ivBodySpcAftXml,
           lnSpc: ivLnSpcXml,
-          marL: bl.marL,
-          indent: bl.indent,
+          marL: (isStarNote || isParenOrColonNote) ? noteIndentEmu : bl.marL,
+          indent: (isStarNote || isParenOrColonNote) ? 0 : bl.indent,
           buNone: true,
         });
       });
@@ -3554,8 +3560,28 @@
     const propSpcAftXml = Math.round(propFit.spcAftPt * 100);
     const propLnSpcXml = Math.round(propFit.lnSpcRatio * 100000);
     const propHangEmu = Math.round(115570 * (propFit.fontPt / 12));
+    const NOTE_BLUE = '2F5597';
     const propParas = propLines.length
       ? propLines.map((ln) => {
+        const isStarNote = /^\*/.test(ln);
+        const isSubNote = !isStarNote && /^(?:\([^)]+\)|[:：])/.test(ln);
+        if (isStarNote) {
+          const notePt = Math.max(8, propFit.fontPt - 2);
+          return {
+            text: ln.replace(/^\*\s+/, '*'),
+            sz: Math.round(notePt * 100), bold: false, color: NOTE_BLUE, algn: 'l',
+            spcBef: 0, spcAft: propSpcAftXml, lnSpc: propLnSpcXml,
+            marL: propHangEmu, indent: 0, buNone: true,
+          };
+        }
+        if (isSubNote) {
+          return {
+            text: ln,
+            sz: propSzXml, bold: false, color: BLACK, algn: 'l',
+            spcBef: 0, spcAft: propSpcAftXml, lnSpc: propLnSpcXml,
+            marL: propHangEmu, indent: 0, buNone: true,
+          };
+        }
         const bl = computeBulletLayout(ln, propFit.fontPt);
         return {
           text: ln,
@@ -3583,6 +3609,25 @@
     const cmHangEmu = Math.round(115570 * (cmFit.fontPt / 12));
     const cmParas = cmLines.length
       ? cmLines.map((ln) => {
+        const isStarNote = /^\*/.test(ln);
+        const isSubNote = !isStarNote && /^(?:\([^)]+\)|[:：])/.test(ln);
+        if (isStarNote) {
+          const notePt = Math.max(8, cmFit.fontPt - 2);
+          return {
+            text: ln.replace(/^\*\s+/, '*'),
+            sz: Math.round(notePt * 100), bold: false, color: NOTE_BLUE, algn: 'l',
+            spcBef: 0, spcAft: cmSpcAftXml, lnSpc: cmLnSpcXml,
+            marL: cmHangEmu, indent: 0, buNone: true,
+          };
+        }
+        if (isSubNote) {
+          return {
+            text: ln,
+            sz: cmSzXml, bold: false, color: BLACK, algn: 'l',
+            spcBef: 0, spcAft: cmSpcAftXml, lnSpc: cmLnSpcXml,
+            marL: cmHangEmu, indent: 0, buNone: true,
+          };
+        }
         const bl = computeBulletLayout(ln, cmFit.fontPt);
         return {
           text: ln,
@@ -3722,7 +3767,18 @@
     const normalizeFn = options.normalizeRecord
       || (globalObj && globalObj.SafePPT && globalObj.SafePPT.normalizeJangpyoData)
       || ((r) => r);
-    const isMinorFn = options.isRiskAssessmentSheet || ((r) => Boolean(r && (r.severity === '경부적합' || r.sheetType === '위험성평가' || r.isRiskAssessment === true)));
+    const isMinorFn = options.isRiskAssessmentSheet || ((r, data) => {
+      if (!r) return false;
+      if (r.sheetType === '위험성평가' || r.isRiskAssessment === true) return true;
+      if (r.severity !== '경부적합') return false;
+      // [v174] 발생원인·점검단 제안·개선대책·Hold Point가 포함된 '시설물/법규 [경부적합]' 풀 장표(P.40, P.43, P.65 등)는
+      //        위험성평가 간이양식(sheet_minor_r1)으로 보내 내용을 날리지 않고, 2패널 풀 양식(sheet_major_r1)에 '[경부적합]' 배지로 출력!
+      const hasFullPanel = Boolean(
+        (data && (data.isHoldPoint || data.interviewOpinion || data.proposalContent || data.countermeasureContent)) ||
+        r.isHoldPoint || r.interviewOpinion || r.auditProposal || r.actionPlan
+      );
+      return !hasFullPanel;
+    });
 
     const prepared = list.map((rec) => {
       const data = normalizeFn(rec);
