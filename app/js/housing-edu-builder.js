@@ -1,15 +1,15 @@
 /**
- * SafePatrol — "주택현장, 안전관리" 신입직원 현장안전 온보딩 교육 HTML 생성기 (v185)
+ * SafePatrol — "주택현장, 안전관리" 현장안전 종합 가이드 HTML 생성기 (v187)
  *
- * [v185 신입직원 맞춤 4장 스토리라인 전면 개편]
- * - 스토리 흐름: ① 주택현장 특성 이해 → ② 이런 주요 사고가 발생해요 → ③ 점검해 보니 이런 부적합이 나와요 → ④ 그래서 이 체크리스트로 점검해요!
+ * [v187 전 임직원·관리자 공용 4장 스토리라인 + 체크리스트 일러스트·DB 연동·이미지 공유 고도화]
+ * - 스토리 흐름: ① 주택현장 특성 이해 → ② 주요 사고 사례 → ③ 주요 부적합(실DB 연동) → ④ 체크리스트 현장 점검
  *   1. 주택현장 특성: ① 공정진행 Progress (3D BIM 시뮬레이터) · ② 공종별 주요 건설장비 (8대 핵심 장비)
  *   2. 주택현장 주요사고: ① 사망·중대재해(10년) · ② 중대위험사고(5년) · ③ 공종·작업별 사고 분포 (더미데이터)
- *   3. 주택현장 주요 부적합: ① Work Stop (실데이터 우선 + 대표 더미 폴백) · ② 반복부적합 (관리자용 PPT 1년 동일현장 분석 연동) · ③ 중부적합 (DB 실데이터 연동)
- *   4. 주택현장 점검요령 (클릭형 인터랙티브 체크리스트 3종):
+ *   3. 주택현장 주요 부적합: ① Work Stop · ② 반복부적합 (관리자용 PPT 1년 동일현장 분석 연동) · ③ 중부적합 DB 전량 연동
+ *   4. 주택현장 점검요령 (DB 연동 · 상단 안전수칙 그림 + 하단 체크리스트 팝업 + 원활한 이미지 복사/공유):
  *      - 안전 Hold Point (5대 고위험 전환점 체크리스트)
  *      - 8대 가시설 점검 Point (주택현장 8대 가시설 체크리스트)
- *      - 안전점검 5 Point (근로자용 PPT 4개 테마 5 Point 체크리스트 100% 연동)
+ *      - 안전점검 5 Point (근로자용 PPT 4개 테마 그림·1~5번 콜아웃 100% 연동)
  */
 (function (root, factory) {
   const api = factory();
@@ -312,7 +312,7 @@
       title: '크레인 인양 로프 미체결 상태에서 갱폼 1단 고정볼트 선해체 시도',
       reason: '갱폼 추락·탈락 직결 위험 — 선해체방지커버 미체결 및 Hold Point 승인 전 작업 강행',
       releaseCond: '① 타워크레인 인양 로프 2줄 선체결 확인 ② 선해체방지커버 전수 복구 ③ 안전팀 합동검측(Release) 후 재개',
-      rookieTip: '신입직원 팁: 갱폼 인양 날에는 "크레인 줄이 걸렸는가 → 노란 방지커버가 닫혀 있는가" 2가지만 먼저 봐도 중대사고를 막을 수 있습니다.'
+      keyTip: '핵심 점검 포인트: 갱폼 인양 시 "크레인 로프 선체결 → 노란 선해체방지커버 체결 확인" 2가지를 최우선 확인하세요.'
     },
     {
       id: 'WS-02', field: '가시설', severity: 'Work Stop', workGroup: '철근콘크리트공사',
@@ -320,7 +320,7 @@
       title: '콘크리트 타설 직전 하부층 필러동바리 임의 선해체 및 U-head 편심 지지',
       reason: '타설 하중 집중 시 슬래브 국부 붕괴 우려 — 타설 전 Hold Point 부적합 즉시 작업중지 발동',
       releaseCond: '① 하부층·계단참 필러동바리 전량 원복 ② U-head 정중앙 밀착·수평가새 재체결 ③ 구조검측 승인 후 타설',
-      rookieTip: '신입직원 팁: 타설하는 층만 보지 말고 반드시 "바로 아래층(하부층)"에 내려가서 동바리가 빠지지 않았는지 확인하세요.'
+      keyTip: '핵심 점검 포인트: 타설 층뿐 아니라 반드시 바로 아래층(하부층)과 계단참 필러동바리 존치 여부를 확인하세요.'
     },
     {
       id: 'WS-03', field: '건설장비', severity: 'Work Stop', workGroup: '공통공사',
@@ -328,7 +328,7 @@
       title: '작업반경 라바콘 미구획 · 전담 유도원 없이 지게차 자재 하역 강행',
       reason: '보행자 동선과 장비 선회반경 혼재 — 운전원 사각지대 협착·충돌 임박 위험',
       releaseCond: '① 하역 반경 라바콘+안전바 선구획 ② 전담 유도원(타업무 금지) 배치 ③ 보행자 우회통로 확보 후 재개',
-      rookieTip: '신입직원 팁: 장비가 움직이는데 유도원이 없거나 딴 일을 하고 있다면, 망설이지 말고 즉시 정지(Work Stop)를 요청해야 합니다.'
+      keyTip: '핵심 점검 포인트: 장비 가동 중 전담 유도원이 없거나 타업무를 병행하면 즉시 작업중지(Work Stop)를 요청하세요.'
     },
     {
       id: 'WS-04', field: '가시설', severity: 'Work Stop', workGroup: '가설공사',
@@ -336,7 +336,7 @@
       title: '외부비계 벽이음 임의 해체 및 작업발판 2경간 미복구 방치',
       reason: '강풍·작업하중 시 외부비계 전도 및 작업자 개구부 추락 직결 위험',
       releaseCond: '① 해체된 벽이음(각도 60°↓)·가새 원복 ② 작업발판 빈틈없이 재고정 ③ 비계 승인 Tag 재발급 후 투입',
-      rookieTip: '신입직원 팁: 설치 승인이 끝난 비계라도 후속 공종(창호·석재)이 방해된다고 벽이음·발판을 몰래 푸는 경우가 가장 위험합니다.'
+      keyTip: '핵심 점검 포인트: 설치 승인 후에도 후속 공종(창호·석재) 작업 중 벽이음·발판 임의해체 여부를 상시 확인하세요.'
     },
     {
       id: 'WS-05', field: '일반안전', severity: 'Work Stop', workGroup: '철근콘크리트공사',
@@ -344,7 +344,7 @@
       title: 'E/V PIT 대형 개구부 안전난간 해체 및 미고정 합판 방치',
       reason: '밟고 이동 시 합판 밀림으로 30m 이상 수직 추락 사망 직결 위험',
       releaseCond: '① 개구부 덮개 4면 앵커 고정·뒤집힘 방지 ② 추락위험 표지판 부착 ③ 작업자 안전대 2중고리 체결 확인',
-      rookieTip: '신입직원 팁: 바닥에 합판이 놓여 있으면 무조건 발로 밟지 말고, 먼저 "개구부 덮개인지 · 4면이 고정돼 있는지" 확인하세요.'
+      keyTip: '핵심 점검 포인트: 바닥 합판 발견 시 개구부 덮개 여부와 4면 고정·위험표지 부착 상태를 반드시 먼저 확인하세요.'
     },
     {
       id: 'WS-06', field: '전기안전', severity: 'Work Stop', workGroup: '전기공사',
@@ -352,11 +352,11 @@
       title: '물고임 바닥 가설전선 방치 · 분전반 접지선 탈락 및 충전부 노출',
       reason: '습윤 환경 누전 감전 및 단락 과열 화재 급박 위험',
       releaseCond: '① 전원 차단 후 전선 절연고리 가공배선 전환 ② 접지선 체결·30mA 누전차단기 작동 시험 ③ 외함 시건 확인',
-      rookieTip: '신입직원 팁: 지하층 바닥에 물이 고여 있는데 주황색 전선이 깔려 있거나 분전반 문이 열려 있으면 즉시 전기담당자에게 차단 요청하세요.'
+      keyTip: '핵심 점검 포인트: 지하 습윤구간 바닥 전선 방치나 분전반 문 열림 발견 시 즉시 전원 차단 및 가공배선 조치를 요청하세요.'
     }
   ];
 
-  // [3장-2] 반복부적합 데모 예시 (선택 DB에 과거 1년 다차수 반복이 0건일 때 신입직원 학습용 토글 제공)
+  // [3장-2] 반복부적합 데모 예시 (선택 DB에 과거 1년 다차수 반복이 0건일 때 참고용 토글 제공)
   const CH3_REPEAT_DEMO = {
     isDemo: true,
     baseRound: { fullLabel: '26년下 4차 (예시)', shortLabel: '26下4차' },
@@ -392,11 +392,48 @@
   };
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // [4장] 주택현장 점검요령 — 클릭형 인터랙티브 체크리스트 3대 체계 (신입직원 실전용)
+  // [4장] 주택현장 점검요령 — DB 연동 · 상단 일러스트 + 하단 체크리스트 3대 체계
   //   ① 안전 Hold Point (5대 고위험 전환점)
   //   ② 8대 가시설 점검 Point (주택현장 8대 가시설)
-  //   ③ 안전점검 5 Point (근로자용 PPT 4개 테마 5 Point 100% 연동)
+  //   ③ 안전점검 5 Point (근로자용 PPT 4개 테마 일러스트·1~5번 콜아웃 100% 연동)
   // ═══════════════════════════════════════════════════════════════════════════
+  const CH4_SHEET_META = {
+    gangform: { path: 'assets/tbm/sheets/sheet_gangform.jpg', title: '갱폼 인양 · 크레인 양중' },
+    shoring:  { path: 'assets/tbm/sheets/sheet_shoring.jpg',  title: '시스템동바리 · 비계 작업' },
+    equipment:{ path: 'assets/tbm/sheets/sheet_equipment.jpg',title: '지게차 · 굴착기 · 건설장비' },
+    electric: { path: 'assets/tbm/sheets/sheet_electric.jpg', title: '가설전기 · 화기 · 감전예방' }
+  };
+  const CH4_SHEET_CALLOUTS = {
+    gangform: [
+      { bx: 0.015, by: 0.032, bw: 0.238, tx: 0.222, ty: 0.295 },
+      { bx: 0.595, by: 0.032, bw: 0.265, tx: 0.548, ty: 0.245 },
+      { bx: 0.015, by: 0.455, bw: 0.238, tx: 0.305, ty: 0.705 },
+      { bx: 0.675, by: 0.222, bw: 0.262, tx: 0.655, ty: 0.720 },
+      { bx: 0.725, by: 0.438, bw: 0.258, tx: 0.875, ty: 0.725 }
+    ],
+    shoring: [
+      { bx: 0.015, by: 0.025, bw: 0.268, tx: 0.215, ty: 0.375 },
+      { bx: 0.368, by: 0.015, bw: 0.258, tx: 0.475, ty: 0.375 },
+      { bx: 0.715, by: 0.015, bw: 0.268, tx: 0.815, ty: 0.315 },
+      { bx: 0.365, by: 0.535, bw: 0.265, tx: 0.500, ty: 0.745 },
+      { bx: 0.745, by: 0.535, bw: 0.230, tx: 0.875, ty: 0.720 }
+    ],
+    equipment: [
+      { bx: 0.015, by: 0.220, bw: 0.242, tx: 0.065, ty: 0.680 },
+      { bx: 0.375, by: 0.095, bw: 0.268, tx: 0.705, ty: 0.520 },
+      { bx: 0.722, by: 0.018, bw: 0.262, tx: 0.855, ty: 0.275 },
+      { bx: 0.425, by: 0.865, bw: 0.242, tx: 0.520, ty: 0.765 },
+      { bx: 0.755, by: 0.585, bw: 0.235, tx: 0.865, ty: 0.855 }
+    ],
+    electric: [
+      { bx: 0.015, by: 0.175, bw: 0.262, tx: 0.245, ty: 0.390 },
+      { bx: 0.312, by: 0.175, bw: 0.265, tx: 0.448, ty: 0.505 },
+      { bx: 0.650, by: 0.285, bw: 0.258, tx: 0.668, ty: 0.725 },
+      { bx: 0.416, by: 0.555, bw: 0.245, tx: 0.515, ty: 0.875 },
+      { bx: 0.742, by: 0.460, bw: 0.242, tx: 0.875, ty: 0.720 }
+    ]
+  };
+
   const CH4_CHECKLISTS = {
     holdPoint: {
       id: 'holdPoint',
@@ -404,72 +441,66 @@
       shortTitle: '안전 Hold Point',
       icon: '🛑',
       color: '#f43f5e',
-      subtitle: '붕괴·추락·폭발 직결 5대 공정 전환점 — 승인(Release) 전 작업 절대 금지!',
-      rookieIntro: '신입직원이 꼭 기억할 원칙: Hold Point는 "잠깐 멈추고(Hold), 체크리스트를 전부 확인한 뒤 승인(Release)을 받아야" 다음 작업을 시작할 수 있는 필수 안전 관문입니다.',
+      subtitle: '붕괴·추락·폭발 직결 5대 공정 전환점 — 확인 완료 전 다음 공정 투입 금지',
       groups: [
         {
           id: 'hp-1', badge: 'HOLD 01', icon: '🧱', name: '타설 전 거푸집 · 동바리',
+          sheetKey: 'shoring', dbRegex: '동바리|거푸집|유로폼|알폼|합벽|타설|서포트',
           timing: '콘크리트 타설 개시 직전', risk: '슬래브 붕괴 · 거푸집 터짐',
-          releaseRule: '하부층 동바리 전수 확인 및 구조·안전 합동 서명 완료 후 타설 승인',
-          rookieTip: '타설 층보다 "바로 아래층과 계단참"에서 필러동바리가 빠져 있는 경우가 가장 많습니다. 꼭 아래층을 먼저 확인하세요!',
           items: [
-            { tag: '필수', text: '상부 타설 전 하부층·계단참 필러동바리 선해체·미복구 여부 전수 확인' },
-            { tag: '필수', text: 'U-head와 멍에재 정중앙 밀착 상태 확인 (편심 지지·이중동바리 금지)' },
-            { tag: '필수', text: '조립도 기준 수직재·수평연결재·대각 가새 및 꽂이핀 전량 체결 확인' },
-            { tag: '확인', text: '합벽지지대·유로폼 타이볼트·웨지핀 체결 및 거푸집 변형·틈새 점검' },
-            { tag: '확인', text: '타설 중 하부층 동바리 변형 감시자 배치 및 집중 타설 금지 계획 확인' }
+            { tag: '필수', keyword: '하부 동바리 유지', text: '상부 타설 전 하부층·계단참 필러동바리 선해체·미복구 여부 전수 확인' },
+            { tag: '필수', keyword: 'U-head 밀착', text: 'U-head와 멍에재 정중앙 밀착 상태 확인 (편심 지지·이중동바리 금지)' },
+            { tag: '필수', keyword: '수평재·가새 체결', text: '조립도 기준 수직재·수평연결재·대각 가새 및 꽂이핀 전량 체결 확인' },
+            { tag: '확인', keyword: '거푸집 타이·변형', text: '합벽지지대·유로폼 타이볼트·웨지핀 체결 및 거푸집 변형·틈새 점검' },
+            { tag: '확인', keyword: '타설 감시자 배치', text: '타설 중 하부층 동바리 변형 감시자 배치 및 집중 타설 금지 계획 확인' }
           ]
         },
         {
           id: 'hp-2', badge: 'HOLD 02', icon: '🪜', name: '외부 비계 설치·변경 투입 전',
+          sheetKey: 'shoring', dbRegex: '비계|벽이음|작업발판|밑둥잡이|잭베이스',
           timing: '비계 조립 완료 또는 변경 후 근로자 투입 전', risk: '비계 전도 · 추락 · 낙하',
-          releaseRule: '벽이음·가새·발판 실측 적합 확인 후 비계 사용승인 Tag 부착',
-          rookieTip: '승인 Tag가 붙어 있더라도 며칠 뒤 마감팀이 벽이음이나 발판을 임의로 푸는 경우가 많으니, 순회 시 연결부 빈자리를 꼭 보세요.',
           items: [
-            { tag: '필수', text: '벽이음 설치 간격(조립도 기준) 및 경사버팀대 각도 60° 이하 준수 확인' },
-            { tag: '필수', text: '최하단 밑둥잡이 설치 · 받침철물(잭베이스) 수평·겹침길이 1/3 이상 확인' },
-            { tag: '필수', text: '작업발판 폭 40cm↑, 틈새 3cm↓, 비계-벽체 이격 30cm 이하 및 고정 확인' },
-            { tag: '확인', text: '전면 X자 가새 누락 여부 및 안전난간(상부 90~120cm·중간대·발끝막이판) 확인' },
-            { tag: '확인', text: '승강통로(가설계단) 확보 및 비계 사용승인 Tag(승인자·일자) 부착 확인' }
+            { tag: '필수', keyword: '벽이음·버팀대', text: '벽이음 설치 간격(조립도 기준) 및 경사버팀대 각도 60° 이하 준수 확인' },
+            { tag: '필수', keyword: '밑둥잡이·잭베이스', text: '최하단 밑둥잡이 설치 · 받침철물(잭베이스) 수평·겹침길이 1/3 이상 확인' },
+            { tag: '필수', keyword: '발판 이격·고정', text: '작업발판 폭 40cm↑, 틈새 3cm↓, 비계-벽체 이격 30cm 이하 및 고정 확인' },
+            { tag: '확인', keyword: '가새·안전난간', text: '전면 X자 가새 누락 여부 및 안전난간(상부 90~120cm·중간대·발끝막이판) 확인' },
+            { tag: '확인', keyword: '승강통로·승인Tag', text: '승강통로(가설계단) 확보 및 비계 사용승인 Tag(승인자·일자) 부착 확인' }
           ]
         },
         {
           id: 'hp-3', badge: 'HOLD 03', icon: '🏗️', name: '갱폼 인양 · 고정볼트 해체 전',
+          sheetKey: 'gangform', dbRegex: '갱폼|인양|타워크레인|크레인|양중|와이어로프|슬링',
           timing: '타워크레인 갱폼 인상 개시 직전', risk: '갱폼 탈락 · 추락 · 대형 낙하',
-          releaseRule: '인양 로프 선체결 + 선해체방지커버 확인 + 하부 통제 완료 후 볼트 해체 승인',
-          rookieTip: '순서가 생명입니다! "① 크레인 로프 먼저 걸고 → ② 하부 출입통제·신호수 확인 후 → ③ 고정볼트 해체" 순서를 절대 거꾸로 하면 안 됩니다.',
           items: [
-            { tag: '필수', text: '타워크레인 인양 로프·샤클 선체결 완료 전 1단 고정볼트 절대 선해체 금지' },
-            { tag: '필수', text: '노란색 선해체방지커버 정위치 체결 및 가이드철물·인접 부재 간섭 사전 확인' },
-            { tag: '필수', text: '양중 하부 출입통제 구획(라바콘·안전바) 설정 및 전담 신호수 배치 확인' },
-            { tag: '확인', text: '갱폼 하단 유도로프(Tag Line) 결속 및 안전거리 외부 유도원 위치 확인' },
-            { tag: '확인', text: '갱폼 최상부 작업발판·내측 안전난간 확인 및 작업자 안전대 고리 체결 확인' }
+            { tag: '필수', keyword: '인양로프 선체결', text: '타워크레인 인양 로프·샤클 선체결 완료 전 1단 고정볼트 절대 선해체 금지' },
+            { tag: '필수', keyword: '선해체방지커버', text: '노란색 선해체방지커버 정위치 체결 및 가이드철물·인접 부재 간섭 사전 확인' },
+            { tag: '필수', keyword: '하부 통제·신호수', text: '양중 하부 출입통제 구획(라바콘·안전바) 설정 및 전담 신호수 배치 확인' },
+            { tag: '확인', keyword: '유도로프 사용', text: '갱폼 하단 유도로프(Tag Line) 결속 및 안전거리 외부 유도원 위치 확인' },
+            { tag: '확인', keyword: '상부 난간·고리', text: '갱폼 최상부 작업발판·내측 안전난간 확인 및 작업자 안전대 고리 체결 확인' }
           ]
         },
         {
           id: 'hp-4', badge: 'HOLD 04', icon: '🚜', name: '중장비 반입 · 양중 · 항타 전',
+          sheetKey: 'equipment', dbRegex: '지게차|굴착기|고소작업대|펌프카|레미콘|항타기|크레인|장비|화물|트럭',
           timing: '장비 현장 최초 반입 및 일일 작업 개시 전', risk: '장비 전도 · 협착 · 충돌',
-          releaseRule: '장비 제원·자격·안전장치 검수 및 작업반경 선구획 완료 후 가동 승인',
-          rookieTip: '단발성으로 하루만 들어오는 외부 차량(집게차·카고·펌프카)에서 사고가 가장 많습니다. 반입 전 5분 구획·유도원 확인이 핵심입니다.',
           items: [
-            { tag: '필수', text: '작업반경 라바콘·안전바 선구획 및 보행자 전용 통로 물리적 분리 확인' },
-            { tag: '필수', text: '전담 유도원 배치 확인 (타업무 병행 금지 · 운전원 시야 확보 측면 위치)' },
-            { tag: '필수', text: '지반 다짐·철판 보강 및 아웃트리거 최대 인출·받침목 설치 확인' },
-            { tag: '확인', text: '과부하방지장치·권과방지·후방경보기·퀵커플러 안전핀 등 방호장치 정상 작동' },
-            { tag: '확인', text: '운전원 자격증·장비 검사증 확인 및 운전석 이탈 시 시동OFF·키분리·고임목 교육' }
+            { tag: '필수', keyword: '라바콘 선구획', text: '작업반경 라바콘·안전바 선구획 및 보행자 전용 통로 물리적 분리 확인' },
+            { tag: '필수', keyword: '전담 유도원 배치', text: '전담 유도원 배치 확인 (타업무 병행 금지 · 운전원 시야 확보 측면 위치)' },
+            { tag: '필수', keyword: '지반·아웃트리거', text: '지반 다짐·철판 보강 및 아웃트리거 최대 인출·받침목 설치 확인' },
+            { tag: '확인', keyword: '방호장치 정상작동', text: '과부하방지장치·권과방지·후방경보기·퀵커플러 안전핀 등 방호장치 정상 작동' },
+            { tag: '확인', keyword: '시동OFF·고임목', text: '운전원 자격증·장비 검사증 확인 및 운전석 이탈 시 시동OFF·키분리·고임목 준수' }
           ]
         },
         {
           id: 'hp-5', badge: 'HOLD 05', icon: '🔥', name: '화기 · 밀폐공간 작업 전',
+          sheetKey: 'electric', dbRegex: '화기|용접|화재|소화기|밀폐|분전반|전기|감전|전선|작업등',
           timing: '용접·절단·방수·양생 등 화기/밀폐 작업 착수 전', risk: '화재 · 폭발 · 질식',
-          releaseRule: '작업허가서(PTW) 승인 + 가스측정/방화조치 완료 후 투입 승인',
-          rookieTip: '단열재·우레탄폼 근처 용접 불티 한 방울이 대형 화재로 이어집니다. 소화기가 "근처"가 아니라 "작업자 팔 닿는 곳"에 있는지 보세요.',
           items: [
-            { tag: '필수', text: '화기작업 허가서 승인 및 주변 단열재·합판 등 가연물 2m 이상 격리·제거 확인' },
-            { tag: '필수', text: '성능인증 불티비산방지포(방화포) 설치 및 소화기·비상용수 즉시 사용 위치 비치' },
-            { tag: '필수', text: '전담 화재감시자 지정·배치 (작업 종료 후 30분 이상 잔불 감시 포함)' },
-            { tag: '확인', text: '밀폐공간 투입 전 산소(18~23.5%)·유해가스 농도 측정 및 강제 환기팬 가동 확인' },
-            { tag: '확인', text: '분전반 소화튜브·30mA 누전차단기 확인 및 1선 1기(문어발 콘센트 금지) 준수' }
+            { tag: '필수', keyword: '가연물 격리·허가', text: '화기작업 허가서 승인 및 주변 단열재·합판 등 가연물 2m 이상 격리·제거 확인' },
+            { tag: '필수', keyword: '방화포·소화기', text: '성능인증 불티비산방지포(방화포) 설치 및 소화기·비상용수 즉시 사용 위치 비치' },
+            { tag: '필수', keyword: '화재감시자 배치', text: '전담 화재감시자 지정·배치 (작업 종료 후 30분 이상 잔불 감시 포함)' },
+            { tag: '확인', keyword: '가스측정·환기팬', text: '밀폐공간 투입 전 산소(18~23.5%)·유해가스 농도 측정 및 강제 환기팬 가동 확인' },
+            { tag: '확인', keyword: '분전반·누전차단기', text: '분전반 소화튜브·30mA 누전차단기 확인 및 1선 1기(문어발 콘센트 금지) 준수' }
           ]
         }
       ]
@@ -480,103 +511,102 @@
       shortTitle: '8대 가시설 점검',
       icon: '🏗️',
       color: '#38bdf8',
-      subtitle: '주택현장에서 가장 사고·부적합이 집중되는 8대 핵심 가시설별 필수 체크리스트',
-      rookieIntro: '가시설은 본 구조물을 짓기 위해 임시로 세우는 시설이지만, 사망사고의 절반 이상이 가시설에서 발생합니다. 8대 가시설을 하나씩 눌러 체크포인트를 익히세요!',
+      subtitle: '주택현장에서 사고·부적합이 집중되는 8대 핵심 가시설별 필수 체크리스트',
       groups: [
         {
           id: 'fac-1', badge: '가시설 01', icon: '🪜', name: '시스템비계 (외부비계)',
+          sheetKey: 'shoring', dbRegex: '시스템비계|외부비계|강관비계|벽이음|밑둥잡이',
           timing: '외장·창호·마감 전 공정', risk: '비계 붕괴·전도 및 작업자 추락',
-          rookieTip: '눈으로 딱 3곳만 먼저 보세요: ① 바닥(밑둥잡이·잭베이스) ② 벽면 연결(벽이음) ③ 발판 위(안전난간·빈틈).',
           items: [
-            { tag: '핵심', text: '지반 침하 방지 깔판·깔목 설치 및 잭베이스 나사산 겹침길이 1/3 이상 확보' },
-            { tag: '핵심', text: '최하단 밑둥잡이(수평재) 누락 없이 전 구간 체결 확인' },
-            { tag: '핵심', text: '벽이음·경사버팀대 조립도 간격 준수 (각도 60° 이하, 임의 해체 금지)' },
-            { tag: '확인', text: '작업발판 틈새 3cm↓ · 비계-벽체 이격 30cm↓ · 발판 고정걸이 이탈 방지' },
-            { tag: '확인', text: '외측 상부·중간 안전난간 및 발끝막이판(10cm↑) 전 구간 연속 설치' }
+            { tag: '핵심', keyword: '깔판·잭베이스', text: '지반 침하 방지 깔판·깔목 설치 및 잭베이스 나사산 겹침길이 1/3 이상 확보' },
+            { tag: '핵심', keyword: '밑둥잡이 체결', text: '최하단 밑둥잡이(수평재) 누락 없이 전 구간 체결 확인' },
+            { tag: '핵심', keyword: '벽이음 60° 이하', text: '벽이음·경사버팀대 조립도 간격 준수 (각도 60° 이하, 임의 해체 금지)' },
+            { tag: '확인', keyword: '발판 틈새·이격', text: '작업발판 틈새 3cm↓ · 비계-벽체 이격 30cm↓ · 발판 고정걸이 이탈 방지' },
+            { tag: '확인', keyword: '난간·발끝막이판', text: '외측 상부·중간 안전난간 및 발끝막이판(10cm↑) 전 구간 연속 설치' }
           ]
         },
         {
           id: 'fac-2', badge: '가시설 02', icon: '🧱', name: '시스템동바리',
+          sheetKey: 'shoring', dbRegex: '시스템동바리|동바리|서포트|U-head|멍에',
           timing: '지하·지상 골조 슬래브 타설', risk: '콘크리트 타설 중 대형 붕괴',
-          rookieTip: '동바리 맨 위 "U-head"가 나무(멍에재) 정가운데 딱 붙어 있는지, 수평재·가새 핀이 빠져 있지 않은지 고개를 들어 확인하세요.',
           items: [
-            { tag: '핵심', text: '안전인증(KCs) 제품 사용 및 구조검토·조립도 기준 수직재 간격 준수' },
-            { tag: '핵심', text: 'U-head와 멍에재 정중앙 밀착 (편심 지지·쐐기 겹침·이중동바리 절대 금지)' },
-            { tag: '핵심', text: '수평연결재 및 대각 가새재 누락 없이 꽂이핀·볼트 완전 체결' },
-            { tag: '확인', text: '하부 받침철물 지반 수평 유지 및 수직도(기울기) 이상 유무 확인' },
-            { tag: '확인', text: '타설 전 하부층 필러동바리 존치기간 준수 및 선해체 여부 전수 점검' }
+            { tag: '핵심', keyword: 'KCs·조립도 준수', text: '안전인증(KCs) 제품 사용 및 구조검토·조립도 기준 수직재 간격 준수' },
+            { tag: '핵심', keyword: 'U-head 정중앙', text: 'U-head와 멍에재 정중앙 밀착 (편심 지지·쐐기 겹침·이중동바리 절대 금지)' },
+            { tag: '핵심', keyword: '수평재·가새·핀', text: '수평연결재 및 대각 가새재 누락 없이 꽂이핀·볼트 완전 체결' },
+            { tag: '확인', keyword: '하부 수평·수직도', text: '하부 받침철물 지반 수평 유지 및 수직도(기울기) 이상 유무 확인' },
+            { tag: '확인', keyword: '필러동바리 존치', text: '타설 전 하부층 필러동바리 존치기간 준수 및 선해체 여부 전수 점검' }
           ]
         },
         {
           id: 'fac-3', badge: '가시설 03', icon: '🏢', name: '갱폼 (Gang Form)',
+          sheetKey: 'gangform', dbRegex: '갱폼|gang\\s*form',
           timing: '지상 기준층 외벽 반복 골조', risk: '인양 중 갱폼 추락·탈락·낙하',
-          rookieTip: '갱폼은 아파트 한 면을 통째로 매다는 초대형 거푸집입니다. 노란색 선해체방지커버가 하나라도 풀려 있으면 즉시 멈춰야 합니다.',
           items: [
-            { tag: '핵심', text: '인양 로프 선체결 전 1단 고정볼트 선해체 절대 금지 (노란 방지커버 체결)' },
-            { tag: '핵심', text: '갱폼 인양 고리(러그)·샤클·와이어로프 손상 및 체결 상태 사전 확인' },
-            { tag: '핵심', text: '하부 케이지 작업발판·수직사다리·내측 안전난간 및 틈새 낙하방지 확인' },
-            { tag: '확인', text: '고정볼트 풀림방지 및 가이드철물·외벽 돌출부 간섭 여부 사전 점검' },
-            { tag: '확인', text: '인양 시 하부 라바콘 출입통제 구획 설정 및 전담 신호수·유도로프 배치' }
+            { tag: '핵심', keyword: '방지커버·선체결', text: '인양 로프 선체결 전 1단 고정볼트 선해체 절대 금지 (노란 방지커버 체결)' },
+            { tag: '핵심', keyword: '러그·샤클·로프', text: '갱폼 인양 고리(러그)·샤클·와이어로프 손상 및 체결 상태 사전 확인' },
+            { tag: '핵심', keyword: '케이지 발판·난간', text: '하부 케이지 작업발판·수직사다리·내측 안전난간 및 틈새 낙하방지 확인' },
+            { tag: '확인', keyword: '가이드철물 간섭', text: '고정볼트 풀림방지 및 가이드철물·외벽 돌출부 간섭 여부 사전 점검' },
+            { tag: '확인', keyword: '하부 구획·신호수', text: '인양 시 하부 라바콘 출입통제 구획 설정 및 전담 신호수·유도로프 배치' }
           ]
         },
         {
           id: 'fac-4', badge: '가시설 04', icon: '📐', name: '알폼 (AL Form)',
+          sheetKey: 'shoring', dbRegex: '알폼|al\\s*form|거푸집|유로폼',
           timing: '지상 기준층 내부 벽체·슬래브', risk: '알폼 낙하 · 필러동바리 선해체 붕괴',
-          rookieTip: '알폼 해체 작업 시 "계단참·발코니의 필러동바리(빨간색 표시)"까지 같이 빼버리는 실수가 가장 잦습니다.',
           items: [
-            { tag: '핵심', text: '콘크리트 압축강도 확인 후 해체 개시 및 필러동바리(A/F 서포트) 존치 준수' },
-            { tag: '핵심', text: '알폼 핀·웨지핀 정량 체결 및 슬래브 판재 인양구(해치) 덮개 고정 확인' },
-            { tag: '핵심', text: '해체 자재 상층부 운반 시 개구부 추락방호 및 하부 작업자 출입통제' },
-            { tag: '확인', text: '계단실·코어 알폼 해체 후 즉시 안전난간·개구부 덮개 복구 설치' },
-            { tag: '확인', text: '해체 알폼 적치 시 단부 2m 이상 이격 및 전도 방지 결속 유지' }
+            { tag: '핵심', keyword: '강도·필러 존치', text: '콘크리트 압축강도 확인 후 해체 개시 및 필러동바리(A/F 서포트) 존치 준수' },
+            { tag: '핵심', keyword: '핀·인양구 덮개', text: '알폼 핀·웨지핀 정량 체결 및 슬래브 판재 인양구(해치) 덮개 고정 확인' },
+            { tag: '핵심', keyword: '해체 하부 통제', text: '해체 자재 상층부 운반 시 개구부 추락방호 및 하부 작업자 출입통제' },
+            { tag: '확인', keyword: '해체 후 난간복구', text: '계단실·코어 알폼 해체 후 즉시 안전난간·개구부 덮개 복구 설치' },
+            { tag: '확인', keyword: '적치 단부 이격', text: '해체 알폼 적치 시 단부 2m 이상 이격 및 전도 방지 결속 유지' }
           ]
         },
         {
           id: 'fac-5', badge: '가시설 05', icon: '⛏️', name: '흙막이 가시설',
+          sheetKey: 'equipment', dbRegex: '흙막이|굴착|사면|띠장|스트럿|토류판|어스앵커|파일',
           timing: '토공·기초 지하 굴착 단계', risk: '지반 붕괴 · 토사 매몰 · 장비 전도',
-          rookieTip: '비 온 다음 날(우기·해빙기)에는 흙막이 배면 균열과 물이 새어 나오는 곳(용수)을 가장 먼저 살펴봐야 합니다.',
           items: [
-            { tag: '핵심', text: 'H-Pile·토류판·띠장·스트럿(버팀보) 연결부 변형·볼트 풀림 여부 점검' },
-            { tag: '핵심', text: '굴착 사면 기울기(안식각) 준수 및 강우 후 쇄굴·균열·용수 발생 확인' },
-            { tag: '핵심', text: '흙막이 상단 안전난간 설치 및 띠장 위 무방호 보행 절대 금지' },
-            { tag: '확인', text: '지하 굴착부 전용 승강계단(가설계단) 설치 및 상부 자재·장비 근접 적치 금지' },
-            { tag: '확인', text: '계측기(경사계·지하수위계·침하계) 관리기준치 초과 여부 정기 확인' }
+            { tag: '핵심', keyword: '띠장·스트럿 변형', text: 'H-Pile·토류판·띠장·스트럿(버팀보) 연결부 변형·볼트 풀림 여부 점검' },
+            { tag: '핵심', keyword: '사면 기울기·쇄굴', text: '굴착 사면 기울기(안식각) 준수 및 강우 후 쇄굴·균열·용수 발생 확인' },
+            { tag: '핵심', keyword: '상단 난간·보행금지', text: '흙막이 상단 안전난간 설치 및 띠장 위 무방호 보행 절대 금지' },
+            { tag: '확인', keyword: '전용 승강계단', text: '지하 굴착부 전용 승강계단(가설계단) 설치 및 상부 자재·장비 근접 적치 금지' },
+            { tag: '확인', keyword: '계측기 기준 확인', text: '계측기(경사계·지하수위계·침하계) 관리기준치 초과 여부 정기 확인' }
           ]
         },
         {
           id: 'fac-6', badge: '가시설 06', icon: '🚶', name: '가설통로 · 가설계단',
+          sheetKey: 'shoring', dbRegex: '가설통로|가설계단|통로|계단|사다리',
           timing: '전 공정 근로자 이동 동선', risk: '이동 중 추락 · 미끄러짐 · 전도',
-          rookieTip: '신입직원이 현장을 걸어 다닐 때 "내가 걸어가는 통로가 안전한가?"를 직접 체감하며 점검하기 가장 좋은 항목입니다.',
           items: [
-            { tag: '핵심', text: '가설계단 경사 30° 이하(부득이 시 미끄럼방지 조치) 및 양측 핸드레일 설치' },
-            { tag: '핵심', text: '통로 바닥 자재·전선·폐기물 적치 금지 (보행폭 90cm 이상 상시 확보)' },
-            { tag: '핵심', text: '지하층·계단실 어두운 구간 조도 75 Lux 이상 작업등 점등 유지' },
-            { tag: '확인', text: '고정식 사다리 상부 60cm 이상 연장·전도방지 고정 및 발판-벽체 15cm↑ 이격' },
-            { tag: '확인', text: '장비 이동로와 근로자 보행통로 라바콘·휀스로 물리적 분리 유지' }
+            { tag: '핵심', keyword: '경사·핸드레일', text: '가설계단 경사 30° 이하(부득이 시 미끄럼방지 조치) 및 양측 핸드레일 설치' },
+            { tag: '핵심', keyword: '보행폭 90cm↑', text: '통로 바닥 자재·전선·폐기물 적치 금지 (보행폭 90cm 이상 상시 확보)' },
+            { tag: '핵심', keyword: '조도 75 Lux↑', text: '지하층·계단실 어두운 구간 조도 75 Lux 이상 작업등 점등 유지' },
+            { tag: '확인', keyword: '사다리 연장·고정', text: '고정식 사다리 상부 60cm 이상 연장·전도방지 고정 및 발판-벽체 15cm↑ 이격' },
+            { tag: '확인', keyword: '장비·보행 분리', text: '장비 이동로와 근로자 보행통로 라바콘·휀스로 물리적 분리 유지' }
           ]
         },
         {
           id: 'fac-7', badge: '가시설 07', icon: '🔧', name: '말비계 · 이동식비계 (달비계)',
+          sheetKey: 'shoring', dbRegex: '말비계|이동식비계|달비계|B/T|사다리',
           timing: '세대 내부 마감 · 천장 설비 · 외벽 도장', risk: '발판 이탈 전도 · 2m 이하 추락 사망',
-          rookieTip: '"높이가 낮아서 괜찮겠지" 하고 방심하는 말비계에서 실제 중대재해가 매우 많이 납니다. 최상단 발판 작업과 사다리 작업은 꼭 제지하세요!',
           items: [
-            { tag: '핵심', text: '말비계 아웃트리거(전도방지대) 펼침 설치 및 지주부재 벌림방지 장치 체결' },
-            { tag: '핵심', text: '말비계 최상단 딛고 작업 금지 · 발판 폭 40cm 이상 · 2단 이상 시 안전난간 확인' },
-            { tag: '핵심', text: '이동식비계(B/T) 바퀴 브레이크 잠금 · 상부 탑승 상태 이동 절대 금지' },
-            { tag: '확인', text: '달비계 작업 시 수직구명줄 별도 설치 · 로프 보호대(마모방지) · 8자매듭 확인' },
-            { tag: '확인', text: 'A형 사다리 작업발판 대용 사용 금지 (경작업 시 2인 1조·아웃트리거 필수)' }
+            { tag: '핵심', keyword: '아웃트리거 펼침', text: '말비계 아웃트리거(전도방지대) 펼침 설치 및 지주부재 벌림방지 장치 체결' },
+            { tag: '핵심', keyword: '최상단 작업금지', text: '말비계 최상단 딛고 작업 금지 · 발판 폭 40cm 이상 · 2단 이상 시 안전난간 확인' },
+            { tag: '핵심', keyword: '바퀴 잠금·탑승금지', text: '이동식비계(B/T) 바퀴 브레이크 잠금 · 상부 탑승 상태 이동 절대 금지' },
+            { tag: '확인', keyword: '구명줄·8자매듭', text: '달비계 작업 시 수직구명줄 별도 설치 · 로프 보호대(마모방지) · 8자매듭 확인' },
+            { tag: '확인', keyword: 'A형 사다리 금지', text: 'A형 사다리 작업발판 대용 사용 금지 (경작업 시 2인 1조·아웃트리거 필수)' }
           ]
         },
         {
           id: 'fac-8', badge: '가시설 08', icon: '🛡️', name: '개구부 덮개 · 안전난간 · 낙하물방지망',
+          sheetKey: 'shoring', dbRegex: '개구부|덮개|안전난간|낙하물방지망|방호선반|추락방지|생명줄',
           timing: '골조~마감 전 층 단부·개구부·외벽', risk: '수직 추락 사망 · 하부 낙하물 맞음',
-          rookieTip: '안전시설물은 "설치돼 있는가"보다 "흔들리지 않게 단단히 고정돼 있는가"를 손으로 직접 확인하는 습관이 중요합니다.',
           items: [
-            { tag: '핵심', text: '개구부 덮개 4면 앵커/못 고정(밀림·뒤집힘 방지) 및 "추락위험" 표지 부착' },
-            { tag: '핵심', text: '슬래브·발코니·계단실 단부 안전난간(상부대·중간대·발끝막이판) 흔들림 없이 고정' },
-            { tag: '핵심', text: '낙하물방지망 내민길이 2m↑ · 수평면 각도 20~30° · 10m 이내마다 설치 확인' },
-            { tag: '확인', text: 'L/C(리프트) 방호선반과 낙하물방지망 사이 틈새 밀실 차단 및 적치물 제거' },
-            { tag: '확인', text: '안전난간 설치 곤란 구간 추락방호망 설치 및 근로자 안전대 2중고리 체결' }
+            { tag: '핵심', keyword: '덮개 4면 고정', text: '개구부 덮개 4면 앵커/못 고정(밀림·뒤집힘 방지) 및 "추락위험" 표지 부착' },
+            { tag: '핵심', keyword: '단부 안전난간', text: '슬래브·발코니·계단실 단부 안전난간(상부대·중간대·발끝막이판) 흔들림 없이 고정' },
+            { tag: '핵심', keyword: '낙하물망 각도', text: '낙하물방지망 내민길이 2m↑ · 수평면 각도 20~30° · 10m 이내마다 설치 확인' },
+            { tag: '확인', keyword: '방호선반 틈새차단', text: 'L/C(리프트) 방호선반과 낙하물방지망 사이 틈새 밀실 차단 및 적치물 제거' },
+            { tag: '확인', keyword: '안전대 2중고리', text: '안전난간 설치 곤란 구간 추락방호망 설치 및 근로자 안전대 2중고리 체결' }
           ]
         }
       ]
@@ -587,13 +617,12 @@
       shortTitle: '안전점검 5 Point',
       icon: '🦺',
       color: '#34d399',
-      subtitle: '근로자용 TBM PPT 4개 핵심 테마와 100% 연동된 현장 필수 5 Point 체크리스트',
-      rookieIntro: '근로자 교육(TBM PPT)과 동일한 1~5번 순서입니다! 빨간색 항목은 작업 전 필수 확인(Hold Point), 파란색 항목은 작업 중 반드시 지켜야 할 근로자 수칙입니다.',
+      subtitle: '근로자용 TBM PPT 4개 핵심 테마 그림·1~5번 수칙과 100% 연동된 체크리스트',
       groups: [
         {
           id: 'fp-gangform', badge: '테마 01 · TBM 연동', icon: '🏗️', name: '갱폼 인양 · 크레인 양중',
+          sheetKey: 'gangform', showCallouts: true, dbRegex: '갱폼|크레인|양중|인양|와이어로프|슬링|유도로프',
           timing: '지상 골조 양중·인양 작업', risk: '갱폼 탈락·양중물 낙하·추락',
-          rookieTip: '근로자용 PPT 그림의 1~5번(좌→우, 상→하) 순서와 완전히 동일합니다. TBM 때 근로자와 1번부터 5번까지 손으로 짚어가며 확인해 보세요.',
           items: [
             { num: 1, isHold: false, keyword: '난간·안전고리', text: '갱폼 발판·상부 안전난간 확인 및 고리 체결' },
             { num: 2, isHold: true, keyword: '인양로프 선체결', text: '크레인 로프 먼저 체결 후 1단 고정볼트 해체' },
@@ -604,8 +633,8 @@
         },
         {
           id: 'fp-shoring', badge: '테마 02 · TBM 연동', icon: '🧱', name: '시스템동바리 · 비계 작업',
+          sheetKey: 'shoring', showCallouts: true, dbRegex: '동바리|비계|거푸집|알폼|유로폼|벽이음|발판|안전난간',
           timing: '골조 타설 · 외부비계 작업', risk: '동바리 붕괴 · 비계 추락',
-          rookieTip: '타설 전 빨간색 Hold Point(4번 하부 동바리 · 5번 U-head)가 통과되지 않으면 절대 타설을 시작해서는 안 됩니다.',
           items: [
             { num: 1, isHold: false, keyword: '발판·벽이음 고정', text: '벽이음·밑둥잡이·작업발판 임의해체 절대 금지' },
             { num: 2, isHold: false, keyword: '안전대 2중 고리', text: '고소·단부 작업 시 2중 고리 선체결·생명줄 고정' },
@@ -616,8 +645,8 @@
         },
         {
           id: 'fp-equipment', badge: '테마 03 · TBM 연동', icon: '🚜', name: '지게차 · 굴착기 · 건설장비',
+          sheetKey: 'equipment', showCallouts: true, dbRegex: '지게차|굴착기|고소작업대|펌프카|레미콘|덤프|항타기|건설장비|화물차',
           timing: '토공 · 하역 · 고소장비 작업', risk: '장비 협착 · 보행자 충돌 · 끼임',
-          rookieTip: '장비 반경에는 신입직원 본인도 절대 들어가면 안 됩니다! 반드시 파란 보행통로로 우회하고, 유도원 배치와 라바콘 구획부터 확인하세요.',
           items: [
             { num: 1, isHold: false, keyword: '보행통로 분리', text: '장비 작업반경 진입 금지·전용 보행통로 이용' },
             { num: 2, isHold: true, keyword: '전담 유도원 배치', text: '타업무 병행 금지·시야 확보된 측면 전담 유도' },
@@ -628,8 +657,8 @@
         },
         {
           id: 'fp-electric', badge: '테마 04 · TBM 연동', icon: '⚡', name: '가설전기 · 화기 · 감전예방',
+          sheetKey: 'electric', showCallouts: true, dbRegex: '분전반|분전함|전선|전기|소켓|조명|작업등|화기|용접|소화기|감전|화재',
           timing: '지하 골조 · 마감 전기·화기 작업', risk: '누전 감전 · 불티/과부하 화재',
-          rookieTip: '분전반 자물쇠, 소화기·불티방지포, 바닥 접지선, 천장 절연고리 순으로 1→5번을 따라가며 확인하세요.',
           items: [
             { num: 1, isHold: false, keyword: '작업등 방호·격리', text: '작업등 보호망 설치 및 단열재·합판 2m 격리' },
             { num: 2, isHold: false, keyword: '분전반 시건 유지', text: '분전반 외함 도어 항상 시건 유지·소화튜브 확인' },
@@ -1058,8 +1087,8 @@
     const allRecords = Array.isArray(opts.allRecords) && opts.allRecords.length > 0 ? opts.allRecords : rawRecords;
     const filterSite = opts.filterSite || 'all';
 
-    // [v186] 1) 중부적합 DB 실데이터 전량 추출 (경부적합 제외 · 인위적 건수 제한 없음 — DB 누적 400건 이상 전량 반영!)
-    // - 단일 월/차수 필터가 걸려 있어도 신입직원 교육자료 3-3(중부적합 DB)은 전체 누적 DB(특정 현장 선택 시 해당 현장 전체 누적)를 전량 반영!
+    // [v187] 1) 중부적합 DB 실데이터 전량 추출 (경부적합 제외 · 인위적 건수 제한 없음 — DB 누적 400건 이상 전량 반영!)
+    // - 단일 월/차수 필터가 걸려 있어도 3-3(중부적합 DB)은 전체 누적 DB(특정 현장 선택 시 해당 현장 전체 누적)를 전량 반영!
     const isMinorSev = (r) => {
       const s = String(r?.severity || '중부적합').trim();
       return s.startsWith('경') || s.includes('경부적합');
@@ -1095,7 +1124,7 @@
     });
     const llList = (majorRecords.length > 0 ? majorRecords : llSourcePool).map(mapRecToLL);
 
-    // 400건 이상 대량 DB도 신입직원이 한눈에 파악할 수 있도록 최다 사고유형·기인물 TOP 3 자동 집계
+    // 400건 이상 대량 DB도 한눈에 파악할 수 있도록 최다 사고유형·기인물 TOP 3 자동 집계
     const countTop3 = (arr, getter) => {
       const m = new Map();
       arr.forEach(item => {
@@ -1130,7 +1159,7 @@
           title: cleanOneLine(r.photoBanner || r.content || '고위험 작업중지 발동 사례'),
           reason: cleanOneLine(r.content || r.condition || r.rootCauseSystem || '즉시 작업중지(Work Stop) 대상 중대 위험요인 확인'),
           releaseCond: cleanOneLine(r.actionPlan || r.teamProposal || (r.fix && r.fix.content) || '근원적 안전조치 완료 및 안전팀 합동검측(Release) 후 작업 재개'),
-          rookieTip: '신입직원 대응 팁: 현장 순회 중 동일 위험을 발견하면 즉시 작업을 멈추게 하고, 사진·위치를 기록해 관리감독자 및 안전팀에 바로 보고하세요.'
+          keyTip: '핵심 대응 포인트: 현장 순회 중 동일 위험을 발견하면 즉시 작업을 멈추게 하고, 사진·위치를 기록해 관리감독자 및 안전팀에 바로 보고하세요.'
         }));
 
     // [v185] 3) 반복부적합 — 관리자용 PPT(SafeManagerPpt) 1년 동일현장 중대·중부적합 분석 데이터 100% 연동
@@ -1181,6 +1210,43 @@
       });
     }
 
+    // [v187] 4-2) 3대 체크리스트 17개 항목 전체에 실 DB 중부적합·반복부적합 건수 및 대표 사례 실시간 연동!
+    const enrichCh4Category = (catObj) => {
+      const cloned = JSON.parse(JSON.stringify(catObj));
+      const repItems = Array.isArray(repeatStats.items) ? repeatStats.items : [];
+      const catMatchedNos = new Set();
+      let catRepTotal = 0;
+      cloned.groups.forEach(g => {
+        let rx = null;
+        try { rx = g.dbRegex ? new RegExp(g.dbRegex, 'i') : null; } catch (_) { rx = null; }
+        const matched = rx
+          ? llList.filter(x => rx.test([x.type, x.agent, x.workGroup, x.content, x.location].join(' ')))
+          : [];
+        matched.forEach(m => catMatchedNos.add(m.no));
+        const repMatched = rx
+          ? repItems.filter(it => rx.test([it.hazard, it.agent, (it.cause && it.cause.diagHeadline) || '', (it.cause && it.cause.diagDetail) || ''].join(' ')))
+          : [];
+        const repCnt = repMatched.reduce((s, it) => s + (it.total1Y || it.currCount || 0), 0);
+        catRepTotal += repCnt;
+        g.dbCount = matched.length;
+        g.repeatCount = repCnt;
+        g.dbTopDefect = matched[0] ? cleanOneLine(matched[0].content).slice(0, 62) : '';
+      });
+      cloned.dbTotalMatched = catMatchedNos.size;
+      cloned.repeatTotalMatched = catRepTotal;
+      return cloned;
+    };
+    const ch4HoldPoint = enrichCh4Category(CH4_CHECKLISTS.holdPoint);
+    const ch4EightFac = enrichCh4Category(CH4_CHECKLISTS.eightFacilities);
+    const ch4FivePoints = enrichCh4Category(syncedFivePoints);
+
+    const sheetImages = {
+      gangform: (opts.sheetImages && opts.sheetImages.gangform) || CH4_SHEET_META.gangform.path,
+      shoring:  (opts.sheetImages && opts.sheetImages.shoring)  || CH4_SHEET_META.shoring.path,
+      equipment:(opts.sheetImages && opts.sheetImages.equipment)|| CH4_SHEET_META.equipment.path,
+      electric: (opts.sheetImages && opts.sheetImages.electric) || CH4_SHEET_META.electric.path
+    };
+
     const fieldCounts = { '가시설': 0, '건설장비': 0, '전기안전': 0, '일반안전': 0 };
     llList.forEach(item => { fieldCounts[item.field] = (fieldCounts[item.field] || 0) + 1; });
 
@@ -1194,6 +1260,8 @@
       meta: { generatedAt, siteLabel, periodLabel, defaultInspector, llTotal: llList.length, allMajorTotal, llTopTypes, llTopAgents, fieldCounts, workStopIsDummy, workStopCount: workStopList.length },
       fieldOrder: FIELD_ORDER,
       fieldMeta: FIELD_META,
+      sheetImages,
+      sheetCallouts: CH4_SHEET_CALLOUTS,
       ch1: {
         process: CH1_PROCESS_STEPS,
         equipment: CH1_EQUIPMENT_CARDS,
@@ -1209,9 +1277,9 @@
         safetyPoints: SAFETY_POINT_CARDS
       },
       ch4: {
-        holdPoint: CH4_CHECKLISTS.holdPoint,
-        eightFacilities: CH4_CHECKLISTS.eightFacilities,
-        fivePoints: syncedFivePoints
+        holdPoint: ch4HoldPoint,
+        eightFacilities: ch4EightFac,
+        fivePoints: ch4FivePoints
       }
     };
 
@@ -1220,7 +1288,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>주택현장, 안전관리 — 신입직원 현장안전 온보딩 교육자료</title>
+<title>주택현장, 안전관리 — 현장 안전점검 교육자료</title>
 <style>
   /* ═══ THEME TOKENS (Dark 3D Hypergraphic Default + Light Projector Mode) ═══ */
   :root, [data-theme="dark"] {
@@ -1545,10 +1613,10 @@
   }
   .hub-kpi {
     margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
-    display: flex; align-items: baseline; justify-content: space-between;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
   }
-  .hub-kpi strong { font-size: 20px; font-weight: 900; color: var(--card-accent, #38bdf8); }
-  .hub-kpi span { font-size: 11px; color: var(--text-muted); font-weight: 700; }
+  .hub-kpi strong { font-size: 17.5px; font-weight: 900; color: var(--card-accent, #38bdf8); white-space: nowrap; flex-shrink: 0; }
+  .hub-kpi span { font-size: 11px; color: var(--text-muted); font-weight: 700; text-align: right; }
 
   /* ═══ VIEW 1: CH1 주택현장 특성 ═══ */
   .proc-stage {
@@ -1847,6 +1915,108 @@
   .chk-prog-track { height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
   .chk-prog-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2563eb, #10b981); transition: width 0.25s ease; }
 
+  /* ── [v187] 체크리스트 상단 안전수칙 그림 카드 (근로자 PPT 스타일 + 클릭 연동) ── */
+  .chk-visual-box {
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    border-radius: 14px; padding: 8px 10px 10px;
+    box-shadow: 0 6px 18px rgba(30, 58, 138, 0.22);
+  }
+  .chk-visual-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 7px;
+  }
+  .chk-visual-tab {
+    background: #ffffff; color: #1e3a8a; font-size: 12px; font-weight: 900;
+    padding: 4px 14px; border-radius: 9px 14px 4px 4px;
+  }
+  .chk-visual-legend {
+    display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.95);
+  }
+  .chk-visual-stage {
+    position: relative; width: 100%; max-width: 760px; margin: 0 auto;
+    aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden;
+    background: #dbeafe; border: 2px solid rgba(255,255,255,0.92);
+  }
+  .chk-visual-stage img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .chk-visual-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  }
+  .chk-callout-g { cursor: pointer; transition: opacity 0.14s; }
+  .chk-callout-g:hover { opacity: 0.92; }
+  .chk-visual-strip {
+    margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+  }
+  .chk-vpill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+    background: #ffffff; border: 2px solid #2563eb; color: #1e3a8a;
+    font-size: 11.8px; font-weight: 900; cursor: pointer; transition: all 0.14s;
+    box-shadow: 0 2px 6px rgba(15,23,42,0.16);
+  }
+  .chk-vpill:hover { transform: translateY(-1px); }
+  .chk-vpill.is-hold { border-color: #dc2626; color: #b91c1c; }
+  .chk-vpill.checked { background: #ecfdf5; border-color: #059669; color: #047857; }
+  .chk-vpill-num {
+    width: 20px; height: 20px; border-radius: 50%; background: #2563eb; color: #fff;
+    font-size: 11px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .chk-vpill.is-hold .chk-vpill-num { background: #dc2626; }
+  .chk-vpill.checked .chk-vpill-num { background: #10b981; }
+  .chk-db-chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
+    font-size: 11.2px; font-weight: 900; cursor: pointer; border: 1px solid #93c5fd;
+    background: #eff6ff; color: #1d4ed8; transition: all 0.15s;
+  }
+  .chk-db-chip:hover { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .chk-db-chip.rep { background: #fff1f2; color: #be123c; border-color: #fda4af; }
+  .chk-db-chip.rep:hover { background: #e11d48; color: #fff; border-color: #e11d48; }
+
+  /* ── [v187] 이미지 전달·복사·저장 전용 미리보기 팝업 ── */
+  .img-share-backdrop {
+    position: fixed; inset: 0; z-index: 1150;
+    background: rgba(2, 6, 23, 0.84); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .img-share-backdrop.open { display: flex; animation: fadeIn 0.16s ease-out; }
+  .img-share-shell {
+    width: min(760px, 96vw); max-height: 92vh; overflow-y: auto;
+    background: #ffffff; color: #0f172a; border-radius: 20px;
+    border: 2px solid #cbd5e1; padding: 18px 20px;
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.62);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .img-share-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding-bottom: 10px; border-bottom: 1.5px solid #e2e8f0;
+  }
+  .img-share-preview-box {
+    background: #f1f5f9; border: 1.5px solid #cbd5e1; border-radius: 12px;
+    padding: 8px; max-height: 52vh; overflow-y: auto; text-align: center;
+  }
+  .img-share-preview-box img {
+    max-width: 100%; height: auto; border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16);
+    -webkit-touch-callout: default; user-select: auto;
+  }
+  .img-share-actions {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  .img-share-btn {
+    border: none; border-radius: 11px; padding: 11px 12px; font-size: 13px; font-weight: 900;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: transform 0.12s, filter 0.15s;
+  }
+  .img-share-btn:hover { transform: translateY(-1px); filter: brightness(1.04); }
+  .img-share-guide {
+    background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px;
+    padding: 9px 12px; font-size: 11.8px; color: #1e3a8a; line-height: 1.55; font-weight: 700;
+  }
+  @media (max-width: 640px) {
+    .img-share-actions { grid-template-columns: 1fr; }
+  }
+
   /* ── Repeat Defect Cards (CH3-2) ── */
   .rep-kpi-row {
     flex-shrink: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
@@ -2020,7 +2190,7 @@
       <div class="brand-logo">🏗️</div>
       <div class="brand-txt">
         <strong>주택현장, 안전관리</strong>
-        <span>신입직원 현장안전 온보딩 · ${esc(siteLabel)}</span>
+        <span>주택현장 안전점검 교육자료 · ${esc(siteLabel)}</span>
       </div>
     </div>
 
@@ -2048,7 +2218,7 @@
   <main class="stage">
 
     <!-- ────────────────────────────────────────────────────────────────── -->
-    <!-- VIEW 0: HOME (3D 아파트 시뮬레이터 + 신입직원 4단계 스토리 허브)    -->
+    <!-- VIEW 0: HOME (3D 아파트 시뮬레이터 + 4단계 스토리 허브)             -->
     <!-- ────────────────────────────────────────────────────────────────── -->
     <section class="view active" id="view-home">
       <div class="home-grid">
@@ -2056,9 +2226,9 @@
         <div class="g-card canvas-card">
           <div class="canvas-hud-top">
             <div class="hud-pill">
-              <div class="hud-kicker">NEW HIRE ONBOARDING · 3D BIM SAFETY SIMULATOR</div>
+              <div class="hud-kicker">HOUSING SAFETY GUIDE · 3D BIM SAFETY SIMULATOR</div>
               <div class="hud-h1">주택현장, 안전관리</div>
-              <div class="hud-sub">신입직원을 위한 주택현장 안전 입문 · 3D 공정 체험 &amp; 실전 체크리스트</div>
+              <div class="hud-sub">주택현장 안전관리 표준 가이드 · 3D 공정 체험 &amp; 실전 체크리스트</div>
             </div>
           </div>
           <div class="cam-bar">
@@ -2080,7 +2250,7 @@
           </div>
         </div>
 
-        <!-- Right: New-Hire Golden Thread + 4 Chapter Cards -->
+        <!-- Right: Golden Thread + 4 Chapter Cards -->
         <div class="home-right">
           <div class="g-card flow-banner">
             <div class="flow-steps">
@@ -2089,7 +2259,7 @@
               <span class="flow-chip">③ 주요 부적합</span> →
               <span class="flow-chip">④ 체크리스트 점검</span>
             </div>
-            <span style="font-size:11px;color:var(--text-muted);font-weight:700;">신입직원 4단계 코스</span>
+            <span style="font-size:11px;color:var(--text-muted);font-weight:700;white-space:nowrap;flex-shrink:0;">현장안전 4단계 코스</span>
           </div>
 
           <div class="hub-cards">
@@ -2138,14 +2308,14 @@
               <div>
                 <div class="hub-num">STEP 04 · 어떻게 점검해야 할까?</div>
                 <div class="hub-title">4. 주택현장 점검요령</div>
-                <div class="hub-desc">신입직원이 현장에 나가 바로 꺼내 쓰는 3대 핵심 체크리스트를 클릭해 직접 연습합니다.</div>
+                <div class="hub-desc">현장에 나가 바로 꺼내 쓰는 3대 핵심 체크리스트를 클릭해 직접 점검하고 공유합니다.</div>
                 <div class="hub-tags">
                   <span class="mini-pill">안전 Hold Point</span>
                   <span class="mini-pill">8대 가시설 Point</span>
                   <span class="mini-pill">안전점검 5 Point</span>
                 </div>
               </div>
-              <div class="hub-kpi"><strong>3대 체크리스트</strong><span>클릭 체크 · 출력 / 이미지 저장</span></div>
+              <div class="hub-kpi"><strong>3대 체크리스트</strong><span>DB 연동 · 이미지 저장/공유</span></div>
             </div>
           </div>
         </div>
@@ -2160,7 +2330,7 @@
         <div class="ch-title-wrap">
           <span class="ch-num">CHAPTER 01</span>
           <h2 class="ch-title">1. 주택현장 특성</h2>
-          <span class="ch-badge">신입직원 입문 · "주택현장은 이렇게 진행되고 이런 장비를 씁니다"</span>
+          <span class="ch-badge">공정 이해 · "주택현장은 이렇게 진행되고 이런 장비를 씁니다"</span>
         </div>
         <div class="sub-tabs" id="ch1Tabs">
           <button class="sub-tab active" data-sub="ch1-proc" onclick="switchSub('ch1','ch1-proc')">① 공정진행 Progress (3D)</button>
@@ -2191,7 +2361,7 @@
       <!-- 1-2: 공종별 주요 건설장비 -->
       <div class="sub-panel" id="ch1-equip">
         <div class="story-strip">
-          <span>🚜 <strong>신입직원 가이드:</strong> 주택현장 각 공종에 투입되는 8대 핵심 장비·가시설입니다. 카드를 클릭하면 <strong>투입 공정 · 대표 위험 · 필수 점검 포인트</strong>를 바로 확인할 수 있습니다.</span>
+          <span>🚜 <strong>공종별 장비 가이드:</strong> 주택현장 각 공종에 투입되는 8대 핵심 장비·가시설입니다. 카드를 클릭하면 <strong>투입 공정 · 대표 위험 · 필수 점검 포인트</strong>를 바로 확인할 수 있습니다.</span>
           <button class="icon-btn" onclick="goView('ch2')">다음: 2. 주택현장 주요사고 →</button>
         </div>
         <div class="grid-4x2" id="ch1EquipGrid"></div>
@@ -2341,6 +2511,37 @@
   </div>
 </div>
 
+<!-- ═══ [v187] IMAGE SHARE / COPY PREVIEW MODAL (카톡 전달·복사·저장 전용) ═══ -->
+<div class="img-share-backdrop" id="chkImgShareModal" onclick="if(event.target===this) closeImgShareModal()">
+  <div class="img-share-shell" role="dialog" aria-modal="true" aria-label="점검 결과 이미지 전달">
+    <div class="img-share-head">
+      <div>
+        <div style="font-size:11.5px;font-weight:900;color:#2563eb;">점검 결과 이미지 전달 · 복사 · 저장</div>
+        <h3 id="chkShareModalTitle" style="font-size:17px;font-weight:900;color:#0f172a;margin-top:2px;">완료 결과 이미지 미리보기</h3>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:#334155;">
+          👤 점검자:
+          <input type="text" id="chkShareInspectorInput" class="chk-sheet-insp-input" style="width:100px;padding:3px 8px;font-size:12px;" placeholder="성함 입력" oninput="onShareInspectorInput(this.value)">
+        </label>
+        <button class="modal-close" style="background:#f1f5f9;color:#0f172a;border-color:#cbd5e1;" onclick="closeImgShareModal()" title="닫기 (ESC)">×</button>
+      </div>
+    </div>
+    <div class="img-share-preview-box">
+      <img id="chkShareImgPreview" alt="체크리스트 완료 결과 이미지" />
+    </div>
+    <div class="img-share-actions" id="chkShareActionsRow">
+      <button type="button" class="img-share-btn" id="btnCopyShareImg" style="background:#FEE500;color:#191919;" onclick="copyShareModalImage()">📋 이미지 복사 (카톡 Ctrl+V)</button>
+      <button type="button" class="img-share-btn" style="background:#2563eb;color:#ffffff;" onclick="saveShareModalImage()">📥 PNG 파일 저장</button>
+      <button type="button" class="img-share-btn" id="btnNativeShareImg" style="background:#059669;color:#ffffff;" onclick="nativeShareModalImage()">📱 모바일 공유 (카카오톡)</button>
+    </div>
+    <div class="img-share-guide">
+      <div>💻 <strong>PC 카카오톡:</strong> <strong>[이미지 복사]</strong> 버튼 클릭 → 카카오톡 대화창에 <strong>Ctrl+V</strong> 붙여넣기 (또는 위 이미지 우클릭 → 이미지 복사)</div>
+      <div>📱 <strong>모바일 카카오톡:</strong> <strong>[모바일 공유]</strong>에서 카카오톡 선택 · 카톡 내부 브라우저에서는 위 이미지를 <strong>길게 눌러 [이미지 저장/공유]</strong></div>
+    </div>
+  </div>
+</div>
+
 <!-- ═══ UNIVERSAL DRILL-DOWN MODAL ═══ -->
 <div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) closeModal()">
   <div class="modal-box" role="dialog" aria-modal="true">
@@ -2363,6 +2564,7 @@ let currentView = 'home';
 let currentPhaseIdx = 3; // 기본: STEP 04 지상 기준층 골조공사
 let llFieldFilter = 'ALL';
 let llSearchQuery = '';
+let llRegexFilter = null; // { label, pattern } — 4장 체크리스트 DB 배지 클릭 시 연동 필터
 let llPage = 1;
 const LL_PER_PAGE = 6;
 let useRepeatDemo = false;
@@ -2535,7 +2737,7 @@ function renderPhaseInspector() {
       <div class="pd-col"><h5>👷 주요 작업행동</h5><ul>\${p.behaviors.map(x => \`<li class="pd-item-btn" onclick="openProcessModal(\${p.idx})">\${escH(x)}</li>\`).join('')}</ul></div>
     </div>
     <div class="pd-risk">
-      <div><strong>⚠️ 신입직원 핵심 주시 포인트:</strong> \${escH(p.keyRisk)}</div>
+      <div><strong>⚠️ 현장 핵심 주시 포인트:</strong> \${escH(p.keyRisk)}</div>
       <button class="icon-btn" style="flex-shrink:0;" onclick="jumpToLLByField('\${p.fields[0]}')">3장 관련 부적합 →</button>
     </div>
   \`;
@@ -2566,7 +2768,7 @@ function openBehaviorModal(i) {
       <div class="m-ba-box m-ba-after"><strong style="color:var(--ok);">✅ 표준 정상 작업행동</strong><p style="margin-top:6px;">\${escH(b.normal)}</p></div>
       <div class="m-ba-box m-ba-before"><strong style="color:var(--danger);">❌ 불안전 행동 유발 패턴</strong><p style="margin-top:6px;">\${escH(b.unsafe)}</p></div>
     </div>
-    <div class="m-sec" style="margin-top:12px;"><h5>👀 신규 관리자 현장 관찰 포인트</h5><p>\${escH(b.observe)}</p></div>
+    <div class="m-sec" style="margin-top:12px;"><h5>👀 현장 핵심 관찰 포인트</h5><p>\${escH(b.observe)}</p></div>
   \`);
 }
 
@@ -2754,7 +2956,10 @@ function renderCh3() {
   if (sumStrip) {
     const t3 = (DATA.meta.llTopTypes || []).map(x => \`\${escH(x.name)}(\${x.cnt})\`).join(' · ') || '-';
     const a3 = (DATA.meta.llTopAgents || []).map(x => \`\${escH(x.name)}(\${x.cnt})\`).join(' · ') || '-';
-    sumStrip.innerHTML = \`<span>📊 <strong>중부적합 DB 전량 반영: 총 \${DATA.ch3.ll.length}건</strong> &nbsp;|&nbsp; 최다 유형: <strong>\${t3}</strong> &nbsp;|&nbsp; 최다 기인물: <strong>\${a3}</strong></span>
+    const rxChip = llRegexFilter
+      ? \` <button class="icon-btn" style="background:#2563eb;color:#fff;border:none;padding:3px 10px;font-size:11px;margin-left:6px;" onclick="clearLLRegexFilter()">🔗 [\${escH(llRegexFilter.label)}] 연동 필터 해제 ×</button>\`
+      : '';
+    sumStrip.innerHTML = \`<span>📊 <strong>중부적합 DB 전량 반영: 총 \${DATA.ch3.ll.length}건</strong> &nbsp;|&nbsp; 최다 유형: <strong>\${t3}</strong> &nbsp;|&nbsp; 최다 기인물: <strong>\${a3}</strong>\${rxChip}</span>
       <span style="font-size:11.5px;color:var(--text-muted);">카드를 클릭하면 상세 원인·대책·법적기준이 열립니다</span>\`;
   }
   const fc = DATA.meta.fieldCounts;
@@ -2786,7 +2991,7 @@ function renderRepeatSection() {
   const bTxt = $('#repBannerText');
   if (bTxt) {
     bTxt.innerHTML = rep.isDemo
-      ? '📘 <strong>반복부적합 (신입직원 교육용 예시):</strong> 관리자용 PPT와 동일한 1년 동일현장 반복부적합 분석 화면 예시입니다.'
+      ? '📘 <strong>반복부적합 (교육용 예시):</strong> 관리자용 PPT와 동일한 1년 동일현장 반복부적합 분석 화면 예시입니다.'
       : '🔁 <strong>반복부적합 (관리자용 PPT 데이터 연동):</strong> 기준차수 직전 1년간 동일 현장에서 같은 <strong>사고유형 · 기인물</strong>이 재발한 중부적합입니다.';
   }
 
@@ -2813,7 +3018,7 @@ function renderRepeatSection() {
       <span>\${escH(pastNote)} · \${rep.pastMajorTotal || 0}건</span>
     </div>
     <div class="g-card rep-kpi" style="--rk-c:var(--ok);">
-      <small>신입직원 핵심 체크</small>
+      <small>현장 핵심 체크</small>
       <strong>1년 재발 집중감시</strong>
       <span>반복 항목 → 4장 체크리스트 필수 적용</span>
     </div>
@@ -2826,7 +3031,7 @@ function renderRepeatSection() {
       <div style="font-size:16px;font-weight:900;color:var(--ok);">현재 조회 기준 반복부적합 0건</div>
       <div style="font-size:12.5px;color:var(--text-sub);max-width:520px;line-height:1.55;">
         기준 차수(\${escH((rep.baseRound && rep.baseRound.fullLabel) || '최근 차수')}) 직전 1년간 동일 현장에서 같은 유형·기인물이 재발한 중부적합이 없습니다.<br>
-        신입직원 교육용으로 반복부적합 사례를 함께 설명하려면 아래 버튼을 눌러주세요.
+        교육용으로 반복부적합 사례를 함께 설명하려면 아래 버튼을 눌러주세요.
       </div>
       <button class="icon-btn" style="background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;border:none;padding:9px 16px;" onclick="toggleRepeatDemo()">📘 주택현장 대표 반복부적합 예시 보기</button>
     </div>\`;
@@ -2868,7 +3073,7 @@ function openWorkStopModal(i) {
     </div>
     <div class="m-sec" style="border-color:rgba(244,63,94,0.45);"><h5 style="color:var(--danger);">🚨 즉시 작업중지(Work Stop) 발동 사유</h5><p>\${escH(ws.reason)}</p></div>
     <div class="m-sec" style="border-color:rgba(52,211,153,0.45);"><h5 style="color:var(--ok);">🔓 작업 재개(Release) 필수 승인 조건</h5><p>\${escH(ws.releaseCond)}</p></div>
-    <div class="m-sec" style="border-color:rgba(56,189,248,0.45);"><h5>💡 \${escH(ws.rookieTip)}</h5></div>
+    <div class="m-sec" style="border-color:rgba(56,189,248,0.45);"><h5>💡 \${escH(ws.keyTip || '')}</h5></div>
     <div style="text-align:right;margin-top:8px;">
       <button class="icon-btn" style="background:linear-gradient(135deg,#059669,#0d9488);color:#fff;border:none;padding:9px 15px;" onclick="closeModal();goView('ch4');selectChkCat('holdPoint');">4장 안전 Hold Point 체크리스트 확인 →</button>
     </div>
@@ -2890,7 +3095,7 @@ function openRepeatModal(idx) {
     </div>
     <div class="m-sec" style="border-color:rgba(244,63,94,0.4);"><h5 style="color:var(--danger);">🔍 왜 계속 반복 발생하는가? (DB 원인 분석)</h5><p><strong>\${escH((it.cause && it.cause.diagHeadline) || '')}</strong></p></div>
     <div class="m-sec"><h5>📍 현장 반복 양상</h5><p>\${escH((it.cause && it.cause.diagDetail) || '')}</p></div>
-    <div class="m-sec" style="border-color:rgba(56,189,248,0.45);"><h5>💡 신입직원 현장 점검 포인트</h5><p>이미 과거 1년 동안 여러 차수에서 지적된 고질 항목입니다. 4장의 <strong>안전 Hold Point · 8대 가시설 · 안전점검 5 Point</strong> 체크리스트로 작업 전부터 선제 확인하세요.</p></div>
+    <div class="m-sec" style="border-color:rgba(56,189,248,0.45);"><h5>💡 현장 핵심 점검 포인트</h5><p>이미 과거 1년 동안 여러 차수에서 지적된 고질 항목입니다. 4장의 <strong>안전 Hold Point · 8대 가시설 · 안전점검 5 Point</strong> 체크리스트로 작업 전부터 선제 확인하세요.</p></div>
     <div style="text-align:right;margin-top:8px;">
       <button class="icon-btn" style="background:linear-gradient(135deg,#059669,#0d9488);color:#fff;border:none;padding:9px 15px;" onclick="closeModal();goView('ch4');">4장 체크리스트로 점검요령 익히기 →</button>
     </div>
@@ -2899,7 +3104,28 @@ function openRepeatModal(idx) {
 
 function setLLFilter(key) {
   llFieldFilter = key;
+  llRegexFilter = null;
   llPage = 1;
+  renderCh3();
+}
+function clearLLRegexFilter() {
+  llRegexFilter = null;
+  llPage = 1;
+  renderCh3();
+}
+function jumpToLLByChecklist(catKey, grpIdx) {
+  const cat = DATA.ch4[catKey];
+  const grp = cat && cat.groups[grpIdx];
+  if (!grp) return;
+  closeChecklistPopup();
+  llFieldFilter = 'ALL';
+  llSearchQuery = '';
+  const inp = $('#llSearchInput');
+  if (inp) inp.value = '';
+  llRegexFilter = grp.dbRegex ? { label: grp.name, pattern: grp.dbRegex } : null;
+  llPage = 1;
+  goView('ch3');
+  switchSub('ch3', 'ch3-ll');
   renderCh3();
 }
 function onLLSearch(val) {
@@ -2909,6 +3135,7 @@ function onLLSearch(val) {
 }
 function jumpToLLByField(field) {
   llFieldFilter = field || 'ALL';
+  llRegexFilter = null;
   llPage = 1;
   goView('ch3');
   switchSub('ch3', 'ch3-ll');
@@ -2916,8 +3143,16 @@ function jumpToLLByField(field) {
 }
 
 function getFilteredLL() {
+  let rx = null;
+  if (llRegexFilter && llRegexFilter.pattern) {
+    try { rx = new RegExp(llRegexFilter.pattern, 'i'); } catch (_) { rx = null; }
+  }
   return DATA.ch3.ll.filter(item => {
     if (llFieldFilter !== 'ALL' && item.field !== llFieldFilter) return false;
+    if (rx) {
+      const hay = [item.type, item.agent, item.workGroup, item.content, item.location].join(' ');
+      if (!rx.test(hay)) return false;
+    }
     if (llSearchQuery) {
       const hay = (item.content + ' ' + item.workGroup + ' ' + item.location + ' ' + item.agent + ' ' + item.type + ' ' + item.cause + ' ' + item.action).toLowerCase();
       if (!hay.includes(llSearchQuery)) return false;
@@ -3068,7 +3303,7 @@ function openSafetyPointModal(i) {
       <div style="background:#fff;border-radius:12px;padding:6px;">\${sp.svg}</div>
     </div>
     <div class="m-sec">
-      <h5>✅ 신규 관리자 핵심 점검 Point 4가지</h5>
+      <h5>✅ 현장 핵심 점검 Point 4가지</h5>
       <ul>\${sp.keyRules.map(r => \`<li>\${escH(r)}</li>\`).join('')}</ul>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -3082,8 +3317,10 @@ function openSafetyPointModal(i) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// RENDER CHAPTER 4: 주택현장 점검요령 (카드 선택 → 깔끔한 화이트 점검표 팝업)
+// RENDER CHAPTER 4: 주택현장 점검요령 (DB 연동 · 상단 그림 + 하단 체크리스트)
 // ═══════════════════════════════════════════════════════════════════════════
+let lastSharePayload = null; // { dataUrl, blob, filename, title, text, catKey, grpIdx }
+
 function selectChkCat(catKey) {
   activeChkCat = catKey;
   renderCh4();
@@ -3097,6 +3334,10 @@ function openChecklistPopup(idx) {
 function closeChecklistPopup() {
   const pop = $('#chkPopupModal');
   if (pop) pop.classList.remove('open');
+}
+function closeImgShareModal() {
+  const m = $('#chkImgShareModal');
+  if (m) m.classList.remove('open');
 }
 function selectChkGroup(idx) {
   openChecklistPopup(idx);
@@ -3113,25 +3354,119 @@ function resetCurrentChecklist() {
   renderCh4();
 }
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeChecklistPopup();
+  if (e.key === 'Escape') {
+    if ($('#chkImgShareModal') && $('#chkImgShareModal').classList.contains('open')) {
+      closeImgShareModal();
+    } else {
+      closeChecklistPopup();
+    }
+  }
 });
+
+function buildChkVisualHtml(catKey, grp, isFivePt) {
+  const imgSrc = (DATA.sheetImages && grp.sheetKey && DATA.sheetImages[grp.sheetKey]) || '';
+  if (!imgSrc) return '';
+  const callouts = (grp.showCallouts && DATA.sheetCallouts && DATA.sheetCallouts[grp.sheetKey]) || null;
+
+  let svgOverlay = '';
+  let stripHtml = '';
+  if (callouts && callouts.length >= grp.items.length) {
+    // 근로자용 PPT 안전수칙 카드와 동일한 1~5번 말풍선 + 지시선 + 타깃점 SVG 오버레이 (클릭 시 즉시 확인완료 연동!)
+    const linesArr = [];
+    const pillsArr = [];
+    grp.items.forEach((it, ii) => {
+      const c = callouts[ii];
+      if (!c) return;
+      const key = \`\${catKey}:\${grp.id}:\${ii}\`;
+      const isCk = Boolean(checkedState[key]);
+      const isHold = isFivePt ? Boolean(it.isHold) : (it.tag === '필수' || it.tag === '핵심');
+      const numLabel = String(isFivePt ? it.num : (ii + 1));
+      const kwBase = it.keyword || it.tag || \`Point \${ii + 1}\`;
+      const kw = isCk ? \`\${kwBase} ✓\` : kwBase;
+      const bh = 54;
+      const bw = Math.max(Math.round(c.bw * 1280), Math.min(395, 72 + kw.length * 23));
+      const bx = Math.max(10, Math.min(1270 - bw, Math.round(c.bx * 1280)));
+      const by = Math.max(10, Math.min(710 - bh, Math.round(c.by * 720)));
+      const cx = Math.round(bx + bw / 2);
+      const cy = Math.round(by + bh / 2);
+      const tx = Math.round(c.tx * 1280);
+      const ty = Math.round(c.ty * 720);
+      const strokeCol = isCk ? '#059669' : (isHold ? '#dc2626' : '#2563eb');
+      const fillCol = isCk ? '#ecfdf5' : '#ffffff';
+      const txtCol = isCk ? '#047857' : (isHold ? '#b91c1c' : '#1e3a8a');
+
+      linesArr.push(\`
+        <line x1="\${cx}" y1="\${cy}" x2="\${tx}" y2="\${ty}" stroke="#ffffff" stroke-width="8" stroke-linecap="round" opacity="0.94"/>
+        <line x1="\${cx}" y1="\${cy}" x2="\${tx}" y2="\${ty}" stroke="\${strokeCol}" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="\${tx}" cy="\${ty}" r="11" fill="#ffffff" stroke="\${strokeCol}" stroke-width="4"/>
+        <circle cx="\${tx}" cy="\${ty}" r="5" fill="\${strokeCol}"/>
+      \`);
+      pillsArr.push(\`
+        <g class="chk-callout-g" onclick="toggleChkItem('\${key}')">
+          <rect x="\${bx + 2}" y="\${by + 4}" width="\${bw}" height="\${bh}" rx="27" fill="rgba(15,23,42,0.24)"/>
+          <rect x="\${bx}" y="\${by}" width="\${bw}" height="\${bh}" rx="27" fill="\${fillCol}" stroke="\${strokeCol}" stroke-width="4"/>
+          <circle cx="\${bx + 28}" cy="\${by + bh / 2}" r="19" fill="\${strokeCol}"/>
+          <text x="\${bx + 28}" y="\${by + bh / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-size="22" font-weight="900" fill="#ffffff">\${escH(numLabel)}</text>
+          <text x="\${bx + 56}" y="\${by + bh / 2 + 1}" text-anchor="start" dominant-baseline="central" font-size="22" font-weight="900" fill="\${txtCol}">\${escH(kw)}</text>
+        </g>
+      \`);
+    });
+    svgOverlay = \`<svg class="chk-visual-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">\${linesArr.join('')}\${pillsArr.join('')}</svg>\`;
+  } else {
+    // Hold Point / 8대 가시설: 상단 안전수칙 그림 + 하단 1~5번 클릭 연동 핵심 키워드 스트립
+    stripHtml = \`<div class="chk-visual-strip">\${grp.items.map((it, ii) => {
+      const key = \`\${catKey}:\${grp.id}:\${ii}\`;
+      const isCk = Boolean(checkedState[key]);
+      const isHold = it.tag === '필수' || it.tag === '핵심';
+      const kw = it.keyword || it.tag || \`항목 \${ii + 1}\`;
+      return \`<button type="button" class="chk-vpill \${isHold ? 'is-hold' : ''} \${isCk ? 'checked' : ''}" onclick="toggleChkItem('\${key}')">
+        <span class="chk-vpill-num">\${ii + 1}</span>
+        <span>\${escH(kw)}\${isCk ? ' ✓' : ''}</span>
+      </button>\`;
+    }).join('')}</div>\`;
+  }
+
+  return \`
+    <div class="chk-visual-box">
+      <div class="chk-visual-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span class="chk-visual-tab">안전 수칙 카드</span>
+          <span style="color:#ffffff;font-size:13.5px;font-weight:900;">\${escH(grp.name)}</span>
+        </div>
+        <div class="chk-visual-legend">
+          <span><b style="color:#fca5a5;">●</b> 빨강: 필수(Hold)</span>
+          <span><b style="color:#bfdbfe;">●</b> 파랑: 확인</span>
+          <span><b style="color:#6ee7b7;">●</b> 초록: ✓ 완료 (클릭 체크)</span>
+        </div>
+      </div>
+      <div class="chk-visual-stage">
+        <img src="\${escH(imgSrc)}" alt="\${escH(grp.name)} 안전 수칙 일러스트" />
+        \${svgOverlay}
+      </div>
+      \${stripHtml}
+    </div>
+  \`;
+}
 
 function renderCh4() {
   const catOrder = ['holdPoint', 'eightFacilities', 'fivePoints'];
-  // 1) 상단 3대 점검요령 클릭 버튼
+  // 1) 상단 3대 점검요령 클릭 버튼 (DB 연동 건수 실시간 표시)
   $('#ch4CatRow').innerHTML = catOrder.map((k, idx) => {
     const cat = DATA.ch4[k];
     const isAct = k === activeChkCat;
     const totalItems = cat.groups.reduce((s, g) => s + g.items.length, 0);
     let doneItems = 0;
     cat.groups.forEach(g => g.items.forEach((_, ii) => { if (checkedState[\`\${k}:\${g.id}:\${ii}\`]) doneItems++; }));
+    const dbBadge = (cat.dbTotalMatched || 0) > 0
+      ? \` · 📊 DB \${cat.dbTotalMatched}건 연동\`
+      : '';
     return \`<button class="chk-cat-btn \${isAct ? 'active' : ''}" style="--cat-c:\${cat.color};" onclick="selectChkCat('\${k}')">
       <div style="display:flex;align-items:center;gap:11px;">
         <div style="width:42px;height:42px;border-radius:11px;background:var(--surface-inner);border:1.5px solid \${cat.color};display:flex;align-items:center;justify-content:center;font-size:21px;flex-shrink:0;">\${cat.icon}</div>
         <div>
-          <div style="font-size:10.5px;font-weight:900;color:\${cat.color};">CHECKLIST 0\${idx + 1} · \${cat.groups.length}개 항목</div>
+          <div style="font-size:10.5px;font-weight:900;color:\${cat.color};">CHECKLIST 0\${idx + 1} · \${cat.groups.length}개 항목\${dbBadge}</div>
           <div style="font-size:15.5px;font-weight:900;margin-top:2px;">\${escH(cat.title)}</div>
-          <div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-top:2px;">아래 카드를 누르면 점검표 팝업이 열립니다</div>
+          <div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-top:2px;">카드를 누르면 상단 그림+체크리스트 팝업이 열립니다</div>
         </div>
       </div>
       <div style="text-align:right;flex-shrink:0;">
@@ -3146,19 +3481,21 @@ function renderCh4() {
   const grp = cat.groups[gIdx] || cat.groups[0];
   const gridColsClass = cat.groups.length >= 8 ? 'cols-4' : (cat.groups.length <= 4 ? 'cols-2' : '');
 
-  // 2) 메인 화면: 세부 체크리스트 선택 카드 그리드 (클릭 시 팝업 오픈!)
+  // 2) 메인 화면: 세부 체크리스트 선택 카드 그리드 (DB 중부적합·반복 건수 실시간 배지 포함)
   $('#ch4GroupSidebar').innerHTML = \`
     <div class="story-strip" style="border-left-color:\${cat.color};">
       <span>\${cat.icon} <strong>\${escH(cat.title)}:</strong> \${escH(cat.subtitle)}</span>
-      <span style="font-size:11.5px;color:var(--accent);font-weight:900;">카드를 클릭하면 체크리스트 점검 팝업이 열립니다 ↗</span>
+      <span style="font-size:11.5px;color:var(--accent);font-weight:900;">📊 DB 중부적합 \${cat.dbTotalMatched || 0}건 연동 · 카드 클릭 시 점검 팝업 ↗</span>
     </div>
     <div class="chk-card-grid \${gridColsClass}">
       \${cat.groups.map((g, i) => {
         const done = g.items.filter((_, ii) => checkedState[\`\${activeChkCat}:\${g.id}:\${ii}\`]).length;
         const allDone = done === g.items.length;
+        const dbCnt = g.dbCount || 0;
+        const repCnt = g.repeatCount || 0;
         return \`<div class="g-card clickable chk-launch-card \${allDone ? 'done' : ''}" style="--cat-c:\${cat.color};" onclick="openChecklistPopup(\${i})">
           <div>
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding-right:52px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;padding-right:52px;">
               <span class="ll-badge" style="background:rgba(56,189,248,0.16);color:\${cat.color};">\${escH(g.badge)}</span>
               <span class="mini-pill" style="\${allDone ? 'background:rgba(16,185,129,0.2);color:var(--ok);border-color:var(--ok);' : ''}">\${allDone ? '✓ 점검 완료' : done + '/' + g.items.length + ' 확인'}</span>
             </div>
@@ -3166,13 +3503,17 @@ function renderCh4() {
               <span style="font-size:22px;flex-shrink:0;">\${g.icon}</span>
               <div style="font-size:15.5px;font-weight:900;line-height:1.3;">\${escH(g.name)}</div>
             </div>
-            <div style="font-size:11.8px;color:var(--text-sub);line-height:1.5;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px;">
+              <span class="mini-pill" style="background:rgba(37,99,235,0.16);color:#60a5fa;border-color:rgba(96,165,250,0.4);">📊 DB 중부적합 \${dbCnt}건</span>
+              \${repCnt > 0 ? \`<span class="mini-pill" style="background:rgba(244,63,94,0.16);color:#fb7185;border-color:rgba(244,63,94,0.4);">🔥 반복 \${repCnt}건</span>\` : ''}
+            </div>
+            <div style="font-size:11.6px;color:var(--text-sub);line-height:1.5;">
               <div>⏰ \${escH(g.timing)}</div>
               <div style="color:var(--danger);margin-top:2px;">⚠️ \${escH(g.risk)}</div>
             </div>
           </div>
           <div style="padding-top:9px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:\${allDone ? 'var(--ok)' : 'var(--accent)'};">
-            <span>\${allDone ? '✅ 점검 완료 · 결과 보기/공유' : '📋 체크리스트 점검 시작'}</span>
+            <span>\${allDone ? '✅ 점검 완료 · 결과 보기/공유' : '📋 그림 보고 체크리스트 점검'}</span>
             <span>↗</span>
           </div>
         </div>\`;
@@ -3180,7 +3521,7 @@ function renderCh4() {
     </div>
   \`;
 
-  // 3) 팝업 내부: 깔끔한 화이트 장표에서 직접 클릭 점검 → 바로 이미지 저장 · 카톡 공유!
+  // 3) 팝업 내부: 상단 안전수칙 그림(1~5번 연동) + 하단 깔끔한 화이트 점검표!
   const doneCnt = grp.items.filter((_, ii) => checkedState[\`\${activeChkCat}:\${grp.id}:\${ii}\`]).length;
   const pct = grp.items.length ? Math.round((doneCnt * 100) / grp.items.length) : 0;
   const isAllDone = grp.items.length > 0 && doneCnt === grp.items.length;
@@ -3192,6 +3533,9 @@ function renderCh4() {
   };
   const badgeColorMap = { holdPoint: '#881337', eightFacilities: '#1e3a8a', fivePoints: '#064e3b' };
   const dateDisplay = (doneCnt > 0 || inspectorName) ? getNowStamp() : '점검 시 자동 기록';
+  const visualHtml = buildChkVisualHtml(activeChkCat, grp, isFivePt);
+  const dbCountVal = grp.dbCount || 0;
+  const repCountVal = grp.repeatCount || 0;
 
   $('#ch4ChecklistPanel').innerHTML = \`
     <div class="chk-sheet">
@@ -3207,19 +3551,26 @@ function renderCh4() {
         <div class="chk-sheet-status \${isAllDone ? 'done' : ''}">\${isAllDone ? '✓ 점검 완료 (' + doneCnt + '/' + grp.items.length + ')' : (doneCnt > 0 ? '점검 ' + doneCnt + ' / ' + grp.items.length + ' 진행' : '필수 점검 ' + grp.items.length + '항목')}</div>
       </div>
 
-      <!-- 2) 점검시기 · 주요위험 한 줄 꽉 채움 바 -->
+      <!-- 2) 점검시기 · 주요위험 · DB 연동 배지 한 줄 바 -->
       <div class="chk-sheet-meta">
         <span>⏰ <strong>점검시기:</strong> \${escH(grp.timing)}</span>
-        <span class="meta-risk">⚠️ <strong>주요위험:</strong> \${escH(grp.risk)}</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="meta-risk">⚠️ <strong>주요위험:</strong> \${escH(grp.risk)}</span>
+          \${dbCountVal > 0 ? \`<button type="button" class="chk-db-chip" onclick="jumpToLLByChecklist('\${activeChkCat}',\${gIdx})" title="클릭하면 3장 중부적합 DB에서 관련 사례를 바로 확인합니다">📊 DB \${dbCountVal}건 보기 ↗</button>\` : ''}
+          \${repCountVal > 0 ? \`<span class="chk-db-chip rep" style="cursor:default;">🔥 1년 반복 \${repCountVal}건</span>\` : ''}
+        </div>
       </div>
 
-      <!-- 3) 직접 클릭해 체크하는 깔끔한 화이트 점검표 -->
+      <!-- 3) 상단 안전수칙 그림 카드 (근로자 PPT 스타일 · 1~5번 클릭 체크 연동) -->
+      \${visualHtml}
+
+      <!-- 4) 하단 직접 클릭 체크리스트 테이블 -->
       <table class="chk-sheet-tbl">
         <thead>
           <tr>
             <th style="width:48px;">No</th>
-            <th style="width:128px;">핵심 구분</th>
-            <th>점검 확인 항목 (항목을 눌러 확인완료 체크)</th>
+            <th style="width:136px;">핵심 구분</th>
+            <th>점검 확인 항목 (그림 번호 또는 행을 눌러 확인완료 체크)</th>
             <th style="width:124px;">점검 결과</th>
           </tr>
         </thead>
@@ -3229,10 +3580,10 @@ function renderCh4() {
             const isCk = Boolean(checkedState[key]);
             const isHold = isFivePt ? Boolean(it.isHold) : (it.tag === '필수' || it.tag === '핵심');
             const numBadge = isFivePt ? it.num : (ii + 1);
-            const pillText = isFivePt ? it.keyword : (it.tag || '확인');
+            const pillText = it.keyword || it.tag || '확인';
             return \`<tr class="chk-sheet-row \${isCk ? 'checked' : ''} \${isHold ? 'is-hold' : ''}" onclick="toggleChkItem('\${key}')">
               <td style="text-align:center;">
-                <span class="chk-sheet-num" style="background:\${isHold ? '#dc2626' : '#2563eb'};">\${numBadge}</span>
+                <span class="chk-sheet-num" style="background:\${isCk ? '#10b981' : (isHold ? '#dc2626' : '#2563eb')};">\${numBadge}</span>
               </td>
               <td style="text-align:center;">
                 <span class="chk-sheet-pill" style="background:\${isHold ? '#fee2e2' : '#dbeafe'};color:\${isHold ? '#b91c1c' : '#1d4ed8'};">\${escH(pillText)}</span>
@@ -3263,7 +3614,7 @@ function renderCh4() {
         <span style="font-size:12.5px;font-weight:900;color:\${isAllDone ? '#059669' : '#1e3a8a'};white-space:nowrap;">\${isAllDone ? '✅ 점검 완료!' : doneCnt + '/' + grp.items.length + ' (' + pct + '%)'}</span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="icon-btn" style="background:#FEE500;border-color:#eab308;color:#191919;padding:7px 14px;font-size:12.5px;font-weight:900;" onclick="shareChecklistKakao()">\${isAllDone ? '💬 완료 결과 이미지 카톡 보내기' : '💬 카톡 공유'}</button>
+        <button class="icon-btn" style="background:#FEE500;border-color:#eab308;color:#191919;padding:7px 14px;font-size:12.5px;font-weight:900;" onclick="shareChecklistKakao()">\${isAllDone ? '💬 완료 결과 이미지 카톡 보내기' : '💬 이미지 전달 · 카톡 공유'}</button>
         <button class="icon-btn" style="background:#2563eb;border:none;color:#fff;padding:7px 13px;font-size:12px;" onclick="downloadCurrentChecklistPng()">📥 이미지 저장 (.png)</button>
         <button class="icon-btn" style="background:#059669;border:none;color:#fff;padding:7px 12px;font-size:12px;" onclick="printCurrentChecklist()">🖨️ 출력</button>
         <button class="icon-btn" style="background:#ffffff;border:1px solid #cbd5e1;color:#334155;padding:7px 11px;font-size:12px;" onclick="resetCurrentChecklist()">🔄 초기화</button>
@@ -3291,13 +3642,13 @@ function showEduToast(msg) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'eduToastPill';
-    el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:1200;background:#0f172a;color:#f8fafc;border:1.5px solid #38bdf8;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:800;box-shadow:0 10px 28px rgba(0,0,0,0.45);transition:opacity 0.25s;';
+    el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:1300;background:#0f172a;color:#f8fafc;border:1.5px solid #38bdf8;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:800;box-shadow:0 10px 28px rgba(0,0,0,0.45);transition:opacity 0.25s;max-width:92vw;text-align:center;';
     document.body.appendChild(el);
   }
   el.textContent = msg;
   el.style.opacity = '1';
   clearTimeout(el._t);
-  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2800);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, 3200);
 }
 
 function wrapCanvasText(ctx, text, maxW) {
@@ -3346,7 +3697,21 @@ function fillRoundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function renderChecklistToCanvas(catKey, grpIdx) {
+function loadCanvasImage(src) {
+  return new Promise(resolve => {
+    if (!src) { resolve(null); return; }
+    const img = new Image();
+    if (!String(src).startsWith('data:')) {
+      try { img.crossOrigin = 'anonymous'; } catch (_) {}
+    }
+    const timer = setTimeout(() => resolve(null), 4500);
+    img.onload = () => { clearTimeout(timer); resolve(img); };
+    img.onerror = () => { clearTimeout(timer); resolve(null); };
+    img.src = src;
+  });
+}
+
+async function renderChecklistToCanvas(catKey, grpIdx) {
   const cat = DATA.ch4[catKey];
   const grp = cat && cat.groups[grpIdx];
   if (!cat || !grp) return null;
@@ -3363,33 +3728,43 @@ function renderChecklistToCanvas(catKey, grpIdx) {
   const FONT = '"Malgun Gothic", "Pretendard", "Apple SD Gothic Neo", sans-serif';
   const colNoX = PAD;
   const colTagX = PAD + 74;
-  const colTxtX = PAD + 258;
+  const colTxtX = PAD + 266;
   const colChkX = PAD + INNER_W - 210;
-  const textMaxW = (colChkX - colTxtX) - 36;
+  const textMaxW = (colChkX - colTxtX) - 34;
+
+  // 상단 안전수칙 그림 로드 (base64 임베드 시 즉시 로드 · CORS taint 0%)
+  const imgSrc = (DATA.sheetImages && grp.sheetKey && DATA.sheetImages[grp.sheetKey]) || '';
+  const sheetImg = await loadCanvasImage(imgSrc);
+  const callouts = (grp.showCallouts && DATA.sheetCallouts && DATA.sheetCallouts[grp.sheetKey]) || null;
+  const hasVisual = Boolean(sheetImg);
+  const imgW = 960;
+  const imgH = 540;
+  const stripH = (hasVisual && !callouts) ? 54 : 0;
+  const visualBoxH = hasVisual ? (52 + imgH + stripH + 16) : 0;
 
   // 사전 높이 계산용 측정 캔버스
   const mCv = document.createElement('canvas');
   const mCtx = mCv.getContext('2d');
 
-  // 1) 항목별 줄 수 측정 (렌더링 폰트와 동일 20.5px 사용)
+  // 1) 항목별 줄 수 측정
   const itemLayouts = grp.items.map((it, i) => {
     const isHold = isFivePt ? Boolean(it.isHold) : (it.tag === '필수' || it.tag === '핵심');
-    const pillTxt = isFivePt ? it.keyword : (it.tag || '확인');
+    const pillTxt = it.keyword || it.tag || '확인';
     const numTxt = String(isFivePt ? it.num : (i + 1));
     const isCk = Boolean(checkedState[\`\${catKey}:\${grp.id}:\${i}\`]);
-    mCtx.font = 'bold 20.5px ' + FONT;
+    mCtx.font = 'bold 20px ' + FONT;
     const lines = wrapCanvasText(mCtx, it.text, textMaxW);
-    const rowH = Math.max(74, lines.length * 32 + 34);
+    const rowH = Math.max(70, lines.length * 30 + 32);
     return { isHold, pillTxt, numTxt, isCk, lines, rowH };
   });
 
-  // 2) 전체 높이 계산 (깔끔한 화이트 점검표 — 승인기준·현장팁·하단푸터 없음)
-  const headerH = 156;
-  const metaH = 56;
-  const tblHdrH = 50;
+  // 2) 전체 높이 계산 (헤더 + 메타 + 상단 그림카드 + 체크표 + 하단 점검자바)
+  const headerH = 148;
+  const metaH = 54;
+  const tblHdrH = 48;
   const itemsH = itemLayouts.reduce((s, r) => s + r.rowH, 0);
-  const footBarH = 60;
-  const H = PAD + headerH + 16 + metaH + 16 + tblHdrH + itemsH + 16 + footBarH + PAD;
+  const footBarH = 58;
+  const H = PAD + headerH + 14 + metaH + (hasVisual ? (14 + visualBoxH) : 0) + 14 + tblHdrH + itemsH + 14 + footBarH + PAD;
 
   const cv = document.createElement('canvas');
   cv.width = W;
@@ -3408,7 +3783,7 @@ function renderChecklistToCanvas(catKey, grpIdx) {
 
   let y = PAD;
 
-  // ── 헤더 배너 ──
+  // ── 1) 헤더 배너 ──
   const grad = ctx.createLinearGradient(PAD, y, PAD + INNER_W, y + headerH);
   grad.addColorStop(0, th.primaryDark);
   grad.addColorStop(1, th.primary);
@@ -3416,41 +3791,38 @@ function renderChecklistToCanvas(catKey, grpIdx) {
   ctx.fillStyle = grad;
   ctx.fill();
 
-  // 카테고리 + 배지 필 (텍스트 길이에 맞춘 동적 폭)
   ctx.font = 'bold 17px ' + FONT;
   const badgeW = Math.max(126, Math.ceil(ctx.measureText(grp.badge).width) + 34);
-  fillRoundedRect(ctx, PAD + 28, y + 24, badgeW, 34, 17);
+  fillRoundedRect(ctx, PAD + 28, y + 22, badgeW, 34, 17);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
   ctx.fillStyle = th.primaryDark;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(grp.badge, PAD + 28 + badgeW / 2, y + 41);
+  ctx.fillText(grp.badge, PAD + 28 + badgeW / 2, y + 39);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(255,255,255,0.92)';
   ctx.font = 'bold 18px ' + FONT;
-  ctx.fillText(cat.title, PAD + 28 + badgeW + 16, y + 41);
+  ctx.fillText(cat.title, PAD + 28 + badgeW + 16, y + 39);
 
-  // 메인 타이틀
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 34px ' + FONT;
-  ctx.fillText(\`\${grp.name}  점검 체크리스트\`, PAD + 28, y + 102);
+  ctx.font = 'bold 33px ' + FONT;
+  ctx.fillText(\`\${grp.name}  점검 체크리스트\`, PAD + 28, y + 98);
 
-  // 우측 체크 완료율 배지
   const doneCnt = itemLayouts.filter(x => x.isCk).length;
   const allDone = itemLayouts.length > 0 && doneCnt === itemLayouts.length;
-  fillRoundedRect(ctx, PAD + INNER_W - 224, y + 24, 196, 44, 10);
+  fillRoundedRect(ctx, PAD + INNER_W - 224, y + 22, 196, 44, 10);
   ctx.fillStyle = allDone ? '#10b981' : 'rgba(255,255,255,0.18)';
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 18px ' + FONT;
   ctx.textAlign = 'center';
-  ctx.fillText(allDone ? \`✓ 점검 완료 (\${doneCnt}/\${itemLayouts.length})\` : (doneCnt > 0 ? \`점검 \${doneCnt} / \${itemLayouts.length} 진행\` : \`필수 점검 \${itemLayouts.length}항목\`), PAD + INNER_W - 126, y + 46);
+  ctx.fillText(allDone ? \`✓ 점검 완료 (\${doneCnt}/\${itemLayouts.length})\` : (doneCnt > 0 ? \`점검 \${doneCnt} / \${itemLayouts.length} 진행\` : \`필수 점검 \${itemLayouts.length}항목\`), PAD + INNER_W - 126, y + 44);
   ctx.textAlign = 'left';
-  y += headerH + 16;
+  y += headerH + 14;
 
-  // ── 메타 정보 바: 점검시기 · 주요위험 한 줄로 꽉 차게! ──
+  // ── 2) 메타 정보 바: 점검시기 · 주요위험 한 줄 ──
   fillRoundedRect(ctx, PAD, y, INNER_W, metaH, 12);
   ctx.fillStyle = '#f8fafc';
   ctx.fill();
@@ -3460,17 +3832,139 @@ function renderChecklistToCanvas(catKey, grpIdx) {
 
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 19px ' + FONT;
+  ctx.font = 'bold 18.5px ' + FONT;
   ctx.fillText(\`점검시기: \${grp.timing}\`, PAD + 24, y + metaH / 2);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#b91c1c';
-  ctx.font = 'bold 19px ' + FONT;
+  ctx.font = 'bold 18.5px ' + FONT;
   ctx.fillText(\`주요위험: \${grp.risk}\`, PAD + INNER_W - 24, y + metaH / 2);
   ctx.textAlign = 'left';
-  y += metaH + 16;
+  y += metaH + 14;
 
-  // ── 체크리스트 테이블 헤더 ──
+  // ── 3) 상단 안전수칙 그림 카드 (근로자 PPT 스타일 + 1~5번 말풍선/키워드 연동) ──
+  if (hasVisual) {
+    const vGrad = ctx.createLinearGradient(PAD, y, PAD, y + visualBoxH);
+    vGrad.addColorStop(0, '#2563eb');
+    vGrad.addColorStop(1, '#1d4ed8');
+    fillRoundedRect(ctx, PAD, y, INNER_W, visualBoxH, 16);
+    ctx.fillStyle = vGrad;
+    ctx.fill();
+
+    // 좌상단 화이트 탭 '안전 수칙 카드' + 테마명
+    fillRoundedRect(ctx, PAD + 14, y + 10, 148, 32, 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'bold 16px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.fillText('안전 수칙 카드', PAD + 88, y + 26);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 17.5px ' + FONT;
+    ctx.fillText(grp.name, PAD + 176, y + 26);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.font = 'bold 14.5px ' + FONT;
+    ctx.fillText('● 빨강: 필수(Hold)   ● 파랑: 확인   ● 초록: ✓ 완료', PAD + INNER_W - 18, y + 26);
+    ctx.textAlign = 'left';
+
+    // 16:9 일러스트 프레임
+    const imgX = Math.round(PAD + (INNER_W - imgW) / 2);
+    const imgY = y + 50;
+    ctx.save();
+    fillRoundedRect(ctx, imgX, imgY, imgW, imgH, 12);
+    ctx.clip();
+    ctx.drawImage(sheetImg, imgX, imgY, imgW, imgH);
+    ctx.restore();
+    fillRoundedRect(ctx, imgX, imgY, imgW, imgH, 12);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+    ctx.stroke();
+
+    if (callouts && callouts.length >= itemLayouts.length) {
+      // 지시선 + 타깃점 먼저 렌더
+      itemLayouts.forEach((row, ii) => {
+        const c = callouts[ii];
+        if (!c) return;
+        const bh = 42;
+        ctx.font = 'bold 17px ' + FONT;
+        const dispTxt = row.isCk ? (row.pillTxt + ' ✓') : row.pillTxt;
+        const kwW = Math.ceil(ctx.measureText(dispTxt).width);
+        const bw = Math.max(Math.round(c.bw * imgW), Math.min(324, 58 + kwW + 18));
+        const bx = imgX + Math.max(8, Math.min(imgW - bw - 8, Math.round(c.bx * imgW)));
+        const by = imgY + Math.max(8, Math.min(imgH - bh - 8, Math.round(c.by * imgH)));
+        const cx = bx + bw / 2;
+        const cy = by + bh / 2;
+        const tx = imgX + Math.round(c.tx * imgW);
+        const ty = imgY + Math.round(c.ty * imgH);
+        const strokeCol = row.isCk ? '#059669' : (row.isHold ? '#dc2626' : '#2563eb');
+        row._box = { bx, by, bw, bh, strokeCol };
+
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty);
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 6.5; ctx.lineCap = 'round'; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty);
+        ctx.strokeStyle = strokeCol; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.stroke();
+
+        ctx.beginPath(); ctx.arc(tx, ty, 8.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = strokeCol; ctx.stroke();
+        ctx.beginPath(); ctx.arc(tx, ty, 3.8, 0, Math.PI * 2);
+        ctx.fillStyle = strokeCol; ctx.fill();
+      });
+      // 번호 말풍선 최상단 렌더
+      itemLayouts.forEach((row) => {
+        if (!row._box) return;
+        const { bx, by, bw, bh, strokeCol } = row._box;
+        fillRoundedRect(ctx, bx + 2, by + 3, bw, bh, bh / 2);
+        ctx.fillStyle = 'rgba(15,23,42,0.22)'; ctx.fill();
+        fillRoundedRect(ctx, bx, by, bw, bh, bh / 2);
+        ctx.fillStyle = row.isCk ? '#ecfdf5' : '#ffffff'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = strokeCol; ctx.stroke();
+
+        ctx.beginPath(); ctx.arc(bx + 22, by + bh / 2, 14.5, 0, Math.PI * 2);
+        ctx.fillStyle = strokeCol; ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 16.5px ' + FONT; ctx.textAlign = 'center';
+        ctx.fillText(row.numTxt, bx + 22, by + bh / 2 + 1);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = row.isCk ? '#047857' : (row.isHold ? '#b91c1c' : '#1e3a8a');
+        ctx.font = 'bold 17px ' + FONT;
+        ctx.fillText(row.isCk ? (row.pillTxt + ' ✓') : row.pillTxt, bx + 44, by + bh / 2 + 1);
+      });
+    } else if (stripH > 0) {
+      // Hold Point / 8대 가시설: 그림 하단에 1~5번 핵심 키워드 알약 바 렌더
+      const gap = 10;
+      const cnt = itemLayouts.length;
+      const stripW = INNER_W - 28;
+      const pillW = Math.floor((stripW - gap * (cnt - 1)) / cnt);
+      const py = imgY + imgH + 10;
+      const ph = 40;
+      itemLayouts.forEach((row, ii) => {
+        const px = PAD + 14 + ii * (pillW + gap);
+        const strokeCol = row.isCk ? '#059669' : (row.isHold ? '#dc2626' : '#2563eb');
+        fillRoundedRect(ctx, px, py, pillW, ph, 20);
+        ctx.fillStyle = row.isCk ? '#ecfdf5' : '#ffffff'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = strokeCol; ctx.stroke();
+
+        ctx.beginPath(); ctx.arc(px + 20, py + ph / 2, 13, 0, Math.PI * 2);
+        ctx.fillStyle = strokeCol; ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 15px ' + FONT; ctx.textAlign = 'center';
+        ctx.fillText(row.numTxt, px + 20, py + ph / 2 + 1);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = row.isCk ? '#047857' : (row.isHold ? '#b91c1c' : '#1e3a8a');
+        ctx.font = 'bold 14.5px ' + FONT;
+        ctx.fillText(row.isCk ? (row.pillTxt + ' ✓') : row.pillTxt, px + 38, py + ph / 2 + 1);
+      });
+    }
+
+    y += visualBoxH + 14;
+  }
+
+  // ── 4) 체크리스트 테이블 헤더 ──
   ctx.fillStyle = '#e2e8f0';
   ctx.fillRect(PAD, y, INNER_W, tblHdrH);
   ctx.strokeStyle = '#64748b';
@@ -3480,14 +3974,14 @@ function renderChecklistToCanvas(catKey, grpIdx) {
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 18px ' + FONT;
   ctx.textAlign = 'center';
-  ctx.fillText('No', colNoX + 37, y + 25);
-  ctx.fillText('핵심 구분', colTagX + 92, y + 25);
-  ctx.fillText('점검 확인 항목', colTxtX + (colChkX - colTxtX) / 2, y + 25);
-  ctx.fillText('점검 결과', colChkX + 105, y + 25);
+  ctx.fillText('No', colNoX + 37, y + tblHdrH / 2);
+  ctx.fillText('핵심 구분', colTagX + 96, y + tblHdrH / 2);
+  ctx.fillText('점검 확인 항목', colTxtX + (colChkX - colTxtX) / 2, y + tblHdrH / 2);
+  ctx.fillText('점검 결과', colChkX + 105, y + tblHdrH / 2);
   ctx.textAlign = 'left';
   y += tblHdrH;
 
-  // ── 체크리스트 본문 행 ──
+  // ── 5) 체크리스트 본문 행 ──
   itemLayouts.forEach((row, idx) => {
     const ry = y;
     const rh = row.rowH;
@@ -3497,7 +3991,6 @@ function renderChecklistToCanvas(catKey, grpIdx) {
     ctx.lineWidth = 1.2;
     ctx.strokeRect(PAD, ry, INNER_W, rh);
 
-    // 세로 구분선
     [colTagX, colTxtX, colChkX].forEach(vx => {
       ctx.beginPath(); ctx.moveTo(vx, ry); ctx.lineTo(vx, ry + rh); ctx.stroke();
     });
@@ -3506,31 +3999,31 @@ function renderChecklistToCanvas(catKey, grpIdx) {
 
     // 1) 번호 원형 배지
     ctx.beginPath();
-    ctx.arc(colNoX + 37, midY, 19, 0, Math.PI * 2);
-    ctx.fillStyle = row.isHold ? '#dc2626' : '#2563eb';
+    ctx.arc(colNoX + 37, midY, 18, 0, Math.PI * 2);
+    ctx.fillStyle = row.isCk ? '#10b981' : (row.isHold ? '#dc2626' : '#2563eb');
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 19px ' + FONT;
+    ctx.font = 'bold 18px ' + FONT;
     ctx.textAlign = 'center';
     ctx.fillText(row.numTxt, colNoX + 37, midY + 1);
 
     // 2) 핵심 구분 필
-    fillRoundedRect(ctx, colTagX + 14, midY - 17, 156, 34, 8);
+    fillRoundedRect(ctx, colTagX + 12, midY - 17, 168, 34, 8);
     ctx.fillStyle = row.isHold ? '#fee2e2' : '#dbeafe';
     ctx.fill();
     ctx.fillStyle = row.isHold ? '#b91c1c' : '#1d4ed8';
-    ctx.font = 'bold 17px ' + FONT;
-    ctx.fillText(row.pillTxt, colTagX + 92, midY + 1);
+    ctx.font = 'bold 16.5px ' + FONT;
+    ctx.fillText(row.pillTxt, colTagX + 96, midY + 1);
 
-    // 3) 점검 항목 본문 (세로 가운데 정렬 + 단어 단위 줄바꿈)
+    // 3) 점검 항목 본문
     ctx.textAlign = 'left';
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 20.5px ' + FONT;
-    const totalTxtH = row.lines.length * 32;
-    let ty = midY - totalTxtH / 2 + 16;
+    ctx.font = 'bold 20px ' + FONT;
+    const totalTxtH = row.lines.length * 30;
+    let ty = midY - totalTxtH / 2 + 15;
     row.lines.forEach(ln => {
       ctx.fillText(ln, colTxtX + 18, ty);
-      ty += 32;
+      ty += 30;
     });
 
     // 4) 우측 체크 상태
@@ -3544,15 +4037,15 @@ function renderChecklistToCanvas(catKey, grpIdx) {
       ctx.fillText('✓ 확인완료', colChkX + 105, midY + 1);
     } else {
       ctx.fillStyle = '#334155';
-      ctx.font = 'bold 19px ' + FONT;
+      ctx.font = 'bold 18.5px ' + FONT;
       ctx.fillText('□ 양호   □ 불량', colChkX + 105, midY + 1);
     }
     ctx.textAlign = 'left';
     y += rh;
   });
 
-  // ── 하단 점검일시 · 점검자 바 ──
-  y += 16;
+  // ── 6) 하단 점검일시 · 점검자 바 ──
+  y += 14;
   fillRoundedRect(ctx, PAD, y, INNER_W, footBarH, 12);
   ctx.fillStyle = '#f8fafc';
   ctx.fill();
@@ -3576,91 +4069,152 @@ function renderChecklistToCanvas(catKey, grpIdx) {
   return cv;
 }
 
-function downloadCurrentChecklistPng() {
+async function buildChecklistPngPayload(catKey, grpIdx) {
+  const cat = DATA.ch4[catKey];
+  const grp = cat && cat.groups[grpIdx];
+  if (!cat || !grp) return null;
+  const cv = await renderChecklistToCanvas(catKey, grpIdx);
+  if (!cv) return null;
+  let dataUrl = '';
+  try { dataUrl = cv.toDataURL('image/png'); } catch (_) {}
+  const blob = await new Promise(resolve => {
+    try {
+      if (typeof cv.toBlob === 'function') cv.toBlob(b => resolve(b), 'image/png');
+      else resolve(null);
+    } catch (_) { resolve(null); }
+  });
+  const doneCnt = grp.items.filter((_, ii) => checkedState[\`\${catKey}:\${grp.id}:\${ii}\`]).length;
+  const safeName = \`점검완료_\${grp.name}\${inspectorName ? '_' + inspectorName : ''}\`.replace(/[\\s·/:*?"<>|]+/g, '_') + '.png';
+  return {
+    catKey, grpIdx, dataUrl, blob, filename: safeName,
+    title: \`[\${cat.shortTitle}] \${grp.name} 점검 결과\`,
+    text: \`[\${cat.shortTitle}] \${grp.name} 점검 결과 (\${doneCnt}/\${grp.items.length} 확인완료)\${inspectorName ? ' · 점검자: ' + inspectorName : ''}\`
+  };
+}
+
+function triggerPngDownload(payload) {
+  if (!payload) return;
+  const href = payload.blob ? URL.createObjectURL(payload.blob) : payload.dataUrl;
+  if (!href) { showEduToast('⚠️ 이미지 생성에 실패했습니다. 다시 시도해 주세요.'); return; }
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = payload.filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  if (payload.blob) setTimeout(() => URL.revokeObjectURL(href), 5000);
+}
+
+async function downloadCurrentChecklistPng() {
   const cat = DATA.ch4[activeChkCat];
   const gIdx = activeChkGroupIdx[activeChkCat] || 0;
   const grp = cat && cat.groups[gIdx];
   if (!cat || !grp) return;
-  const cv = renderChecklistToCanvas(activeChkCat, gIdx);
-  if (!cv) return;
-  const safeName = \`체크리스트_\${cat.shortTitle}_\${grp.name}\${inspectorName ? '_' + inspectorName : ''}\`.replace(/[\\s·/:*?"<>|]+/g, '_');
-  const triggerDownload = (href, revoke) => {
-    const a = document.createElement('a');
-    a.href = href;
-    a.download = safeName + '.png';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    if (revoke) setTimeout(() => URL.revokeObjectURL(href), 5000);
-    showEduToast(\`📥 "\${grp.name}" 체크리스트 이미지(.png)가 저장되었습니다!\`);
-  };
-  if (typeof cv.toBlob === 'function') {
-    cv.toBlob(blob => {
-      if (blob) triggerDownload(URL.createObjectURL(blob), true);
-      else triggerDownload(cv.toDataURL('image/png'), false);
-    }, 'image/png');
-  } else {
-    triggerDownload(cv.toDataURL('image/png'), false);
+  const payload = await buildChecklistPngPayload(activeChkCat, gIdx);
+  if (!payload) return;
+  const isKakaoInApp = /KAKAOTALK/i.test(navigator.userAgent || '');
+  if (isKakaoInApp) {
+    // 카톡 인앱 브라우저는 <a download>를 차단하므로 미리보기 팝업을 열어 길게 눌러 저장하도록 안내
+    await openImgShareModalWithPayload(payload);
+    showEduToast('📱 카톡 화면에서는 위 이미지를 길게 눌러 [이미지 저장]을 선택하세요!');
+    return;
   }
+  triggerPngDownload(payload);
+  showEduToast(\`📥 "\${grp.name}" 체크리스트 이미지(.png)가 저장되었습니다!\`);
+}
+
+async function openImgShareModalWithPayload(payload) {
+  lastSharePayload = payload;
+  const imgEl = $('#chkShareImgPreview');
+  if (imgEl) imgEl.src = payload.dataUrl || (payload.blob ? URL.createObjectURL(payload.blob) : '');
+  const ttlEl = $('#chkShareModalTitle');
+  if (ttlEl) ttlEl.textContent = payload.title;
+  const inspEl = $('#chkShareInspectorInput');
+  if (inspEl && inspEl.value !== inspectorName) inspEl.value = inspectorName;
+  const copyBtn = $('#btnCopyShareImg');
+  if (copyBtn) copyBtn.textContent = '📋 이미지 복사 (카톡 Ctrl+V)';
+  const nativeBtn = $('#btnNativeShareImg');
+  const canNative = Boolean(typeof navigator !== 'undefined' && navigator.share && typeof File === 'function');
+  if (nativeBtn) nativeBtn.style.display = canNative ? 'inline-flex' : 'none';
+  const actRow = $('#chkShareActionsRow');
+  if (actRow) actRow.style.gridTemplateColumns = canNative ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)';
+  const m = $('#chkImgShareModal');
+  if (m) m.classList.add('open');
 }
 
 async function shareChecklistKakao() {
-  const cat = DATA.ch4[activeChkCat];
   const gIdx = activeChkGroupIdx[activeChkCat] || 0;
-  const grp = cat && cat.groups[gIdx];
-  if (!cat || !grp) return;
+  const payload = await buildChecklistPngPayload(activeChkCat, gIdx);
+  if (!payload) return;
+  // window.prompt() 제거 → 전용 이미지 미리보기/전달 팝업 즉시 오픈 (PC·모바일·카톡 인앱 모두 100% 정상 전달!)
+  await openImgShareModalWithPayload(payload);
+}
 
-  // 점검자가 비어 있으면 한 번 입력받아 이미지에 자동 기입
-  if (!inspectorName) {
-    const entered = window.prompt('완료 결과 이미지에 기입할 점검자 성함을 입력해 주세요:', '');
-    if (entered && entered.trim()) {
-      setInspectorName(entered.trim());
-      const inp = document.getElementById('chkInspectorInput');
-      if (inp) inp.value = inspectorName;
+let shareInspDebounce = null;
+function onShareInspectorInput(val) {
+  setInspectorName(val);
+  const mainInp = document.getElementById('chkInspectorInput');
+  if (mainInp) mainInp.value = inspectorName;
+  clearTimeout(shareInspDebounce);
+  shareInspDebounce = setTimeout(async () => {
+    if (!lastSharePayload) return;
+    const updated = await buildChecklistPngPayload(lastSharePayload.catKey, lastSharePayload.grpIdx);
+    if (updated) {
+      lastSharePayload = updated;
+      const imgEl = $('#chkShareImgPreview');
+      if (imgEl && updated.dataUrl) imgEl.src = updated.dataUrl;
     }
+  }, 180);
+}
+
+async function copyShareModalImage() {
+  if (!lastSharePayload || !lastSharePayload.blob) {
+    showEduToast('⚠️ 복사용 이미지가 준비되지 않았습니다. PNG 저장 버튼을 이용해 주세요.');
+    return;
   }
-
-  const cv = renderChecklistToCanvas(activeChkCat, gIdx);
-  if (!cv) return;
-  const safeName = \`점검완료_\${grp.name}\${inspectorName ? '_' + inspectorName : ''}\`.replace(/[\\s·/:*?"<>|]+/g, '_') + '.png';
-  const blob = await new Promise(resolve => {
-    if (typeof cv.toBlob === 'function') cv.toBlob(b => resolve(b), 'image/png');
-    else resolve(null);
-  });
-
-  // 1순위 (모바일 Android/iOS): OS 공유 시트로 PNG 이미지 바로 첨부 → 카카오톡 선택 전송!
-  if (blob && typeof File === 'function' && navigator.share) {
+  const copyBtn = $('#btnCopyShareImg');
+  if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem === 'function') {
     try {
-      const pngFile = new File([blob], safeName, { type: 'image/png' });
-      const doneCnt = grp.items.filter((_, ii) => checkedState[\`\${activeChkCat}:\${grp.id}:\${ii}\`]).length;
-      const shareData = {
-        title: \`[\${cat.shortTitle}] \${grp.name} 점검 결과\`,
-        text: \`[\${cat.shortTitle}] \${grp.name} 점검 결과 (\${doneCnt}/\${grp.items.length} 확인완료)\${inspectorName ? ' · 점검자: ' + inspectorName : ''}\`,
-        files: [pngFile]
-      };
-      if (!navigator.canShare || navigator.canShare({ files: [pngFile] })) {
-        await navigator.share(shareData);
-        showEduToast('💬 카카오톡으로 점검 결과 이미지를 공유했습니다!');
-        return;
-      }
-    } catch (err) {
-      if (err && err.name === 'AbortError') return; // 사용자가 공유 취소
-    }
-  }
-
-  // 2순위 (PC / 데스크톱 브라우저): 클립보드 이미지 복사 + PNG 자동 저장 → 카톡 대화창 Ctrl+V!
-  let copiedImg = false;
-  if (blob && navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem === 'function') {
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      copiedImg = true;
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': lastSharePayload.blob })]);
+      if (copyBtn) copyBtn.textContent = '✅ 복사 완료! 카톡에 Ctrl+V';
+      showEduToast('✅ 이미지가 복사되었습니다! 카카오톡 대화창에 Ctrl+V(붙여넣기) 하세요.');
+      return;
     } catch (_) {}
   }
-  downloadCurrentChecklistPng();
-  if (copiedImg) {
-    showEduToast('💬 이미지가 클립보드 복사 + 저장되었습니다! 카톡 대화창에 Ctrl+V로 바로 붙여넣기 하세요.');
-  } else {
-    showEduToast('📥 결과 이미지(.png)가 저장되었습니다! 카카오톡 대화창에 첨부해 전송하세요.');
+  showEduToast('💡 브라우저 보안 제한으로 자동 복사가 차단되었습니다. 위 이미지를 우클릭 → [이미지 복사] 또는 [PNG 저장]을 이용해 주세요.');
+}
+
+function saveShareModalImage() {
+  if (!lastSharePayload) return;
+  const isKakaoInApp = /KAKAOTALK/i.test(navigator.userAgent || '');
+  if (isKakaoInApp) {
+    showEduToast('📱 카카오톡 화면에서는 위 이미지를 길게 눌러 [이미지 저장]을 선택하세요!');
+    return;
+  }
+  triggerPngDownload(lastSharePayload);
+  showEduToast(\`📥 "\${lastSharePayload.filename}" 파일이 저장되었습니다!\`);
+}
+
+async function nativeShareModalImage() {
+  if (!lastSharePayload || !lastSharePayload.blob || !navigator.share || typeof File !== 'function') {
+    showEduToast('💡 이 기기에서는 [이미지 복사] 또는 [PNG 파일 저장] 후 카카오톡에 전송해 주세요.');
+    return;
+  }
+  try {
+    const pngFile = new File([lastSharePayload.blob], lastSharePayload.filename, { type: 'image/png' });
+    if (navigator.canShare && !navigator.canShare({ files: [pngFile] })) {
+      showEduToast('💡 파일 직접 공유를 지원하지 않는 브라우저입니다. 위 이미지를 길게 눌러 공유해 주세요.');
+      return;
+    }
+    await navigator.share({
+      title: lastSharePayload.title,
+      text: lastSharePayload.text,
+      files: [pngFile]
+    });
+    showEduToast('💬 카카오톡으로 점검 결과 이미지를 공유했습니다!');
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    showEduToast('💡 공유가 완료되지 않았습니다. 위 이미지를 길게 눌러 [공유/저장]해 주세요.');
   }
 }
 
@@ -3669,12 +4223,16 @@ function buildChecklistPrintPageHtml(cat, grp, catKey) {
   const doneCnt = grp.items.filter((_, ii) => checkedState[\`\${catKey}:\${grp.id}:\${ii}\`]).length;
   const inspTxt = inspectorName ? escH(inspectorName) : '____________';
   const dateTxt = (doneCnt > 0 || inspectorName) ? escH(getNowStamp()) : '202__. __. __';
+  const imgSrc = (DATA.sheetImages && grp.sheetKey && DATA.sheetImages[grp.sheetKey]) || '';
+  const visualPrintHtml = imgSrc
+    ? \`<div style="margin-bottom:10px;border:1.5px solid #2563eb;border-radius:10px;padding:6px;background:#eff6ff;text-align:center;"><img src="\${escH(imgSrc)}" style="max-width:100%;max-height:76mm;border-radius:6px;display:inline-block;" /></div>\`
+    : '';
   const rowsHtml = grp.items.map((it, i) => {
     const isHold = isFivePt ? Boolean(it.isHold) : (it.tag === '필수' || it.tag === '핵심');
     const isCk = Boolean(checkedState[\`\${catKey}:\${grp.id}:\${i}\`]);
     return \`<tr style="background:\${isCk ? '#ecfdf5' : (isHold ? '#fff5f5' : '#ffffff')};">
       <td style="text-align:center;font-weight:900;color:\${isHold ? '#b91c1c' : '#1d4ed8'};">\${isFivePt ? it.num : (i + 1)}</td>
-      <td style="text-align:center;font-weight:800;color:\${isHold ? '#b91c1c' : '#1d4ed8'};">\${escH(isFivePt ? it.keyword : it.tag)}</td>
+      <td style="text-align:center;font-weight:800;color:\${isHold ? '#b91c1c' : '#1d4ed8'};">\${escH(it.keyword || it.tag)}</td>
       <td style="font-weight:700;line-height:1.5;">\${escH(it.text)}</td>
       <td style="text-align:center;font-weight:800;color:\${isCk ? '#047857' : '#334155'};">\${isCk ? '✓ 확인완료' : '□ 양호 &nbsp; □ 불량'}</td>
       <td></td>
@@ -3691,8 +4249,9 @@ function buildChecklistPrintPageHtml(cat, grp, catKey) {
       <span>점검시기: \${escH(grp.timing)}</span>
       <span style="color:#b91c1c;">주요위험: \${escH(grp.risk)}</span>
     </div>
+    \${visualPrintHtml}
     <table><thead><tr><th style="width:44px;">No</th><th style="width:130px;">핵심 구분</th><th>점검 확인 항목</th><th style="width:128px;">점검 결과</th><th style="width:130px;">조치 / 비고</th></tr></thead><tbody>\${rowsHtml}</tbody></table>
-    <div style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:800;color:#0f172a;">
+    <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:800;color:#0f172a;">
       <span style="color:#475569;">점검일시: \${dateTxt}</span>
       <span>점검자: \${inspTxt}</span>
     </div>

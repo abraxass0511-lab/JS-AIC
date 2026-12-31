@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>주택현장, 안전관리 — 관리자 안전점검 교육자료</title>
+  <title>주택현장, 안전관리 — 현장 안전점검 교육자료</title>
   <style>
     body {
       margin: 0;
@@ -50,8 +50,8 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
-  <script src="js/config.js?v=20261226_v186"></script>
-  <script src="js/housing-edu-builder.js?v=20261226_v186"></script>
+  <script src="js/config.js?v=20261226_v187"></script>
+  <script src="js/housing-edu-builder.js?v=20261226_v187"></script>
 </head>
 <body>
   <div class="status-card" id="loaderCard">
@@ -75,12 +75,38 @@
         if (retryEl) retryEl.style.display = 'inline-block';
       }
 
+      async function loadSheetImagesAsDataUrls() {
+        const keys = {
+          gangform: 'assets/tbm/sheets/sheet_gangform.jpg',
+          shoring:  'assets/tbm/sheets/sheet_shoring.jpg',
+          equipment:'assets/tbm/sheets/sheet_equipment.jpg',
+          electric: 'assets/tbm/sheets/sheet_electric.jpg'
+        };
+        const out = {};
+        await Promise.all(Object.keys(keys).map(async (k) => {
+          try {
+            const res = await fetch(keys[k], { cache: 'force-cache' });
+            if (!res.ok) return;
+            const blob = await res.blob();
+            const dataUrl = await new Promise((resolve) => {
+              const fr = new FileReader();
+              fr.onload = () => resolve(String(fr.result || ''));
+              fr.onerror = () => resolve('');
+              fr.readAsDataURL(blob);
+            });
+            if (dataUrl) out[k] = dataUrl;
+          } catch (_) {}
+        }));
+        return out;
+      }
+
       try {
         if (!window.SafeHousingEdu || typeof window.SafeHousingEdu.buildHtml !== 'function') {
           showError('교육자료 모듈 로드 실패', '교육자료 생성 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.');
           return;
         }
 
+        const sheetImagesPromise = loadSheetImagesAsDataUrls();
         const params = new URLSearchParams(window.location.search);
         const shareId = (params.get('id') || '').trim();
         let eduOptions = {
@@ -115,6 +141,7 @@
           };
         }
 
+        eduOptions.sheetImages = await sheetImagesPromise;
         const htmlStr = window.SafeHousingEdu.buildHtml(eduOptions);
         document.open();
         document.write(htmlStr);
