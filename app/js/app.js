@@ -3802,13 +3802,45 @@ function bindEvents() {
     }
   });
 
+  // [v187] 주택현장 안전관리 체크리스트 상단 안전수칙 그림 4종 base64 로더 (캐시 · 오프라인/Blob/Canvas PNG 완전 호환)
+  let _cachedHousingSheetImages = null;
+  async function loadHousingSheetImages() {
+    if (_cachedHousingSheetImages) return _cachedHousingSheetImages;
+    const keys = {
+      gangform: 'assets/tbm/sheets/sheet_gangform.jpg',
+      shoring:  'assets/tbm/sheets/sheet_shoring.jpg',
+      equipment:'assets/tbm/sheets/sheet_equipment.jpg',
+      electric: 'assets/tbm/sheets/sheet_electric.jpg'
+    };
+    const out = {};
+    await Promise.all(Object.entries(keys).map(async ([k, rel]) => {
+      try {
+        const res = await fetch(rel, { cache: 'force-cache' });
+        if (!res.ok) return;
+        const blob = await res.blob();
+        const dataUrl = await new Promise((resolve) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(String(fr.result || ''));
+          fr.onerror = () => resolve('');
+          fr.readAsDataURL(blob);
+        });
+        if (dataUrl) out[k] = dataUrl;
+      } catch (_) {}
+    }));
+    if (Object.keys(out).length === 4) _cachedHousingSheetImages = out;
+    return out;
+  }
+
   // [v108] 주택현장, 안전관리 자료 (.html) 바로 보기 · 다운로드 · 메일 발송
   async function buildHousingEduBundle() {
     if (!window.SafeHousingEdu || typeof window.SafeHousingEdu.buildHtml !== 'function') {
       throw new Error('주택현장 안전관리 교육자료 모듈이 로드되지 않았습니다. 새로고침 후 다시 시도해주세요.');
     }
     const { records, periodLabel, filterSite, roundFileSuffix } = await collectExportFilteredRecords();
-    const allRecords = await store.listAll().catch(() => records);
+    const [allRecords, sheetImages] = await Promise.all([
+      store.listAll().catch(() => records),
+      loadHousingSheetImages().catch(() => ({}))
+    ]);
     const siteLabel = filterSite === 'all' ? '전체 현장' : filterSite;
     let repeatStats = null;
     if (window.SafeManagerPpt && typeof window.SafeManagerPpt.analyzeManagerData === 'function') {
@@ -3821,6 +3853,7 @@ function bindEvents() {
       allRecords,
       filterSite,
       repeatStats,
+      sheetImages,
       siteLabel,
       periodLabel,
       defaultInspector: (store.user && store.user.name) ? String(store.user.name).trim() : ''
@@ -3879,8 +3912,8 @@ function bindEvents() {
     btn.textContent = '생성 중...';
     try {
       const { blob, filename, siteLabel, periodLabel, count } = await buildHousingEduBundle();
-      const subject = `[SafePatrol] 주택현장, 안전관리 관리자 교육자료 (${siteLabel})`;
-      const body = `안녕하세요,\n\n신규·현업 관리자 대상 [주택현장, 안전관리] 안전점검 교육자료(HTML)를 송부드립니다.\n\n- 대상 현장: ${siteLabel}\n- 기준 기간: ${periodLabel} (반영 L/L ${count}건)\n- 구성: 1.주택현장 특성 → 2.사고 → 3.안전관리(L/L·점검 POINT 카드) → 4.안전보건제도\n\n※ 첨부된 .html 파일을 PC 또는 모바일 브라우저로 열어 교안/발표 슬라이드 모드로 활용하세요.`;
+      const subject = `[SafePatrol] 주택현장, 안전관리 교육자료 (${siteLabel})`;
+      const body = `안녕하세요,\n\n현장 관계자 대상 [주택현장, 안전관리] 안전점검 교육자료(HTML)를 송부드립니다.\n\n- 대상 현장: ${siteLabel}\n- 기준 기간: ${periodLabel} (반영 L/L ${count}건)\n- 구성: 1.주택현장 특성 → 2.주요사고 → 3.주요 부적합 → 4.점검요령 체크리스트\n\n※ 첨부된 .html 파일을 PC 또는 모바일 브라우저로 열어 교육 및 현장 점검 체크리스트로 활용하세요.`;
       await shareOrEmailFile({ blob, filename, subject, body, mimeType: 'text/html' });
     } catch (e) {
       console.error(e);
