@@ -3808,9 +3808,19 @@ function bindEvents() {
       throw new Error('주택현장 안전관리 교육자료 모듈이 로드되지 않았습니다. 새로고침 후 다시 시도해주세요.');
     }
     const { records, periodLabel, filterSite, roundFileSuffix } = await collectExportFilteredRecords();
+    const allRecords = await store.listAll().catch(() => records);
     const siteLabel = filterSite === 'all' ? '전체 현장' : filterSite;
+    let repeatStats = null;
+    if (window.SafeManagerPpt && typeof window.SafeManagerPpt.analyzeManagerData === 'function') {
+      try {
+        repeatStats = window.SafeManagerPpt.analyzeManagerData(records, { allRecords, filterSite }).repeatStats || null;
+      } catch (_) {}
+    }
     const htmlStr = window.SafeHousingEdu.buildHtml({
       records,
+      allRecords,
+      filterSite,
+      repeatStats,
       siteLabel,
       periodLabel
     });
@@ -3916,7 +3926,14 @@ function bindEvents() {
     btn.textContent = '링크 생성 중...';
     try {
       const { records, periodLabel, filterSite } = await collectExportFilteredRecords();
+      const allRecords = await store.listAll().catch(() => records);
       const siteLabel = filterSite === 'all' ? '전체 현장' : filterSite;
+      let repeatStats = null;
+      if (window.SafeManagerPpt && typeof window.SafeManagerPpt.analyzeManagerData === 'function') {
+        try {
+          repeatStats = window.SafeManagerPpt.analyzeManagerData(records, { allRecords, filterSite }).repeatStats || null;
+        } catch (_) {}
+      }
 
       const host = (window.location && window.location.hostname) || '';
       const isHostedWeb = /^https?:$/i.test((window.location && window.location.protocol) || '') && !/^(localhost|127\.0\.0\.1)$/i.test(host);
@@ -3938,34 +3955,39 @@ function bindEvents() {
         // 사진 base64 등 대용량 필드는 제외하고 교육자료에 필요한 L/L 텍스트 항목만 경량 저장
         const compactRecords = records.map(r => ({
           site: r.site || '',
-          date: r.date || '',
-          category: r.category || '',
-          field: r.field || '',
-          work: r.work || '',
-          workType: r.workType || '',
-          location: r.location || '',
+          inspectedDate: r.inspectedDate || r.date || '',
+          inspectRound: r.inspectRound || r.round || '',
+          fieldCategory: r.fieldCategory || r.field || '',
+          workGroup: r.workGroup || '',
+          location: r.locationDetail || r.location || '',
           severity: r.severity || '',
+          holdPoint: Boolean(r.holdPoint),
           type: r.type || '',
+          agentMinor: r.agentMinor || '',
           agentMid: r.agentMid || '',
           agentMajor: r.agentMajor || '',
+          photoBanner: r.photoBanner || '',
           content: r.content || '',
           interview: r.interview || '',
-          unsafeState: r.unsafeState || '',
-          unsafeAct: r.unsafeAct || '',
+          condition: r.condition || r.unsafeState || '',
+          action: r.action || r.unsafeAct || '',
+          rootCauseMgmt: r.rootCauseMgmt || '',
+          rootCauseSystem: r.rootCauseSystem || '',
           actionPlan: r.actionPlan || '',
           teamProposal: r.teamProposal || '',
-          legalBasis: r.legalBasis || '',
-          pmResult: r.pmResult || '',
-          checkPlan: r.checkPlan || ''
+          inspectorOpinion: r.inspectorOpinion || '',
+          legalBasis: (r.basis && r.basis.law) || r.legalBasis || '',
+          pmVerdict: r.pmVerdict || r.pmResult || ''
         }));
 
         const sharePayload = {
-          version: 1,
+          version: 2,
           kind: 'housing-edu',
           siteLabel,
           periodLabel,
           generatedAt: new Date().toISOString().slice(0, 10),
-          records: compactRecords
+          records: compactRecords,
+          repeatStats
         };
 
         await store.backend.writeJSON(`shares/${shareId}.json`, sharePayload, null, `share housing edu ${shareId}`);
@@ -5158,6 +5180,7 @@ async function collectExportReportPayload(filterSite) {
     records,
     allRecords,
     priorRecords,
+    filterSite,
     sites: store.sites || [],
     siteName: filterSite === 'all' ? '전 현장 종합' : filterSite,
     siteLabel: filterSite === 'all' ? '전체 현장 통합' : filterSite,
