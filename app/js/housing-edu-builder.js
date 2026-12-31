@@ -2163,6 +2163,101 @@
     .modal-box { width: 100%; max-height: 92vh; padding: 16px 14px; border-radius: 16px; }
     .m-ba { grid-template-columns: 1fr; }
   }
+  /* ── [v188] 모바일(≤720px) 체크리스트 팝업 · 카드형 표 · 이미지 공유 모달 전면 최적화 ── */
+  @media (max-width: 720px) {
+    .chk-popup-backdrop { padding: 6px; align-items: flex-start; }
+    .chk-popup-shell {
+      width: 100%; max-height: 96vh; padding: 10px 10px 14px;
+      border-radius: 16px; gap: 10px;
+    }
+    .chk-popup-close {
+      top: 16px; right: 16px; width: 32px; height: 32px;
+      border-radius: 9px; font-size: 17px;
+    }
+    .chk-sheet { padding: 10px; border-radius: 12px; gap: 8px; }
+    .chk-sheet-hdr { padding: 12px 44px 12px 12px; gap: 7px; border-radius: 10px; }
+    .chk-sheet-badge { font-size: 10.8px; padding: 2px 9px; }
+    .chk-sheet-title { font-size: 16.5px; line-height: 1.32; margin-top: 5px; word-break: keep-all; }
+    .chk-sheet-status { font-size: 11.5px; padding: 4px 10px; }
+    .chk-sheet-meta {
+      flex-direction: column; align-items: flex-start; gap: 6px;
+      padding: 8px 10px; font-size: 12px; line-height: 1.45;
+    }
+    .chk-db-chip { font-size: 10.8px; padding: 3px 8px; }
+
+    /* 상단 안전수칙 그림 카드 모바일 여백·칩 압축 */
+    .chk-visual-box { padding: 7px 7px 8px; border-radius: 11px; }
+    .chk-visual-head { gap: 5px; margin-bottom: 6px; }
+    .chk-visual-tab { font-size: 10.8px; padding: 3px 10px; }
+    .chk-visual-legend { font-size: 10px; gap: 6px; }
+    .chk-visual-stage { border-radius: 8px; border-width: 1.5px; }
+    .chk-visual-strip { margin-top: 6px; gap: 4px; }
+    .chk-vpill {
+      padding: 3px 8px; font-size: 10.8px; gap: 4px; border-width: 1.5px;
+    }
+    .chk-vpill-num { width: 17px; height: 17px; font-size: 10px; }
+
+    /* ★ 핵심 수정: 4열 고정 테이블 → 모바일 전용 풀폭 카드 리스트 (세로 쪼개짐·가로 넘침 0%) */
+    .chk-sheet-tbl, .chk-sheet-tbl tbody { display: block; width: 100%; }
+    .chk-sheet-tbl thead { display: none; }
+    .chk-sheet-tbl tr.chk-sheet-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      grid-template-areas:
+        "num pill btn"
+        "text text text";
+      align-items: center;
+      gap: 7px 8px;
+      padding: 11px 11px;
+      margin-bottom: 8px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+    .chk-sheet-tbl tr.chk-sheet-row:last-child { margin-bottom: 0; }
+    .chk-sheet-tbl tr.chk-sheet-row.checked { border-color: #10b981; }
+    .chk-sheet-tbl tr.chk-sheet-row.is-hold:not(.checked) { border-color: #fca5a5; }
+    .chk-sheet-tbl tr.chk-sheet-row td {
+      display: block; border: none !important; padding: 0 !important;
+      text-align: left !important; width: auto !important;
+    }
+    .chk-sheet-tbl tr.chk-sheet-row td:nth-child(1) { grid-area: num; }
+    .chk-sheet-tbl tr.chk-sheet-row td:nth-child(2) { grid-area: pill; min-width: 0; }
+    .chk-sheet-tbl tr.chk-sheet-row td:nth-child(3) {
+      grid-area: text;
+      font-size: 13.8px !important; line-height: 1.52 !important;
+      word-break: keep-all; color: #0f172a;
+      padding-top: 7px !important;
+      border-top: 1px dashed rgba(148, 163, 184, 0.45) !important;
+    }
+    .chk-sheet-tbl tr.chk-sheet-row td:nth-child(4) { grid-area: btn; justify-self: end; }
+    .chk-sheet-num { width: 24px; height: 24px; font-size: 12px; }
+    .chk-sheet-pill { font-size: 11.5px; padding: 3px 9px; white-space: normal; line-height: 1.3; }
+    .chk-sheet-btn { min-width: 82px; padding: 5px 10px; font-size: 11.8px; border-radius: 8px; }
+
+    /* 하단 점검일시 · 점검자 · 액션 버튼 모바일 터치 최적화 */
+    .chk-sheet-foot { padding: 9px 11px; font-size: 12px; gap: 8px; }
+    .chk-sheet-insp-input { font-size: 14px; padding: 5px 9px; width: 110px; }
+    .chk-sheet-actions { flex-direction: column; align-items: stretch; gap: 8px; }
+    .chk-action-btns {
+      display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px !important; width: 100%;
+    }
+    .chk-action-btns .chk-btn-kakao {
+      grid-column: 1 / -1; justify-content: center;
+      padding: 11px 12px !important; font-size: 13.5px !important;
+    }
+    .chk-action-btns .icon-btn { justify-content: center; padding: 9px 6px !important; font-size: 12px !important; }
+
+    /* 이미지 전달 미리보기 모달 모바일 최적화 */
+    .img-share-backdrop { padding: 8px; }
+    .img-share-shell { width: 100%; max-height: 95vh; padding: 12px; border-radius: 16px; gap: 10px; }
+    .img-share-head { flex-direction: column; align-items: stretch; gap: 8px; }
+    .img-share-head > div:last-child { justify-content: space-between; }
+    .img-share-preview-box { max-height: 46vh; padding: 5px; }
+    .img-share-actions { grid-template-columns: 1fr !important; }
+    .img-share-btn { padding: 11px 12px; font-size: 13px; }
+    .img-share-guide { font-size: 11.2px; padding: 8px 10px; }
+  }
   @media (max-width: 640px) {
     .stage { padding: 10px 10px 24px; }
     .proc-flow-row { grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -3383,8 +3478,8 @@ function buildChkVisualHtml(catKey, grp, isFivePt) {
       const numLabel = String(isFivePt ? it.num : (ii + 1));
       const kwBase = it.keyword || it.tag || \`Point \${ii + 1}\`;
       const kw = isCk ? \`\${kwBase} ✓\` : kwBase;
-      const bh = 54;
-      const bw = Math.max(Math.round(c.bw * 1280), Math.min(395, 72 + kw.length * 23));
+      const bh = 60;
+      const bw = Math.max(Math.round(c.bw * 1280), Math.min(430, 80 + kw.length * 26));
       const bx = Math.max(10, Math.min(1270 - bw, Math.round(c.bx * 1280)));
       const by = Math.max(10, Math.min(710 - bh, Math.round(c.by * 720)));
       const cx = Math.round(bx + bw / 2);
@@ -3396,18 +3491,18 @@ function buildChkVisualHtml(catKey, grp, isFivePt) {
       const txtCol = isCk ? '#047857' : (isHold ? '#b91c1c' : '#1e3a8a');
 
       linesArr.push(\`
-        <line x1="\${cx}" y1="\${cy}" x2="\${tx}" y2="\${ty}" stroke="#ffffff" stroke-width="8" stroke-linecap="round" opacity="0.94"/>
-        <line x1="\${cx}" y1="\${cy}" x2="\${tx}" y2="\${ty}" stroke="\${strokeCol}" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="\${tx}" cy="\${ty}" r="11" fill="#ffffff" stroke="\${strokeCol}" stroke-width="4"/>
-        <circle cx="\${tx}" cy="\${ty}" r="5" fill="\${strokeCol}"/>
+        <line x1="\${cx}" y1="\${cy}" x2="\${tx}" y2="\${ty}" stroke="#ffffff" stroke-width="9" stroke-linecap="round" opacity="0.94"/>
+        <line x1="\${cx}" y1="\${cy}" x2="\${tx}" y2="\${ty}" stroke="\${strokeCol}" stroke-width="4.5" stroke-linecap="round"/>
+        <circle cx="\${tx}" cy="\${ty}" r="12" fill="#ffffff" stroke="\${strokeCol}" stroke-width="4.5"/>
+        <circle cx="\${tx}" cy="\${ty}" r="5.5" fill="\${strokeCol}"/>
       \`);
       pillsArr.push(\`
         <g class="chk-callout-g" onclick="toggleChkItem('\${key}')">
-          <rect x="\${bx + 2}" y="\${by + 4}" width="\${bw}" height="\${bh}" rx="27" fill="rgba(15,23,42,0.24)"/>
-          <rect x="\${bx}" y="\${by}" width="\${bw}" height="\${bh}" rx="27" fill="\${fillCol}" stroke="\${strokeCol}" stroke-width="4"/>
-          <circle cx="\${bx + 28}" cy="\${by + bh / 2}" r="19" fill="\${strokeCol}"/>
-          <text x="\${bx + 28}" y="\${by + bh / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-size="22" font-weight="900" fill="#ffffff">\${escH(numLabel)}</text>
-          <text x="\${bx + 56}" y="\${by + bh / 2 + 1}" text-anchor="start" dominant-baseline="central" font-size="22" font-weight="900" fill="\${txtCol}">\${escH(kw)}</text>
+          <rect x="\${bx + 2}" y="\${by + 4}" width="\${bw}" height="\${bh}" rx="30" fill="rgba(15,23,42,0.24)"/>
+          <rect x="\${bx}" y="\${by}" width="\${bw}" height="\${bh}" rx="30" fill="\${fillCol}" stroke="\${strokeCol}" stroke-width="4.5"/>
+          <circle cx="\${bx + 30}" cy="\${by + bh / 2}" r="21" fill="\${strokeCol}"/>
+          <text x="\${bx + 30}" y="\${by + bh / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-size="25" font-weight="900" fill="#ffffff">\${escH(numLabel)}</text>
+          <text x="\${bx + 60}" y="\${by + bh / 2 + 1}" text-anchor="start" dominant-baseline="central" font-size="25" font-weight="900" fill="\${txtCol}">\${escH(kw)}</text>
         </g>
       \`);
     });
@@ -3613,9 +3708,9 @@ function renderCh4() {
         <div class="chk-prog-track" style="flex:1;"><div class="chk-prog-fill" style="width:\${pct}%;"></div></div>
         <span style="font-size:12.5px;font-weight:900;color:\${isAllDone ? '#059669' : '#1e3a8a'};white-space:nowrap;">\${isAllDone ? '✅ 점검 완료!' : doneCnt + '/' + grp.items.length + ' (' + pct + '%)'}</span>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="icon-btn" style="background:#FEE500;border-color:#eab308;color:#191919;padding:7px 14px;font-size:12.5px;font-weight:900;" onclick="shareChecklistKakao()">\${isAllDone ? '💬 완료 결과 이미지 카톡 보내기' : '💬 이미지 전달 · 카톡 공유'}</button>
-        <button class="icon-btn" style="background:#2563eb;border:none;color:#fff;padding:7px 13px;font-size:12px;" onclick="downloadCurrentChecklistPng()">📥 이미지 저장 (.png)</button>
+      <div class="chk-action-btns" style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="icon-btn chk-btn-kakao" style="background:#FEE500;border-color:#eab308;color:#191919;padding:7px 14px;font-size:12.5px;font-weight:900;" onclick="shareChecklistKakao()">\${isAllDone ? '💬 완료 결과 이미지 카톡 보내기' : '💬 이미지 전달 · 카톡 공유'}</button>
+        <button class="icon-btn" style="background:#2563eb;border:none;color:#fff;padding:7px 13px;font-size:12px;" onclick="downloadCurrentChecklistPng()">📥 이미지 저장</button>
         <button class="icon-btn" style="background:#059669;border:none;color:#fff;padding:7px 12px;font-size:12px;" onclick="printCurrentChecklist()">🖨️ 출력</button>
         <button class="icon-btn" style="background:#ffffff;border:1px solid #cbd5e1;color:#334155;padding:7px 11px;font-size:12px;" onclick="resetCurrentChecklist()">🔄 초기화</button>
       </div>
