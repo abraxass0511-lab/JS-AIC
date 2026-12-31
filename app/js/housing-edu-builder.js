@@ -445,62 +445,95 @@
       groups: [
         {
           id: 'hp-1', badge: 'HOLD 01', icon: '🧱', name: '타설 전 거푸집 · 동바리',
-          sheetKey: 'shoring', dbRegex: '동바리|거푸집|유로폼|알폼|합벽|타설|서포트',
+          sheetKey: 'shoring', showCallouts: true,
+          callouts: [
+            { bx: 0.015, by: 0.025, bw: 0.255, tx: 0.228, ty: 0.375 },
+            { bx: 0.700, by: 0.018, bw: 0.265, tx: 0.815, ty: 0.315 },
+            { bx: 0.275, by: 0.525, bw: 0.265, tx: 0.380, ty: 0.720 },
+            { bx: 0.735, by: 0.525, bw: 0.240, tx: 0.875, ty: 0.720 },
+            { bx: 0.330, by: 0.875, bw: 0.270, tx: 0.530, ty: 0.770 }
+          ],
+          dbRegex: '동바리|거푸집|유로폼|알폼|합벽|타설|서포트',
           timing: '콘크리트 타설 개시 직전', risk: '슬래브 붕괴 · 거푸집 터짐',
           items: [
+            { tag: '확인', keyword: '거푸집 타이·변형', text: '합벽지지대·유로폼 타이볼트·웨지핀 체결 및 거푸집 변형·틈새 점검' },
+            { tag: '확인', keyword: '타설 감시자 배치', text: '타설 중 하부층 동바리 변형 감시자 배치 및 집중 타설 금지 계획 확인' },
             { tag: '필수', keyword: '하부 동바리 유지', text: '상부 타설 전 하부층·계단참 필러동바리 선해체·미복구 여부 전수 확인' },
             { tag: '필수', keyword: 'U-head 밀착', text: 'U-head와 멍에재 정중앙 밀착 상태 확인 (편심 지지·이중동바리 금지)' },
-            { tag: '필수', keyword: '수평재·가새 체결', text: '조립도 기준 수직재·수평연결재·대각 가새 및 꽂이핀 전량 체결 확인' },
-            { tag: '확인', keyword: '거푸집 타이·변형', text: '합벽지지대·유로폼 타이볼트·웨지핀 체결 및 거푸집 변형·틈새 점검' },
-            { tag: '확인', keyword: '타설 감시자 배치', text: '타설 중 하부층 동바리 변형 감시자 배치 및 집중 타설 금지 계획 확인' }
+            { tag: '필수', keyword: '수평재·가새 체결', text: '조립도 기준 수직재·수평연결재·대각 가새 및 꽂이핀 전량 체결 확인' }
           ]
         },
         {
           id: 'hp-2', badge: 'HOLD 02', icon: '🪜', name: '외부 비계 설치·변경 투입 전',
-          sheetKey: 'shoring', dbRegex: '비계|벽이음|작업발판|밑둥잡이|잭베이스',
+          sheetKey: 'shoring', showCallouts: true,
+          callouts: [
+            { bx: 0.015, by: 0.025, bw: 0.245, tx: 0.225, ty: 0.375 },
+            { bx: 0.360, by: 0.015, bw: 0.250, tx: 0.495, ty: 0.380 },
+            { bx: 0.700, by: 0.015, bw: 0.275, tx: 0.815, ty: 0.315 },
+            { bx: 0.015, by: 0.525, bw: 0.255, tx: 0.135, ty: 0.785 },
+            { bx: 0.695, by: 0.525, bw: 0.280, tx: 0.875, ty: 0.735 }
+          ],
+          dbRegex: '비계|벽이음|작업발판|밑둥잡이|잭베이스',
           timing: '비계 조립 완료 또는 변경 후 근로자 투입 전', risk: '비계 전도 · 추락 · 낙하',
           items: [
             { tag: '필수', keyword: '벽이음·버팀대', text: '벽이음 설치 간격(조립도 기준) 및 경사버팀대 각도 60° 이하 준수 확인' },
-            { tag: '필수', keyword: '밑둥잡이·잭베이스', text: '최하단 밑둥잡이 설치 · 받침철물(잭베이스) 수평·겹침길이 1/3 이상 확인' },
-            { tag: '필수', keyword: '발판 이격·고정', text: '작업발판 폭 40cm↑, 틈새 3cm↓, 비계-벽체 이격 30cm 이하 및 고정 확인' },
             { tag: '확인', keyword: '가새·안전난간', text: '전면 X자 가새 누락 여부 및 안전난간(상부 90~120cm·중간대·발끝막이판) 확인' },
-            { tag: '확인', keyword: '승강통로·승인Tag', text: '승강통로(가설계단) 확보 및 비계 사용승인 Tag(승인자·일자) 부착 확인' }
+            { tag: '확인', keyword: '승강통로·승인Tag', text: '승강통로(가설계단) 확보 및 비계 사용승인 Tag(승인자·일자) 부착 확인' },
+            { tag: '필수', keyword: '발판 이격·고정', text: '작업발판 폭 40cm↑, 틈새 3cm↓, 비계-벽체 이격 30cm 이하 및 고정 확인' },
+            { tag: '필수', keyword: '밑둥잡이·잭베이스', text: '최하단 밑둥잡이 설치 · 받침철물(잭베이스) 수평·겹침길이 1/3 이상 확인' }
           ]
         },
         {
           id: 'hp-3', badge: 'HOLD 03', icon: '🏗️', name: '갱폼 인양 · 고정볼트 해체 전',
-          sheetKey: 'gangform', dbRegex: '갱폼|인양|타워크레인|크레인|양중|와이어로프|슬링',
+          sheetKey: 'gangform', showCallouts: true,
+          dbRegex: '갱폼|인양|타워크레인|크레인|양중|와이어로프|슬링',
           timing: '타워크레인 갱폼 인상 개시 직전', risk: '갱폼 탈락 · 추락 · 대형 낙하',
           items: [
+            { tag: '확인', keyword: '상부 난간·고리', text: '갱폼 최상부 작업발판·내측 안전난간 확인 및 작업자 안전대 고리 체결 확인' },
             { tag: '필수', keyword: '인양로프 선체결', text: '타워크레인 인양 로프·샤클 선체결 완료 전 1단 고정볼트 절대 선해체 금지' },
-            { tag: '필수', keyword: '선해체방지커버', text: '노란색 선해체방지커버 정위치 체결 및 가이드철물·인접 부재 간섭 사전 확인' },
-            { tag: '필수', keyword: '하부 통제·신호수', text: '양중 하부 출입통제 구획(라바콘·안전바) 설정 및 전담 신호수 배치 확인' },
             { tag: '확인', keyword: '유도로프 사용', text: '갱폼 하단 유도로프(Tag Line) 결속 및 안전거리 외부 유도원 위치 확인' },
-            { tag: '확인', keyword: '상부 난간·고리', text: '갱폼 최상부 작업발판·내측 안전난간 확인 및 작업자 안전대 고리 체결 확인' }
+            { tag: '필수', keyword: '하부 통제·신호수', text: '양중 하부 출입통제 구획(라바콘·안전바) 설정 및 전담 신호수 배치 확인' },
+            { tag: '필수', keyword: '선해체방지커버', text: '노란색 선해체방지커버 정위치 체결 및 가이드철물·인접 부재 간섭 사전 확인' }
           ]
         },
         {
           id: 'hp-4', badge: 'HOLD 04', icon: '🚜', name: '중장비 반입 · 양중 · 항타 전',
-          sheetKey: 'equipment', dbRegex: '지게차|굴착기|고소작업대|펌프카|레미콘|항타기|크레인|장비|화물|트럭',
+          sheetKey: 'equipment', showCallouts: true,
+          callouts: [
+            { bx: 0.015, by: 0.210, bw: 0.255, tx: 0.310, ty: 0.650 },
+            { bx: 0.365, by: 0.095, bw: 0.270, tx: 0.705, ty: 0.520 },
+            { bx: 0.695, by: 0.018, bw: 0.285, tx: 0.855, ty: 0.275 },
+            { bx: 0.390, by: 0.865, bw: 0.250, tx: 0.515, ty: 0.765 },
+            { bx: 0.735, by: 0.585, bw: 0.245, tx: 0.865, ty: 0.855 }
+          ],
+          dbRegex: '지게차|굴착기|고소작업대|펌프카|레미콘|항타기|크레인|장비|화물|트럭',
           timing: '장비 현장 최초 반입 및 일일 작업 개시 전', risk: '장비 전도 · 협착 · 충돌',
           items: [
-            { tag: '필수', keyword: '라바콘 선구획', text: '작업반경 라바콘·안전바 선구획 및 보행자 전용 통로 물리적 분리 확인' },
-            { tag: '필수', keyword: '전담 유도원 배치', text: '전담 유도원 배치 확인 (타업무 병행 금지 · 운전원 시야 확보 측면 위치)' },
             { tag: '필수', keyword: '지반·아웃트리거', text: '지반 다짐·철판 보강 및 아웃트리거 최대 인출·받침목 설치 확인' },
+            { tag: '필수', keyword: '전담 유도원 배치', text: '전담 유도원 배치 확인 (타업무 병행 금지 · 운전원 시야 확보 측면 위치)' },
             { tag: '확인', keyword: '방호장치 정상작동', text: '과부하방지장치·권과방지·후방경보기·퀵커플러 안전핀 등 방호장치 정상 작동' },
+            { tag: '필수', keyword: '라바콘 선구획', text: '작업반경 라바콘·안전바 선구획 및 보행자 전용 통로 물리적 분리 확인' },
             { tag: '확인', keyword: '시동OFF·고임목', text: '운전원 자격증·장비 검사증 확인 및 운전석 이탈 시 시동OFF·키분리·고임목 준수' }
           ]
         },
         {
           id: 'hp-5', badge: 'HOLD 05', icon: '🔥', name: '화기 · 밀폐공간 작업 전',
-          sheetKey: 'electric', dbRegex: '화기|용접|화재|소화기|밀폐|분전반|전기|감전|전선|작업등',
+          sheetKey: 'electric', showCallouts: true,
+          callouts: [
+            { bx: 0.015, by: 0.175, bw: 0.265, tx: 0.125, ty: 0.610 },
+            { bx: 0.315, by: 0.175, bw: 0.275, tx: 0.465, ty: 0.485 },
+            { bx: 0.655, by: 0.285, bw: 0.245, tx: 0.648, ty: 0.755 },
+            { bx: 0.250, by: 0.865, bw: 0.265, tx: 0.345, ty: 0.740 },
+            { bx: 0.730, by: 0.460, bw: 0.250, tx: 0.875, ty: 0.720 }
+          ],
+          dbRegex: '화기|용접|화재|소화기|밀폐|분전반|전기|감전|전선|작업등',
           timing: '용접·절단·방수·양생 등 화기/밀폐 작업 착수 전', risk: '화재 · 폭발 · 질식',
           items: [
             { tag: '필수', keyword: '가연물 격리·허가', text: '화기작업 허가서 승인 및 주변 단열재·합판 등 가연물 2m 이상 격리·제거 확인' },
+            { tag: '확인', keyword: '분전반·누전차단기', text: '분전반 소화튜브·30mA 누전차단기 확인 및 1선 1기(문어발 콘센트 금지) 준수' },
             { tag: '필수', keyword: '방화포·소화기', text: '성능인증 불티비산방지포(방화포) 설치 및 소화기·비상용수 즉시 사용 위치 비치' },
             { tag: '필수', keyword: '화재감시자 배치', text: '전담 화재감시자 지정·배치 (작업 종료 후 30분 이상 잔불 감시 포함)' },
-            { tag: '확인', keyword: '가스측정·환기팬', text: '밀폐공간 투입 전 산소(18~23.5%)·유해가스 농도 측정 및 강제 환기팬 가동 확인' },
-            { tag: '확인', keyword: '분전반·누전차단기', text: '분전반 소화튜브·30mA 누전차단기 확인 및 1선 1기(문어발 콘센트 금지) 준수' }
+            { tag: '확인', keyword: '가스측정·환기팬', text: '밀폐공간 투입 전 산소(18~23.5%)·유해가스 농도 측정 및 강제 환기팬 가동 확인' }
           ]
         }
       ]
@@ -515,98 +548,120 @@
       groups: [
         {
           id: 'fac-1', badge: '가시설 01', icon: '🪜', name: '시스템비계 (외부비계)',
-          sheetKey: 'shoring', dbRegex: '시스템비계|외부비계|강관비계|벽이음|밑둥잡이',
+          sheetKey: 'shoring', showCallouts: true,
+          callouts: [
+            { bx: 0.015, by: 0.025, bw: 0.255, tx: 0.225, ty: 0.375 },
+            { bx: 0.360, by: 0.015, bw: 0.265, tx: 0.495, ty: 0.380 },
+            { bx: 0.015, by: 0.525, bw: 0.255, tx: 0.135, ty: 0.785 },
+            { bx: 0.720, by: 0.525, bw: 0.255, tx: 0.875, ty: 0.735 },
+            { bx: 0.340, by: 0.875, bw: 0.250, tx: 0.480, ty: 0.895 }
+          ],
+          dbRegex: '시스템비계|외부비계|강관비계|벽이음|밑둥잡이',
           timing: '외장·창호·마감 전 공정', risk: '비계 붕괴·전도 및 작업자 추락',
           items: [
-            { tag: '핵심', keyword: '깔판·잭베이스', text: '지반 침하 방지 깔판·깔목 설치 및 잭베이스 나사산 겹침길이 1/3 이상 확보' },
-            { tag: '핵심', keyword: '밑둥잡이 체결', text: '최하단 밑둥잡이(수평재) 누락 없이 전 구간 체결 확인' },
             { tag: '핵심', keyword: '벽이음 60° 이하', text: '벽이음·경사버팀대 조립도 간격 준수 (각도 60° 이하, 임의 해체 금지)' },
+            { tag: '확인', keyword: '난간·발끝막이판', text: '외측 상부·중간 안전난간 및 발끝막이판(10cm↑) 전 구간 연속 설치' },
             { tag: '확인', keyword: '발판 틈새·이격', text: '작업발판 틈새 3cm↓ · 비계-벽체 이격 30cm↓ · 발판 고정걸이 이탈 방지' },
-            { tag: '확인', keyword: '난간·발끝막이판', text: '외측 상부·중간 안전난간 및 발끝막이판(10cm↑) 전 구간 연속 설치' }
+            { tag: '핵심', keyword: '깔판·잭베이스', text: '지반 침하 방지 깔판·깔목 설치 및 잭베이스 나사산 겹침길이 1/3 이상 확보' },
+            { tag: '핵심', keyword: '밑둥잡이 체결', text: '최하단 밑둥잡이(수평재) 누락 없이 전 구간 체결 확인' }
           ]
         },
         {
           id: 'fac-2', badge: '가시설 02', icon: '🧱', name: '시스템동바리',
-          sheetKey: 'shoring', dbRegex: '시스템동바리|동바리|서포트|U-head|멍에',
+          sheetKey: 'shoring', showCallouts: true,
+          callouts: [
+            { bx: 0.015, by: 0.025, bw: 0.265, tx: 0.228, ty: 0.375 },
+            { bx: 0.700, by: 0.018, bw: 0.265, tx: 0.815, ty: 0.315 },
+            { bx: 0.285, by: 0.525, bw: 0.255, tx: 0.455, ty: 0.745 },
+            { bx: 0.730, by: 0.525, bw: 0.250, tx: 0.875, ty: 0.720 },
+            { bx: 0.325, by: 0.875, bw: 0.270, tx: 0.555, ty: 0.905 }
+          ],
+          dbRegex: '시스템동바리|동바리|서포트|U-head|멍에',
           timing: '지하·지상 골조 슬래브 타설', risk: '콘크리트 타설 중 대형 붕괴',
           items: [
             { tag: '핵심', keyword: 'KCs·조립도 준수', text: '안전인증(KCs) 제품 사용 및 구조검토·조립도 기준 수직재 간격 준수' },
-            { tag: '핵심', keyword: 'U-head 정중앙', text: 'U-head와 멍에재 정중앙 밀착 (편심 지지·쐐기 겹침·이중동바리 절대 금지)' },
+            { tag: '확인', keyword: '필러동바리 존치', text: '타설 전 하부층 필러동바리 존치기간 준수 및 선해체 여부 전수 점검' },
             { tag: '핵심', keyword: '수평재·가새·핀', text: '수평연결재 및 대각 가새재 누락 없이 꽂이핀·볼트 완전 체결' },
-            { tag: '확인', keyword: '하부 수평·수직도', text: '하부 받침철물 지반 수평 유지 및 수직도(기울기) 이상 유무 확인' },
-            { tag: '확인', keyword: '필러동바리 존치', text: '타설 전 하부층 필러동바리 존치기간 준수 및 선해체 여부 전수 점검' }
+            { tag: '핵심', keyword: 'U-head 정중앙', text: 'U-head와 멍에재 정중앙 밀착 (편심 지지·쐐기 겹침·이중동바리 절대 금지)' },
+            { tag: '확인', keyword: '하부 수평·수직도', text: '하부 받침철물 지반 수평 유지 및 수직도(기울기) 이상 유무 확인' }
           ]
         },
         {
           id: 'fac-3', badge: '가시설 03', icon: '🏢', name: '갱폼 (Gang Form)',
-          sheetKey: 'gangform', dbRegex: '갱폼|gang\\s*form',
+          sheetKey: 'gangform', showCallouts: true,
+          dbRegex: '갱폼|gang\\s*form',
           timing: '지상 기준층 외벽 반복 골조', risk: '인양 중 갱폼 추락·탈락·낙하',
           items: [
-            { tag: '핵심', keyword: '방지커버·선체결', text: '인양 로프 선체결 전 1단 고정볼트 선해체 절대 금지 (노란 방지커버 체결)' },
-            { tag: '핵심', keyword: '러그·샤클·로프', text: '갱폼 인양 고리(러그)·샤클·와이어로프 손상 및 체결 상태 사전 확인' },
             { tag: '핵심', keyword: '케이지 발판·난간', text: '하부 케이지 작업발판·수직사다리·내측 안전난간 및 틈새 낙하방지 확인' },
+            { tag: '핵심', keyword: '러그·샤클·로프', text: '갱폼 인양 고리(러그)·샤클·와이어로프 손상 및 체결 상태 사전 확인' },
             { tag: '확인', keyword: '가이드철물 간섭', text: '고정볼트 풀림방지 및 가이드철물·외벽 돌출부 간섭 여부 사전 점검' },
-            { tag: '확인', keyword: '하부 구획·신호수', text: '인양 시 하부 라바콘 출입통제 구획 설정 및 전담 신호수·유도로프 배치' }
+            { tag: '확인', keyword: '하부 구획·신호수', text: '인양 시 하부 라바콘 출입통제 구획 설정 및 전담 신호수·유도로프 배치' },
+            { tag: '핵심', keyword: '방지커버·선체결', text: '인양 로프 선체결 전 1단 고정볼트 선해체 절대 금지 (노란 방지커버 체결)' }
           ]
         },
         {
           id: 'fac-4', badge: '가시설 04', icon: '📐', name: '알폼 (AL Form)',
-          sheetKey: 'shoring', dbRegex: '알폼|al\\s*form|거푸집|유로폼',
+          sheetKey: 'shoring', showCallouts: true,
+          dbRegex: '알폼|al\\s*form|거푸집|유로폼',
           timing: '지상 기준층 내부 벽체·슬래브', risk: '알폼 낙하 · 필러동바리 선해체 붕괴',
           items: [
-            { tag: '핵심', keyword: '강도·필러 존치', text: '콘크리트 압축강도 확인 후 해체 개시 및 필러동바리(A/F 서포트) 존치 준수' },
-            { tag: '핵심', keyword: '핀·인양구 덮개', text: '알폼 핀·웨지핀 정량 체결 및 슬래브 판재 인양구(해치) 덮개 고정 확인' },
-            { tag: '핵심', keyword: '해체 하부 통제', text: '해체 자재 상층부 운반 시 개구부 추락방호 및 하부 작업자 출입통제' },
+            { tag: '확인', keyword: '적치 단부 이격', text: '해체 알폼 적치 시 단부 2m 이상 이격 및 전도 방지 결속 유지' },
             { tag: '확인', keyword: '해체 후 난간복구', text: '계단실·코어 알폼 해체 후 즉시 안전난간·개구부 덮개 복구 설치' },
-            { tag: '확인', keyword: '적치 단부 이격', text: '해체 알폼 적치 시 단부 2m 이상 이격 및 전도 방지 결속 유지' }
+            { tag: '핵심', keyword: '해체 하부 통제', text: '해체 자재 상층부 운반 시 개구부 추락방호 및 하부 작업자 출입통제' },
+            { tag: '핵심', keyword: '강도·필러 존치', text: '콘크리트 압축강도 확인 후 해체 개시 및 필러동바리(A/F 서포트) 존치 준수' },
+            { tag: '핵심', keyword: '핀·인양구 덮개', text: '알폼 핀·웨지핀 정량 체결 및 슬래브 판재 인양구(해치) 덮개 고정 확인' }
           ]
         },
         {
           id: 'fac-5', badge: '가시설 05', icon: '⛏️', name: '흙막이 가시설',
-          sheetKey: 'equipment', dbRegex: '흙막이|굴착|사면|띠장|스트럿|토류판|어스앵커|파일',
+          sheetKey: 'equipment', showCallouts: true,
+          dbRegex: '흙막이|굴착|사면|띠장|스트럿|토류판|어스앵커|파일',
           timing: '토공·기초 지하 굴착 단계', risk: '지반 붕괴 · 토사 매몰 · 장비 전도',
           items: [
-            { tag: '핵심', keyword: '띠장·스트럿 변형', text: 'H-Pile·토류판·띠장·스트럿(버팀보) 연결부 변형·볼트 풀림 여부 점검' },
-            { tag: '핵심', keyword: '사면 기울기·쇄굴', text: '굴착 사면 기울기(안식각) 준수 및 강우 후 쇄굴·균열·용수 발생 확인' },
-            { tag: '핵심', keyword: '상단 난간·보행금지', text: '흙막이 상단 안전난간 설치 및 띠장 위 무방호 보행 절대 금지' },
             { tag: '확인', keyword: '전용 승강계단', text: '지하 굴착부 전용 승강계단(가설계단) 설치 및 상부 자재·장비 근접 적치 금지' },
+            { tag: '핵심', keyword: '띠장·스트럿 변형', text: 'H-Pile·토류판·띠장·스트럿(버팀보) 연결부 변형·볼트 풀림 여부 점검' },
+            { tag: '핵심', keyword: '상단 난간·보행금지', text: '흙막이 상단 안전난간 설치 및 띠장 위 무방호 보행 절대 금지' },
+            { tag: '핵심', keyword: '사면 기울기·쇄굴', text: '굴착 사면 기울기(안식각) 준수 및 강우 후 쇄굴·균열·용수 발생 확인' },
             { tag: '확인', keyword: '계측기 기준 확인', text: '계측기(경사계·지하수위계·침하계) 관리기준치 초과 여부 정기 확인' }
           ]
         },
         {
           id: 'fac-6', badge: '가시설 06', icon: '🚶', name: '가설통로 · 가설계단',
-          sheetKey: 'shoring', dbRegex: '가설통로|가설계단|통로|계단|사다리',
+          sheetKey: 'shoring', showCallouts: true,
+          dbRegex: '가설통로|가설계단|통로|계단|사다리',
           timing: '전 공정 근로자 이동 동선', risk: '이동 중 추락 · 미끄러짐 · 전도',
           items: [
-            { tag: '핵심', keyword: '경사·핸드레일', text: '가설계단 경사 30° 이하(부득이 시 미끄럼방지 조치) 및 양측 핸드레일 설치' },
-            { tag: '핵심', keyword: '보행폭 90cm↑', text: '통로 바닥 자재·전선·폐기물 적치 금지 (보행폭 90cm 이상 상시 확보)' },
-            { tag: '핵심', keyword: '조도 75 Lux↑', text: '지하층·계단실 어두운 구간 조도 75 Lux 이상 작업등 점등 유지' },
             { tag: '확인', keyword: '사다리 연장·고정', text: '고정식 사다리 상부 60cm 이상 연장·전도방지 고정 및 발판-벽체 15cm↑ 이격' },
+            { tag: '핵심', keyword: '경사·핸드레일', text: '가설계단 경사 30° 이하(부득이 시 미끄럼방지 조치) 및 양측 핸드레일 설치' },
+            { tag: '핵심', keyword: '조도 75 Lux↑', text: '지하층·계단실 어두운 구간 조도 75 Lux 이상 작업등 점등 유지' },
+            { tag: '핵심', keyword: '보행폭 90cm↑', text: '통로 바닥 자재·전선·폐기물 적치 금지 (보행폭 90cm 이상 상시 확보)' },
             { tag: '확인', keyword: '장비·보행 분리', text: '장비 이동로와 근로자 보행통로 라바콘·휀스로 물리적 분리 유지' }
           ]
         },
         {
           id: 'fac-7', badge: '가시설 07', icon: '🔧', name: '말비계 · 이동식비계 (달비계)',
-          sheetKey: 'shoring', dbRegex: '말비계|이동식비계|달비계|B/T|사다리',
+          sheetKey: 'shoring', showCallouts: true,
+          dbRegex: '말비계|이동식비계|달비계|B/T|사다리',
           timing: '세대 내부 마감 · 천장 설비 · 외벽 도장', risk: '발판 이탈 전도 · 2m 이하 추락 사망',
           items: [
-            { tag: '핵심', keyword: '아웃트리거 펼침', text: '말비계 아웃트리거(전도방지대) 펼침 설치 및 지주부재 벌림방지 장치 체결' },
             { tag: '핵심', keyword: '최상단 작업금지', text: '말비계 최상단 딛고 작업 금지 · 발판 폭 40cm 이상 · 2단 이상 시 안전난간 확인' },
-            { tag: '핵심', keyword: '바퀴 잠금·탑승금지', text: '이동식비계(B/T) 바퀴 브레이크 잠금 · 상부 탑승 상태 이동 절대 금지' },
             { tag: '확인', keyword: '구명줄·8자매듭', text: '달비계 작업 시 수직구명줄 별도 설치 · 로프 보호대(마모방지) · 8자매듭 확인' },
-            { tag: '확인', keyword: 'A형 사다리 금지', text: 'A형 사다리 작업발판 대용 사용 금지 (경작업 시 2인 1조·아웃트리거 필수)' }
+            { tag: '확인', keyword: 'A형 사다리 금지', text: 'A형 사다리 작업발판 대용 사용 금지 (경작업 시 2인 1조·아웃트리거 필수)' },
+            { tag: '핵심', keyword: '아웃트리거 펼침', text: '말비계 아웃트리거(전도방지대) 펼침 설치 및 지주부재 벌림방지 장치 체결' },
+            { tag: '핵심', keyword: '바퀴 잠금·탑승금지', text: '이동식비계(B/T) 바퀴 브레이크 잠금 · 상부 탑승 상태 이동 절대 금지' }
           ]
         },
         {
           id: 'fac-8', badge: '가시설 08', icon: '🛡️', name: '개구부 덮개 · 안전난간 · 낙하물방지망',
-          sheetKey: 'shoring', dbRegex: '개구부|덮개|안전난간|낙하물방지망|방호선반|추락방지|생명줄',
+          sheetKey: 'shoring', showCallouts: true,
+          dbRegex: '개구부|덮개|안전난간|낙하물방지망|방호선반|추락방지|생명줄',
           timing: '골조~마감 전 층 단부·개구부·외벽', risk: '수직 추락 사망 · 하부 낙하물 맞음',
           items: [
-            { tag: '핵심', keyword: '덮개 4면 고정', text: '개구부 덮개 4면 앵커/못 고정(밀림·뒤집힘 방지) 및 "추락위험" 표지 부착' },
-            { tag: '핵심', keyword: '단부 안전난간', text: '슬래브·발코니·계단실 단부 안전난간(상부대·중간대·발끝막이판) 흔들림 없이 고정' },
             { tag: '핵심', keyword: '낙하물망 각도', text: '낙하물방지망 내민길이 2m↑ · 수평면 각도 20~30° · 10m 이내마다 설치 확인' },
+            { tag: '핵심', keyword: '단부 안전난간', text: '슬래브·발코니·계단실 단부 안전난간(상부대·중간대·발끝막이판) 흔들림 없이 고정' },
+            { tag: '확인', keyword: '안전대 2중고리', text: '안전난간 설치 곤란 구간 추락방호망 설치 및 근로자 안전대 2중고리 체결' },
             { tag: '확인', keyword: '방호선반 틈새차단', text: 'L/C(리프트) 방호선반과 낙하물방지망 사이 틈새 밀실 차단 및 적치물 제거' },
-            { tag: '확인', keyword: '안전대 2중고리', text: '안전난간 설치 곤란 구간 추락방호망 설치 및 근로자 안전대 2중고리 체결' }
+            { tag: '핵심', keyword: '덮개 4면 고정', text: '개구부 덮개 4면 앵커/못 고정(밀림·뒤집힘 방지) 및 "추락위험" 표지 부착' }
           ]
         }
       ]
@@ -3461,7 +3516,9 @@ document.addEventListener('keydown', e => {
 function buildChkVisualHtml(catKey, grp, isFivePt) {
   const imgSrc = (DATA.sheetImages && grp.sheetKey && DATA.sheetImages[grp.sheetKey]) || '';
   if (!imgSrc) return '';
-  const callouts = (grp.showCallouts && DATA.sheetCallouts && DATA.sheetCallouts[grp.sheetKey]) || null;
+  const callouts = (Array.isArray(grp.callouts) && grp.callouts.length >= grp.items.length)
+    ? grp.callouts
+    : ((grp.showCallouts && DATA.sheetCallouts && DATA.sheetCallouts[grp.sheetKey]) || null);
 
   let svgOverlay = '';
   let stripHtml = '';
@@ -3830,7 +3887,9 @@ async function renderChecklistToCanvas(catKey, grpIdx) {
   // 상단 안전수칙 그림 로드 (base64 임베드 시 즉시 로드 · CORS taint 0%)
   const imgSrc = (DATA.sheetImages && grp.sheetKey && DATA.sheetImages[grp.sheetKey]) || '';
   const sheetImg = await loadCanvasImage(imgSrc);
-  const callouts = (grp.showCallouts && DATA.sheetCallouts && DATA.sheetCallouts[grp.sheetKey]) || null;
+  const callouts = (Array.isArray(grp.callouts) && grp.callouts.length >= grp.items.length)
+    ? grp.callouts
+    : ((grp.showCallouts && DATA.sheetCallouts && DATA.sheetCallouts[grp.sheetKey]) || null);
   const hasVisual = Boolean(sheetImg);
   const imgW = 960;
   const imgH = 540;
