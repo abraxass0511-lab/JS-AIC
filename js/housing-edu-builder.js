@@ -1058,8 +1058,22 @@
     const allRecords = Array.isArray(opts.allRecords) && opts.allRecords.length > 0 ? opts.allRecords : rawRecords;
     const filterSite = opts.filterSite || 'all';
 
-    // [v185] 1) 중부적합 DB 실데이터 추출 (실제 레코드 필드명 100% 호환)
-    const majorRecords = rawRecords.filter(r => r && !String(r.severity || '중부적합').includes('경부적합'));
+    // [v186] 1) 중부적합 DB 실데이터 전량 추출 (경부적합 제외 · 인위적 건수 제한 없음 — DB 누적 400건 이상 전량 반영!)
+    // - 단일 월/차수 필터가 걸려 있어도 신입직원 교육자료 3-3(중부적합 DB)은 전체 누적 DB(특정 현장 선택 시 해당 현장 전체 누적)를 전량 반영!
+    const isMinorSev = (r) => {
+      const s = String(r?.severity || '중부적합').trim();
+      return s.startsWith('경') || s.includes('경부적합');
+    };
+    const normSiteKey = (s) => String(s || '').replace(/\s+/g, '').replace(/현장$/, '').trim();
+    const llSourcePool = (() => {
+      if (allRecords.length === 0) return rawRecords;
+      if (!filterSite || filterSite === 'all') return allRecords;
+      const target = normSiteKey(filterSite);
+      const siteMatched = allRecords.filter(r => r && normSiteKey(r.site) === target);
+      return siteMatched.length > 0 ? siteMatched : rawRecords;
+    })();
+    const majorRecords = llSourcePool.filter(r => r && !isMinorSev(r));
+    const allMajorTotal = allRecords.filter(r => r && !isMinorSev(r)).length;
     const mapRecToLL = (r, i) => ({
       no: i + 1,
       field: resolveField(r),
@@ -1073,13 +1087,26 @@
       agent: r.agentMinor || r.agentMid || r.agentMajor || r.agent || '',
       content: cleanOneLine(r.photoBanner || r.content || ''),
       fullContent: cleanOneLine(r.content || ''),
-      cause: cleanOneLine(r.interview || r.rootCauseSystem || r.rootCauseMgmt || r.condition || r.unsafeState || r.action || r.unsafeAct || ''),
-      action: cleanOneLine(r.actionPlan || r.teamProposal || (r.fix && r.fix.content) || r.inspectorOpinion || ''),
+      cause: cleanOneLine(r.interviewOpinion || (Array.isArray(r.interviewOpinions) && r.interviewOpinions[0] && r.interviewOpinions[0].text) || r.interview || r.rootCauseSystem || r.rootCauseMgmt || r.condition || r.unsafeState || r.action || r.unsafeAct || ''),
+      action: cleanOneLine(r.actionPlan || r.auditProposal || r.proposalDetail || r.teamProposal || (r.fix && r.fix.content) || r.inspectorOpinion || ''),
       legal: cleanOneLine((r.basis && r.basis.law) || r.legalBasis || r.law || ''),
       pmResult: cleanOneLine(r.pmVerdict || r.pmResult || ''),
       holdPoint: Boolean(r.holdPoint)
     });
-    const llList = (majorRecords.length > 0 ? majorRecords : rawRecords).map(mapRecToLL);
+    const llList = (majorRecords.length > 0 ? majorRecords : llSourcePool).map(mapRecToLL);
+
+    // 400건 이상 대량 DB도 신입직원이 한눈에 파악할 수 있도록 최다 사고유형·기인물 TOP 3 자동 집계
+    const countTop3 = (arr, getter) => {
+      const m = new Map();
+      arr.forEach(item => {
+        const k = cleanOneLine(getter(item));
+        if (!k || k === '-' || k === '미기재' || k === '기타') return;
+        m.set(k, (m.get(k) || 0) + 1);
+      });
+      return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, cnt]) => ({ name, cnt }));
+    };
+    const llTopTypes = countTop3(llList, x => x.type);
+    const llTopAgents = countTop3(llList, x => x.agent);
 
     // [v185] 2) Work Stop 추출 (실DB에 작업중지/중대부적합/Hold Point 위반이 있으면 실데이터, 없으면 대표 더미 자동 폴백)
     const realWorkStops = rawRecords.filter(r => {
@@ -1161,8 +1188,10 @@
     const siteLabel = opts.siteLabel || (llList[0]?.site ? `${llList[0].site} 기준` : '주택현장 표준');
     const periodLabel = opts.periodLabel || '최근 점검 L/L 연동';
 
+    const defaultInspector = cleanOneLine(opts.defaultInspector || opts.inspectorName || '');
+
     const payload = {
-      meta: { generatedAt, siteLabel, periodLabel, llTotal: llList.length, fieldCounts, workStopIsDummy, workStopCount: workStopList.length },
+      meta: { generatedAt, siteLabel, periodLabel, defaultInspector, llTotal: llList.length, allMajorTotal, llTopTypes, llTopAgents, fieldCounts, workStopIsDummy, workStopCount: workStopList.length },
       fieldOrder: FIELD_ORDER,
       fieldMeta: FIELD_META,
       ch1: {
@@ -1706,48 +1735,116 @@
     border-color: var(--cat-c, #38bdf8); background: var(--surface-hover);
     box-shadow: 0 10px 26px rgba(0,0,0,0.28), inset 0 0 0 1px var(--cat-c, #38bdf8);
   }
-  .chk-workbench {
-    flex: 1; min-height: 0; display: grid; grid-template-columns: 0.85fr 1.55fr; gap: 14px;
+  .chk-grid-wrap {
+    flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
   }
-  .chk-sidebar {
-    padding: 14px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+  .chk-card-grid {
+    flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-content: start;
   }
-  .chk-grp-btn {
-    width: 100%; text-align: left; padding: 10px 12px; border-radius: 11px; cursor: pointer;
-    background: var(--surface-inner); border: 1px solid var(--border); color: var(--text);
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; transition: all 0.15s;
+  .chk-card-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .chk-card-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .chk-launch-card {
+    padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    border-top: 3.5px solid var(--cat-c, #38bdf8); cursor: pointer;
   }
-  .chk-grp-btn:hover { border-color: var(--accent); transform: translateX(2px); }
-  .chk-grp-btn.active {
-    background: linear-gradient(135deg, rgba(37,99,235,0.26), rgba(14,165,233,0.18));
-    border-color: var(--accent); box-shadow: 0 4px 14px var(--accent-glow);
+  .chk-launch-card.done {
+    border-color: rgba(16,185,129,0.55); box-shadow: 0 8px 24px rgba(16,185,129,0.16);
   }
+  .chk-popup-backdrop {
+    position: fixed; inset: 0; z-index: 1050;
+    background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 18px;
+  }
+  .chk-popup-backdrop.open { display: flex; animation: fadeIn 0.16s ease-out; }
+  .chk-popup-shell {
+    width: min(980px, 96vw); max-height: 92vh; overflow-y: auto;
+    background: #eef2f7; border: 1.5px solid #cbd5e1; border-radius: 20px;
+    padding: 16px 18px; box-shadow: 0 28px 72px rgba(0, 0, 0, 0.58);
+    display: flex; flex-direction: column; gap: 12px; position: relative;
+  }
+  .chk-popup-close {
+    position: absolute; top: 24px; right: 26px; z-index: 3;
+    border: 1.5px solid rgba(255,255,255,0.45); background: rgba(15,23,42,0.38); color: #ffffff;
+    width: 34px; height: 34px; border-radius: 10px; font-size: 18px; font-weight: 900;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s;
+  }
+  .chk-popup-close:hover { background: rgba(220,38,38,0.85); border-color: #fff; }
   .chk-panel {
-    padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 12px;
   }
-  .chk-list { display: flex; flex-direction: column; gap: 8px; flex: 1; }
-  .chk-row {
-    display: flex; align-items: center; gap: 11px; padding: 10px 13px; border-radius: 11px;
-    background: var(--surface-inner); border: 1px solid var(--border); cursor: pointer;
-    transition: all 0.15s; user-select: none;
+  .chk-sheet {
+    background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 16px;
+    padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;
+    color: #0f172a; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
   }
-  .chk-row:hover { border-color: var(--accent); }
-  .chk-row.checked {
-    background: rgba(16, 185, 129, 0.13); border-color: rgba(16, 185, 129, 0.45);
+  .chk-sheet-hdr {
+    border-radius: 12px; padding: 14px 18px; color: #ffffff;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   }
-  .chk-row.is-hold {
-    background: rgba(244, 63, 94, 0.10); border-color: rgba(244, 63, 94, 0.35);
+  .chk-sheet-badge {
+    display: inline-flex; align-items: center; padding: 3px 12px; border-radius: 999px;
+    background: #ffffff; font-size: 11.5px; font-weight: 900;
   }
-  .chk-row.is-hold.checked {
-    background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.48);
+  .chk-sheet-title { font-size: 20px; font-weight: 900; margin-top: 7px; letter-spacing: -0.02em; color: #ffffff; }
+  .chk-sheet-status {
+    padding: 6px 14px; border-radius: 9px; font-size: 12.5px; font-weight: 900;
+    background: rgba(255,255,255,0.2); color: #ffffff; white-space: nowrap;
   }
-  .chk-box {
-    width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
-    border: 2px solid var(--border-hi); display: flex; align-items: center; justify-content: center;
-    font-size: 13px; font-weight: 900; color: #fff; background: transparent; transition: all 0.15s;
+  .chk-sheet-status.done { background: #10b981; box-shadow: 0 3px 10px rgba(16,185,129,0.35); }
+  .chk-sheet-meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px;
+    padding: 9px 14px; font-size: 12.8px; font-weight: 800; color: #0f172a;
   }
-  .chk-row.checked .chk-box { background: #10b981; border-color: #10b981; }
-  .chk-prog-track { height: 7px; border-radius: 999px; background: var(--surface-inner); overflow: hidden; border: 1px solid var(--border); }
+  .chk-sheet-meta .meta-risk { color: #b91c1c; }
+  .chk-sheet-rel {
+    background: #fef2f2; border: 1.5px solid #fca5a5; border-radius: 10px;
+    padding: 8px 14px; font-size: 12.5px; font-weight: 800; color: #991b1b;
+  }
+  .chk-sheet-tbl {
+    width: 100%; border-collapse: collapse; font-size: 13px; color: #0f172a;
+  }
+  .chk-sheet-tbl th {
+    background: #e2e8f0; color: #0f172a; font-weight: 900; font-size: 12.2px;
+    border: 1.2px solid #94a3b8; padding: 8px 6px; text-align: center;
+  }
+  .chk-sheet-tbl td {
+    border: 1px solid #cbd5e1; padding: 9px 10px; vertical-align: middle;
+  }
+  .chk-sheet-row { cursor: pointer; transition: background 0.14s; user-select: none; }
+  .chk-sheet-row:hover { background: #f0f9ff !important; }
+  .chk-sheet-row.is-hold { background: #fff5f5; }
+  .chk-sheet-row.checked { background: #ecfdf5 !important; }
+  .chk-sheet-num {
+    width: 26px; height: 26px; border-radius: 50%; color: #ffffff;
+    font-size: 12.5px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .chk-sheet-pill {
+    display: inline-block; padding: 4px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 900; white-space: nowrap;
+  }
+  .chk-sheet-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    min-width: 96px; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 900;
+    border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; transition: all 0.15s;
+  }
+  .chk-sheet-row.checked .chk-sheet-btn {
+    background: #10b981; border-color: #059669; color: #ffffff;
+  }
+  .chk-sheet-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px;
+    padding: 9px 14px; font-size: 12.8px; font-weight: 800; color: #334155;
+  }
+  .chk-sheet-insp-input {
+    border: 1.5px solid #94a3b8; background: #ffffff; color: #0f172a;
+    border-radius: 7px; padding: 4px 10px; font-size: 13px; font-weight: 900;
+    width: 118px; outline: none;
+  }
+  .chk-sheet-insp-input:focus { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.18); }
+  .chk-sheet-actions {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .chk-prog-track { height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
   .chk-prog-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2563eb, #10b981); transition: width 0.25s ease; }
 
   /* ── Repeat Defect Cards (CH3-2) ── */
@@ -1824,8 +1921,8 @@
     .nav-sep { display: none; }
     .nav-pill { padding: 6px 10px; font-size: 11.5px; flex-shrink: 0; }
 
-    .home-grid, .proc-inspector, .acc10-grid, .matrix-layout, .chk-workbench { grid-template-columns: 1fr; }
-    .chk-cat-row { grid-template-columns: 1fr; }
+    .home-grid, .proc-inspector, .acc10-grid, .matrix-layout { grid-template-columns: 1fr; }
+    .chk-cat-row, .chk-card-grid, .chk-card-grid.cols-4, .chk-card-grid.cols-2 { grid-template-columns: 1fr; }
     .rep-kpi-row { grid-template-columns: repeat(2, 1fr); }
     .proc-flow-row { grid-template-columns: repeat(3, 1fr); }
     .grid-3x2, .grid-4x2, .grid-2x2, .hub-cards { grid-template-columns: 1fr; grid-template-rows: auto; }
@@ -2048,7 +2145,7 @@
                   <span class="mini-pill">안전점검 5 Point</span>
                 </div>
               </div>
-              <div class="hub-kpi"><strong>3대 체크리스트</strong><span>클릭 체크 · A4 출력</span></div>
+              <div class="hub-kpi"><strong>3대 체크리스트</strong><span>클릭 체크 · 출력 / 이미지 저장</span></div>
             </div>
           </div>
         </div>
@@ -2185,10 +2282,10 @@
         <div class="grid-3x2" id="ch3WorkStopGrid"></div>
       </div>
 
-      <!-- 3-2: 반복부적합 (관리자용 PPT 1년 동일현장 중대·중부적합 분석 데이터 100% 연동) -->
+      <!-- 3-2: 반복부적합 (관리자용 PPT 1년 동일현장 중부적합 분석 데이터 100% 연동) -->
       <div class="sub-panel" id="ch3-repeat">
         <div class="story-strip" style="border-left-color:#38bdf8;">
-          <span id="repBannerText">🔁 <strong>반복부적합 (관리자용 PPT 연동):</strong> 과거 1년간 동일 현장에서 같은 <strong>사고유형 · 기인물</strong>이 다시 적발된 고질적 중대·중부적합입니다.</span>
+          <span id="repBannerText">🔁 <strong>반복부적합 (관리자용 PPT 연동):</strong> 과거 1년간 동일 현장에서 같은 <strong>사고유형 · 기인물</strong>이 다시 적발된 고질적 중부적합입니다.</span>
           <div style="display:flex;gap:6px;align-items:center;">
             <button class="icon-btn" id="btnToggleRepDemo" style="display:none;" onclick="toggleRepeatDemo()">📘 교육용 예시 보기</button>
             <button class="icon-btn" onclick="switchSub('ch3','ch3-ll')">③ 중부적합 DB 보기 →</button>
@@ -2198,8 +2295,9 @@
         <div class="grid-3x2" id="repCardGrid"></div>
       </div>
 
-      <!-- 3-3: 중부적합 (DB 활용) -->
+      <!-- 3-3: 중부적합 (DB 전량 활용) -->
       <div class="sub-panel" id="ch3-ll">
+        <div class="story-strip" id="llSummaryStrip" style="border-left-color:#34d399;"></div>
         <div class="ll-toolbar">
           <div class="filter-group" id="llFilterBar"></div>
           <input type="text" class="ll-search" id="llSearchInput" placeholder="🔍 공종·내용·기인물 검색…" oninput="onLLSearch(this.value)">
@@ -2221,21 +2319,26 @@
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button class="icon-btn" onclick="openSafetyCardGalleryModal()" title="현장 게시용 안전수칙 시각카드 6종 보기">🖼️ 안전수칙 카드 (6종)</button>
-          <button class="icon-btn" style="background:linear-gradient(135deg,#059669,#0d9488);color:#fff;border:none;" onclick="printCurrentChecklist()">🖨️ 현재 체크리스트 인쇄</button>
+          <button class="icon-btn" onclick="printCategoryChecklists()" title="현재 선택한 점검요령 분류의 모든 체크리스트를 A4 일괄 인쇄">📚 분류 전체 출력</button>
         </div>
       </div>
 
-      <!-- 3대 점검요령 클릭 선택 카드 (누르면 아래 체크리스트가 즉시 열림!) -->
+      <!-- 3대 점검요령 클릭 선택 카드 -->
       <div class="chk-cat-row" id="ch4CatRow"></div>
 
-      <!-- 좌측 세부 항목 목록 + 우측 인터랙티브 체크리스트 패널 -->
-      <div class="chk-workbench">
-        <div class="g-card chk-sidebar" id="ch4GroupSidebar"></div>
-        <div class="g-card chk-panel" id="ch4ChecklistPanel"></div>
-      </div>
+      <!-- 세부 점검 체크리스트 카드 목록 (클릭하면 깔끔한 화이트 점검표 팝업 오픈!) -->
+      <div class="chk-grid-wrap" id="ch4GroupSidebar"></div>
     </section>
 
   </main>
+</div>
+
+<!-- ═══ CHECKLIST INTERACTIVE POPUP MODAL (화이트 점검표 팝업) ═══ -->
+<div class="chk-popup-backdrop" id="chkPopupModal" onclick="if(event.target===this) closeChecklistPopup()">
+  <div class="chk-popup-shell" role="dialog" aria-modal="true" aria-label="점검 체크리스트 팝업">
+    <button class="chk-popup-close" onclick="closeChecklistPopup()" title="닫기 (ESC)">×</button>
+    <div class="chk-panel" id="ch4ChecklistPanel"></div>
+  </div>
 </div>
 
 <!-- ═══ UNIVERSAL DRILL-DOWN MODAL ═══ -->
@@ -2266,6 +2369,26 @@ let useRepeatDemo = false;
 let activeChkCat = 'holdPoint'; // 'holdPoint' | 'eightFacilities' | 'fivePoints'
 const activeChkGroupIdx = { holdPoint: 0, eightFacilities: 0, fivePoints: 0 };
 const checkedState = {}; // key: "cat:grpId:itemIdx" -> true/false
+let inspectorName = (() => {
+  try {
+    const qp = new URLSearchParams(window.location.search || '');
+    const fromUrl = (qp.get('inspector') || qp.get('user') || '').trim();
+    if (fromUrl) return fromUrl;
+    const saved = (localStorage.getItem('safepatrol_edu_inspector') || '').trim();
+    if (saved) return saved;
+  } catch (_) {}
+  return (DATA.meta && DATA.meta.defaultInspector) || '';
+})();
+
+function setInspectorName(val) {
+  inspectorName = String(val || '').trim();
+  try { localStorage.setItem('safepatrol_edu_inspector', inspectorName); } catch (_) {}
+}
+function getNowStamp() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return \`\${d.getFullYear()}-\${p(d.getMonth() + 1)}-\${p(d.getDate())} \${p(d.getHours())}:\${p(d.getMinutes())}\`;
+}
 
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -2626,7 +2749,14 @@ function renderCh3() {
   // 3-2: 반복부적합 (관리자용 PPT 1년 동일현장 분석 데이터 연동)
   renderRepeatSection();
 
-  // 3-3: 중부적합 DB 필터바 & 카드
+  // 3-3: 중부적합 DB 요약 바 · 필터바 & 카드
+  const sumStrip = $('#llSummaryStrip');
+  if (sumStrip) {
+    const t3 = (DATA.meta.llTopTypes || []).map(x => \`\${escH(x.name)}(\${x.cnt})\`).join(' · ') || '-';
+    const a3 = (DATA.meta.llTopAgents || []).map(x => \`\${escH(x.name)}(\${x.cnt})\`).join(' · ') || '-';
+    sumStrip.innerHTML = \`<span>📊 <strong>중부적합 DB 전량 반영: 총 \${DATA.ch3.ll.length}건</strong> &nbsp;|&nbsp; 최다 유형: <strong>\${t3}</strong> &nbsp;|&nbsp; 최다 기인물: <strong>\${a3}</strong></span>
+      <span style="font-size:11.5px;color:var(--text-muted);">카드를 클릭하면 상세 원인·대책·법적기준이 열립니다</span>\`;
+  }
   const fc = DATA.meta.fieldCounts;
   const pills = [
     { key: 'ALL', label: \`전체 (\${DATA.ch3.ll.length})\` },
@@ -2657,7 +2787,7 @@ function renderRepeatSection() {
   if (bTxt) {
     bTxt.innerHTML = rep.isDemo
       ? '📘 <strong>반복부적합 (신입직원 교육용 예시):</strong> 관리자용 PPT와 동일한 1년 동일현장 반복부적합 분석 화면 예시입니다.'
-      : '🔁 <strong>반복부적합 (관리자용 PPT 데이터 연동):</strong> 기준차수 직전 1년간 동일 현장에서 같은 <strong>사고유형 · 기인물</strong>이 재발한 중대·중부적합입니다.';
+      : '🔁 <strong>반복부적합 (관리자용 PPT 데이터 연동):</strong> 기준차수 직전 1년간 동일 현장에서 같은 <strong>사고유형 · 기인물</strong>이 재발한 중부적합입니다.';
   }
 
   const pastNote = (rep.pastRoundLabels && rep.pastRoundLabels.length)
@@ -2665,11 +2795,12 @@ function renderRepeatSection() {
     : '비교 대상 이전 차수 없음';
   const top0 = (rep.items && rep.items[0]) || null;
 
+  const baseRndLbl = (rep.baseRound && (rep.baseRound.prettyLabel || rep.baseRound.fullLabel)) || '기준 차수';
   $('#repKpiRow').innerHTML = \`
     <div class="g-card rep-kpi" style="--rk-c:var(--danger);">
-      <small>당차 반복 (중대·중부적합)</small>
+      <small>\${escH(baseRndLbl)} 반복 (중부적합 기준)</small>
       <strong>\${rep.repeatTotal || 0}건 (\${rep.repeatRate || 0}%)</strong>
-      <span>기준 \${escH((rep.baseRound && rep.baseRound.fullLabel) || '최근 차수')} · 총 \${rep.baseMajorTotal || 0}건 중</span>
+      <span>총 \${rep.baseMajorTotal || 0}건 중 반복 발생</span>
     </div>
     <div class="g-card rep-kpi" style="--rk-c:var(--accent);">
       <small>반복 유형 · 기인물</small>
@@ -2694,7 +2825,7 @@ function renderRepeatSection() {
       <div style="font-size:34px;">✅</div>
       <div style="font-size:16px;font-weight:900;color:var(--ok);">현재 조회 기준 반복부적합 0건</div>
       <div style="font-size:12.5px;color:var(--text-sub);max-width:520px;line-height:1.55;">
-        기준 차수(\${escH((rep.baseRound && rep.baseRound.fullLabel) || '최근 차수')}) 직전 1년간 동일 현장에서 같은 유형·기인물이 재발한 중대·중부적합이 없습니다.<br>
+        기준 차수(\${escH((rep.baseRound && rep.baseRound.fullLabel) || '최근 차수')}) 직전 1년간 동일 현장에서 같은 유형·기인물이 재발한 중부적합이 없습니다.<br>
         신입직원 교육용으로 반복부적합 사례를 함께 설명하려면 아래 버튼을 눌러주세요.
       </div>
       <button class="icon-btn" style="background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;border:none;padding:9px 16px;" onclick="toggleRepeatDemo()">📘 주택현장 대표 반복부적합 예시 보기</button>
@@ -2712,7 +2843,7 @@ function renderRepeatSection() {
       <div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-right:52px;margin-bottom:6px;">
           <span class="ll-badge" style="background:\${isTop1 ? 'rgba(244,63,94,0.2)' : 'rgba(56,189,248,0.18)'};color:\${accent};">TOP \${idx + 1} · \${escH(it.hazard)}</span>
-          <span style="font-size:11.5px;font-weight:900;color:\${accent};">당차 \${it.currCount}건 · 누적 \${it.total1Y}건</span>
+          <span style="font-size:11.5px;font-weight:900;color:\${accent};">\${escH(baseRndLbl)} \${it.currCount}건 · 누적 \${it.total1Y}건</span>
         </div>
         <div style="font-size:16px;font-weight:900;margin-bottom:5px;">\${escH(it.hazard)} · \${escH(it.agent)}</div>
         <div style="font-size:11.5px;color:var(--text-muted);font-weight:700;margin-bottom:7px;">📅 과거 1년 이력: \${escH(hist || '-')} (과거 \${it.pastCount}건)</div>
@@ -2750,7 +2881,7 @@ function openRepeatModal(idx) {
   const rep = (!hasReal && useRepeatDemo) ? DATA.ch3.repeatDemo : realRep;
   const it = (rep.items || [])[idx];
   if (!it) return;
-  openModal(\`3-2. 반복부적합 TOP \${idx + 1} · 1년 동일현장 중대·중부적합\`, \`🔁 \${it.hazard} · \${it.agent}\`, \`
+  openModal(\`3-2. 반복부적합 TOP \${idx + 1} · 1년 동일현장 중부적합\`, \`🔁 \${it.hazard} · \${it.agent}\`, \`
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
       <span class="mini-pill" style="color:var(--danger);">당차 \${it.currCount}건</span>
       <span class="mini-pill" style="color:var(--accent);">과거 1년 \${it.pastCount}건</span>
@@ -2823,17 +2954,20 @@ function renderLLGrid() {
   }
 
   $('#llPager').innerHTML = \`
+    <button class="icon-btn" onclick="goLLPage(1)" \${llPage<=1?'disabled style="opacity:0.4;cursor:not-allowed;"':''}>« 처음</button>
     <button class="icon-btn" onclick="changeLLPage(-1)" \${llPage<=1?'disabled style="opacity:0.4;cursor:not-allowed;"':''}>◀ 이전</button>
     <span>\${llPage} / \${totalPages} 페이지 (총 \${list.length}건)</span>
     <button class="icon-btn" onclick="changeLLPage(1)" \${llPage>=totalPages?'disabled style="opacity:0.4;cursor:not-allowed;"':''}>다음 ▶</button>
+    <button class="icon-btn" onclick="goLLPage(\${totalPages})" \${llPage>=totalPages?'disabled style="opacity:0.4;cursor:not-allowed;"':''}>끝 »</button>
   \`;
 }
 function changeLLPage(d) { llPage += d; renderLLGrid(); }
+function goLLPage(p) { llPage = Math.max(1, p); renderLLGrid(); }
 
 function openLLModal(no) {
   const item = DATA.ch3.ll.find(x => x.no === no);
   if (!item) return;
-  openModal(\`3-1. 최근 중대부적합 L/L · #\${item.no} [\${item.field}] \${item.round || item.date}\`, item.content, \`
+  openModal(\`3-3. 중부적합 DB · #\${item.no} [\${item.field}] \${item.round || item.date}\`, item.content, \`
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
       \${item.workGroup ? \`<span class="mini-pill">공종: \${escH(item.workGroup)}</span>\` : ''}
       \${item.location ? \`<span class="mini-pill">장소: \${escH(item.location)}</span>\` : ''}
@@ -2948,15 +3082,24 @@ function openSafetyPointModal(i) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// RENDER CHAPTER 4: 주택현장 점검요령 (클릭형 3대 체크리스트 워크벤치)
+// RENDER CHAPTER 4: 주택현장 점검요령 (카드 선택 → 깔끔한 화이트 점검표 팝업)
 // ═══════════════════════════════════════════════════════════════════════════
 function selectChkCat(catKey) {
   activeChkCat = catKey;
   renderCh4();
 }
-function selectChkGroup(idx) {
-  activeChkGroupIdx[activeChkCat] = idx;
+function openChecklistPopup(idx) {
+  if (typeof idx === 'number') activeChkGroupIdx[activeChkCat] = idx;
   renderCh4();
+  const pop = $('#chkPopupModal');
+  if (pop) pop.classList.add('open');
+}
+function closeChecklistPopup() {
+  const pop = $('#chkPopupModal');
+  if (pop) pop.classList.remove('open');
+}
+function selectChkGroup(idx) {
+  openChecklistPopup(idx);
 }
 function toggleChkItem(key) {
   checkedState[key] = !checkedState[key];
@@ -2969,6 +3112,9 @@ function resetCurrentChecklist() {
   grp.items.forEach((_, i) => { delete checkedState[\`\${activeChkCat}:\${grp.id}:\${i}\`]; });
   renderCh4();
 }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeChecklistPopup();
+});
 
 function renderCh4() {
   const catOrder = ['holdPoint', 'eightFacilities', 'fivePoints'];
@@ -2983,14 +3129,14 @@ function renderCh4() {
       <div style="display:flex;align-items:center;gap:11px;">
         <div style="width:42px;height:42px;border-radius:11px;background:var(--surface-inner);border:1.5px solid \${cat.color};display:flex;align-items:center;justify-content:center;font-size:21px;flex-shrink:0;">\${cat.icon}</div>
         <div>
-          <div style="font-size:10.5px;font-weight:900;color:\${cat.color};">CHECKLIST 0\${idx + 1} · \${cat.groups.length}개 분류</div>
+          <div style="font-size:10.5px;font-weight:900;color:\${cat.color};">CHECKLIST 0\${idx + 1} · \${cat.groups.length}개 항목</div>
           <div style="font-size:15.5px;font-weight:900;margin-top:2px;">\${escH(cat.title)}</div>
-          <div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-top:2px;">클릭하여 체크리스트 열기</div>
+          <div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-top:2px;">아래 카드를 누르면 점검표 팝업이 열립니다</div>
         </div>
       </div>
       <div style="text-align:right;flex-shrink:0;">
         <div style="font-size:14px;font-weight:900;color:\${doneItems === totalItems && totalItems > 0 ? 'var(--ok)' : cat.color};">\${doneItems}/\${totalItems}</div>
-        <div style="font-size:10px;color:var(--text-muted);font-weight:700;">체크 완료</div>
+        <div style="font-size:10px;color:var(--text-muted);font-weight:700;">점검 완료</div>
       </div>
     </button>\`;
   }).join('');
@@ -2998,72 +3144,130 @@ function renderCh4() {
   const cat = DATA.ch4[activeChkCat];
   const gIdx = activeChkGroupIdx[activeChkCat] || 0;
   const grp = cat.groups[gIdx] || cat.groups[0];
+  const gridColsClass = cat.groups.length >= 8 ? 'cols-4' : (cat.groups.length <= 4 ? 'cols-2' : '');
 
-  // 2) 좌측 세부 분류 선택 리스트
+  // 2) 메인 화면: 세부 체크리스트 선택 카드 그리드 (클릭 시 팝업 오픈!)
   $('#ch4GroupSidebar').innerHTML = \`
-    <div style="padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:2px;">
-      <div style="font-size:11px;font-weight:900;color:\${cat.color};">\${cat.icon} \${escH(cat.title)} 세부 항목</div>
-      <div style="font-size:11.5px;color:var(--text-sub);margin-top:3px;line-height:1.45;">\${escH(cat.rookieIntro)}</div>
+    <div class="story-strip" style="border-left-color:\${cat.color};">
+      <span>\${cat.icon} <strong>\${escH(cat.title)}:</strong> \${escH(cat.subtitle)}</span>
+      <span style="font-size:11.5px;color:var(--accent);font-weight:900;">카드를 클릭하면 체크리스트 점검 팝업이 열립니다 ↗</span>
     </div>
-    \${cat.groups.map((g, i) => {
-      const done = g.items.filter((_, ii) => checkedState[\`\${activeChkCat}:\${g.id}:\${ii}\`]).length;
-      const allDone = done === g.items.length;
-      return \`<button class="chk-grp-btn \${i === gIdx ? 'active' : ''}" onclick="selectChkGroup(\${i})">
-        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
-          <span style="font-size:18px;flex-shrink:0;">\${g.icon}</span>
-          <div style="min-width:0;">
-            <div style="font-size:10px;font-weight:900;color:\${cat.color};">\${escH(g.badge)}</div>
-            <div style="font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">\${escH(g.name)}</div>
+    <div class="chk-card-grid \${gridColsClass}">
+      \${cat.groups.map((g, i) => {
+        const done = g.items.filter((_, ii) => checkedState[\`\${activeChkCat}:\${g.id}:\${ii}\`]).length;
+        const allDone = done === g.items.length;
+        return \`<div class="g-card clickable chk-launch-card \${allDone ? 'done' : ''}" style="--cat-c:\${cat.color};" onclick="openChecklistPopup(\${i})">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding-right:52px;">
+              <span class="ll-badge" style="background:rgba(56,189,248,0.16);color:\${cat.color};">\${escH(g.badge)}</span>
+              <span class="mini-pill" style="\${allDone ? 'background:rgba(16,185,129,0.2);color:var(--ok);border-color:var(--ok);' : ''}">\${allDone ? '✓ 점검 완료' : done + '/' + g.items.length + ' 확인'}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:7px;">
+              <span style="font-size:22px;flex-shrink:0;">\${g.icon}</span>
+              <div style="font-size:15.5px;font-weight:900;line-height:1.3;">\${escH(g.name)}</div>
+            </div>
+            <div style="font-size:11.8px;color:var(--text-sub);line-height:1.5;">
+              <div>⏰ \${escH(g.timing)}</div>
+              <div style="color:var(--danger);margin-top:2px;">⚠️ \${escH(g.risk)}</div>
+            </div>
           </div>
-        </div>
-        <span class="mini-pill" style="flex-shrink:0;\${allDone ? 'background:rgba(16,185,129,0.2);color:var(--ok);border-color:var(--ok);' : ''}">\${allDone ? '✓ 완료' : done + '/' + g.items.length}</span>
-      </button>\`;
-    }).join('')}
-  \`;
-
-  // 3) 우측 인터랙티브 체크리스트 패널
-  const doneCnt = grp.items.filter((_, ii) => checkedState[\`\${activeChkCat}:\${grp.id}:\${ii}\`]).length;
-  const pct = grp.items.length ? Math.round((doneCnt * 100) / grp.items.length) : 0;
-  const isFivePt = activeChkCat === 'fivePoints';
-
-  $('#ch4ChecklistPanel').innerHTML = \`
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--border);">
-      <div>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span class="ll-badge" style="background:rgba(56,189,248,0.16);color:\${cat.color};">\${escH(grp.badge)}</span>
-          <span class="mini-pill">⏰ \${escH(grp.timing)}</span>
-          <span class="mini-pill" style="color:var(--danger);border-color:rgba(244,63,94,0.35);">⚠️ \${escH(grp.risk)}</span>
-        </div>
-        <h3 style="font-size:19px;font-weight:900;margin-top:6px;">\${grp.icon} \${escH(grp.name)} 체크리스트</h3>
-      </div>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <span style="font-size:13px;font-weight:900;color:\${pct === 100 ? 'var(--ok)' : 'var(--accent)'};">\${pct === 100 ? '✅ 점검 완료!' : doneCnt + ' / ' + grp.items.length + ' 확인 (' + pct + '%)'}</span>
-        <button class="icon-btn" style="padding:5px 9px;font-size:11px;" onclick="resetCurrentChecklist()">🔄 초기화</button>
-      </div>
-    </div>
-
-    <div class="chk-prog-track"><div class="chk-prog-fill" style="width:\${pct}%;"></div></div>
-
-    \${grp.releaseRule ? \`<div style="padding:8px 12px;border-radius:10px;background:rgba(244,63,94,0.11);border:1px solid rgba(244,63,94,0.35);font-size:12px;font-weight:800;color:var(--text);"><strong style="color:var(--danger);">🔓 승인(Release) 필수 기준:</strong> \${escH(grp.releaseRule)}</div>\` : ''}
-
-    <div class="chk-list">
-      \${grp.items.map((it, ii) => {
-        const key = \`\${activeChkCat}:\${grp.id}:\${ii}\`;
-        const isCk = Boolean(checkedState[key]);
-        const isHold = isFivePt ? Boolean(it.isHold) : (it.tag === '필수' || it.tag === '핵심');
-        const numBadge = isFivePt ? it.num : (ii + 1);
-        const pillText = isFivePt ? it.keyword : (it.tag || '확인');
-        return \`<div class="chk-row \${isCk ? 'checked' : ''} \${isHold ? 'is-hold' : ''}" onclick="toggleChkItem('\${key}')">
-          <div class="chk-box">\${isCk ? '✓' : ''}</div>
-          <span style="width:24px;height:24px;border-radius:50%;background:\${isHold ? '#e03e3e' : '#2563eb'};color:#fff;font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">\${numBadge}</span>
-          <span class="ll-badge" style="flex-shrink:0;background:\${isHold ? 'rgba(224,62,62,0.22)' : 'rgba(37,99,235,0.2)'};color:\${isHold ? '#fda4af' : '#93c5fd'};\${document.documentElement.getAttribute('data-theme')==='light' ? (isHold ? 'color:#b91c1c;background:#fee2e2;' : 'color:#1d4ed8;background:#dbeafe;') : ''}">\${escH(pillText)}</span>
-          <div style="flex:1;font-size:13.2px;font-weight:800;line-height:1.45;\${isCk ? 'text-decoration:line-through;opacity:0.7;' : ''}">\${escH(it.text)}</div>
+          <div style="padding-top:9px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:\${allDone ? 'var(--ok)' : 'var(--accent)'};">
+            <span>\${allDone ? '✅ 점검 완료 · 결과 보기/공유' : '📋 체크리스트 점검 시작'}</span>
+            <span>↗</span>
+          </div>
         </div>\`;
       }).join('')}
     </div>
+  \`;
 
-    <div style="padding:10px 13px;border-radius:11px;background:rgba(56,189,248,0.11);border:1px solid rgba(56,189,248,0.35);font-size:12.2px;line-height:1.5;">
-      <strong style="color:var(--accent);">💡 신입직원 현장 꿀팁:</strong> \${escH(grp.rookieTip)}
+  // 3) 팝업 내부: 깔끔한 화이트 장표에서 직접 클릭 점검 → 바로 이미지 저장 · 카톡 공유!
+  const doneCnt = grp.items.filter((_, ii) => checkedState[\`\${activeChkCat}:\${grp.id}:\${ii}\`]).length;
+  const pct = grp.items.length ? Math.round((doneCnt * 100) / grp.items.length) : 0;
+  const isAllDone = grp.items.length > 0 && doneCnt === grp.items.length;
+  const isFivePt = activeChkCat === 'fivePoints';
+  const hdrGradMap = {
+    holdPoint: 'linear-gradient(135deg,#881337,#be123c)',
+    eightFacilities: 'linear-gradient(135deg,#1e3a8a,#1d4ed8)',
+    fivePoints: 'linear-gradient(135deg,#064e3b,#047857)'
+  };
+  const badgeColorMap = { holdPoint: '#881337', eightFacilities: '#1e3a8a', fivePoints: '#064e3b' };
+  const dateDisplay = (doneCnt > 0 || inspectorName) ? getNowStamp() : '점검 시 자동 기록';
+
+  $('#ch4ChecklistPanel').innerHTML = \`
+    <div class="chk-sheet">
+      <!-- 1) 상단 헤더 배너 -->
+      <div class="chk-sheet-hdr" style="background:\${hdrGradMap[activeChkCat] || hdrGradMap.eightFacilities};padding-right:56px;">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="chk-sheet-badge" style="color:\${badgeColorMap[activeChkCat] || '#1e3a8a'};">\${escH(grp.badge)}</span>
+            <span style="font-size:13px;font-weight:800;opacity:0.92;">\${escH(cat.title)}</span>
+          </div>
+          <div class="chk-sheet-title">\${escH(grp.name)} 점검 체크리스트</div>
+        </div>
+        <div class="chk-sheet-status \${isAllDone ? 'done' : ''}">\${isAllDone ? '✓ 점검 완료 (' + doneCnt + '/' + grp.items.length + ')' : (doneCnt > 0 ? '점검 ' + doneCnt + ' / ' + grp.items.length + ' 진행' : '필수 점검 ' + grp.items.length + '항목')}</div>
+      </div>
+
+      <!-- 2) 점검시기 · 주요위험 한 줄 꽉 채움 바 -->
+      <div class="chk-sheet-meta">
+        <span>⏰ <strong>점검시기:</strong> \${escH(grp.timing)}</span>
+        <span class="meta-risk">⚠️ <strong>주요위험:</strong> \${escH(grp.risk)}</span>
+      </div>
+
+      <!-- 3) 직접 클릭해 체크하는 깔끔한 화이트 점검표 -->
+      <table class="chk-sheet-tbl">
+        <thead>
+          <tr>
+            <th style="width:48px;">No</th>
+            <th style="width:128px;">핵심 구분</th>
+            <th>점검 확인 항목 (항목을 눌러 확인완료 체크)</th>
+            <th style="width:124px;">점검 결과</th>
+          </tr>
+        </thead>
+        <tbody>
+          \${grp.items.map((it, ii) => {
+            const key = \`\${activeChkCat}:\${grp.id}:\${ii}\`;
+            const isCk = Boolean(checkedState[key]);
+            const isHold = isFivePt ? Boolean(it.isHold) : (it.tag === '필수' || it.tag === '핵심');
+            const numBadge = isFivePt ? it.num : (ii + 1);
+            const pillText = isFivePt ? it.keyword : (it.tag || '확인');
+            return \`<tr class="chk-sheet-row \${isCk ? 'checked' : ''} \${isHold ? 'is-hold' : ''}" onclick="toggleChkItem('\${key}')">
+              <td style="text-align:center;">
+                <span class="chk-sheet-num" style="background:\${isHold ? '#dc2626' : '#2563eb'};">\${numBadge}</span>
+              </td>
+              <td style="text-align:center;">
+                <span class="chk-sheet-pill" style="background:\${isHold ? '#fee2e2' : '#dbeafe'};color:\${isHold ? '#b91c1c' : '#1d4ed8'};">\${escH(pillText)}</span>
+              </td>
+              <td style="font-weight:800;line-height:1.48;color:#0f172a;">\${escH(it.text)}</td>
+              <td style="text-align:center;">
+                <span class="chk-sheet-btn">\${isCk ? '✓ 확인완료' : '□ 확인'}</span>
+              </td>
+            </tr>\`;
+          }).join('')}
+        </tbody>
+      </table>
+
+      <!-- 5) 하단 점검일시 · 점검자 기입 바 -->
+      <div class="chk-sheet-foot">
+        <span>📅 <strong>점검일시:</strong> \${escH(dateDisplay)}</span>
+        <label style="display:inline-flex;align-items:center;gap:7px;color:#0f172a;font-weight:900;">
+          👤 점검자:
+          <input type="text" id="chkInspectorInput" class="chk-sheet-insp-input" value="\${escH(inspectorName)}" placeholder="성함 입력" oninput="setInspectorName(this.value)">
+        </label>
+      </div>
+    </div>
+
+    <!-- 장표 하단 완료/공유 액션 바 (PNG 저장 시 자동 제외) -->
+    <div class="chk-sheet-actions">
+      <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:180px;">
+        <div class="chk-prog-track" style="flex:1;"><div class="chk-prog-fill" style="width:\${pct}%;"></div></div>
+        <span style="font-size:12.5px;font-weight:900;color:\${isAllDone ? '#059669' : '#1e3a8a'};white-space:nowrap;">\${isAllDone ? '✅ 점검 완료!' : doneCnt + '/' + grp.items.length + ' (' + pct + '%)'}</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="icon-btn" style="background:#FEE500;border-color:#eab308;color:#191919;padding:7px 14px;font-size:12.5px;font-weight:900;" onclick="shareChecklistKakao()">\${isAllDone ? '💬 완료 결과 이미지 카톡 보내기' : '💬 카톡 공유'}</button>
+        <button class="icon-btn" style="background:#2563eb;border:none;color:#fff;padding:7px 13px;font-size:12px;" onclick="downloadCurrentChecklistPng()">📥 이미지 저장 (.png)</button>
+        <button class="icon-btn" style="background:#059669;border:none;color:#fff;padding:7px 12px;font-size:12px;" onclick="printCurrentChecklist()">🖨️ 출력</button>
+        <button class="icon-btn" style="background:#ffffff;border:1px solid #cbd5e1;color:#334155;padding:7px 11px;font-size:12px;" onclick="resetCurrentChecklist()">🔄 초기화</button>
+      </div>
     </div>
   \`;
 }
@@ -3082,38 +3286,461 @@ function openSafetyCardGalleryModal() {
   openModal('4장 참고자료 · 현장 게시용 안전 수칙 카드 6종', '🛡️ 안전 수칙 시각 카드 갤러리', html);
 }
 
-function printCurrentChecklist() {
+function showEduToast(msg) {
+  let el = document.getElementById('eduToastPill');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'eduToastPill';
+    el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:1200;background:#0f172a;color:#f8fafc;border:1.5px solid #38bdf8;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:800;box-shadow:0 10px 28px rgba(0,0,0,0.45);transition:opacity 0.25s;';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2800);
+}
+
+function wrapCanvasText(ctx, text, maxW) {
+  const str = String(text || '').trim();
+  if (!str) return [''];
+  const words = str.split(/\\s+/);
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const cand = line ? (line + ' ' + word) : word;
+    if (ctx.measureText(cand).width <= maxW) {
+      line = cand;
+    } else if (line) {
+      lines.push(line);
+      if (ctx.measureText(word).width <= maxW) {
+        line = word;
+      } else {
+        let seg = '';
+        for (const ch of word) {
+          if (ctx.measureText(seg + ch).width > maxW && seg) { lines.push(seg); seg = ch; }
+          else seg += ch;
+        }
+        line = seg;
+      }
+    } else {
+      let seg = '';
+      for (const ch of word) {
+        if (ctx.measureText(seg + ch).width > maxW && seg) { lines.push(seg); seg = ch; }
+        else seg += ch;
+      }
+      line = seg;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function fillRoundedRect(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function renderChecklistToCanvas(catKey, grpIdx) {
+  const cat = DATA.ch4[catKey];
+  const grp = cat && cat.groups[grpIdx];
+  if (!cat || !grp) return null;
+  const isFivePt = catKey === 'fivePoints';
+  const themeMap = {
+    holdPoint: { primary: '#be123c', primaryDark: '#881337', soft: '#fff1f2', border: '#fda4af' },
+    eightFacilities: { primary: '#1d4ed8', primaryDark: '#1e3a8a', soft: '#eff6ff', border: '#93c5fd' },
+    fivePoints: { primary: '#047857', primaryDark: '#064e3b', soft: '#ecfdf5', border: '#6ee7b7' }
+  };
+  const th = themeMap[catKey] || themeMap.eightFacilities;
+  const W = 1240;
+  const PAD = 48;
+  const INNER_W = W - PAD * 2;
+  const FONT = '"Malgun Gothic", "Pretendard", "Apple SD Gothic Neo", sans-serif';
+  const colNoX = PAD;
+  const colTagX = PAD + 74;
+  const colTxtX = PAD + 258;
+  const colChkX = PAD + INNER_W - 210;
+  const textMaxW = (colChkX - colTxtX) - 36;
+
+  // 사전 높이 계산용 측정 캔버스
+  const mCv = document.createElement('canvas');
+  const mCtx = mCv.getContext('2d');
+
+  // 1) 항목별 줄 수 측정 (렌더링 폰트와 동일 20.5px 사용)
+  const itemLayouts = grp.items.map((it, i) => {
+    const isHold = isFivePt ? Boolean(it.isHold) : (it.tag === '필수' || it.tag === '핵심');
+    const pillTxt = isFivePt ? it.keyword : (it.tag || '확인');
+    const numTxt = String(isFivePt ? it.num : (i + 1));
+    const isCk = Boolean(checkedState[\`\${catKey}:\${grp.id}:\${i}\`]);
+    mCtx.font = 'bold 20.5px ' + FONT;
+    const lines = wrapCanvasText(mCtx, it.text, textMaxW);
+    const rowH = Math.max(74, lines.length * 32 + 34);
+    return { isHold, pillTxt, numTxt, isCk, lines, rowH };
+  });
+
+  // 2) 전체 높이 계산 (깔끔한 화이트 점검표 — 승인기준·현장팁·하단푸터 없음)
+  const headerH = 156;
+  const metaH = 56;
+  const tblHdrH = 50;
+  const itemsH = itemLayouts.reduce((s, r) => s + r.rowH, 0);
+  const footBarH = 60;
+  const H = PAD + headerH + 16 + metaH + 16 + tblHdrH + itemsH + 16 + footBarH + PAD;
+
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext('2d');
+
+  // 전체 배경 & 외곽 카드
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(0, 0, W, H);
+  fillRoundedRect(ctx, 20, 20, W - 40, H - 40, 22);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.stroke();
+
+  let y = PAD;
+
+  // ── 헤더 배너 ──
+  const grad = ctx.createLinearGradient(PAD, y, PAD + INNER_W, y + headerH);
+  grad.addColorStop(0, th.primaryDark);
+  grad.addColorStop(1, th.primary);
+  fillRoundedRect(ctx, PAD, y, INNER_W, headerH, 16);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // 카테고리 + 배지 필 (텍스트 길이에 맞춘 동적 폭)
+  ctx.font = 'bold 17px ' + FONT;
+  const badgeW = Math.max(126, Math.ceil(ctx.measureText(grp.badge).width) + 34);
+  fillRoundedRect(ctx, PAD + 28, y + 24, badgeW, 34, 17);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.fillStyle = th.primaryDark;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(grp.badge, PAD + 28 + badgeW / 2, y + 41);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.font = 'bold 18px ' + FONT;
+  ctx.fillText(cat.title, PAD + 28 + badgeW + 16, y + 41);
+
+  // 메인 타이틀
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 34px ' + FONT;
+  ctx.fillText(\`\${grp.name}  점검 체크리스트\`, PAD + 28, y + 102);
+
+  // 우측 체크 완료율 배지
+  const doneCnt = itemLayouts.filter(x => x.isCk).length;
+  const allDone = itemLayouts.length > 0 && doneCnt === itemLayouts.length;
+  fillRoundedRect(ctx, PAD + INNER_W - 224, y + 24, 196, 44, 10);
+  ctx.fillStyle = allDone ? '#10b981' : 'rgba(255,255,255,0.18)';
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 18px ' + FONT;
+  ctx.textAlign = 'center';
+  ctx.fillText(allDone ? \`✓ 점검 완료 (\${doneCnt}/\${itemLayouts.length})\` : (doneCnt > 0 ? \`점검 \${doneCnt} / \${itemLayouts.length} 진행\` : \`필수 점검 \${itemLayouts.length}항목\`), PAD + INNER_W - 126, y + 46);
+  ctx.textAlign = 'left';
+  y += headerH + 16;
+
+  // ── 메타 정보 바: 점검시기 · 주요위험 한 줄로 꽉 차게! ──
+  fillRoundedRect(ctx, PAD, y, INNER_W, metaH, 12);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.stroke();
+
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 19px ' + FONT;
+  ctx.fillText(\`점검시기: \${grp.timing}\`, PAD + 24, y + metaH / 2);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = 'bold 19px ' + FONT;
+  ctx.fillText(\`주요위험: \${grp.risk}\`, PAD + INNER_W - 24, y + metaH / 2);
+  ctx.textAlign = 'left';
+  y += metaH + 16;
+
+  // ── 체크리스트 테이블 헤더 ──
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(PAD, y, INNER_W, tblHdrH);
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(PAD, y, INNER_W, tblHdrH);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 18px ' + FONT;
+  ctx.textAlign = 'center';
+  ctx.fillText('No', colNoX + 37, y + 25);
+  ctx.fillText('핵심 구분', colTagX + 92, y + 25);
+  ctx.fillText('점검 확인 항목', colTxtX + (colChkX - colTxtX) / 2, y + 25);
+  ctx.fillText('점검 결과', colChkX + 105, y + 25);
+  ctx.textAlign = 'left';
+  y += tblHdrH;
+
+  // ── 체크리스트 본문 행 ──
+  itemLayouts.forEach((row, idx) => {
+    const ry = y;
+    const rh = row.rowH;
+    ctx.fillStyle = row.isCk ? '#ecfdf5' : (row.isHold ? '#fff5f5' : (idx % 2 === 1 ? '#f8fafc' : '#ffffff'));
+    ctx.fillRect(PAD, ry, INNER_W, rh);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(PAD, ry, INNER_W, rh);
+
+    // 세로 구분선
+    [colTagX, colTxtX, colChkX].forEach(vx => {
+      ctx.beginPath(); ctx.moveTo(vx, ry); ctx.lineTo(vx, ry + rh); ctx.stroke();
+    });
+
+    const midY = ry + rh / 2;
+
+    // 1) 번호 원형 배지
+    ctx.beginPath();
+    ctx.arc(colNoX + 37, midY, 19, 0, Math.PI * 2);
+    ctx.fillStyle = row.isHold ? '#dc2626' : '#2563eb';
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 19px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.fillText(row.numTxt, colNoX + 37, midY + 1);
+
+    // 2) 핵심 구분 필
+    fillRoundedRect(ctx, colTagX + 14, midY - 17, 156, 34, 8);
+    ctx.fillStyle = row.isHold ? '#fee2e2' : '#dbeafe';
+    ctx.fill();
+    ctx.fillStyle = row.isHold ? '#b91c1c' : '#1d4ed8';
+    ctx.font = 'bold 17px ' + FONT;
+    ctx.fillText(row.pillTxt, colTagX + 92, midY + 1);
+
+    // 3) 점검 항목 본문 (세로 가운데 정렬 + 단어 단위 줄바꿈)
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 20.5px ' + FONT;
+    const totalTxtH = row.lines.length * 32;
+    let ty = midY - totalTxtH / 2 + 16;
+    row.lines.forEach(ln => {
+      ctx.fillText(ln, colTxtX + 18, ty);
+      ty += 32;
+    });
+
+    // 4) 우측 체크 상태
+    ctx.textAlign = 'center';
+    if (row.isCk) {
+      fillRoundedRect(ctx, colChkX + 24, midY - 19, 162, 38, 10);
+      ctx.fillStyle = '#10b981';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 18px ' + FONT;
+      ctx.fillText('✓ 확인완료', colChkX + 105, midY + 1);
+    } else {
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 19px ' + FONT;
+      ctx.fillText('□ 양호   □ 불량', colChkX + 105, midY + 1);
+    }
+    ctx.textAlign = 'left';
+    y += rh;
+  });
+
+  // ── 하단 점검일시 · 점검자 바 ──
+  y += 16;
+  fillRoundedRect(ctx, PAD, y, INNER_W, footBarH, 12);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.stroke();
+
+  const inspTxt = inspectorName ? inspectorName : '____________';
+  const dateTxt = (doneCnt > 0 || inspectorName) ? getNowStamp() : '202__. __. __';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#475569';
+  ctx.font = 'bold 18px ' + FONT;
+  ctx.fillText(\`점검일시: \${dateTxt}\`, PAD + 24, y + footBarH / 2);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 20px ' + FONT;
+  ctx.fillText(\`점검자: \${inspTxt}\`, PAD + INNER_W - 24, y + footBarH / 2);
+  ctx.textAlign = 'left';
+
+  return cv;
+}
+
+function downloadCurrentChecklistPng() {
   const cat = DATA.ch4[activeChkCat];
-  const grp = cat.groups[activeChkGroupIdx[activeChkCat] || 0];
-  if (!grp) return;
-  const isFivePt = activeChkCat === 'fivePoints';
-  const rowsHtml = grp.items.map((it, i) => \`<tr>
-    <td style="text-align:center;font-weight:900;">\${isFivePt ? it.num : (i + 1)}</td>
-    <td style="text-align:center;font-weight:800;color:\${(isFivePt ? it.isHold : (it.tag==='필수'||it.tag==='핵심')) ? '#b91c1c' : '#1d4ed8'};">\${escH(isFivePt ? it.keyword : it.tag)}</td>
-    <td style="font-weight:700;">\${escH(it.text)}</td>
-    <td style="text-align:center;">□ 양호 &nbsp; □ 불량</td>
-    <td></td>
-  </tr>\`).join('');
-  const win = window.open('', '_blank', 'width=880,height=1040');
+  const gIdx = activeChkGroupIdx[activeChkCat] || 0;
+  const grp = cat && cat.groups[gIdx];
+  if (!cat || !grp) return;
+  const cv = renderChecklistToCanvas(activeChkCat, gIdx);
+  if (!cv) return;
+  const safeName = \`체크리스트_\${cat.shortTitle}_\${grp.name}\${inspectorName ? '_' + inspectorName : ''}\`.replace(/[\\s·/:*?"<>|]+/g, '_');
+  const triggerDownload = (href, revoke) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = safeName + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if (revoke) setTimeout(() => URL.revokeObjectURL(href), 5000);
+    showEduToast(\`📥 "\${grp.name}" 체크리스트 이미지(.png)가 저장되었습니다!\`);
+  };
+  if (typeof cv.toBlob === 'function') {
+    cv.toBlob(blob => {
+      if (blob) triggerDownload(URL.createObjectURL(blob), true);
+      else triggerDownload(cv.toDataURL('image/png'), false);
+    }, 'image/png');
+  } else {
+    triggerDownload(cv.toDataURL('image/png'), false);
+  }
+}
+
+async function shareChecklistKakao() {
+  const cat = DATA.ch4[activeChkCat];
+  const gIdx = activeChkGroupIdx[activeChkCat] || 0;
+  const grp = cat && cat.groups[gIdx];
+  if (!cat || !grp) return;
+
+  // 점검자가 비어 있으면 한 번 입력받아 이미지에 자동 기입
+  if (!inspectorName) {
+    const entered = window.prompt('완료 결과 이미지에 기입할 점검자 성함을 입력해 주세요:', '');
+    if (entered && entered.trim()) {
+      setInspectorName(entered.trim());
+      const inp = document.getElementById('chkInspectorInput');
+      if (inp) inp.value = inspectorName;
+    }
+  }
+
+  const cv = renderChecklistToCanvas(activeChkCat, gIdx);
+  if (!cv) return;
+  const safeName = \`점검완료_\${grp.name}\${inspectorName ? '_' + inspectorName : ''}\`.replace(/[\\s·/:*?"<>|]+/g, '_') + '.png';
+  const blob = await new Promise(resolve => {
+    if (typeof cv.toBlob === 'function') cv.toBlob(b => resolve(b), 'image/png');
+    else resolve(null);
+  });
+
+  // 1순위 (모바일 Android/iOS): OS 공유 시트로 PNG 이미지 바로 첨부 → 카카오톡 선택 전송!
+  if (blob && typeof File === 'function' && navigator.share) {
+    try {
+      const pngFile = new File([blob], safeName, { type: 'image/png' });
+      const doneCnt = grp.items.filter((_, ii) => checkedState[\`\${activeChkCat}:\${grp.id}:\${ii}\`]).length;
+      const shareData = {
+        title: \`[\${cat.shortTitle}] \${grp.name} 점검 결과\`,
+        text: \`[\${cat.shortTitle}] \${grp.name} 점검 결과 (\${doneCnt}/\${grp.items.length} 확인완료)\${inspectorName ? ' · 점검자: ' + inspectorName : ''}\`,
+        files: [pngFile]
+      };
+      if (!navigator.canShare || navigator.canShare({ files: [pngFile] })) {
+        await navigator.share(shareData);
+        showEduToast('💬 카카오톡으로 점검 결과 이미지를 공유했습니다!');
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return; // 사용자가 공유 취소
+    }
+  }
+
+  // 2순위 (PC / 데스크톱 브라우저): 클립보드 이미지 복사 + PNG 자동 저장 → 카톡 대화창 Ctrl+V!
+  let copiedImg = false;
+  if (blob && navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem === 'function') {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      copiedImg = true;
+    } catch (_) {}
+  }
+  downloadCurrentChecklistPng();
+  if (copiedImg) {
+    showEduToast('💬 이미지가 클립보드 복사 + 저장되었습니다! 카톡 대화창에 Ctrl+V로 바로 붙여넣기 하세요.');
+  } else {
+    showEduToast('📥 결과 이미지(.png)가 저장되었습니다! 카카오톡 대화창에 첨부해 전송하세요.');
+  }
+}
+
+function buildChecklistPrintPageHtml(cat, grp, catKey) {
+  const isFivePt = catKey === 'fivePoints';
+  const doneCnt = grp.items.filter((_, ii) => checkedState[\`\${catKey}:\${grp.id}:\${ii}\`]).length;
+  const inspTxt = inspectorName ? escH(inspectorName) : '____________';
+  const dateTxt = (doneCnt > 0 || inspectorName) ? escH(getNowStamp()) : '202__. __. __';
+  const rowsHtml = grp.items.map((it, i) => {
+    const isHold = isFivePt ? Boolean(it.isHold) : (it.tag === '필수' || it.tag === '핵심');
+    const isCk = Boolean(checkedState[\`\${catKey}:\${grp.id}:\${i}\`]);
+    return \`<tr style="background:\${isCk ? '#ecfdf5' : (isHold ? '#fff5f5' : '#ffffff')};">
+      <td style="text-align:center;font-weight:900;color:\${isHold ? '#b91c1c' : '#1d4ed8'};">\${isFivePt ? it.num : (i + 1)}</td>
+      <td style="text-align:center;font-weight:800;color:\${isHold ? '#b91c1c' : '#1d4ed8'};">\${escH(isFivePt ? it.keyword : it.tag)}</td>
+      <td style="font-weight:700;line-height:1.5;">\${escH(it.text)}</td>
+      <td style="text-align:center;font-weight:800;color:\${isCk ? '#047857' : '#334155'};">\${isCk ? '✓ 확인완료' : '□ 양호 &nbsp; □ 불량'}</td>
+      <td></td>
+    </tr>\`;
+  }).join('');
+  return \`<div class="chk-print-page">
+    <div class="p-head">
+      <div>
+        <div class="p-badge">\${escH(cat.title)} · \${escH(grp.badge)}</div>
+        <h1>\${grp.icon} \${escH(grp.name)} 점검 체크리스트</h1>
+      </div>
+    </div>
+    <div class="meta" style="display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;">
+      <span>점검시기: \${escH(grp.timing)}</span>
+      <span style="color:#b91c1c;">주요위험: \${escH(grp.risk)}</span>
+    </div>
+    <table><thead><tr><th style="width:44px;">No</th><th style="width:130px;">핵심 구분</th><th>점검 확인 항목</th><th style="width:128px;">점검 결과</th><th style="width:130px;">조치 / 비고</th></tr></thead><tbody>\${rowsHtml}</tbody></table>
+    <div style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:800;color:#0f172a;">
+      <span style="color:#475569;">점검일시: \${dateTxt}</span>
+      <span>점검자: \${inspTxt}</span>
+    </div>
+  </div>\`;
+}
+
+function openChecklistPrintWindow(docTitle, pagesHtml, pageCount) {
+  const win = window.open('', '_blank', 'width=920,height=1080');
   if (!win) { alert('팝업 허용 후 다시 시도해 주세요.'); return; }
-  win.document.write(\`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>\${escH(grp.name)} 체크리스트</title><style>
-    @page { size: A4 portrait; margin: 14mm; }
-    body { font-family: 'Malgun Gothic', sans-serif; color: #0f172a; padding: 12px; }
-    h1 { font-size: 20px; margin-bottom: 6px; color: #1e3a8a; }
-    .meta { font-size: 12px; color: #475569; margin-bottom: 14px; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; }
+  win.document.write(\`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>\${escH(docTitle)}</title><style>
+    @page { size: A4 portrait; margin: 13mm; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Malgun Gothic', sans-serif; color: #0f172a; margin: 0; background: #e2e8f0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .no-print { position: sticky; top: 0; background: #0f172a; color: #fff; padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; z-index: 10; }
+    .no-print button { background: #2563eb; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
+    .chk-print-page { width: 190mm; min-height: 266mm; margin: 14px auto; background: #fff; padding: 14mm 12mm; border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,0.12); page-break-after: always; display: flex; flex-direction: column; }
+    .chk-print-page:last-child { page-break-after: auto; }
+    .p-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 2.5px solid #1e3a8a; padding-bottom: 10px; margin-bottom: 10px; }
+    .p-badge { display: inline-block; font-size: 11px; font-weight: 900; color: #1d4ed8; background: #dbeafe; padding: 3px 10px; border-radius: 999px; margin-bottom: 6px; }
+    h1 { font-size: 20px; margin: 0; color: #0f172a; }
+    .p-sign { font-size: 12px; line-height: 1.85; color: #334155; font-weight: 700; text-align: right; white-space: nowrap; }
+    .meta { font-size: 12px; color: #475569; margin-bottom: 12px; font-weight: 700; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { border: 1px solid #94a3b8; padding: 10px 8px; }
-    th { background: #ebf1f8; color: #0f172a; }
-    .tip { margin-top: 14px; padding: 10px 12px; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 8px; font-size: 12px; }
+    th, td { border: 1px solid #94a3b8; padding: 11px 8px; vertical-align: middle; }
+    th { background: #ebf1f8; color: #0f172a; font-weight: 900; }
+    .tip { margin-top: 14px; padding: 11px 13px; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 8px; font-size: 12.2px; line-height: 1.55; }
+    .p-foot { margin-top: auto; padding-top: 16px; text-align: center; font-size: 11px; color: #64748b; font-weight: 700; }
+    @media print { body { background: #fff; } .no-print { display: none !important; } .chk-print-page { margin: 0; width: 100%; min-height: auto; box-shadow: none; border-radius: 0; padding: 0; } }
   </style></head><body>
-    <h1>\${grp.icon} [\${escH(cat.title)}] \${escH(grp.name)} 점검 체크리스트</h1>
-    <div class="meta">현장: \${escH(DATA.meta.siteLabel)} &nbsp;|&nbsp; 점검시기: \${escH(grp.timing)} &nbsp;|&nbsp; 주요위험: \${escH(grp.risk)} &nbsp;|&nbsp; 점검일자: 202__. __. __ &nbsp;|&nbsp; 점검자: __________</div>
-    <table><thead><tr><th style="width:42px;">No</th><th style="width:125px;">핵심 구분</th><th>점검 항목</th><th style="width:120px;">점검 결과</th><th style="width:130px;">조치 / 비고</th></tr></thead><tbody>\${rowsHtml}</tbody></table>
-    \${grp.releaseRule ? \`<div class="tip" style="background:#fef2f2;border-color:#fca5a5;"><strong>🔓 승인(Release) 기준:</strong> \${escH(grp.releaseRule)}</div>\` : ''}
-    <div class="tip"><strong>💡 신입직원 현장 팁:</strong> \${escH(grp.rookieTip)}</div>
-    <script>setTimeout(function(){ window.print(); }, 350);<\\/script>
+    <div class="no-print"><span>📋 \${escH(docTitle)} A4 출력 미리보기 (총 \${pageCount}장)</span><button onclick="window.print()">🖨️ 지금 인쇄 / PDF 저장</button></div>
+    \${pagesHtml}
+    <script>setTimeout(function(){ window.print(); }, 400);<\\/script>
   </body></html>\`);
   win.document.close();
+}
+
+function printCurrentChecklist() {
+  const cat = DATA.ch4[activeChkCat];
+  const grp = cat && cat.groups[activeChkGroupIdx[activeChkCat] || 0];
+  if (!cat || !grp) return;
+  openChecklistPrintWindow(\`[\${cat.title}] \${grp.name} 체크리스트\`, buildChecklistPrintPageHtml(cat, grp, activeChkCat), 1);
+}
+
+function printCategoryChecklists() {
+  const cat = DATA.ch4[activeChkCat];
+  if (!cat || !cat.groups.length) return;
+  const pagesHtml = cat.groups.map(grp => buildChecklistPrintPageHtml(cat, grp, activeChkCat)).join('');
+  openChecklistPrintWindow(\`\${cat.title} 전체 체크리스트 (\${cat.groups.length}종)\`, pagesHtml, cat.groups.length);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

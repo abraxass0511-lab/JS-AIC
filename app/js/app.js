@@ -3822,7 +3822,8 @@ function bindEvents() {
       filterSite,
       repeatStats,
       siteLabel,
-      periodLabel
+      periodLabel,
+      defaultInspector: (store.user && store.user.name) ? String(store.user.name).trim() : ''
     });
     const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
     const filename = `주택현장_안전관리_교육자료_${periodLabel}${roundFileSuffix ? '_' + roundFileSuffix : ''}${filterSite !== 'all' ? '_' + filterSite : ''}.html`;
@@ -3952,8 +3953,13 @@ function bindEvents() {
         const randHex = Array.from(randBytes, (b) => b.toString(16).padStart(2, '0')).join('');
         const shareId = `edu_${Date.now().toString(36)}_${randHex}`;
 
-        // 사진 base64 등 대용량 필드는 제외하고 교육자료에 필요한 L/L 텍스트 항목만 경량 저장
-        const compactRecords = records.map(r => ({
+        // 사진 base64 등 대용량 필드는 제외하고 교육자료에 필요한 누적 중부적합 L/L 텍스트 항목만 경량 전량 저장
+        const sharePool = filterSite === 'all'
+          ? (allRecords.length ? allRecords : records)
+          : (allRecords.filter(r => matchesSiteFilter(r.site, filterSite)).length
+            ? allRecords.filter(r => matchesSiteFilter(r.site, filterSite))
+            : records);
+        const compactRecords = sharePool.map(r => ({
           site: r.site || '',
           inspectedDate: r.inspectedDate || r.date || '',
           inspectRound: r.inspectRound || r.round || '',
