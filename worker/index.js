@@ -24,6 +24,85 @@ const EMAIL_QUOTA_FILE_PATH = 'config/email_quota_daily.json';
 let _emailQuotaState = null;
 let _emailQuotaLoadedAt = 0;
 
+// [v196] Cloudflare GraphQL Analytics API 계정 전체 실제 Workers AI 뉴런 조회 (임시/타 Worker 사용량 포함)
+let _cfAnalyticsCache = null;
+let _cfAnalyticsCachedAt = 0;
+
+async function fetchCloudflareAccountNeuronsToday(env, forceRefresh = false) {
+  const apiToken = String(env?.CF_API_TOKEN || '').trim();
+  const accountId = String(env?.CF_ACCOUNT_ID || '').trim();
+  if (!apiToken || !accountId) {
+    return { configured: false, synced: false, totalNeurons: null, error: '' };
+  }
+  const todayUtc = getUtcDateKey();
+  const now = Date.now();
+  if (!forceRefresh && _cfAnalyticsCache && _cfAnalyticsCache.dateUtc === todayUtc && (now - _cfAnalyticsCachedAt < 60000)) {
+    return { configured: true, ..._cfAnalyticsCache };
+  }
+  const query = `query WorkersAIAccountUsage($accountTag: String!, $datetimeStart: String!, $datetimeEnd: String!) {
+    viewer {
+      accounts(filter: { accountTag: $accountTag }) {
+        aiInferenceAdaptiveGroups(
+          limit: 100
+          filter: {
+            datetime_geq: $datetimeStart
+            datetime_leq: $datetimeEnd
+          }
+        ) {
+          count
+          sum {
+            totalNeurons
+          }
+          dimensions {
+            modelId
+          }
+        }
+      }
+    }
+  }`;
+  try {
+    const res = await fetch('https://api.cloudflare.com/client/v4/graphql', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        query,
+        variables: {
+          accountTag: accountId,
+          datetimeStart: `${todayUtc}T00:00:00Z`,
+          datetimeEnd: `${todayUtc}T23:59:59Z`
+        }
+      })
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || (Array.isArray(j?.errors) && j.errors.length > 0)) {
+      const msg = (j?.errors && j.errors[0]?.message) || `HTTP ${res.status}`;
+      return { configured: true, synced: false, totalNeurons: null, error: String(msg).slice(0, 140) };
+    }
+    const groups = j?.data?.viewer?.accounts?.[0]?.aiInferenceAdaptiveGroups || [];
+    let totalNeurons = 0;
+    let totalCalls = 0;
+    for (const g of groups) {
+      totalNeurons += Number(g?.sum?.totalNeurons || 0);
+      totalCalls += Number(g?.count || 0);
+    }
+    const result = {
+      dateUtc: todayUtc,
+      synced: true,
+      totalNeurons: Math.round(totalNeurons),
+      totalCalls,
+      error: ''
+    };
+    _cfAnalyticsCache = result;
+    _cfAnalyticsCachedAt = now;
+    return { configured: true, ...result };
+  } catch (err) {
+    return { configured: true, synced: false, totalNeurons: null, error: String(err?.message || err).slice(0, 140) };
+  }
+}
+
 async function loadDailyEmailQuotaState(env, forceRefresh = false) {
   const todayUtc = getUtcDateKey();
   const now = Date.now();
@@ -1720,11 +1799,28 @@ export default {
       });
     }
 
-    // ── 📊 [v66/v176] 오늘의 Cloudflare AI 무료 한도(9,500N 안전 상한) & 4006 실시간 자동 복구 프로브 엔드포인트 ──
+    // ── 📊 [v66/v176/v196] 오늘의 Cloudflare AI 무료 한도(9,500N 안전 상한) + GraphQL 계정 전체 실측 뉴런 동기화 ──
     if (url.pathname === '/api/ai-quota' && request.method === 'GET') {
       const forceRefresh = url.searchParams.get('refresh') === '1';
       const wantProbe = url.searchParams.get('probe') === '1' || forceRefresh;
       let st = await loadDailyQuotaState(env, forceRefresh);
+
+      // [v196] Cloudflare GraphQL Analytics API로 계정 전체 실제 뉴런 사용량 조회 (임시/타 Worker 사용량 포함)
+      const cfReal = await fetchCloudflareAccountNeuronsToday(env, forceRefresh);
+      if (cfReal.synced && typeof cfReal.totalNeurons === 'number') {
+        const realUsed = Math.max(0, cfReal.totalNeurons);
+        if (realUsed > Number(st.usedNeurons || 0)) {
+          st.usedNeurons = realUsed;
+          st.safetyCapReached = Boolean(st.safetyCapReached || st.usedNeurons >= SAFE_DAILY_NEURONS_CAP);
+          st.quotaExceeded = Boolean(st.quotaExceeded || st.safetyCapReached || st.cfHardBlocked);
+          st.updatedAt = new Date().toISOString();
+          _quotaState = st;
+          _quotaLoadedAt = Date.now();
+          const saveTask = persistDailyQuotaState(env, st).catch(() => {});
+          if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(saveTask);
+        }
+      }
+
       let probeMeta = { probed: false, recovered: false };
       if (st.quotaExceeded && (st.cfHardBlocked || Number(st.callCount || 0) === 0)) {
         probeMeta = await probeCloudflareAiUnlocked(env, ctx, { force: wantProbe });
@@ -1733,7 +1829,11 @@ export default {
       const snapshot = {
         ...buildQuotaSnapshot(st, env),
         probedNow: Boolean(probeMeta.probed),
-        justRecovered: Boolean(probeMeta.recovered)
+        justRecovered: Boolean(probeMeta.recovered),
+        cfAnalyticsConfigured: Boolean(cfReal.configured),
+        cfAnalyticsSynced: Boolean(cfReal.synced),
+        cfRealNeurons: cfReal.synced ? cfReal.totalNeurons : null,
+        cfAnalyticsError: cfReal.error || ''
       };
       return new Response(JSON.stringify(snapshot), {
         status: 200,

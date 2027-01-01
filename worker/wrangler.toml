@@ -5,7 +5,8 @@ compatibility_date = "2024-01-01"
 [vars]
 GITHUB_OWNER = "abraxass0511-lab"
 GITHUB_REPO = "safepatrol-data-2026"
-# GITHUB_TOKEN 및 PINS_JSON은 공개 코드에 절대 기재하지 않고 Cloudflare Secret(wrangler secret put)으로만 관리합니다.
+CF_ACCOUNT_ID = "80153aa1bf9a3491f8a39bfec766f625"
+# GITHUB_TOKEN, PINS_JSON, BREVO_API_KEY, CF_API_TOKEN 등은 Cloudflare Secret으로만 관리합니다.
 
 [ai]
 binding = "AI"
