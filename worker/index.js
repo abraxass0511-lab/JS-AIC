@@ -3178,7 +3178,7 @@ JSON 형식:
       });
     }
 
-    // ── 📧 [v191] 자동 이메일 발송(Brevo API) 상태 조회 ──
+    // ── 📧 [v193] 자동 이메일 발송(Brevo API) 실시간 연결·키 검증 및 일일 잔여 한도(300통) 조회 ──
     if (url.pathname === '/api/email-status' && request.method === 'GET') {
       const apiKey = String(env.BREVO_API_KEY || '').trim();
       const senderEmail = String(env.BREVO_SENDER_EMAIL || '').trim();
@@ -3190,14 +3190,81 @@ JSON 형식:
         const masked = local.length <= 2 ? `${local[0] || '*'}*` : `${local.slice(0, 2)}***${local.slice(-1)}`;
         return `${masked}@${parts[1]}`;
       };
+
+      const DAILY_EMAIL_LIMIT = 300;
+      let keyValid = false;
+      let keyError = '';
+      let keyErrorCode = '';
+      let dailyLimit = DAILY_EMAIL_LIMIT;
+      let remainingEmails = null;
+      let usedEmails = null;
+      let planType = 'free';
+
+      if (apiKey && senderEmail) {
+        if (/^xsmtpsib-/i.test(apiKey)) {
+          keyValid = false;
+          keyErrorCode = 'SMTP_KEY_WRONG_TAB';
+          keyError = 'SMTP 키(xsmtpsib-...)가 입력되어 있습니다. Brevo [SMTP & API → API Keys] 탭에서 "xkeysib-..."로 시작하는 API 키를 발급해 BREVO_API_KEY에 넣어 주세요.';
+        } else {
+          try {
+            const accRes = await fetch('https://api.brevo.com/v3/account', {
+              method: 'GET',
+              headers: {
+                'api-key': apiKey,
+                'Accept': 'application/json'
+              }
+            });
+            const accJson = await accRes.json().catch(() => ({}));
+            if (accRes.ok) {
+              keyValid = true;
+              const plans = Array.isArray(accJson?.plan) ? accJson.plan : [];
+              const emailPlan =
+                plans.find(p => p && p.creditsType === 'sendLimit' && p.type === 'free')
+                || plans.find(p => p && p.creditsType === 'sendLimit')
+                || plans.find(p => p && typeof p.credits === 'number');
+              if (emailPlan && typeof emailPlan.credits === 'number') {
+                planType = String(emailPlan.type || 'free');
+                remainingEmails = Math.max(0, Math.floor(emailPlan.credits));
+                dailyLimit = Math.max(DAILY_EMAIL_LIMIT, remainingEmails);
+                usedEmails = Math.max(0, dailyLimit - remainingEmails);
+              }
+            } else {
+              keyValid = false;
+              const msg = String(accJson?.message || '');
+              if (accRes.status === 401 && /ip|unrecognised|authorized/i.test(msg)) {
+                keyErrorCode = 'IP_BLOCKED';
+                keyError = 'Brevo 보안(Authorized IPs)이 Cloudflare 서버 IP를 차단했습니다. Brevo → [Security → Authorized IPs]에서 IP 차단을 해제(Deactivate)해 주세요.';
+              } else if (accRes.status === 401) {
+                keyErrorCode = 'INVALID_API_KEY';
+                keyError = `Brevo API 키가 거부되었습니다(401). [API Keys] 탭의 "xkeysib-..." 키를 공백 없이 복사해 BREVO_API_KEY에 다시 저장해 주세요. (${msg || 'unauthorized'})`;
+              } else {
+                keyErrorCode = `BREVO_HTTP_${accRes.status}`;
+                keyError = `Brevo 계정 조회 오류 (${accRes.status}): ${msg || '확인 필요'}`;
+              }
+            }
+          } catch (err) {
+            keyValid = false;
+            keyErrorCode = 'NETWORK_ERROR';
+            keyError = `Brevo 서버 연결 오류: ${err?.message || err}`;
+          }
+        }
+      }
+
       return new Response(JSON.stringify({
         configured: Boolean(apiKey && senderEmail),
+        keyValid,
+        keyError,
+        keyErrorCode,
         hasApiKey: Boolean(apiKey),
         hasSenderEmail: Boolean(senderEmail),
         provider: 'brevo',
+        planType,
         defaultEmail: senderEmail || '',
         senderEmailMasked: senderEmail ? maskEmail(senderEmail) : '',
         senderName,
+        dailyLimit,
+        remainingEmails,
+        usedEmails,
         maxDirectAttachBytes: 9 * 1024 * 1024,
         maxSingleAttachBytes: 7 * 1024 * 1024,
         linkExpireDays: 7
@@ -3444,10 +3511,19 @@ JSON 형식:
         });
         const brevoJson = await brevoRes.json().catch(() => ({}));
         if (!brevoRes.ok) {
-          let friendly = brevoJson?.message || `Brevo 발송 오류 (${brevoRes.status})`;
-          if (brevoRes.status === 401) friendly = 'Brevo API 키(BREVO_API_KEY)가 올바르지 않습니다.';
-          else if (brevoRes.status === 429) friendly = 'Brevo 일일 무료 발송 한도(300통)에 도달했습니다.';
-          else if (/sender/i.test(String(brevoJson?.message || ''))) friendly = `발신자 이메일(${senderEmail})이 Brevo에서 인증되지 않았습니다. Brevo Senders 메뉴에서 인증을 완료해 주세요.`;
+          const rawMsg = String(brevoJson?.message || '');
+          let friendly = rawMsg || `Brevo 발송 오류 (${brevoRes.status})`;
+          if (/^xsmtpsib-/i.test(apiKey)) {
+            friendly = 'SMTP 키(xsmtpsib-...)가 설정되어 있습니다. Brevo [SMTP & API → API Keys] 탭에서 "xkeysib-..."로 시작하는 API 키를 발급해 BREVO_API_KEY에 넣어 주세요.';
+          } else if (brevoRes.status === 401 && /ip|unrecognised|authorized/i.test(rawMsg)) {
+            friendly = 'Brevo 보안(Authorized IPs)이 Cloudflare 서버 IP를 차단했습니다. Brevo → [Security → Authorized IPs]에서 IP 차단을 해제해 주세요.';
+          } else if (brevoRes.status === 401) {
+            friendly = `Brevo API 키(BREVO_API_KEY)가 올바르지 않습니다. [API Keys] 탭의 "xkeysib-..." 키인지 확인해 주세요. (${rawMsg || '401'})`;
+          } else if (brevoRes.status === 429) {
+            friendly = 'Brevo 일일 무료 발송 한도(300통)에 도달했습니다. 내일 오전 09:00 이후 자동 초기화됩니다.';
+          } else if (/sender/i.test(rawMsg)) {
+            friendly = `발신자 이메일(${senderEmail})이 Brevo에서 인증되지 않았습니다. Brevo Senders 메뉴에서 인증을 완료해 주세요.`;
+          }
           return new Response(JSON.stringify({
             error: friendly,
             detail: brevoJson
