@@ -1424,6 +1424,75 @@ export default {
     const url = new URL(request.url);
     const ipKey = getClientIpKey(request);
 
+    // ── 📥 [v191] 이메일 대용량 첨부파일 보안 다운로드 (96비트 난수 토큰 + 7일 자동 만료, 메일함 클릭용) ──
+    if (url.pathname === '/api/mail-dl' && request.method === 'GET') {
+      const token = String(url.searchParams.get('t') || '').trim();
+      const rawName = String(url.searchParams.get('f') || 'SafePatrol_자료').trim();
+      const tm = token.match(/^m_([0-9a-z]{5,10})_([0-9a-f]{24})$/);
+      if (!tm) {
+        return new Response('유효하지 않은 다운로드 링크입니다.', {
+          status: 400,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      }
+      const expMs = parseInt(tm[1], 36) * 1000;
+      if (!Number.isFinite(expMs) || Date.now() > expMs) {
+        return new Response('다운로드 링크 유효기간(7일)이 만료되었습니다. SafePatrol에서 다시 발송해 주세요.', {
+          status: 410,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      }
+      const dlOwner = env.GITHUB_OWNER || 'abraxass0511-lab';
+      const dlRepo = env.GITHUB_REPO || 'safepatrol-data-2026';
+      const dlToken = String(env.GITHUB_TOKEN || '').trim();
+      if (!dlToken) {
+        return new Response('저장소 토큰이 설정되지 않았습니다.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      }
+      const safeName = rawName
+        .replace(/[\\/:*?"<>|\r\n\t]+/g, '_')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 140) || 'SafePatrol_file';
+      const lower = safeName.toLowerCase();
+      let contentType = 'application/octet-stream';
+      if (lower.endsWith('.pptx')) contentType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+      else if (lower.endsWith('.xlsx')) contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      else if (lower.endsWith('.docx')) contentType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      else if (lower.endsWith('.html') || lower.endsWith('.htm')) contentType = 'text/html; charset=utf-8';
+      else if (lower.endsWith('.pdf')) contentType = 'application/pdf';
+      else if (lower.endsWith('.png')) contentType = 'image/png';
+      else if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) contentType = 'image/jpeg';
+
+      const ghUrl = `https://api.github.com/repos/${dlOwner}/${dlRepo}/contents/shares/mail_dl/${token}`;
+      const ghRes = await fetch(ghUrl, {
+        headers: {
+          'User-Agent': 'SafePatrol-Relay',
+          'Authorization': `token ${dlToken}`,
+          'Accept': 'application/vnd.github.v3.raw'
+        }
+      });
+      if (!ghRes.ok) {
+        return new Response(ghRes.status === 404 ? '요청하신 파일을 찾을 수 없거나 만료되었습니다.' : `파일 조회 실패 (${ghRes.status})`, {
+          status: ghRes.status === 404 ? 404 : 502,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      }
+      const extMatch = safeName.match(/\.[a-z0-9]{1,8}$/i);
+      const asciiFallback = `SafePatrol_file${extMatch ? extMatch[0] : ''}`;
+      return new Response(ghRes.body, {
+        status: 200,
+        headers: {
+          'Content-Type': contentType,
+          'Content-Disposition': `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
+          'Cache-Control': 'private, max-age=3600',
+          'X-Robots-Tag': 'noindex, nofollow'
+        }
+      });
+    }
+
     // 1) 무차별 대입 공격 잠금 상태 선확인 (5회 연속 실패 시 10분 차단)
     const lockStatus = getAuthLockStatus(ipKey);
     if (lockStatus.locked) {
@@ -3107,6 +3176,300 @@ JSON 형식:
         status: 502,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
+    }
+
+    // ── 📧 [v191] 자동 이메일 발송(Brevo API) 상태 조회 ──
+    if (url.pathname === '/api/email-status' && request.method === 'GET') {
+      const apiKey = String(env.BREVO_API_KEY || '').trim();
+      const senderEmail = String(env.BREVO_SENDER_EMAIL || '').trim();
+      const senderName = String(env.BREVO_SENDER_NAME || 'SafePatrol 안전점검').trim();
+      const maskEmail = (em) => {
+        const parts = String(em || '').split('@');
+        if (parts.length !== 2) return '';
+        const local = parts[0];
+        const masked = local.length <= 2 ? `${local[0] || '*'}*` : `${local.slice(0, 2)}***${local.slice(-1)}`;
+        return `${masked}@${parts[1]}`;
+      };
+      return new Response(JSON.stringify({
+        configured: Boolean(apiKey && senderEmail),
+        hasApiKey: Boolean(apiKey),
+        hasSenderEmail: Boolean(senderEmail),
+        provider: 'brevo',
+        senderEmailMasked: senderEmail ? maskEmail(senderEmail) : '',
+        senderName,
+        maxDirectAttachBytes: 9 * 1024 * 1024,
+        maxSingleAttachBytes: 7 * 1024 * 1024,
+        linkExpireDays: 7
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+      });
+    }
+
+    // ── 📤 [v191] 이메일 대용량 첨부파일(>7MB 또는 합계>9MB) 임시 업로드 → 7일 만료 다운로드 링크 발급 ──
+    if (url.pathname === '/api/mail-upload' && request.method === 'POST') {
+      if (!ghToken) {
+        return new Response(JSON.stringify({ error: 'GITHUB_TOKEN 시크릿이 Cloudflare Worker에 설정되지 않았습니다.' }), {
+          status: 503,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch (_) {
+        return new Response(JSON.stringify({ error: '유효하지 않은 JSON 본문입니다.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+      const rawName = String(body?.filename || 'SafePatrol_file').trim();
+      const safeName = rawName.replace(/[\\/:*?"<>|\r\n\t]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 140) || 'SafePatrol_file';
+      const contentBase64 = String(body?.contentBase64 || '').replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
+      if (!contentBase64) {
+        return new Response(JSON.stringify({ error: '업로드할 파일 데이터가 비어 있습니다.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+      const approxBytes = Math.floor((contentBase64.length * 3) / 4);
+      if (approxBytes > 45 * 1024 * 1024) {
+        return new Response(JSON.stringify({ error: '단일 파일 최대 크기(45MB)를 초과했습니다.' }), {
+          status: 413,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const expUnixSec = Math.floor(Date.now() / 1000) + (7 * 24 * 60 * 60);
+      const rand = new Uint8Array(12);
+      crypto.getRandomValues(rand);
+      const randHex = Array.from(rand, b => b.toString(16).padStart(2, '0')).join('');
+      const token = `m_${expUnixSec.toString(36)}_${randHex}`;
+      const filePath = `shares/mail_dl/${token}`;
+
+      const ghUrl = `https://api.github.com/repos/${ghOwner}/${ghRepo}/contents/${filePath}`;
+      const putRes = await fetch(ghUrl, {
+        method: 'PUT',
+        headers: {
+          'User-Agent': 'SafePatrol-Relay',
+          'Authorization': `token ${ghToken}`,
+          'Accept': 'application/vnd.github.v3+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          message: `[SafePatrol] mail attachment link (${safeName})`,
+          content: contentBase64
+        })
+      });
+      if (!putRes.ok) {
+        const errTxt = await putRes.text().catch(() => '');
+        return new Response(JSON.stringify({ error: `대용량 링크 저장 실패 (${putRes.status}): ${errTxt.slice(0, 160)}` }), {
+          status: 502,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const downloadUrl = `${url.origin}/api/mail-dl?t=${encodeURIComponent(token)}&f=${encodeURIComponent(safeName)}`;
+      return new Response(JSON.stringify({
+        ok: true,
+        token,
+        filename: safeName,
+        sizeBytes: approxBytes,
+        downloadUrl,
+        expiresAt: new Date(expUnixSec * 1000).toISOString()
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    // ── 📧 [v191] Brevo REST API 기반 복수 양식 자동 이메일 발송 ──
+    if (url.pathname === '/api/send-email' && request.method === 'POST') {
+      const apiKey = String(env.BREVO_API_KEY || '').trim();
+      const senderEmail = String(env.BREVO_SENDER_EMAIL || '').trim();
+      const senderName = String(env.BREVO_SENDER_NAME || 'SafePatrol 안전점검').trim();
+      if (!apiKey || !senderEmail) {
+        return new Response(JSON.stringify({
+          error: 'Cloudflare Worker에 Brevo 메일 시크릿(BREVO_API_KEY, BREVO_SENDER_EMAIL)이 아직 설정되지 않았습니다.',
+          code: 'EMAIL_NOT_CONFIGURED'
+        }), {
+          status: 503,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      let body;
+      try {
+        body = await request.json();
+      } catch (_) {
+        return new Response(JSON.stringify({ error: '유효하지 않은 JSON 본문입니다.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+      const rawRecipients = Array.isArray(body?.to)
+        ? body.to
+        : String(body?.to || '').split(/[,\s;]+/);
+      const recipients = [...new Set(rawRecipients.map(s => String(s || '').trim()).filter(Boolean))];
+      if (!recipients.length || recipients.length > 5 || recipients.some(em => !emailRe.test(em))) {
+        return new Response(JSON.stringify({ error: '올바른 수신 이메일 주소를 입력해 주세요. (최대 5명)' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const subject = String(body?.subject || '[SafePatrol] 안전점검 보고서 자료').trim().slice(0, 200);
+      const textBody = String(body?.text || '').trim();
+      const rawAttachments = Array.isArray(body?.attachments) ? body.attachments : [];
+      const downloadLinks = Array.isArray(body?.downloadLinks) ? body.downloadLinks : [];
+
+      if (rawAttachments.length > 10) {
+        return new Response(JSON.stringify({ error: '직접 첨부파일은 최대 10개까지 지원합니다.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      let totalAttachBytes = 0;
+      const brevoAttachments = [];
+      for (const att of rawAttachments) {
+        const cleanName = String(att?.name || 'file').replace(/[\\/:*?"<>|\r\n\t]+/g, '_').trim().slice(0, 140) || 'file';
+        const b64 = String(att?.contentBase64 || '').replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
+        if (!b64) continue;
+        const bytes = Math.floor((b64.length * 3) / 4);
+        totalAttachBytes += bytes;
+        if (totalAttachBytes > 12 * 1024 * 1024) {
+          return new Response(JSON.stringify({ error: '직접 첨부파일 총 용량(12MB)을 초과했습니다. 대용량 파일은 링크 방식으로 전환해 주세요.' }), {
+            status: 413,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+        brevoAttachments.push({ name: cleanName, content: b64 });
+      }
+
+      const escHtml = (s) => String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+      const fmtSize = (bytes) => {
+        const n = Number(bytes || 0);
+        if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+        if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+        return `${n} B`;
+      };
+
+      const metaRows = Array.isArray(body?.metaRows) ? body.metaRows : [];
+      const metaHtml = metaRows.length
+        ? `<table style="width:100%;border-collapse:collapse;margin:14px 0;font-size:13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+            ${metaRows.map(([k, v]) => `<tr><td style="padding:7px 12px;color:#475569;font-weight:700;width:110px;border-bottom:1px solid #e2e8f0;">${escHtml(k)}</td><td style="padding:7px 12px;color:#0f172a;border-bottom:1px solid #e2e8f0;">${escHtml(v)}</td></tr>`).join('')}
+          </table>`
+        : '';
+
+      const attachedListHtml = brevoAttachments.length
+        ? `<div style="margin:14px 0;padding:12px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">
+            <div style="font-size:13px;font-weight:800;color:#166534;margin-bottom:6px;">📎 직접 첨부된 파일 (${brevoAttachments.length}건)</div>
+            <ul style="margin:0;padding-left:18px;font-size:13px;color:#1e293b;line-height:1.6;">
+              ${brevoAttachments.map(a => `<li>${escHtml(a.name)}</li>`).join('')}
+            </ul>
+          </div>`
+        : '';
+
+      const linksHtml = downloadLinks.length
+        ? `<div style="margin:14px 0;padding:14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;">
+            <div style="font-size:13px;font-weight:800;color:#1d4ed8;margin-bottom:8px;">📥 대용량 파일 원클릭 다운로드 (7일간 유효 · ${downloadLinks.length}건)</div>
+            <div style="font-size:12px;color:#475569;margin-bottom:10px;">메일 첨부 용량 한도를 초과한 대용량 파일은 안전한 임시 링크로 첨부되었습니다.</div>
+            ${downloadLinks.map(l => `<div style="margin-bottom:8px;">
+              <a href="${escHtml(l.url)}" style="display:inline-block;padding:9px 14px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:7px;font-size:13px;font-weight:700;">
+                📥 ${escHtml(l.name)}${l.sizeBytes ? ` (${fmtSize(l.sizeBytes)})` : ''}
+              </a>
+            </div>`).join('')}
+          </div>`
+        : '';
+
+      const textBodyHtml = textBody
+        ? `<div style="font-size:14px;color:#1e293b;line-height:1.65;white-space:pre-line;margin:12px 0;">${escHtml(textBody)}</div>`
+        : '';
+
+      const htmlContent = body?.html || `<!DOCTYPE html>
+<html lang="ko"><body style="margin:0;padding:20px;background:#f1f5f9;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;">
+  <div style="max-width:620px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
+    <div style="background:linear-gradient(135deg,#0f294a,#1d4ed8);padding:18px 22px;color:#ffffff;">
+      <div style="font-size:12px;opacity:0.85;letter-spacing:0.04em;">SAFEPATROL AUTO REPORT</div>
+      <div style="font-size:18px;font-weight:800;margin-top:4px;">🦺 ${escHtml(subject)}</div>
+    </div>
+    <div style="padding:20px 22px;">
+      ${textBodyHtml}
+      ${metaHtml}
+      ${attachedListHtml}
+      ${linksHtml}
+      <div style="margin-top:18px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;">
+        본 메일은 SafePatrol 현장 패트롤 시스템에서 요청자(${escHtml(user?.name || '점검자')})에 의해 자동 발송되었습니다.
+      </div>
+    </div>
+  </div>
+</body></html>`;
+
+      const plainLinks = downloadLinks.length
+        ? `\n\n[대용량 파일 다운로드 (7일간 유효)]\n${downloadLinks.map(l => `- ${l.name}: ${l.url}`).join('\n')}`
+        : '';
+      const textContent = `${textBody || subject}${plainLinks}\n\n발송자: SafePatrol (${user?.name || '점검자'})`;
+
+      const brevoPayload = {
+        sender: { name: senderName, email: senderEmail },
+        to: recipients.map(email => ({ email })),
+        subject,
+        htmlContent,
+        textContent
+      };
+      if (brevoAttachments.length > 0) {
+        brevoPayload.attachment = brevoAttachments;
+      }
+
+      try {
+        const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            'api-key': apiKey,
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify(brevoPayload)
+        });
+        const brevoJson = await brevoRes.json().catch(() => ({}));
+        if (!brevoRes.ok) {
+          let friendly = brevoJson?.message || `Brevo 발송 오류 (${brevoRes.status})`;
+          if (brevoRes.status === 401) friendly = 'Brevo API 키(BREVO_API_KEY)가 올바르지 않습니다.';
+          else if (brevoRes.status === 429) friendly = 'Brevo 일일 무료 발송 한도(300통)에 도달했습니다.';
+          else if (/sender/i.test(String(brevoJson?.message || ''))) friendly = `발신자 이메일(${senderEmail})이 Brevo에서 인증되지 않았습니다. Brevo Senders 메뉴에서 인증을 완료해 주세요.`;
+          return new Response(JSON.stringify({
+            error: friendly,
+            detail: brevoJson
+          }), {
+            status: brevoRes.status >= 400 && brevoRes.status < 500 ? brevoRes.status : 502,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+
+        return new Response(JSON.stringify({
+          ok: true,
+          messageId: brevoJson?.messageId || '',
+          recipients,
+          attachedCount: brevoAttachments.length,
+          linkCount: downloadLinks.length
+        }), {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: `메일 서버 연결 오류: ${err?.message || err}` }), {
+          status: 502,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
     }
 
     return new Response('Not Found', { status: 404, headers: corsHeaders });

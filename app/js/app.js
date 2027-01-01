@@ -2811,7 +2811,10 @@ function bindEvents() {
       }
       if (viewId === 'viewList') renderRecordList();
       if (viewId === 'viewEdu') populateEduOptions(window._lastImportedRecordId || null);
-      if (viewId === 'viewExport') refreshExportFilterPreview();
+      if (viewId === 'viewExport') {
+        refreshExportFilterPreview();
+        window._refreshAutoEmailStatus?.({ force: false });
+      }
     });
   });
 
@@ -4159,6 +4162,335 @@ function bindEvents() {
   $('#btnDownloadDetailHTML')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); runPptDownload('detailHtml'); });
   $('#btnDownloadWorkerPPT')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); runPptDownload('worker'); });
 
+  // ── 📧 [v191] 내 메일로 복수 양식 자동 보내기 (Brevo API via Cloudflare Worker) ──
+  (function initBatchAutoEmail() {
+    const emailInput = $('#txtAutoEmailTo');
+    const statusBadge = $('#batchEmailStatusBadge');
+    const statusBox = $('#batchEmailStatusBox');
+    const setupGuide = $('#boxBrevoSetupGuide');
+    const sendBtn = $('#btnBatchAutoEmail');
+    const refreshBtn = $('#btnRefreshEmailStatus');
+    const checkboxes = () => Array.from(document.querySelectorAll('.chk-batch-mail-form'));
+
+    if (!sendBtn || !emailInput) return;
+
+    const syncEmailInputFromStorage = () => {
+      const saved = window.SafeAutoEmail?.getSavedEmail(store.user?.name) || '';
+      if (saved && !emailInput.value.trim()) {
+        emailInput.value = saved;
+      }
+    };
+
+    const updateSendBtnLabel = () => {
+      const selected = checkboxes().filter(cb => cb.checked);
+      if (!sendBtn.disabled) {
+        sendBtn.textContent = selected.length > 0
+          ? `📤 선택한 ${selected.length}개 양식 내 메일로 자동 보내기`
+          : '📤 보낼 양식을 1개 이상 선택해 주세요';
+      }
+    };
+
+    const escMailHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const showStatusBox = (kind, htmlMsg) => {
+      if (!statusBox) return;
+      const styles = {
+        info: { bg: '#eff6ff', border: '#93c5fd', color: '#1e40af' },
+        success: { bg: '#f0fdf4', border: '#86efac', color: '#166534' },
+        error: { bg: '#fef2f2', border: '#fca5a5', color: '#991b1b' }
+      }[kind] || { bg: '#f8fafc', border: '#cbd5e1', color: '#334155' };
+      statusBox.style.display = 'block';
+      statusBox.style.background = styles.bg;
+      statusBox.style.border = `1px solid ${styles.border}`;
+      statusBox.style.color = styles.color;
+      statusBox.innerHTML = htmlMsg;
+    };
+
+    const refreshAutoEmailStatus = async ({ force = false } = {}) => {
+      syncEmailInputFromStorage();
+      updateSendBtnLabel();
+      if (!statusBadge || !window.SafeAutoEmail) return;
+      const workerUrl = store.backend?.url || window.SAFEPATROL_CONFIG?.workerUrl || '';
+      const pin = store.backend?.pin || '';
+      if (!workerUrl || !pin) {
+        window._autoEmailConfigured = false;
+        statusBadge.textContent = '🔒 PIN 로그인 필요';
+        statusBadge.style.background = '#f1f5f9';
+        statusBadge.style.color = '#64748b';
+        return;
+      }
+      statusBadge.textContent = '확인 중...';
+      statusBadge.style.background = '#e2e8f0';
+      statusBadge.style.color = '#475569';
+      const st = await window.SafeAutoEmail.checkStatus({ workerUrl, pin, force });
+      window._autoEmailConfigured = Boolean(st && st.configured);
+      if (st && st.configured) {
+        statusBadge.textContent = `🟢 자동발송 연결됨 (${st.senderEmailMasked || 'Brevo'})`;
+        statusBadge.style.background = '#dcfce7';
+        statusBadge.style.color = '#15803d';
+        if (setupGuide) setupGuide.style.display = 'none';
+      } else {
+        statusBadge.textContent = '⚙️ Brevo 키 설정 필요';
+        statusBadge.style.background = '#fef3c7';
+        statusBadge.style.color = '#92400e';
+        if (setupGuide) {
+          setupGuide.style.display = 'block';
+          if (force) setupGuide.open = true;
+        }
+      }
+    };
+    window._refreshAutoEmailStatus = refreshAutoEmailStatus;
+
+    emailInput.addEventListener('input', () => {
+      window.SafeAutoEmail?.saveEmail(store.user?.name, emailInput.value.trim());
+    });
+    emailInput.addEventListener('blur', () => {
+      window.SafeAutoEmail?.saveEmail(store.user?.name, emailInput.value.trim());
+    });
+
+    checkboxes().forEach(cb => cb.addEventListener('change', updateSendBtnLabel));
+    $('#btnMailFormsAll')?.addEventListener('click', () => {
+      checkboxes().forEach(cb => { cb.checked = true; });
+      updateSendBtnLabel();
+    });
+    $('#btnMailFormsDefault')?.addEventListener('click', () => {
+      checkboxes().forEach(cb => { cb.checked = (cb.value === 'excel' || cb.value === 'jangpyo'); });
+      updateSendBtnLabel();
+    });
+    $('#btnMailFormsNone')?.addEventListener('click', () => {
+      checkboxes().forEach(cb => { cb.checked = false; });
+      updateSendBtnLabel();
+    });
+    refreshBtn?.addEventListener('click', () => refreshAutoEmailStatus({ force: true }));
+
+    async function buildExcelArtifact(records, periodLabel, filterSite, roundFileSuffix, onProgress) {
+      const excelThumbCache = new Map();
+      const fastArrayBufferToBase64 = (buf) => {
+        const bytes = new Uint8Array(buf);
+        const CHUNK = 0x8000;
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += CHUNK) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+        }
+        return btoa(bin);
+      };
+      const wb = await window.SafeExcel.build(window.ExcelJS, {
+        records,
+        taxonomy: { ...store.taxonomy, _tax9: store.taxonomy9x9 },
+        customValues: store.custom.customValues,
+        sites: store.sites,
+        onPhotoProgress: (cur, tot) => onProgress?.(`부적합 리스트 사진 로드 중 (${cur}/${tot})...`),
+        loadImage: async (path) => {
+          if (excelThumbCache.has(path)) return excelThumbCache.get(path);
+          const blob = await store.photoBlob(path);
+          if (!blob) return null;
+          let resObj = null;
+          const isSmallJpeg = blob.size > 0 && blob.size <= 450 * 1024 && (!blob.type || /jpe?g/i.test(blob.type));
+          if (!isSmallJpeg && typeof createImageBitmap === 'function' && typeof document !== 'undefined') {
+            try {
+              const bmp = await createImageBitmap(blob);
+              const maxW = 360, maxH = 270;
+              const scale = Math.min(1, maxW / Math.max(1, bmp.width), maxH / Math.max(1, bmp.height));
+              const tw = Math.max(1, Math.round(bmp.width * scale));
+              const th = Math.max(1, Math.round(bmp.height * scale));
+              const cvs = document.createElement('canvas');
+              cvs.width = tw;
+              cvs.height = th;
+              cvs.getContext('2d').drawImage(bmp, 0, 0, tw, th);
+              if (typeof bmp.close === 'function') bmp.close();
+              const dataUrl = cvs.toDataURL('image/jpeg', 0.80);
+              const comma = dataUrl.indexOf(',');
+              if (comma > 0) resObj = { base64: dataUrl.slice(comma + 1), extension: 'jpeg' };
+            } catch (_) {}
+          }
+          if (!resObj) {
+            const buf = await blob.arrayBuffer();
+            const ext = /png/i.test(blob.type || '') ? 'png' : 'jpeg';
+            resObj = { base64: fastArrayBufferToBase64(buf), extension: ext };
+          }
+          excelThumbCache.set(path, resObj);
+          return resObj;
+        }
+      });
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const filename = `부적합리스트_${periodLabel}${roundFileSuffix ? '_' + roundFileSuffix : ''}${filterSite !== 'all' ? '_' + filterSite : ''}.xlsx`;
+      return { blob, filename };
+    }
+
+    const FORM_LABELS = {
+      excel: '부적합 리스트 (.xlsx)',
+      jangpyo: '점검장표 PPT (.pptx)',
+      word: '점검 리스트(워드) (.docx)',
+      checkupExcel: '점검 리스트(엑셀) (.xlsx)',
+      managerPpt: '관리자용 보고서 PPT (.pptx)',
+      detailHtml: '관리자용 상세 보고서 (.html)',
+      workerPpt: '근로자용 TBM PPT (.pptx)',
+      housingEdu: '주택현장 안전관리 자료 (.html)'
+    };
+
+    sendBtn.addEventListener('click', async () => {
+      const toEmail = emailInput.value.trim();
+      const selectedKeys = checkboxes().filter(cb => cb.checked).map(cb => cb.value);
+
+      if (!window.SafeAutoEmail) {
+        toast('자동 메일 모듈이 로드되지 않았습니다. 새로고침 후 다시 시도해 주세요.', 'danger');
+        return;
+      }
+      if (!window.SafeAutoEmail.isValidEmailList(toEmail)) {
+        toast('받는 이메일 주소를 올바르게 입력해 주세요. (예: hong@naver.com)', 'warning');
+        emailInput.focus();
+        return;
+      }
+      if (!selectedKeys.length) {
+        toast('발송할 양식을 1개 이상 선택해 주세요.', 'warning');
+        return;
+      }
+      const workerUrl = store.backend?.url || window.SAFEPATROL_CONFIG?.workerUrl || '';
+      const pin = store.backend?.pin || '';
+      if (!workerUrl || !pin) {
+        toast('자동 메일 발송은 PIN 로그인 후 이용할 수 있습니다.', 'warning');
+        return;
+      }
+
+      window.SafeAutoEmail.saveEmail(store.user?.name, toEmail);
+
+      sendBtn.disabled = true;
+      sendBtn.textContent = '⏳ 양식 생성 및 발송 준비 중...';
+      showStatusBox('info', '⏳ 대상 부적합 데이터를 불러오는 중...');
+
+      try {
+        const { records, periodLabel, filterSite, roundFileSuffix } = await collectExportFilteredRecords();
+        const needsRecords = selectedKeys.some(k => k !== 'housingEdu');
+        if (needsRecords && !records.length) {
+          throw new Error('선택한 조건(기간·점검차수·현장)에 해당하는 부적합 데이터가 없습니다.');
+        }
+
+        const siteLabel = filterSite === 'all' ? '전체 현장' : filterSite;
+        const roundLabel = formatSelectedRoundsLabel(exportSelectedRounds);
+        const fullPeriodLabel = roundLabel ? `${periodLabel} (${roundLabel})` : periodLabel;
+
+        let cachedReportPayload = null;
+        const getReportPayload = async () => {
+          if (!cachedReportPayload) {
+            cachedReportPayload = await collectExportReportPayload(filterSite);
+          }
+          if (!cachedReportPayload) throw new Error('보고서 대상 데이터를 불러오지 못했습니다.');
+          return cachedReportPayload;
+        };
+
+        const generatedFiles = [];
+        for (let i = 0; i < selectedKeys.length; i++) {
+          const key = selectedKeys[i];
+          const stepPrefix = `[${i + 1}/${selectedKeys.length}] ${FORM_LABELS[key] || key}`;
+          sendBtn.textContent = `⏳ ${stepPrefix} 생성 중...`;
+          showStatusBox('info', `⏳ ${stepPrefix} 생성 중...`);
+
+          if (key === 'excel') {
+            const art = await buildExcelArtifact(records, periodLabel, filterSite, roundFileSuffix, (m) => {
+              showStatusBox('info', `⏳ ${stepPrefix} — ${m}`);
+            });
+            generatedFiles.push(art);
+          } else if (key === 'jangpyo') {
+            const safeSite = (filterSite === 'all' ? '전체현장' : filterSite).replace(/[\\/:*?"<>|]/g, '_').trim();
+            const filename = `점검장표_${periodLabel}${roundFileSuffix ? '_' + roundFileSuffix : ''}_${safeSite}_${records.length}건.pptx`;
+            const res = await window.SafePPT.generateInspectionSheetPPT({
+              records,
+              loadPhotoBase64: resolvePhotoBase64ForPPT,
+              download: false,
+              filename
+            });
+            const rawBlob = (res && res.blob) ? res.blob : res;
+            if (!rawBlob) throw new Error('점검장표 PPT 생성 결과가 비어 있습니다.');
+            generatedFiles.push({
+              blob: new Blob([rawBlob], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }),
+              filename: (res && res.filename) || filename
+            });
+          } else if (key === 'word') {
+            if (!window.SafeWord || typeof window.SafeWord.buildDocx !== 'function') {
+              throw new Error('워드 생성 모듈(SafeWord)이 로드되지 않았습니다.');
+            }
+            const blob = await window.SafeWord.buildDocx(window.JSZip, {
+              records,
+              siteHint: filterSite !== 'all' ? filterSite : ''
+            });
+            const filename = `점검리스트_${periodLabel}${roundFileSuffix ? '_' + roundFileSuffix : ''}${filterSite !== 'all' ? '_' + filterSite : ''}.docx`;
+            generatedFiles.push({ blob, filename });
+          } else if (key === 'checkupExcel') {
+            const { blob, filename } = await buildCheckupExcelBundle();
+            generatedFiles.push({ blob, filename });
+          } else if (key === 'managerPpt') {
+            const payload = await getReportPayload();
+            const { blob, filename } = await window.SafePPT.generatePresentation({ ...payload, download: false });
+            generatedFiles.push({ blob, filename });
+          } else if (key === 'detailHtml') {
+            const payload = await getReportPayload();
+            const { blob, filename } = await window.SafePPT.generateManagerDetailHtml({ ...payload, download: false });
+            generatedFiles.push({ blob, filename });
+          } else if (key === 'workerPpt') {
+            const payload = await getReportPayload();
+            const { blob, filename } = await window.SafePPT.generateWorkerPresentation({ ...payload, download: false });
+            generatedFiles.push({ blob, filename });
+          } else if (key === 'housingEdu') {
+            const { blob, filename } = await buildHousingEduBundle();
+            generatedFiles.push({ blob, filename });
+          }
+        }
+
+        const total = records.length;
+        const majorCnt = records.filter(r => !String(r.severity || '').includes('경부적합')).length;
+        const minorCnt = total - majorCnt;
+        const unfixed = records.filter(r => r.status !== '조치완료').length;
+
+        const subject = `[SafePatrol] ${siteLabel} 점검 자료 ${generatedFiles.length}종 (${fullPeriodLabel})`;
+        const text = `안녕하세요,\n\nSafePatrol에서 선택한 ${generatedFiles.length}종의 안전점검 자료를 자동 발송드립니다.`;
+        const metaRows = [
+          ['대상 현장', siteLabel],
+          ['대상 기간', fullPeriodLabel],
+          ['부적합 건수', `총 ${total}건 (중부적합 ${majorCnt}건 / 경부적합 ${minorCnt}건 · 미조치 ${unfixed}건)`],
+          ['발송 양식', selectedKeys.map(k => FORM_LABELS[k] || k).join(', ')],
+          ['발송 일자', todayStr()]
+        ];
+
+        const result = await window.SafeAutoEmail.sendAutoEmail({
+          workerUrl,
+          pin,
+          to: toEmail,
+          subject,
+          text,
+          metaRows,
+          files: generatedFiles,
+          onProgress: (msg) => {
+            sendBtn.textContent = `📤 ${msg.slice(0, 32)}`;
+            showStatusBox('info', `📤 ${msg}`);
+          }
+        });
+
+        const parts = [];
+        if (result.attachedCount > 0) parts.push(`직접 첨부 ${result.attachedCount}건`);
+        if (result.linkCount > 0) parts.push(`대용량 다운로드 링크 ${result.linkCount}건`);
+        showStatusBox(
+          'success',
+          `✅ <b>${escMailHtml(toEmail)}</b> 으로 총 ${generatedFiles.length}개 양식을 자동 발송했습니다! (${parts.join(' · ')})`
+        );
+        toast(`📧 ${toEmail}으로 ${generatedFiles.length}개 양식이 자동 발송되었습니다!`, 'success', 4500);
+      } catch (e) {
+        console.error('Batch auto-email error:', e);
+        if (e && e.code === 'EMAIL_NOT_CONFIGURED' && setupGuide) {
+          setupGuide.style.display = 'block';
+          setupGuide.open = true;
+        }
+        showStatusBox('error', `⚠️ 자동 발송 실패: ${escMailHtml(e.message)}`);
+        toast(`자동 메일 발송 실패: ${e.message}`, 'danger', 5000);
+      } finally {
+        sendBtn.disabled = false;
+        updateSendBtnLabel();
+      }
+    });
+
+    syncEmailInputFromStorage();
+    updateSendBtnLabel();
+  })();
+
   // Fix Action Dialog
   $('#btnCancelFix').addEventListener('click', () => { $('#fixModal').style.display = 'none'; });
   $('#fileFixPhoto').addEventListener('change', async (e) => {
@@ -5238,9 +5570,38 @@ async function collectExportReportPayload(filterSite) {
 }
 
 // ── 공통: 메일 발송 / 파일 첨부 전송 ──
-// ── [v76] 공통: 통합 메일 발송 / 네이버 메일(무조건 표시) / 모바일 바로 공유(자동 첨부) ──
+// ── [v76/v191] 공통: Brevo 자동 발송 우선 (설정+이메일 저장 시 1클릭 자동 발송) · 미설정 시 기존 saveAndEmail 폴백 ──
 async function shareOrEmailFile({ blob, filename, subject, body }) {
-  // [v85] 모바일 바로 공유 팝업 제거 → 기존 방식대로 파일 저장 후 기본 메일 앱(mailto) 바로 열기
+  const autoEmail = window.SafeAutoEmail;
+  const workerUrl = store.backend?.url || window.SAFEPATROL_CONFIG?.workerUrl || '';
+  const pin = store.backend?.pin || '';
+  const savedTo = autoEmail ? (document.getElementById('txtAutoEmailTo')?.value?.trim() || autoEmail.getSavedEmail(store.user?.name)) : '';
+
+  if (autoEmail && workerUrl && pin && savedTo && autoEmail.isValidEmailList(savedTo)) {
+    try {
+      const st = window._autoEmailConfigured === true
+        ? { configured: true }
+        : await autoEmail.checkStatus({ workerUrl, pin, force: false });
+      window._autoEmailConfigured = Boolean(st && st.configured);
+      if (st && st.configured) {
+        toast(`📤 ${savedTo} 으로 [${filename}] 자동 발송 중...`, 'info', 3000);
+        const res = await autoEmail.sendAutoEmail({
+          workerUrl,
+          pin,
+          to: savedTo,
+          subject,
+          text: body,
+          files: [{ blob, filename }]
+        });
+        const modeTxt = res.linkCount > 0 ? '대용량 다운로드 링크로' : '첨부파일로';
+        toast(`✅ ${savedTo} 으로 ${modeTxt} 자동 발송 완료!`, 'success', 4500);
+        return true;
+      }
+    } catch (err) {
+      console.warn('Auto-email fallback to manual saveAndEmail:', err);
+      toast(`자동 발송 실패(${err.message}) → 수동 저장/메일창으로 전환합니다.`, 'warning', 4500);
+    }
+  }
   saveAndEmail(blob, filename, subject, body);
   return true;
 }
