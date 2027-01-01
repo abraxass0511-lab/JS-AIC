@@ -3564,10 +3564,61 @@ JSON 형식:
         });
       }
 
+      const makeMailSafeAttachmentName = (rawName, usedSet) => {
+        let s = String(rawName || 'SafePatrol_file')
+          .replace(/[\\/:*?"<>|\r\n\t]+/g, '_')
+          .replace(/\s+/g, '_')
+          .replace(/_+/g, '_')
+          .trim();
+        // 중복 확장자 제거 (예: .pptx.pptx -> .pptx)
+        s = s.replace(/(\.(?:pptx|xlsx|docx|html|htm|pdf|png|jpe?g))(?:\1)+$/i, '$1');
+        const extMatch = s.match(/(\.[a-z0-9]{1,8})$/i);
+        const ext = extMatch ? extMatch[1].toLowerCase() : '';
+        const origBase = (ext ? s.slice(0, -ext.length) : s);
+
+        // Brevo RFC 2047 줄바꿈 + 네이버 메일 공백 삽입 버그 원천 차단:
+        // 직접 첨부 파일명은 순수 ASCII(영문/숫자/_/-) + 정확한 확장자 1개로 고정
+        let prefix = 'SafePatrol_File';
+        if (/관리자용_부적합보고서|관리자보고서/i.test(origBase)) prefix = 'SafePatrol_Manager';
+        else if (/관리자용_상세분석|관리자상세/i.test(origBase)) prefix = 'SafePatrol_Detail';
+        else if (/근로자용_TBM|근로자TBM/i.test(origBase)) prefix = 'SafePatrol_WorkerTBM';
+        else if (/주택현장|주택안전관리/i.test(origBase)) prefix = 'SafePatrol_HousingEdu';
+        else if (/점검장표/i.test(origBase)) prefix = 'SafePatrol_Sheet';
+        else if (/점검리스트_엑셀/i.test(origBase)) prefix = 'SafePatrol_Checkup';
+        else if (/점검리스트/i.test(origBase)) prefix = 'SafePatrol_Checkup';
+        else if (/부적합리스트|부적합목록/i.test(origBase)) prefix = 'SafePatrol_List';
+        else if (/안전교육_1페이지/i.test(origBase)) prefix = 'SafePatrol_OnePage';
+        else {
+          const asciiOnly = origBase.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '');
+          if (asciiOnly.length >= 3) prefix = asciiOnly.slice(0, 24);
+        }
+
+        // 날짜/기간 숫자 토큰 추출 (예: 261225-270102 또는 270102)
+        let dateTag = '';
+        const rangeM = origBase.match(/20(\d{2})-(\d{2})-(\d{2})_20(\d{2})-(\d{2})-(\d{2})/);
+        const singleM = origBase.match(/20(\d{2})-(\d{2})-(\d{2})/);
+        const monthM = origBase.match(/20(\d{2})-(\d{2})(?!-\d{2})/);
+        if (rangeM) dateTag = `${rangeM[1]}${rangeM[2]}${rangeM[3]}-${rangeM[4]}${rangeM[5]}${rangeM[6]}`;
+        else if (singleM) dateTag = `${singleM[1]}${singleM[2]}${singleM[3]}`;
+        else if (monthM) dateTag = `${monthM[1]}${monthM[2]}`;
+        else dateTag = getUtcDateKey().replace(/-/g, '').slice(2);
+
+        const base = `${prefix}_${dateTag}`.replace(/_+/g, '_').slice(0, 34);
+        let candidate = `${base}${ext}`;
+        let seq = 2;
+        while (usedSet.has(candidate.toLowerCase())) {
+          candidate = `${base}_${seq++}${ext}`;
+        }
+        usedSet.add(candidate.toLowerCase());
+        return candidate;
+      };
+
       let totalAttachBytes = 0;
       const brevoAttachments = [];
+      const usedAttachNames = new Set();
       for (const att of rawAttachments) {
-        const cleanName = String(att?.name || 'file').replace(/[\\/:*?"<>|\r\n\t]+/g, '_').trim().slice(0, 140) || 'file';
+        const origName = String(att?.name || 'file').replace(/[\\/:*?"<>|\r\n\t]+/g, '_').trim().slice(0, 140) || 'file';
+        const cleanName = makeMailSafeAttachmentName(origName, usedAttachNames);
         const b64 = String(att?.contentBase64 || '').replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
         if (!b64) continue;
         const bytes = Math.floor((b64.length * 3) / 4);
@@ -3578,7 +3629,7 @@ JSON 형식:
             headers: { ...corsHeaders, 'Content-Type': 'application/json' }
           });
         }
-        brevoAttachments.push({ name: cleanName, content: b64 });
+        brevoAttachments.push({ name: cleanName, origName, content: b64 });
       }
 
       const escHtml = (s) => String(s || '')
@@ -3605,7 +3656,7 @@ JSON 형식:
         ? `<div style="margin:14px 0;padding:12px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">
             <div style="font-size:13px;font-weight:800;color:#166534;margin-bottom:6px;">📎 직접 첨부된 파일 (${brevoAttachments.length}건)</div>
             <ul style="margin:0;padding-left:18px;font-size:13px;color:#1e293b;line-height:1.6;">
-              ${brevoAttachments.map(a => `<li>${escHtml(a.name)}</li>`).join('')}
+              ${brevoAttachments.map(a => `<li><b>${escHtml(a.name)}</b>${a.origName && a.origName !== a.name ? ` <span style="color:#64748b;font-size:12px;">(${escHtml(a.origName)})</span>` : ''}</li>`).join('')}
             </ul>
           </div>`
         : '';
@@ -3658,7 +3709,7 @@ JSON 형식:
         textContent
       };
       if (brevoAttachments.length > 0) {
-        brevoPayload.attachment = brevoAttachments;
+        brevoPayload.attachment = brevoAttachments.map(a => ({ name: a.name, content: a.content }));
       }
 
       try {
