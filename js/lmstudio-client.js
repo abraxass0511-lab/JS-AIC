@@ -68,10 +68,11 @@
 
   // ── 🔒 [보안 강화 v138] 클라우드 AI 전송 전 현장명·협력사명·성명·연락처 자동 비식별화(마스킹) 및 응답 복원기 ──
   const MASK_SKIP_KEYS = new Set([
-    'mode', 'id', 'key', 'pageIndex', 'imageBase64', 'stripImageBase64',
+    'mode', 'id', 'key', 'pageIndex', 'imageBase64', 'imagesBase64', 'stripImageBase64',
     'workGroup', 'workMethod', 'severity', 'productType', 'guidelineCode',
     'lawPriorityTier', 'lowConfidenceFields', 'useVision', 'forceVision',
-    'needsAiLaw', 'hasGarbledLaw', 'progressRate', 'article', 'page', 'domain'
+    'needsAiLaw', 'hasGarbledLaw', 'progressRate', 'article', 'page', 'domain',
+    'similarTypeDist', 'similarWorkMethodDist'
   ]);
   const GENERIC_SITE_WORDS = /^(?:작업|해당|건설|당사|타사|외부|내부|전체|전|본|인근|주변|지하|지상|옥상|신축|공사|안전|점검|대상|시공|주요)$/;
   const GENERIC_CORP_WORDS = /^(?:건설|안전|종합건설|전문건설|협력사|원청|시공사|발주처|감리단|관리사무소)$/;
@@ -573,50 +574,164 @@
   }
 
   /**
-   * [v58] 텍스트만으로 분류·판단하기 어려운 경우에만 자동으로 첨부 사진 Vision AI 활성화
-   * - 체크박스 수동 조작 제거: 부적합 내용이 명확하면 Vision 미사용(0 Vision Neuron), 모호·초단문이면 자동 Vision 실행
+   * [v197] 순수 TF-IDF + 문자 2-gram 유사 DB RAG + 협력사 공종 이력 조회 (키워드 하드코딩 0%)
    */
-  function shouldAutoUseVision(content = '', photos = []) {
-    const validPhotos = Array.isArray(photos) ? photos.filter(Boolean) : [];
-    if (!validPhotos.length) return false;
-    const t = String(content || '').replace(/[\r\n\s]+/g, ' ').trim();
-    // 1) 내용이 비어있거나 3자 이하 초단문이면 사진 판독 필요
-    if (!t || t.length < 4) return true;
-    // 2) '불안전 행동', '불안전 상태', '안전미준수', '사진 참조', '현장 불량'처럼 대상·상황이 빠진 모호한 문구
-    if (/^(?:\d+[\.)]?\s*)?(?:불안전\s*(?:행동|상태)|계획\s*미(?:수립|이행)|안전\s*(?:미준수|불량|수칙\s*위반)|작업\s*불량|관리\s*(?:미흡|불량)|사진\s*(?:참조|확인)|현장\s*불량|점검\s*불량|기타)$/.test(t)) {
-      return true;
+  const OFFICIAL_WORK_METHODS_9X9 = new Set([
+    '굴착작업', '하역운반작업', '양중작업', '중량물취급작업',
+    '설치해체작업', '가공조립작업', '운전조정작업', '고소작업', '기타'
+  ]);
+
+  function _extractPureFeatures(text) {
+    const clean = String(text || '').replace(/[^\uAC00-\uD7A3a-zA-Z0-9\s]/g, ' ').trim();
+    const words = clean.split(/\s+/).filter(w => w.length >= 2);
+    const feats = new Set(words);
+    for (const w of words) {
+      for (let i = 0; i < w.length - 1; i++) {
+        feats.add(w.slice(i, i + 2));
+      }
     }
-    // 3) [v86] 핵심 안전 대상(안전대, 비계, 난간, 개구부, 크레인, 분전반 등)이 포함되어 있으면
-    //    '안전대 미착용'(7자)처럼 짧아도 텍스트가 명확하므로 Vision을 생략하고 초고속 텍스트 AI만 실행!
-    const hasConcreteSubject = /안전대|안전모|안전화|안전장갑|보안경|방진|방독|마스크|보호구|비계|발판|난간|개구부|덮개|동바리|거푸집|유로폼|알폼|갱폼|서포트|철근|철골|데크|PC|크레인|타워크레인|양중|줄걸이|슬링|샤클|지게차|화물자동차|덤프|트럭|굴착기|펌프카|고소작업대|리프트|곤돌라|사다리|말비계|분전반|분전함|전선|접지|차단기|충전부|전등|소켓|콘센트|용접|화기|소화기|불티|위험물|그라인더|절단기|타카|드릴|생명줄|안전고리|흙막이|터파기|굴착|슬래브|단부|계단|통로|야적|적재|방호망|낙하물|방호선반|밀폐|환기|신호수|유도원|작업계획|TBM|위험성평가|조명|추락|전도|협착|감전|화재/i.test(t);
-    if (hasConcreteSubject) return false;
-    // 4) 구체적 대상이 전혀 없고 18자 미만으로 모호할 때만 자동 Vision 호출
-    if (t.length < 18) return true;
-    return false;
+    return feats;
+  }
+
+  function buildPureDbRagContext(queryText = '', records = [], subcontractor = '', { excludeId = '', topK = 3 } = {}) {
+    const list = Array.isArray(records) ? records : [];
+    const qFeats = _extractPureFeatures(queryText);
+    const sub = String(subcontractor || '').trim();
+    let subcontractorHistory = '';
+
+    if (sub && sub.length >= 2 && !/^(?:-|직영|당사|미지정|없음)$/.test(sub) && list.length > 0) {
+      const counts = {};
+      for (const r of list) {
+        if (!r || (excludeId && r.id === excludeId)) continue;
+        if (String(r.subcontractor || '').trim() === sub && r.workGroup) {
+          counts[r.workGroup] = (counts[r.workGroup] || 0) + 1;
+        }
+      }
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      if (sorted.length > 0) {
+        subcontractorHistory = `협력사 "${sub}" → 기존 공종 이력: ${sorted.slice(0, 3).map(([wg, c]) => `${wg}(${c}건)`).join(', ')}`;
+      }
+    }
+
+    if (!qFeats.size || list.length === 0) {
+      return { similarCases: [], similarTypeDist: '', similarWorkMethodDist: '', subcontractorHistory };
+    }
+
+    const docFreq = new Map();
+    const docFeatsList = [];
+    for (const r of list) {
+      if (!r || (excludeId && r.id === excludeId)) continue;
+      const f = _extractPureFeatures(`${r.photoBanner || ''} ${r.photoBanner || ''} ${r.content || ''}`);
+      if (!f.size) continue;
+      docFeatsList.push({ r, f });
+      for (const tok of f) docFreq.set(tok, (docFreq.get(tok) || 0) + 1);
+    }
+    const nDocs = Math.max(1, docFeatsList.length);
+    const idf = (tok) => Math.log((nDocs + 1) / ((docFreq.get(tok) || 0) + 1)) + 1;
+
+    let qNorm = 0;
+    for (const t of qFeats) {
+      const w = idf(t);
+      qNorm += w * w;
+    }
+    const qMag = Math.sqrt(qNorm) || 1;
+    const queryNormStr = String(queryText || '').replace(/\s+/g, '');
+
+    const scored = [];
+    for (const { r, f } of docFeatsList) {
+      if (queryNormStr && String(r.photoBanner || '').replace(/\s+/g, '') === queryNormStr) continue;
+      let num = 0;
+      let dNorm = 0;
+      for (const t of f) {
+        const w = idf(t);
+        dNorm += w * w;
+        if (qFeats.has(t)) num += w * w;
+      }
+      const sc = num / (qMag * (Math.sqrt(dNorm) || 1));
+      if (sc >= 0.08) scored.push({ sc, r });
+    }
+    scored.sort((a, b) => b.sc - a.sc);
+    const top10 = scored.slice(0, 10);
+
+    const typeW = {};
+    const wmW = {};
+    for (const { sc, r } of top10) {
+      const tp = String(r.type || '').trim();
+      if (tp && tp !== '기타') typeW[tp] = (typeW[tp] || 0) + sc;
+      const wm = String(r.workMethod || '').trim();
+      if (wm && wm !== '기타') wmW[wm] = (wmW[wm] || 0) + sc;
+    }
+    const fmtDist = (map) => {
+      const arr = Object.entries(map).sort((a, b) => b[1] - a[1]);
+      const tot = arr.reduce((s, [, v]) => s + v, 0) || 1;
+      return arr.slice(0, 3).map(([k, v]) => `${k}(${Math.round((v / tot) * 100)}%)`).join(', ');
+    };
+
+    const similarCases = scored.slice(0, topK).map(({ r }) => ({
+      photoBanner: String(r.photoBanner || '').slice(0, 40),
+      type: String(r.type || ''),
+      workMethod: String(r.workMethod || ''),
+      agentMajor: String(r.agentMajor || ''),
+      agentMid: String(r.agentMid || ''),
+      agentMinor: String(r.agentMinor || ''),
+      law: String(r.law || '').slice(0, 50)
+    }));
+
+    return {
+      similarCases,
+      similarTypeDist: fmtDist(typeW),
+      similarWorkMethodDist: fmtDist(wmW),
+      subcontractorHistory
+    };
   }
 
   /**
-   * 실시간 AI 정밀 분석 (부적합 내용 + [필요 시 자동 Vision] + 학습된 안전작업지침 적합성 검증 + 표준분류 4종 통합 판정)
+   * [v197] Gemma-4-26B 네이티브 멀티모달 활성화 판정
+   * - 사진 1~2장을 단일 호출(~72N)로 텍스트와 함께 직접 판독하므로 사진이 첨부되면 자동 멀티모달 활성화
+   */
+  function shouldAutoUseVision(content = '', photos = []) {
+    const validPhotos = Array.isArray(photos) ? photos.filter(Boolean) : [];
+    return validPhotos.length > 0;
+  }
+
+  /**
+   * [v197] 실시간 AI 정밀 분석 (Gemma-4 멀티모달 사진 1~2장 + 키워드/내용 + 공식 표준정의서 0% 하드코딩 + 순수 TF-IDF DB RAG)
    */
   async function streamAnalyzeSafetyText(content, extraContext = {}, onProgress = () => {}) {
-    if (!content || !content.trim()) {
-      throw new Error('분석할 지적 내용을 먼저 입력해주세요.');
+    const trimmedContent = String(content || '').trim();
+    const photoBannerHint = String(extraContext.photoBanner || '').trim();
+    const photos = Array.isArray(extraContext.photos) ? extraContext.photos.filter(Boolean) : [];
+    if (!trimmedContent && !photoBannerHint && photos.length === 0) {
+      throw new Error('분석할 지적 내용, 사진 요약 키워드 또는 첨부 사진을 먼저 입력해주세요.');
     }
 
-    const photos = Array.isArray(extraContext.photos) ? extraContext.photos.filter(Boolean) : [];
     const useVision = typeof extraContext.useVision === 'boolean'
       ? extraContext.useVision
-      : shouldAutoUseVision(content, photos);
-    let imageBase64 = '';
+      : shouldAutoUseVision(trimmedContent || photoBannerHint, photos);
+    const imagesBase64 = [];
     if (useVision && photos.length > 0) {
-      imageBase64 = await resolvePhotoForVision(photos[0]);
+      for (const ph of photos.slice(0, 2)) {
+        const b64 = await resolvePhotoForVision(ph);
+        if (b64) imagesBase64.push(b64);
+      }
     }
+    const imageBase64 = imagesBase64[0] || '';
+    const ragQuery = [photoBannerHint, trimmedContent].filter(Boolean).join(' ').trim();
+
+    // [v197] 순수 TF-IDF/2-gram 기존 DB 유사 사례 + 협력사 공종 이력 RAG (키워드 하드코딩 0%)
+    const dbRecords = Array.isArray(extraContext.records)
+      ? extraContext.records
+      : ((typeof window !== 'undefined' && Array.isArray(window.store?.records)) ? window.store.records : []);
+    const ragCtx = buildPureDbRagContext(ragQuery, dbRecords, extraContext.subcontractor || '', {
+      excludeId: extraContext.excludeId || '',
+      topK: 3
+    });
 
     // [Point #6] 학습된 안전작업지침(SafeGuidelineMemory) 후보를 AI에게 전달하여 부적합내용+사진과의 적합성을 직접 판정받음
     const mem = getGuidelineMemory();
-    const learnedGuidelines = (mem && typeof mem.findCandidates === 'function')
+    const learnedGuidelines = (mem && typeof mem.findCandidates === 'function' && ragQuery)
       ? mem.findCandidates({
-          content,
+          content: ragQuery,
           workGroup: extraContext.workGroup || '',
           type: extraContext.type || '',
           limit: 3
@@ -628,9 +743,9 @@
     if (oshDb && typeof oshDb.load === 'function' && !oshDb.isLoaded()) {
       await oshDb.load().catch(() => {});
     }
-    const oshReferenceRules = (oshDb && typeof oshDb.findCandidates === 'function')
+    const oshReferenceRules = (oshDb && typeof oshDb.findCandidates === 'function' && ragQuery)
       ? oshDb.findCandidates({
-          content,
+          content: ragQuery,
           workGroup: extraContext.workGroup || '',
           workMethod: extraContext.workMethod || '',
           location: extraContext.location || '',
@@ -649,21 +764,33 @@
         }))
       : [];
 
-    // ── [1단계-A] 클라우드 모드: Cloudflare 24시간 LLM (+ 모호 시 자동 Vision) 통합 분석 ──
+    // ── [1단계-A] 클라우드 모드: Cloudflare 24시간 Gemma-4-26B 멀티모달 + 공식 표준정의서(0% 하드코딩) 통합 분석 ──
     const workerUrl = (typeof window !== 'undefined' ? window.SAFEPATROL_CONFIG?.workerUrl : null) || CLOUDFLARE_AI_URL;
     let lastCloudFailReason = '';
     if (isCloudMode && workerUrl) {
-      onProgress({ phase: 'connecting', message: imageBase64 ? '☁️ 텍스트가 모호하여 Vision + Cloud AI가 사진·2027 산안규칙·학습지침을 자동 판독 중...' : '☁️ Cloud AI가 2027 산안규칙 PDF·학습지침·표준분류를 분석 중...' });
+      onProgress({
+        phase: 'connecting',
+        message: imagesBase64.length
+          ? `👁️ Gemma-4 멀티모달 AI가 사진 ${imagesBase64.length}장 + 공식 표준정의서(0% 하드코딩)를 통합 판독 중...`
+          : '☁️ Gemma-4 Cloud AI가 공식 표준정의서·2027 산안규칙·학습지침을 분석 중...'
+      });
       try {
         const cfRes = await postWorkerAiJson(`${workerUrl}/api/ai-analyze`, {
           mode: 'manual_analyze',
-          content,
+          content: trimmedContent,
+          photoBanner: photoBannerHint || undefined,
           imageBase64: imageBase64 || undefined,
-          useVision: Boolean(imageBase64),
+          imagesBase64: imagesBase64.length ? imagesBase64 : undefined,
+          useVision: imagesBase64.length > 0,
           workGroup: extraContext.workGroup || '',
           location: extraContext.location || '',
+          subcontractor: extraContext.subcontractor || '',
           productType: extraContext.productType || '',
           progressRate: extraContext.progressRate || 35,
+          subcontractorHistory: ragCtx.subcontractorHistory || undefined,
+          similarCases: ragCtx.similarCases.length ? ragCtx.similarCases : undefined,
+          similarTypeDist: ragCtx.similarTypeDist || undefined,
+          similarWorkMethodDist: ragCtx.similarWorkMethodDist || undefined,
           learnedGuidelines: learnedGuidelines.length ? learnedGuidelines : undefined,
           oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined
         }, { hints: extraContext });
@@ -676,50 +803,62 @@
             lastCloudFailReason = data.aiFailureReason || (data.quotaExceeded ? 'Cloudflare AI 일일 무료 한도 초과(4006)' : '5단계 클라우드 AI 폴백 모델 모두 응답 실패');
             recordAiFailure('AI 분석', lastCloudFailReason, 1, Boolean(data.quotaExceeded));
           } else {
-          const lawTitle = String(data.law || '').trim();
-          const norm = getNormHelper();
-          let lawBody = String(data.lawBody || data.cleanedFields?.lawBody || '').trim();
-          if (lawBody && norm && typeof norm.stripGuidelinePrefixes === 'function') {
-            lawBody = norm.stripGuidelinePrefixes(lawBody);
-          }
-          const resolvedWg = data.workGroup ? cleanWorkGroup(data.workGroup, content) : '';
-          const resolvedWgMid = (norm && norm.resolveWorkGroupMid)
-            ? norm.resolveWorkGroupMid(resolvedWg, data.workGroupMid || '', content)
-            : (data.workGroupMid || '');
-          const resolvedLocCat = (norm && norm.inferLocationCategory)
-            ? norm.inferLocationCategory(data.locationCategory || '', extraContext.location || '', content)
-            : (data.locationCategory || '');
-          const resolvedWm = sanitizeWorkMethod(data.workMethod || '', resolvedWg, content, extraContext.location || '');
-          return {
-            severity: data.severity?.includes('중부적합') ? '중부적합' : '경부적합',
-            fieldCategory: data.fieldCategory || '',
-            law: lawTitle,
-            lawBody,
-            usedVision: Boolean(imageBase64),
-            model: data.model || '',
-            guidelineApplied: Boolean(data.guidelineApplied),
-            guidelineReason: String(data.guidelineReason || '').trim(),
-            hazardType: data.hazardType || data.type || '',
-            locationCategory: resolvedLocCat,
-            workGroupMid: resolvedWgMid,
-            workGroup: resolvedWg,
-            workMethod: resolvedWm,
-            agentMajor: data.agentMajor || '',
-            agentMid: data.agentMid || '',
-            agentMinor: data.agentMinor || '',
-            condition: data.condition || '',
-            action: data.action || '',
-            rootCauseMgmt: data.rootCauseMgmt || '',
-            rootCauseSystem: data.rootCauseSystem || '',
-            item: data.item || data.agentMid || '',
-            mgmtCauses: Array.isArray(data.mgmtCauses) && data.mgmtCauses.length ? data.mgmtCauses : [],
-            holdPoint: Boolean(data.holdPoint),
-            analysis: data.analysis || (lawBody ? lawBody : 'Qwen AI 산업안전보건기준에 관한 규칙 분석 완료'),
-            pmVerdict: '',
-            photoBanner: data.photoBanner || '',
-            photo2Banner: data.photo2Banner || '',
-            source: data.source || 'cloudflare_cloud_qwen'
-          };
+            const lawTitle = String(data.law || '').trim();
+            const norm = getNormHelper();
+            let lawBody = String(data.lawBody || data.cleanedFields?.lawBody || '').trim();
+            if (lawBody && norm && typeof norm.stripGuidelinePrefixes === 'function') {
+              lawBody = norm.stripGuidelinePrefixes(lawBody);
+            }
+            // [v197] 공식 표준정의서 기반 AI 출력은 키워드 정규식으로 덮어쓰지 않고 그대로 보존
+            const rawWg = String(data.workGroup || '').trim();
+            const resolvedWg = rawWg || '';
+            const resolvedWgMid = String(data.workGroupMid || '').trim() ||
+              ((norm && norm.resolveWorkGroupMid && resolvedWg) ? norm.resolveWorkGroupMid(resolvedWg, '', ragQuery) : '');
+            const resolvedLocCat = String(data.locationCategory || '').trim() ||
+              ((norm && norm.inferLocationCategory) ? norm.inferLocationCategory('', extraContext.location || '', ragQuery) : '');
+            const rawWm = String(data.workMethod || '').trim();
+            const resolvedWm = OFFICIAL_WORK_METHODS_9X9.has(rawWm)
+              ? rawWm
+              : sanitizeWorkMethod(rawWm, resolvedWg, ragQuery, extraContext.location || '');
+            return {
+              zeroHardcoding: Boolean(data.zeroHardcoding !== false),
+              hazardMechanism: String(data.hazardMechanism || '').trim(),
+              content: String(data.content || '').trim(),
+              auditProposal: String(data.auditProposal || '').trim(),
+              uncertainFields: Array.isArray(data.uncertainFields) ? data.uncertainFields : [],
+              severity: data.severity?.includes('중부적합') ? '중부적합' : '경부적합',
+              fieldCategory: data.fieldCategory || '',
+              law: lawTitle,
+              lawBody,
+              usedVision: Boolean(data.usedMultimodal || imagesBase64.length > 0),
+              usedMultimodal: Boolean(data.usedMultimodal || imagesBase64.length > 0),
+              photoCount: Number(data.photoCount || imagesBase64.length || 0),
+              model: data.model || '',
+              guidelineApplied: Boolean(data.guidelineApplied),
+              guidelineReason: String(data.guidelineReason || '').trim(),
+              type: data.type || data.hazardType || '',
+              hazardType: data.hazardType || data.type || '',
+              locationCategory: resolvedLocCat,
+              workGroupMid: resolvedWgMid,
+              workGroup: resolvedWg,
+              workMethod: resolvedWm,
+              agentMajor: data.agentMajor || '',
+              agentMid: data.agentMid || '',
+              agentMinor: data.agentMinor || '',
+              condition: data.condition || '',
+              action: data.action || '',
+              rootCauseMgmt: data.rootCauseMgmt || '',
+              rootCauseSystem: data.rootCauseSystem || '',
+              stakeholder: data.stakeholder || '',
+              item: data.item || data.agentMid || '',
+              mgmtCauses: Array.isArray(data.mgmtCauses) && data.mgmtCauses.length ? data.mgmtCauses : [],
+              holdPoint: Boolean(data.holdPoint),
+              analysis: data.analysis || (lawBody ? lawBody : 'Gemma-4 공식 표준정의서 기반 분석 완료'),
+              pmVerdict: '',
+              photoBanner: data.photoBanner || photoBannerHint || '',
+              photo2Banner: data.photo2Banner || '',
+              source: data.source || 'cloudflare_gemma4_multimodal'
+            };
           }
         } else {
           lastCloudFailReason = `클라우드 AI 서버 HTTP 오류 (${cfRes.status})`;
@@ -3410,6 +3549,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     checkConnection,
     quickRuleAnalysis,
     shouldAutoUseVision,
+    buildPureDbRagContext,
     summarizePhotoBanner,
     batchSummarizePhotoBanners,
     generateCompanyChecklistsWithAI,

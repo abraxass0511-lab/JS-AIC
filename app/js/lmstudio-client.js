@@ -68,10 +68,11 @@
 
   // ── 🔒 [보안 강화 v138] 클라우드 AI 전송 전 현장명·협력사명·성명·연락처 자동 비식별화(마스킹) 및 응답 복원기 ──
   const MASK_SKIP_KEYS = new Set([
-    'mode', 'id', 'key', 'pageIndex', 'imageBase64', 'stripImageBase64',
+    'mode', 'id', 'key', 'pageIndex', 'imageBase64', 'imagesBase64', 'stripImageBase64',
     'workGroup', 'workMethod', 'severity', 'productType', 'guidelineCode',
     'lawPriorityTier', 'lowConfidenceFields', 'useVision', 'forceVision',
-    'needsAiLaw', 'hasGarbledLaw', 'progressRate', 'article', 'page', 'domain'
+    'needsAiLaw', 'hasGarbledLaw', 'progressRate', 'article', 'page', 'domain',
+    'similarTypeDist', 'similarWorkMethodDist'
   ]);
   const GENERIC_SITE_WORDS = /^(?:작업|해당|건설|당사|타사|외부|내부|전체|전|본|인근|주변|지하|지상|옥상|신축|공사|안전|점검|대상|시공|주요)$/;
   const GENERIC_CORP_WORDS = /^(?:건설|안전|종합건설|전문건설|협력사|원청|시공사|발주처|감리단|관리사무소)$/;
@@ -404,14 +405,17 @@
     return { ok: false, res: lastRes, data: lastData, status: lastStatus, error: lastErr, quotaExceeded: false, reason: lastReason || 'AI 응답 실패' };
   }
 
-  async function fetchAiQuota({ forceRefresh = false } = {}) {
+  async function fetchAiQuota({ forceRefresh = false, probe = false } = {}) {
     const pin = getAuthPin();
     if (!pin) return _lastQuotaSnapshot;
     const workerUrl = (typeof window !== 'undefined' ? window.SAFEPATROL_CONFIG?.workerUrl : null) || CLOUDFLARE_AI_URL;
-    const url = `${workerUrl.replace(/\/$/, '')}/api/ai-quota${forceRefresh ? '?refresh=1' : ''}`;
+    const params = [];
+    if (forceRefresh) params.push('refresh=1');
+    if (probe || forceRefresh) params.push('probe=1');
+    const url = `${workerUrl.replace(/\/$/, '')}/api/ai-quota${params.length ? '?' + params.join('&') : ''}`;
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 5000);
+      const timer = setTimeout(() => ctrl.abort(), (probe || forceRefresh) ? 12000 : 8000);
       const res = await fetch(url, {
         method: 'GET',
         headers: { 'X-PIN': pin },
@@ -422,6 +426,10 @@
       if (res.ok) {
         const q = await res.json();
         if (q && typeof q === 'object') {
+          // [v176] 실시간 프로브로 4006 잠금 해제가 확인되면 브라우저 측 20분 쿨다운도 즉시 해제!
+          if (!q.quotaExceeded) {
+            _cfQuotaCooldownUntil = 0;
+          }
           notifyQuotaUpdated(q);
           return q;
         }
@@ -566,50 +574,164 @@
   }
 
   /**
-   * [v58] 텍스트만으로 분류·판단하기 어려운 경우에만 자동으로 첨부 사진 Vision AI 활성화
-   * - 체크박스 수동 조작 제거: 부적합 내용이 명확하면 Vision 미사용(0 Vision Neuron), 모호·초단문이면 자동 Vision 실행
+   * [v197] 순수 TF-IDF + 문자 2-gram 유사 DB RAG + 협력사 공종 이력 조회 (키워드 하드코딩 0%)
    */
-  function shouldAutoUseVision(content = '', photos = []) {
-    const validPhotos = Array.isArray(photos) ? photos.filter(Boolean) : [];
-    if (!validPhotos.length) return false;
-    const t = String(content || '').replace(/[\r\n\s]+/g, ' ').trim();
-    // 1) 내용이 비어있거나 3자 이하 초단문이면 사진 판독 필요
-    if (!t || t.length < 4) return true;
-    // 2) '불안전 행동', '불안전 상태', '안전미준수', '사진 참조', '현장 불량'처럼 대상·상황이 빠진 모호한 문구
-    if (/^(?:\d+[\.)]?\s*)?(?:불안전\s*(?:행동|상태)|계획\s*미(?:수립|이행)|안전\s*(?:미준수|불량|수칙\s*위반)|작업\s*불량|관리\s*(?:미흡|불량)|사진\s*(?:참조|확인)|현장\s*불량|점검\s*불량|기타)$/.test(t)) {
-      return true;
+  const OFFICIAL_WORK_METHODS_9X9 = new Set([
+    '굴착작업', '하역운반작업', '양중작업', '중량물취급작업',
+    '설치해체작업', '가공조립작업', '운전조정작업', '고소작업', '기타'
+  ]);
+
+  function _extractPureFeatures(text) {
+    const clean = String(text || '').replace(/[^\uAC00-\uD7A3a-zA-Z0-9\s]/g, ' ').trim();
+    const words = clean.split(/\s+/).filter(w => w.length >= 2);
+    const feats = new Set(words);
+    for (const w of words) {
+      for (let i = 0; i < w.length - 1; i++) {
+        feats.add(w.slice(i, i + 2));
+      }
     }
-    // 3) [v86] 핵심 안전 대상(안전대, 비계, 난간, 개구부, 크레인, 분전반 등)이 포함되어 있으면
-    //    '안전대 미착용'(7자)처럼 짧아도 텍스트가 명확하므로 Vision을 생략하고 초고속 텍스트 AI만 실행!
-    const hasConcreteSubject = /안전대|안전모|안전화|안전장갑|보안경|방진|방독|마스크|보호구|비계|발판|난간|개구부|덮개|동바리|거푸집|유로폼|알폼|갱폼|서포트|철근|철골|데크|PC|크레인|타워크레인|양중|줄걸이|슬링|샤클|지게차|화물자동차|덤프|트럭|굴착기|펌프카|고소작업대|리프트|곤돌라|사다리|말비계|분전반|분전함|전선|접지|차단기|충전부|전등|소켓|콘센트|용접|화기|소화기|불티|위험물|그라인더|절단기|타카|드릴|생명줄|안전고리|흙막이|터파기|굴착|슬래브|단부|계단|통로|야적|적재|방호망|낙하물|방호선반|밀폐|환기|신호수|유도원|작업계획|TBM|위험성평가|조명|추락|전도|협착|감전|화재/i.test(t);
-    if (hasConcreteSubject) return false;
-    // 4) 구체적 대상이 전혀 없고 18자 미만으로 모호할 때만 자동 Vision 호출
-    if (t.length < 18) return true;
-    return false;
+    return feats;
+  }
+
+  function buildPureDbRagContext(queryText = '', records = [], subcontractor = '', { excludeId = '', topK = 3 } = {}) {
+    const list = Array.isArray(records) ? records : [];
+    const qFeats = _extractPureFeatures(queryText);
+    const sub = String(subcontractor || '').trim();
+    let subcontractorHistory = '';
+
+    if (sub && sub.length >= 2 && !/^(?:-|직영|당사|미지정|없음)$/.test(sub) && list.length > 0) {
+      const counts = {};
+      for (const r of list) {
+        if (!r || (excludeId && r.id === excludeId)) continue;
+        if (String(r.subcontractor || '').trim() === sub && r.workGroup) {
+          counts[r.workGroup] = (counts[r.workGroup] || 0) + 1;
+        }
+      }
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      if (sorted.length > 0) {
+        subcontractorHistory = `협력사 "${sub}" → 기존 공종 이력: ${sorted.slice(0, 3).map(([wg, c]) => `${wg}(${c}건)`).join(', ')}`;
+      }
+    }
+
+    if (!qFeats.size || list.length === 0) {
+      return { similarCases: [], similarTypeDist: '', similarWorkMethodDist: '', subcontractorHistory };
+    }
+
+    const docFreq = new Map();
+    const docFeatsList = [];
+    for (const r of list) {
+      if (!r || (excludeId && r.id === excludeId)) continue;
+      const f = _extractPureFeatures(`${r.photoBanner || ''} ${r.photoBanner || ''} ${r.content || ''}`);
+      if (!f.size) continue;
+      docFeatsList.push({ r, f });
+      for (const tok of f) docFreq.set(tok, (docFreq.get(tok) || 0) + 1);
+    }
+    const nDocs = Math.max(1, docFeatsList.length);
+    const idf = (tok) => Math.log((nDocs + 1) / ((docFreq.get(tok) || 0) + 1)) + 1;
+
+    let qNorm = 0;
+    for (const t of qFeats) {
+      const w = idf(t);
+      qNorm += w * w;
+    }
+    const qMag = Math.sqrt(qNorm) || 1;
+    const queryNormStr = String(queryText || '').replace(/\s+/g, '');
+
+    const scored = [];
+    for (const { r, f } of docFeatsList) {
+      if (queryNormStr && String(r.photoBanner || '').replace(/\s+/g, '') === queryNormStr) continue;
+      let num = 0;
+      let dNorm = 0;
+      for (const t of f) {
+        const w = idf(t);
+        dNorm += w * w;
+        if (qFeats.has(t)) num += w * w;
+      }
+      const sc = num / (qMag * (Math.sqrt(dNorm) || 1));
+      if (sc >= 0.08) scored.push({ sc, r });
+    }
+    scored.sort((a, b) => b.sc - a.sc);
+    const top10 = scored.slice(0, 10);
+
+    const typeW = {};
+    const wmW = {};
+    for (const { sc, r } of top10) {
+      const tp = String(r.type || '').trim();
+      if (tp && tp !== '기타') typeW[tp] = (typeW[tp] || 0) + sc;
+      const wm = String(r.workMethod || '').trim();
+      if (wm && wm !== '기타') wmW[wm] = (wmW[wm] || 0) + sc;
+    }
+    const fmtDist = (map) => {
+      const arr = Object.entries(map).sort((a, b) => b[1] - a[1]);
+      const tot = arr.reduce((s, [, v]) => s + v, 0) || 1;
+      return arr.slice(0, 3).map(([k, v]) => `${k}(${Math.round((v / tot) * 100)}%)`).join(', ');
+    };
+
+    const similarCases = scored.slice(0, topK).map(({ r }) => ({
+      photoBanner: String(r.photoBanner || '').slice(0, 40),
+      type: String(r.type || ''),
+      workMethod: String(r.workMethod || ''),
+      agentMajor: String(r.agentMajor || ''),
+      agentMid: String(r.agentMid || ''),
+      agentMinor: String(r.agentMinor || ''),
+      law: String(r.law || '').slice(0, 50)
+    }));
+
+    return {
+      similarCases,
+      similarTypeDist: fmtDist(typeW),
+      similarWorkMethodDist: fmtDist(wmW),
+      subcontractorHistory
+    };
   }
 
   /**
-   * 실시간 AI 정밀 분석 (부적합 내용 + [필요 시 자동 Vision] + 학습된 안전작업지침 적합성 검증 + 표준분류 4종 통합 판정)
+   * [v197] Gemma-4-26B 네이티브 멀티모달 활성화 판정
+   * - 사진 1~2장을 단일 호출(~72N)로 텍스트와 함께 직접 판독하므로 사진이 첨부되면 자동 멀티모달 활성화
+   */
+  function shouldAutoUseVision(content = '', photos = []) {
+    const validPhotos = Array.isArray(photos) ? photos.filter(Boolean) : [];
+    return validPhotos.length > 0;
+  }
+
+  /**
+   * [v197] 실시간 AI 정밀 분석 (Gemma-4 멀티모달 사진 1~2장 + 키워드/내용 + 공식 표준정의서 0% 하드코딩 + 순수 TF-IDF DB RAG)
    */
   async function streamAnalyzeSafetyText(content, extraContext = {}, onProgress = () => {}) {
-    if (!content || !content.trim()) {
-      throw new Error('분석할 지적 내용을 먼저 입력해주세요.');
+    const trimmedContent = String(content || '').trim();
+    const photoBannerHint = String(extraContext.photoBanner || '').trim();
+    const photos = Array.isArray(extraContext.photos) ? extraContext.photos.filter(Boolean) : [];
+    if (!trimmedContent && !photoBannerHint && photos.length === 0) {
+      throw new Error('분석할 지적 내용, 사진 요약 키워드 또는 첨부 사진을 먼저 입력해주세요.');
     }
 
-    const photos = Array.isArray(extraContext.photos) ? extraContext.photos.filter(Boolean) : [];
     const useVision = typeof extraContext.useVision === 'boolean'
       ? extraContext.useVision
-      : shouldAutoUseVision(content, photos);
-    let imageBase64 = '';
+      : shouldAutoUseVision(trimmedContent || photoBannerHint, photos);
+    const imagesBase64 = [];
     if (useVision && photos.length > 0) {
-      imageBase64 = await resolvePhotoForVision(photos[0]);
+      for (const ph of photos.slice(0, 2)) {
+        const b64 = await resolvePhotoForVision(ph);
+        if (b64) imagesBase64.push(b64);
+      }
     }
+    const imageBase64 = imagesBase64[0] || '';
+    const ragQuery = [photoBannerHint, trimmedContent].filter(Boolean).join(' ').trim();
+
+    // [v197] 순수 TF-IDF/2-gram 기존 DB 유사 사례 + 협력사 공종 이력 RAG (키워드 하드코딩 0%)
+    const dbRecords = Array.isArray(extraContext.records)
+      ? extraContext.records
+      : ((typeof window !== 'undefined' && Array.isArray(window.store?.records)) ? window.store.records : []);
+    const ragCtx = buildPureDbRagContext(ragQuery, dbRecords, extraContext.subcontractor || '', {
+      excludeId: extraContext.excludeId || '',
+      topK: 3
+    });
 
     // [Point #6] 학습된 안전작업지침(SafeGuidelineMemory) 후보를 AI에게 전달하여 부적합내용+사진과의 적합성을 직접 판정받음
     const mem = getGuidelineMemory();
-    const learnedGuidelines = (mem && typeof mem.findCandidates === 'function')
+    const learnedGuidelines = (mem && typeof mem.findCandidates === 'function' && ragQuery)
       ? mem.findCandidates({
-          content,
+          content: ragQuery,
           workGroup: extraContext.workGroup || '',
           type: extraContext.type || '',
           limit: 3
@@ -621,9 +743,9 @@
     if (oshDb && typeof oshDb.load === 'function' && !oshDb.isLoaded()) {
       await oshDb.load().catch(() => {});
     }
-    const oshReferenceRules = (oshDb && typeof oshDb.findCandidates === 'function')
+    const oshReferenceRules = (oshDb && typeof oshDb.findCandidates === 'function' && ragQuery)
       ? oshDb.findCandidates({
-          content,
+          content: ragQuery,
           workGroup: extraContext.workGroup || '',
           workMethod: extraContext.workMethod || '',
           location: extraContext.location || '',
@@ -642,21 +764,33 @@
         }))
       : [];
 
-    // ── [1단계-A] 클라우드 모드: Cloudflare 24시간 LLM (+ 모호 시 자동 Vision) 통합 분석 ──
+    // ── [1단계-A] 클라우드 모드: Cloudflare 24시간 Gemma-4-26B 멀티모달 + 공식 표준정의서(0% 하드코딩) 통합 분석 ──
     const workerUrl = (typeof window !== 'undefined' ? window.SAFEPATROL_CONFIG?.workerUrl : null) || CLOUDFLARE_AI_URL;
     let lastCloudFailReason = '';
     if (isCloudMode && workerUrl) {
-      onProgress({ phase: 'connecting', message: imageBase64 ? '☁️ 텍스트가 모호하여 Vision + Cloud AI가 사진·2027 산안규칙·학습지침을 자동 판독 중...' : '☁️ Cloud AI가 2027 산안규칙 PDF·학습지침·표준분류를 분석 중...' });
+      onProgress({
+        phase: 'connecting',
+        message: imagesBase64.length
+          ? `👁️ Gemma-4 멀티모달 AI가 사진 ${imagesBase64.length}장 + 공식 표준정의서(0% 하드코딩)를 통합 판독 중...`
+          : '☁️ Gemma-4 Cloud AI가 공식 표준정의서·2027 산안규칙·학습지침을 분석 중...'
+      });
       try {
         const cfRes = await postWorkerAiJson(`${workerUrl}/api/ai-analyze`, {
           mode: 'manual_analyze',
-          content,
+          content: trimmedContent,
+          photoBanner: photoBannerHint || undefined,
           imageBase64: imageBase64 || undefined,
-          useVision: Boolean(imageBase64),
+          imagesBase64: imagesBase64.length ? imagesBase64 : undefined,
+          useVision: imagesBase64.length > 0,
           workGroup: extraContext.workGroup || '',
           location: extraContext.location || '',
+          subcontractor: extraContext.subcontractor || '',
           productType: extraContext.productType || '',
           progressRate: extraContext.progressRate || 35,
+          subcontractorHistory: ragCtx.subcontractorHistory || undefined,
+          similarCases: ragCtx.similarCases.length ? ragCtx.similarCases : undefined,
+          similarTypeDist: ragCtx.similarTypeDist || undefined,
+          similarWorkMethodDist: ragCtx.similarWorkMethodDist || undefined,
           learnedGuidelines: learnedGuidelines.length ? learnedGuidelines : undefined,
           oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined
         }, { hints: extraContext });
@@ -669,50 +803,62 @@
             lastCloudFailReason = data.aiFailureReason || (data.quotaExceeded ? 'Cloudflare AI 일일 무료 한도 초과(4006)' : '5단계 클라우드 AI 폴백 모델 모두 응답 실패');
             recordAiFailure('AI 분석', lastCloudFailReason, 1, Boolean(data.quotaExceeded));
           } else {
-          const lawTitle = String(data.law || '').trim();
-          const norm = getNormHelper();
-          let lawBody = String(data.lawBody || data.cleanedFields?.lawBody || '').trim();
-          if (lawBody && norm && typeof norm.stripGuidelinePrefixes === 'function') {
-            lawBody = norm.stripGuidelinePrefixes(lawBody);
-          }
-          const resolvedWg = data.workGroup ? cleanWorkGroup(data.workGroup, content) : '';
-          const resolvedWgMid = (norm && norm.resolveWorkGroupMid)
-            ? norm.resolveWorkGroupMid(resolvedWg, data.workGroupMid || '', content)
-            : (data.workGroupMid || '');
-          const resolvedLocCat = (norm && norm.inferLocationCategory)
-            ? norm.inferLocationCategory(data.locationCategory || '', extraContext.location || '', content)
-            : (data.locationCategory || '');
-          const resolvedWm = sanitizeWorkMethod(data.workMethod || '', resolvedWg, content, extraContext.location || '');
-          return {
-            severity: data.severity?.includes('중부적합') ? '중부적합' : '경부적합',
-            fieldCategory: data.fieldCategory || '',
-            law: lawTitle,
-            lawBody,
-            usedVision: Boolean(imageBase64),
-            model: data.model || '',
-            guidelineApplied: Boolean(data.guidelineApplied),
-            guidelineReason: String(data.guidelineReason || '').trim(),
-            hazardType: data.hazardType || data.type || '',
-            locationCategory: resolvedLocCat,
-            workGroupMid: resolvedWgMid,
-            workGroup: resolvedWg,
-            workMethod: resolvedWm,
-            agentMajor: data.agentMajor || '',
-            agentMid: data.agentMid || '',
-            agentMinor: data.agentMinor || '',
-            condition: data.condition || '',
-            action: data.action || '',
-            rootCauseMgmt: data.rootCauseMgmt || '',
-            rootCauseSystem: data.rootCauseSystem || '',
-            item: data.item || data.agentMid || '',
-            mgmtCauses: Array.isArray(data.mgmtCauses) && data.mgmtCauses.length ? data.mgmtCauses : [],
-            holdPoint: Boolean(data.holdPoint),
-            analysis: data.analysis || (lawBody ? lawBody : 'Qwen AI 산업안전보건기준에 관한 규칙 분석 완료'),
-            pmVerdict: '',
-            photoBanner: data.photoBanner || '',
-            photo2Banner: data.photo2Banner || '',
-            source: data.source || 'cloudflare_cloud_qwen'
-          };
+            const lawTitle = String(data.law || '').trim();
+            const norm = getNormHelper();
+            let lawBody = String(data.lawBody || data.cleanedFields?.lawBody || '').trim();
+            if (lawBody && norm && typeof norm.stripGuidelinePrefixes === 'function') {
+              lawBody = norm.stripGuidelinePrefixes(lawBody);
+            }
+            // [v197] 공식 표준정의서 기반 AI 출력은 키워드 정규식으로 덮어쓰지 않고 그대로 보존
+            const rawWg = String(data.workGroup || '').trim();
+            const resolvedWg = rawWg || '';
+            const resolvedWgMid = String(data.workGroupMid || '').trim() ||
+              ((norm && norm.resolveWorkGroupMid && resolvedWg) ? norm.resolveWorkGroupMid(resolvedWg, '', ragQuery) : '');
+            const resolvedLocCat = String(data.locationCategory || '').trim() ||
+              ((norm && norm.inferLocationCategory) ? norm.inferLocationCategory('', extraContext.location || '', ragQuery) : '');
+            const rawWm = String(data.workMethod || '').trim();
+            const resolvedWm = OFFICIAL_WORK_METHODS_9X9.has(rawWm)
+              ? rawWm
+              : sanitizeWorkMethod(rawWm, resolvedWg, ragQuery, extraContext.location || '');
+            return {
+              zeroHardcoding: Boolean(data.zeroHardcoding !== false),
+              hazardMechanism: String(data.hazardMechanism || '').trim(),
+              content: String(data.content || '').trim(),
+              auditProposal: String(data.auditProposal || '').trim(),
+              uncertainFields: Array.isArray(data.uncertainFields) ? data.uncertainFields : [],
+              severity: data.severity?.includes('중부적합') ? '중부적합' : '경부적합',
+              fieldCategory: data.fieldCategory || '',
+              law: lawTitle,
+              lawBody,
+              usedVision: Boolean(data.usedMultimodal || imagesBase64.length > 0),
+              usedMultimodal: Boolean(data.usedMultimodal || imagesBase64.length > 0),
+              photoCount: Number(data.photoCount || imagesBase64.length || 0),
+              model: data.model || '',
+              guidelineApplied: Boolean(data.guidelineApplied),
+              guidelineReason: String(data.guidelineReason || '').trim(),
+              type: data.type || data.hazardType || '',
+              hazardType: data.hazardType || data.type || '',
+              locationCategory: resolvedLocCat,
+              workGroupMid: resolvedWgMid,
+              workGroup: resolvedWg,
+              workMethod: resolvedWm,
+              agentMajor: data.agentMajor || '',
+              agentMid: data.agentMid || '',
+              agentMinor: data.agentMinor || '',
+              condition: data.condition || '',
+              action: data.action || '',
+              rootCauseMgmt: data.rootCauseMgmt || '',
+              rootCauseSystem: data.rootCauseSystem || '',
+              stakeholder: data.stakeholder || '',
+              item: data.item || data.agentMid || '',
+              mgmtCauses: Array.isArray(data.mgmtCauses) && data.mgmtCauses.length ? data.mgmtCauses : [],
+              holdPoint: Boolean(data.holdPoint),
+              analysis: data.analysis || (lawBody ? lawBody : 'Gemma-4 공식 표준정의서 기반 분석 완료'),
+              pmVerdict: '',
+              photoBanner: data.photoBanner || photoBannerHint || '',
+              photo2Banner: data.photo2Banner || '',
+              source: data.source || 'cloudflare_gemma4_multimodal'
+            };
           }
         } else {
           lastCloudFailReason = `클라우드 AI 서버 HTTP 오류 (${cfRes.status})`;
@@ -1014,7 +1160,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       .replace(/\s+/g, ' ')
       .trim();
     if (!cleaned || cleaned.length < 2) return '';
-    if (/(?:공사|비계|거푸집|동바리|철근|콘크리트|양중|토공|작업|점검|장소|차수|비어|없음|미정|해당없음|원영건업|HEY|HA\b|HE\b|BEE)/i.test(cleaned)) {
+    if (/(?:공사|비계|거푸집|동바리|철근|콘크리트|양중|토공|작업|점검|장소|차수|비어|없음|미정|해당없음|HEY|HA\b|HE\b|BEE)/i.test(cleaned)) {
       return '';
     }
     return cleaned;
@@ -1204,7 +1350,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     if (typeof window !== 'undefined' && window.SafeTextNormalizer?.extractCoreViolationBanner) {
       let b = String(rawBanner || '').replace(/[\u2460-\u2487\u2776-\u277F]/g, ' ').trim();
       b = healSafetyKoreanLexicon(b)
-        .replace(/^[123458\s()\[\].\-_]+(?=[가-힣A-Za-z])/, '')
+        // [v179] 목록 번호('1.', '1)')만 제거 — '1톤', '4m', '2개걸이', '303동' 선두 수량 숫자 절단 금지!
+        .replace(/^(?:\(?\d{1,2}\)\s*|\d{1,2}\.(?!\d)\s+|[\s()\[\].\-_])+/, '')
         .replace(/벽의음/g, '벽이음')
         .replace(/6055/g, '60도↓')
         .replace(/6\/『|6\//g, 'E/V')
@@ -1295,7 +1442,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       : s.replace(/(?:(?<=[.!?\]\)])\s*|(?<=[가-힣A-Za-z0-9])\s+)[-•*·▪]\s*(?=[가-힣A-Za-z0-9(\[])/g, '\n- ');
     s = s.replace(/([^\n])\s+(?=\[(?:관리자|운전원|근로자|유도원|작업자|신호수|협력사|시공담당|안전관리자|팀장|반장|소장|기사|당사|원청|[가-힣]{2,6})\](?!\s*$))/g, '$1\n');
 
-    const isCompleteEnd = (txt) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
+    const isCompleteEnd = (txt) => /(?:[.!?。必要]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt || '').trim());
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (let l of rawLines) {
@@ -1312,9 +1459,11 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       let text = rawBody.replace(/^[|\sㅣ¦_!~—©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
       if (!text || text.length < 2) continue;
       if (/^\[?\s*(?:관리자|근로자|관계자|담당자|시공자|해당\s*근로자)?\s*의견\s*[:;：]/i.test(text)) continue;
+      const isNonBulletNote = /^(?:\(|[:："'"“‘\*※\[①-⑩]|\d+[\).])/.test(text);
       const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
-      if (items.length === 0 || isBulletStart || prevEndsSentence) {
-        items.push({ text, prefix });
+      if (items.length === 0 || isBulletStart || isNonBulletNote || prevEndsSentence) {
+        const finalPrefix = prefix || (isNonBulletNote ? '' : '- ');
+        items.push({ text, prefix: finalPrefix });
       } else {
         items[items.length - 1].text = norm?.joinWrappedKoreanLines
           ? norm.joinWrappedKoreanLines(items[items.length - 1].text, text)
@@ -1322,12 +1471,6 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
     }
     if (items.length === 0) return '';
-    const hasAnyDashOrSub = items.some(it => it.prefix === '- ' || it.prefix === '· ');
-    if (hasAnyDashOrSub && items.length >= 2) {
-      items.forEach(it => {
-        if (!it.prefix && !/^[\[(]/.test(it.text)) it.prefix = '- ';
-      });
-    }
     return items.map(it => {
       const h = healSafetyKoreanLexicon(it.text).replace(/[—–―ㅡ]+$/g, '').trim();
       const body = norm?.normalizeKoreanSpacing ? norm.normalizeKoreanSpacing(h) : h;
@@ -1335,30 +1478,15 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     }).join('\n');
   }
 
-  // [v162] 원본(PDF/사용자 입력)의 '-', '·', '→', '*' 기호 유무 그대로 보존 + 1번째 줄 OCR '-' 누락 시 자동 복구
+  // [v179] 일반 본문 항목 줄은 OCR이 얇은 '-'를 누락해도 '- ' 표준 불릿 보장 (괄호/콜론/인용/주석/헤더/번호/하위불릿 제외!)
   function preserveOriginalDashPresence(origRaw, cleanedNew) {
-    const o = String(origRaw || '').trim();
     const n = String(cleanedNew || '').trim();
-    if (!o || !n) return n;
-    const origBody = o.replace(/^\[[^\]]*(?:제안|의견)[^\]]*\]\s*/i, '').trim();
-    const origHasAnyBullet = /(?:^|\n)\s*[-—•*·▪→↔]/.test(origBody);
+    if (!n) return n;
     const newLines = n.split('\n').map(l => l.trim()).filter(Boolean);
-    const newHasAnyBullet = newLines.some(l => /^[-—•*·▪→↔]/.test(l));
-    // 1) 원본에 불릿이 하나라도 있었거나(예: 2번째 줄 '-'), 정제 결과에 불릿이 섞여 있으면 누락된 1번째 줄 등 불릿 복구
-    if (origHasAnyBullet || (newHasAnyBullet && newLines.length >= 2)) {
-      const firstPrefixMatch = origBody.match(/(?:^|\n)\s*([-•▪·ㆍ∙․*→↔])\s*/);
-      const pfx = firstPrefixMatch
-        ? (/[•·ㆍ∙․]/.test(firstPrefixMatch[1]) ? '· ' : (firstPrefixMatch[1] === '▪' ? '- ' : `${firstPrefixMatch[1]} `))
-        : '- ';
-      if (!newHasAnyBullet || newLines.some(ln => !/^[-•▪·ㆍ∙․*→↔\[]/.test(ln))) {
-        return newLines.map(ln => (!/^[-•▪·ㆍ∙․*→↔\[(]/.test(ln) ? `${pfx}${ln}` : ln)).join('\n');
-      }
-    }
-    // 2) 원본이 '(현장기준)' 등 괄호로 시작하거나 불릿이 전혀 없는 순수 산문 단일 줄에 AI가 임의로 '-'만 덧붙인 경우만 제거
-    if (!origHasAnyBullet && /^\(/.test(origBody) && /^[-•▪]\s+/.test(n) && !/\n\s*[-•▪·*→↔]\s+/.test(n)) {
-      return n.replace(/^[-•▪]\s+/, '').trim();
-    }
-    return n;
+    return newLines.map(ln => {
+      if (/^(?:[-—•▪·ㆍ∙․*→↔※\[(:："'"“‘①-⑩]|\d{1,2}[\).])/.test(ln)) return ln;
+      return `- ${ln}`;
+    }).join('\n');
   }
 
   function cleanProposalText(txt) {
@@ -1378,7 +1506,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       ? window.SafeTextNormalizer.splitInlineBullets(s)
       : s.replace(/(?:(?<=[.!?\]\)])\s*|(?<=[가-힣A-Za-z0-9])\s+)[-•*·▪]\s*(?=[가-힣A-Za-z0-9(\[])/g, '\n- ');
 
-    const isCompleteEnd = (txt2) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt2 || '').trim());
+    const isCompleteEnd = (txt2) => /(?:[.!?。必要]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt2 || '').trim());
     const rawLines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
     for (const line of rawLines) {
@@ -1389,26 +1517,23 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       const mSub = !mDot && line.match(/^([*→↔])\s*(.*)$/);
       const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
       const mNum = !mDot && !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
+      const isNoteLine = !mDot && !mSub && !mDash && !mNum && /^(?:\(|[:："'"“‘\*※\[])/.test(line);
       if (mDot) { prefix = '· '; rawBody = mDot[1]; isBulletStart = true; }
       else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; isBulletStart = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; isBulletStart = true; }
       else if (mNum) { prefix = ''; rawBody = mNum[1]; isBulletStart = true; }
+      else if (isNoteLine) { prefix = ''; rawBody = line; isBulletStart = true; }
       let cl = rawBody.replace(/^[|\sㅣ¦_!~—©=]+/, '').replace(/[|\sㅣ¦_!~—\-*]+$/, '').trim();
       if (!cl || cl.length < 2 || /^[블를클르]$/.test(cl)) continue;
       const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
       if (items.length === 0 || isBulletStart || prevEndsSentence) {
-        items.push({ text: cl, prefix });
+        const finalPrefix = prefix || (isNoteLine ? '' : '- ');
+        items.push({ text: cl, prefix: finalPrefix });
       } else {
         items[items.length - 1].text = window.SafeTextNormalizer?.joinWrappedKoreanLines
           ? window.SafeTextNormalizer.joinWrappedKoreanLines(items[items.length - 1].text, cl)
           : `${items[items.length - 1].text} ${cl}`.replace(/\s+/g, ' ');
       }
-    }
-    const hasAnyDashOrSub = items.some(it => it.prefix === '- ' || it.prefix === '· ');
-    if (hasAnyDashOrSub && items.length >= 2) {
-      items.forEach(it => {
-        if (!it.prefix) it.prefix = '- ';
-      });
     }
     return items.map(it => {
       const h = healSafetyKoreanLexicon(it.text);
@@ -1433,7 +1558,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       .replace(/,\s*-\s*/g, '\n- ')
       .trim();
 
-    const isCompleteEnd = (txt2) => /(?:[.!?。必要\)]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt2 || '').trim());
+    const isCompleteEnd = (txt2) => /(?:[.!?。必要]|(?:함|음|임|됨|다|요|필요|실시|강화|조치|수립|확보|교육|점검|관리|유지|예정|금지|적용|배치|투입|설치|완료|검토|개선|보강|복구|통제|준수|정착|예방|확인|승인|이행|반영|요청|요망|바람|권고|진행|대기|폐기|처분|선정|주의|협조|공유|전파|운영|추진|활용|보완|조정|변경|구축|부착|표기|박탈|경고|퇴출|회차|해체|고정|체결|착용|비치|구획|차단|폐쇄|유도))$/.test(String(txt2 || '').trim());
     const rawLines = cleanedStr.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
 
@@ -1445,17 +1570,20 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       const mSub = !mDot && line.match(/^([*→↔])\s*(.*)$/);
       const mDash = !mDot && !mSub && line.match(/^[-—▪]+\s*(.*)$/);
       const mNum = !mDot && !mSub && !mDash && line.match(/^\d+[\).]\s*(.*)$/);
+      const isNoteLine = !mDot && !mSub && !mDash && !mNum && /^(?:\(|[:："'"“‘\*※\[])/.test(line);
       if (mDot) { prefix = '· '; rawBody = mDot[1]; hasExplicitBullet = true; }
       else if (mSub) { prefix = `${mSub[1]} `; rawBody = mSub[2]; hasExplicitBullet = true; }
       else if (mDash) { prefix = '- '; rawBody = mDash[1]; hasExplicitBullet = true; }
       else if (mNum) { prefix = ''; rawBody = mNum[1]; hasExplicitBullet = true; }
+      else if (isNoteLine) { prefix = ''; rawBody = line; hasExplicitBullet = true; }
       let cl = rawBody.replace(/^[|\sㅣ¦_!~—.\s&]+/, '').replace(/[|\sㅣ¦_!~—\-&]+$/, '').trim();
       if (!cl || cl.length < 2) continue;
       if (/^(?:W\s*\/\s*[가-힣A-Za-z0-9\s]{2,14}|사각후크|그림\s*참조|상하\s*방향|900mm|보강\s*예|시스템\s*개선|교육\s*[\/·]\s*코칭|제재\s*[\/·]?\s*징계|해당\s*작업팀\s*대기)$/i.test(cl) || /[&제테텍레]{3,}/.test(cl)) continue;
 
       const prevEndsSentence = items.length > 0 && isCompleteEnd(items[items.length - 1].text);
       if (items.length === 0 || hasExplicitBullet || prevEndsSentence) {
-        items.push({ text: cl, prefix });
+        const finalPrefix = prefix || (isNoteLine ? '' : '- ');
+        items.push({ text: cl, prefix: finalPrefix });
       } else {
         items[items.length - 1].text = window.SafeTextNormalizer?.joinWrappedKoreanLines
           ? window.SafeTextNormalizer.joinWrappedKoreanLines(items[items.length - 1].text, cl)
@@ -1463,12 +1591,6 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
     }
 
-    const hasAnyDashOrSubAp = items.some(it => it.prefix === '- ' || it.prefix === '· ');
-    if (hasAnyDashOrSubAp && items.length >= 2) {
-      items.forEach(it => {
-        if (!it.prefix && !/^[\[(]/.test(it.text)) it.prefix = '- ';
-      });
-    }
     return items.map(it => {
       const h = healSafetyKoreanLexicon(it.text).replace(/[—–―ㅡ]+$/g, '').trim();
       const body = window.SafeTextNormalizer?.normalizeKoreanSpacing ? window.SafeTextNormalizer.normalizeKoreanSpacing(h) : h;
@@ -2078,6 +2200,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           list.push(name);
         }
       };
+      checkField('rawLaw', rec.rawLaw || rec.law);
+      checkField('lawBody', rec.lawBody);
       checkField('location', rec.location);
       checkField('content', rec.content);
       checkField('interview', rec.interviewOpinion);
@@ -2111,13 +2235,17 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       }
       return textBigramOverlap(b, c) >= 0.14;
     };
-    const isCompleteClosingBanner = (b) => {
+    const isCompleteClosingBanner = (b, contentForCheck = '') => {
       const s = String(b || '').trim();
-      if (!s || s.length < 5 || s.length > 26) return false;
+      if (!s || s.length < 5 || s.length > 22) return false;
       if (/^[↑↓←→▲▼▶◀•·\-]|[\uFFFD]/.test(s)) return false;
       if ((s.match(/\(/g) || []).length !== (s.match(/\)/g) || []).length) return false;
-      if (/(?:시동|경계구역|일부\s*점검|운전원|작업반경|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는|상태로)$/.test(s)) return false;
-      return /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|미결속|미폐합|미배치|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|불가|없음|상태|해체|작업|사용|통제|초과|미달|오작동|전도|붕괴|추락|낙하|충돌|협착|감전|화재|이동|진입|적치|걸침)$/.test(s);
+      if (/(?:시동|경계구역|일부\s*점검|운전원|작업반경|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는|상태로|구간)$/.test(s)) return false;
+      // [v179] 24자 초과 부적합 내용(content)을 그대로 복사한 경우 요약 미완료 판정
+      const cClean = String(contentForCheck || '').replace(/^부적합\s*(?:내용|사항)\s*[:;：]?\s*/, '').replace(/^[①-⑩0-9.)\s]+/, '').replace(/\s+/g, '');
+      const bClean = s.replace(/\s+/g, '');
+      if (cClean.length > 24 && bClean.length >= cClean.length * 0.75 && cClean.includes(bClean.slice(0, Math.min(18, bClean.length)))) return false;
+      return /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|미결속|미폐합|미배치|미시건|미제거|미작성|미부착|미반영|불량|미흡|누락|위반|방치|노출|손상|파손|훼손|이탈|간섭|우려|위험|부족|과다|금지|불가|없음|상태|해체|작업|사용|통제|초과|미달|오작동|전도|붕괴|추락|낙하|충돌|협착|감전|화재|이동|진입|적치|걸침|거치됨|거치|발생|과열|운행|부적정|불일치|돌출|미연동|과적재)$/.test(s);
     };
 
     const runSingleBatchChunk = async (chunkRecords, { isPass1 = false } = {}) => {
@@ -2253,6 +2381,19 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             : ((aiItem.fixedFields && typeof aiItem.fixedFields === 'object') ? aiItem.fixedFields : null);
           if (!rec._visionCleaned && aiPatchObj) {
             const ff = aiPatchObj;
+            // [v180] OCR 쓰레기/고립 자모 노이즈 제거 교정이 minRatio(0.85)에 걸려 통째로 폐기되던 과잉 방어 버그 근본 수정!
+            const stripOcrNoiseForLen = (str = '') => String(str || '')
+              .replace(/["'“”‘’]?\s*[ㄱㄴㄷㄹㅁㅅㅇㅈㅋㅌㅍㅎ]\s*["'“”‘’]?\s*(?:자형?|형태|모양|형)/g, '도형')
+              .replace(/[ㄱ-ㅎㅏ-ㅣ\uFFFD]+/g, '')
+              .replace(/[—\-]{2,}[^\n]{0,12}/g, '')
+              .replace(/다\([가-힣\s]{4,}$/g, '')
+              .replace(/저거다제아[^\n]*$/g, '')
+              .replace(/\s+/g, '');
+            const hasVisibleOcrNoise = (str = '') => {
+              const s = String(str || '');
+              const noShape = s.replace(/["'“”‘’]?\s*[ㄱㄴㄷㄹㅁㅅㅇㅈㅋㅌㅍㅎ]\s*["'“”‘’]?\s*(?:자형?|형태|모양|형)/g, '');
+              return /[ㄱ-ㅎㅏ-ㅣ\uFFFD]|[—\-]{3,}|[0-9][—\-]{2,}|다\([가-힣\s]{4,}$|저거다제아|·2n2|운전워|미착요/.test(noShape);
+            };
             const applyFixedField = (key, rawVal, cleanerFn, syncKey, maxRatio = 2.2) => {
               if (typeof rawVal !== 'string') return;
               const v = rawVal.trim();
@@ -2261,25 +2402,30 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
               if (!orig && !['rawLaw', 'lawBody', 'law', 'photoBanner'].includes(key)) return;
               const vCompactLen = v.replace(/\s+/g, '').length;
               const oCompactLen = orig.replace(/\s+/g, '').length;
-              // [v162] AI 원문 축약·삭제 원천 차단: 본문 필드(content/interview/proposal/actionPlan)는 최소 원문 길이의 85% 이상 보존 강제!
+              const oCleanLen = stripOcrNoiseForLen(orig).length;
+              const origNoisy = hasVisibleOcrNoise(orig);
+              const nextClean = !hasVisibleOcrNoise(v);
+              // [v162/v180] 원문 축약은 차단하되, 원문에 OCR 쓰레기(자모·깨짐꼬리)가 있고 AI가 쓰레기를 제거한 정상 교정이면 깨끗한 코어 길이 기준(0.72)으로 통과!
               const isBodyField = ['content', 'interviewOpinion', 'auditProposal', 'actionPlan'].includes(key);
-              const minRatio = key === 'rawLaw' ? 0.15 : (key === 'lawBody' ? 0.25 : (isBodyField ? 0.85 : 0.45));
-              if (oCompactLen > 0 && (vCompactLen < oCompactLen * minRatio || vCompactLen > oCompactLen * maxRatio)) return;
-              // [v161] 타 페이지 텍스트 혼입·환각 차단: 원본 대비 문자 2-gram 겹침률이 0.28 미만이면 덮어쓰기 거부!
-              if (oCompactLen >= 8 && ['location', 'content', 'interviewOpinion', 'auditProposal', 'actionPlan'].includes(key)) {
+              const baseLen = (origNoisy && nextClean && oCleanLen >= 6) ? Math.min(oCompactLen, oCleanLen) : oCompactLen;
+              const minRatio = key === 'rawLaw' ? 0.15 : (key === 'lawBody' ? 0.25 : (isBodyField ? (origNoisy && nextClean ? 0.50 : 0.80) : 0.40));
+              if (baseLen > 0 && (vCompactLen < baseLen * minRatio || vCompactLen > oCompactLen * maxRatio)) return;
+              // [v161/v180] 타 페이지 혼입 차단(단, 원본 자체가 자모/깨짐 노이즈인 location·짧은 문장은 정상 교정 허용!)
+              if (oCompactLen >= 8 && ['location', 'content', 'interviewOpinion', 'auditProposal', 'actionPlan'].includes(key) && !(origNoisy && nextClean && key === 'location')) {
                 const overlap = textBigramOverlap(orig, v);
-                if (overlap < 0.28) return;
+                const minOverlap = (origNoisy && nextClean) ? 0.18 : 0.28;
+                if (overlap < minOverlap) return;
               }
               const normFn = (typeof window !== 'undefined' && window.SafeTextNormalizer?.normalizeFieldText)
                 ? (s) => window.SafeTextNormalizer.normalizeFieldText(s, key === 'interviewOpinion' ? 'interview' : key)
                 : (s) => s;
               const normalized = normFn(healSafetyKoreanLexicon(v));
               const cleaned = cleanerFn ? cleanerFn(normalized) : normalized;
-              // [v161] 원본에 2개 이상의 불릿('-'/'·') 줄이 있는데 AI가 1줄로 뭉쳐버린 경우 줄 수 손실 방지!
+              // [v161/v180] 원본에 2개 이상의 명시적 불릿 줄이 있는데 AI가 1줄로 뭉친 경우만 차단(15% 이상 축소 시에만)
               if (['auditProposal', 'actionPlan'].includes(key) && orig) {
                 const origBulletLines = orig.split(/\r?\n/).filter(l => /^\s*[-•·*▪]\s*/.test(l)).length;
                 const nextBulletLines = String(cleaned || '').split(/\r?\n/).filter(l => l.trim()).length;
-                if (origBulletLines >= 2 && nextBulletLines < origBulletLines) return;
+                if (origBulletLines >= 2 && nextBulletLines < origBulletLines && vCompactLen < oCompactLen * 0.85) return;
               }
               if (cleaned && cleaned.length >= 2 && !/\uFFFD/.test(cleaned) && !isFieldKeyLiteral(cleaned)) {
                 rec[key] = cleaned;
@@ -2323,9 +2469,10 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
                 applyFixedField('lawBody', ff.lawBody || aiItem.lawBody, null, null, 3.0);
               }
             } else {
-              // [v164] original_valid라도 '접족→접촉', '고소작업자→고소작업차' 등 OCR 오타 교정은 반드시 반영!
-              if (candRawLawVal && rec.rawLaw && candRawLawVal !== rec.rawLaw && textBigramOverlap(rec.rawLaw, candRawLawVal) >= 0.65) {
-                applyFixedField('rawLaw', candRawLawVal, null, null, 1.35);
+              // [v164/v179] original_valid라도 OCR 오타 교정(또는 깨진 짧은 제목 'L_o'/세14소/와세메망 교체)은 반드시 반영!
+              const isOrigLawBroken = !rec.rawLaw || rec.rawLaw.length < 6 || !/[가-힣]{2,}/.test(rec.rawLaw) || /(?:세\d+소|의안|망시|와세메망|시\s*범|선사\s*안전|안선시공|작['‘’`]|^Z12B)/.test(rec.rawLaw);
+              if (candRawLawVal && candRawLawVal !== rec.rawLaw && (isOrigLawBroken || textBigramOverlap(rec.rawLaw, candRawLawVal) >= 0.50)) {
+                applyFixedField('rawLaw', candRawLawVal, null, null, 2.8);
                 if (rec.rawLaw) {
                   rec.law = rec.rawLaw;
                   if (rec.basis) rec.basis.law = rec.rawLaw;
@@ -2364,7 +2511,22 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           const isTruncatedRawBanner = (s) => /\([^)]*$/.test(s) || /^[^(]*\)/.test(s) || /(?:[을를의와과및]|상태로|않는|없는|하는|되는|있는)$/.test(String(s || '').trim());
           const hasDefectPredicate = (s) => /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|없음|않음|근접\s*작업|미실시|작업\s*중\s*미착용)/.test(String(s || '').trim());
           const isLocBanner = (s) => typeof window !== 'undefined' && window.SafeTextNormalizer?.isLocationOnlyBanner?.(s, rec.location);
-          const isGenericAiBanner = (s) => /^(?:안전기준\s*미준수|현장\s*부적합\s*작업\s*전경|안전시설\s*불량)$/.test(String(s || '').trim());
+          const isGenericAiBanner = (s) => /^(?:안전기준\s*미준수|현장\s*부적합\s*작업\s*전경|안전시설\s*불량|부적절한\s*작업방법|불안전한\s*동작·자세|위험구역\s*접근|방호장치\s*기능\s*무효화|기계·기구\s*무단\s*취급|보호구\s*미착용|작업방법\s*불량)$/.test(String(s || '').trim());
+          // [v172] 적색 배너 흰글씨 OCR 오타(예: 외부나가/논이/미석치/먹티코세트/허용전르)가 원본 배너로 오인되어 AI 교정본을 덮어쓰던 버그 차단!
+          const hasBannerOcrTypo = (s, ctx) => {
+            const txt = String(s || '').trim();
+            if (!txt) return true;
+            if (/외부나가|논이\s*부족|미석치|먹티코세트|멀티코세트|허용전르|미실시[가-힣]|미설치[가-힣]/.test(txt)) return true;
+            const ctxCompact = String(ctx || '').replace(/\s+/g, '');
+            if (ctxCompact.length >= 8) {
+              const tokens = txt.match(/[가-힣]{2,}/g) || [];
+              if (tokens.length >= 2) {
+                const matched = tokens.filter(t => ctxCompact.includes(t) || (t.length >= 3 && ctxCompact.includes(t.slice(0, 2)))).length;
+                if (matched / tokens.length < 0.45) return true;
+              }
+            }
+            return false;
+          };
           const hasValidOriginalSheetBanner = Boolean(
             rec._hasOriginalBanner &&
             rawBannerFromSheet &&
@@ -2373,6 +2535,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             hasDefectPredicate(rawBannerFromSheet) &&
             !isLocBanner(rawBannerFromSheet) &&
             !isTruncatedRawBanner(rawBannerFromSheet) &&
+            !hasBannerOcrTypo(rawBannerFromSheet, rec.content) &&
             (normH?.isValidOriginalSheetBanner
               ? normH.isValidOriginalSheetBanner(rawBannerFromSheet, rec.content, rec.location)
               : hasUsefulSpaces(rawBannerFromSheet))
@@ -2382,13 +2545,13 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             !isTruncatedRawBanner(aiBanner) && isCompleteClosingBanner(aiBanner) &&
             isBannerRelevantToContent(aiBanner, rec.content) && aiBanner.length >= 5 && aiBanner.length <= 26
           );
-          if (hasValidOriginalSheetBanner) {
-            // [1순위] 진짜 원본 PDF/PPTX 적색 배너가 22자 이내 완결 위반 문구인 경우만 보존
+          if (hasValidOriginalSheetBanner && (!canUseAiBanner || !hasBannerOcrTypo(rawBannerFromSheet, rec.content))) {
+            // [1순위] 진짜 원본 PDF/PPTX 적색 배너가 22자 이내 오타 없는 완결 위반 문구인 경우만 보존
             rec.photoBanner = rawBannerFromSheet;
             rec._hasOriginalBanner = true;
             rec._originalBannerText = rawBannerFromSheet;
           } else if (canUseAiBanner) {
-            // [2순위 - 핵심] AI가 부적합 내용을 10~20자 완결 명사구로 요약한 결과를 우선 적용!
+            // [2순위 - 핵심] AI가 부적합 내용을 10~22자 구체적 완결 명사구로 요약·교정한 결과를 우선 적용!
             rec.photoBanner = aiBanner;
             rec._hasOriginalBanner = false;
             rec._aiBannerVerified = true;
@@ -2448,11 +2611,12 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           // [v170] 1차 AI(batch_classify) 성공 시: 실제 결함(법규 누락·칸초과·잔여 OCR깨짐·미완결 배너·10자 이상 극심한 붙여쓰기)이 없으면
           // 즉시 1차 완료(_aiVerified=true, _aiRealVerified=true) 확정하여 불필요한 2차 중복 AI 호출(뉴런 2~3배 낭비) 원천 차단!
           const combinedBodyForCheck = [rec.content, rec.interviewOpinion, rec.auditProposal, rec.actionPlan].join(' ');
-          const remainingUnspaced = /[가-힣]{10,}/.test(combinedBodyForCheck.replace(SAFE_COMPOUND_SPACING_RE, ' '));
-          const hasResidualOcrGarble = /작업반경치|운선석|미설치N|죄하사섬|묵측|그회\s*미석적|통제\s*물량|거푸집\s*석치|형들\s*근로자|작업상소|오니터링|정검강화|W\/일렉/.test(`${combinedBodyForCheck} ${rec.location || ''} ${rec.photoBanner || ''}`);
+          const remainingUnspaced = /[가-힣]{9,}/.test(combinedBodyForCheck.replace(SAFE_COMPOUND_SPACING_RE, ' '));
+          const hasResidualOcrGarble = /작업반경치|운선석|미설치N|죄하사섬|묵측|그회\s*미석적|통제\s*물량|거푸집\s*석치|형들\s*근로자|작업상소|오니터링|정검강화|W\/일렉|세\d+소|의안\s*위|망시|와세메망|사업추는|음하않로|얼음시안다|원스|흰스|운전워|미착요|거치아r|책\s*서포트|AL\s*품|가설\s*사물실|단열범칠|공종명$/.test(`${combinedBodyForCheck} ${rec.rawLaw || ''} ${rec.lawBody || ''} ${rec.location || ''} ${rec.photoBanner || ''} ${rec.subcontractor || ''}`);
+          const hasBrokenLawTitle = !rec.rawLaw || rec.rawLaw.length < 6 || !/[가-힣]{2,}/.test(rec.rawLaw);
           const stillOverflow = Boolean(normH?.isLawBodyOverflowing?.(rec.lawBody || ''));
-          const bannerOk = isCompleteClosingBanner(rec.photoBanner) && isBannerRelevantToContent(rec.photoBanner, rec.content);
-          if (!finalLawState.needAi && rec.rawLaw && rec.lawBody && bannerOk && !remainingUnspaced && !hasResidualOcrGarble && !stillOverflow) {
+          const bannerOk = isCompleteClosingBanner(rec.photoBanner, rec.content) && isBannerRelevantToContent(rec.photoBanner, rec.content);
+          if (!finalLawState.needAi && !hasBrokenLawTitle && rec.rawLaw && rec.lawBody && bannerOk && !remainingUnspaced && !hasResidualOcrGarble && !stillOverflow) {
             rec._aiVerified = true;
             rec._aiRealVerified = true;
             rec._aiVerifySource = 'cloud_ai_batch';
@@ -2665,6 +2829,8 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
           (rawSheetBanner && norm?.isValidOriginalSheetBanner?.(rawSheetBanner, rec.content, rec.location))
         );
         const needsSpacingFields = [];
+        if (rec.rawLaw && (rec.rawLaw.length < 6 || !/[가-힣]{2,}/.test(rec.rawLaw) || /(?:세\d+소|의안|망시|와세메망|시\s*범|선사|안선|작['‘’`]|^Z12B)/.test(rec.rawLaw))) needsSpacingFields.push('rawLaw');
+        if (rec.lawBody && (/[가-힣]{8,}/.test(rec.lawBody) || /(?:사업추는|원스|흰스|토사붕과|일반사할|작업\s*증|음하않로|얼음시안다|2\.7m)/.test(rec.lawBody))) needsSpacingFields.push('lawBody');
         if (/[가-힣]{7,}|\d+동[가-힣0-9]|\d+층[가-힣0-9]/.test(rec.location || '')) needsSpacingFields.push('location');
         if (/[가-힣]{7,}/.test(rec.content || '')) needsSpacingFields.push('content');
         if (/[가-힣]{7,}/.test(rec.interviewOpinion || '')) needsSpacingFields.push('interviewOpinion');
@@ -2803,7 +2969,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
         const candRawLaw = corr.rawLaw || aiRes.rawLaw;
         if (candRawLaw && typeof candRawLaw === 'string' && !/\uFFFD/.test(candRawLaw) && !isFieldKeyLiteral(candRawLaw)) {
           const cleanedCandTitle = healSafetyKoreanLexicon(candRawLaw.trim()).replace(/\s+\]$/, '').trim();
-          const isSameTitleTypoFix = Boolean(rec.rawLaw && verifyBigramOverlap(rec.rawLaw, cleanedCandTitle) >= 0.65);
+          const isSameTitleTypoFix = Boolean(rec.rawLaw && (rec.rawLaw.length < 6 || !/[가-힣]{2,}/.test(rec.rawLaw) || verifyBigramOverlap(rec.rawLaw, cleanedCandTitle) >= 0.50));
           if (!preserveOrigTitle || /지침|IZ12B|IZSW/i.test(cleanedCandTitle) || isSameTitleTypoFix) {
             rec.rawLaw = cleanedCandTitle;
             if (isSameTitleTypoFix) {
@@ -2827,29 +2993,46 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
             rec.lawBody = healedBody;
           }
         }
+        // [v180] verify_review에서도 OCR 쓰레기/자모 제거 교정이 0.85 길이 컷에 버려지지 않도록 코어 길이 기준으로 검증!
+        const hasVerifyOcrNoise = (str = '') => {
+          const noShape = String(str || '').replace(/["'“”‘’]?\s*[ㄱㄴㄷㄹㅁㅅㅇㅈㅋㅌㅍㅎ]\s*["'“”‘’]?\s*(?:자형?|형태|모양|형)/g, '');
+          return /[ㄱ-ㅎㅏ-ㅣ\uFFFD]|[—\-]{3,}|[0-9][—\-]{2,}|다\([가-힣\s]{4,}$|저거다제아|·2n2|운전워|미착요/.test(noShape);
+        };
         const verifyKeepLen = (origTxt, nextTxt) => {
           const oL = String(origTxt || '').replace(/\s+/g, '').length;
           const nL = String(nextTxt || '').replace(/\s+/g, '').length;
-          return oL < 10 || (nL >= oL * 0.85 && nL <= oL * 1.45);
+          if (oL < 10) return true;
+          const origNoisy = hasVerifyOcrNoise(origTxt);
+          const nextClean = !hasVerifyOcrNoise(nextTxt);
+          const minR = (origNoisy && nextClean) ? 0.48 : 0.80;
+          return nL >= oL * minR && nL <= oL * 1.45;
         };
-        if (typeof corr.content === 'string' && corr.content.trim() && !/\uFFFD/.test(corr.content) && verifyBigramOverlap(rec.content, corr.content) >= 0.28 && verifyKeepLen(rec.content, corr.content)) rec.content = cleanContent(corr.content);
-        if (typeof corr.location === 'string' && corr.location.trim() && !/\uFFFD/.test(corr.location) && (!rec.location || verifyBigramOverlap(rec.location, corr.location) >= 0.25)) rec.location = cleanLocation(corr.location, rec.content);
+        const verifyOverlapOk = (origTxt, nextTxt, isLoc = false) => {
+          if (!origTxt) return true;
+          const origNoisy = hasVerifyOcrNoise(origTxt);
+          const nextClean = !hasVerifyOcrNoise(nextTxt);
+          if (isLoc && origNoisy && nextClean) return true;
+          const minOv = (origNoisy && nextClean) ? 0.18 : (isLoc ? 0.25 : 0.28);
+          return verifyBigramOverlap(origTxt, nextTxt) >= minOv;
+        };
+        if (typeof corr.content === 'string' && corr.content.trim() && !/\uFFFD/.test(corr.content) && verifyOverlapOk(rec.content, corr.content) && verifyKeepLen(rec.content, corr.content)) rec.content = cleanContent(corr.content);
+        if (typeof corr.location === 'string' && corr.location.trim() && !/\uFFFD/.test(corr.location) && verifyOverlapOk(rec.location, corr.location, true)) rec.location = cleanLocation(corr.location, rec.content);
         if (!rec._manualEntry) {
-          if (typeof corr.interviewOpinion === 'string' && corr.interviewOpinion.trim() && verifyBigramOverlap(rec.interviewOpinion, corr.interviewOpinion) >= 0.28 && verifyKeepLen(rec.interviewOpinion, corr.interviewOpinion)) {
+          if (typeof corr.interviewOpinion === 'string' && corr.interviewOpinion.trim() && verifyOverlapOk(rec.interviewOpinion, corr.interviewOpinion) && verifyKeepLen(rec.interviewOpinion, corr.interviewOpinion)) {
             const origIvRaw2 = rec._rawCellTexts?.interview || rec.interviewOpinion || '';
             rec.interviewOpinion = preserveOriginalDashPresence(origIvRaw2, cleanOpinionText(corr.interviewOpinion));
             syncParsedOpinionsOnRecord(rec);
           }
-          if (typeof corr.auditProposal === 'string' && corr.auditProposal.trim() && verifyBigramOverlap(rec.auditProposal, corr.auditProposal) >= 0.28 && verifyKeepLen(rec.auditProposal, corr.auditProposal)) {
+          if (typeof corr.auditProposal === 'string' && corr.auditProposal.trim() && verifyOverlapOk(rec.auditProposal, corr.auditProposal) && verifyKeepLen(rec.auditProposal, corr.auditProposal)) {
             const origPropRaw2 = rec._rawCellTexts?.propText || rec.auditProposal || '';
             const cleanedP2 = preserveOriginalDashPresence(origPropRaw2, cleanProposalText(corr.auditProposal));
             const origB = String(origPropRaw2).split(/\r?\n/).filter(l => /^\s*[-•·*▪]\s*/.test(l)).length;
             const nextB = String(cleanedP2).split(/\r?\n/).filter(l => l.trim()).length;
-            if (!(origB >= 2 && nextB < origB)) {
+            if (!(origB >= 2 && nextB < origB && cleanedP2.replace(/\s+/g, '').length < String(origPropRaw2).replace(/\s+/g, '').length * 0.85)) {
               rec.auditProposal = cleanedP2;
             }
           }
-          if (typeof corr.actionPlan === 'string' && corr.actionPlan.trim() && verifyBigramOverlap(rec.actionPlan, corr.actionPlan) >= 0.28 && verifyKeepLen(rec.actionPlan, corr.actionPlan)) {
+          if (typeof corr.actionPlan === 'string' && corr.actionPlan.trim() && verifyOverlapOk(rec.actionPlan, corr.actionPlan) && verifyKeepLen(rec.actionPlan, corr.actionPlan)) {
             const origCmRaw2 = rec._rawCellTexts?.cm || rec._rawCellTexts?.cmText || rec.actionPlan || '';
             rec.actionPlan = preserveOriginalDashPresence(origCmRaw2, cleanActionPlan(corr.actionPlan));
             rec.countermeasure = rec.actionPlan;
@@ -2947,10 +3130,13 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
       const needBannerTargets = records.filter((r) => {
         if (!r || !String(r.content || '').trim()) return false;
         const b = String(r.photoBanner || '').trim();
+        const cClean = String(r.content || '').replace(/^부적합\s*(?:내용|사항)\s*[:;：]?\s*/, '').replace(/^[①-⑩0-9.)\s]+/, '').replace(/\s+/g, '');
+        const bClean = b.replace(/\s+/g, '');
+        const isVerbatimCopy = cClean.length > 24 && bClean.length >= cClean.length * 0.72 && cClean.includes(bClean.slice(0, Math.min(18, bClean.length)));
         const oc = (b.match(/\(/g) || []).length;
         const cc = (b.match(/\)/g) || []).length;
-        const badEnding = /(?:시동|경계구역|일부\s*점검|운전원|작업반경|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는|상태로)$/.test(b);
-        return !b || b.length < 5 || b.length > 22 || oc !== cc || /[↑↓←→]/.test(b) || badEnding;
+        const badEnding = /(?:시동|경계구역|일부\s*점검|운전원|작업반경|후|전|및|의|을|를|으로|에서|있는|하는|되는|않는|상태로|구간)$/.test(b);
+        return !b || b.length < 6 || b.length > 22 || isVerbatimCopy || oc !== cc || /[↑↓←→]/.test(b) || badEnding;
       });
       if (needBannerTargets.length > 0 && typeof batchSummarizePhotoBanners === 'function' && Date.now() >= _cfQuotaCooldownUntil) {
         if (typeof onProgress === 'function') {
@@ -3363,6 +3549,7 @@ ${extraContext.progressRate ? `공정률: ${extraContext.progressRate}%` : ''}
     checkConnection,
     quickRuleAnalysis,
     shouldAutoUseVision,
+    buildPureDbRagContext,
     summarizePhotoBanner,
     batchSummarizePhotoBanners,
     generateCompanyChecklistsWithAI,

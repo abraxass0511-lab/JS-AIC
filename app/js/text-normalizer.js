@@ -263,6 +263,48 @@ const DOMAIN_TYPO_MAP = [
   [/안선모건규식\s*세\s*13\s*소/g, '안전보건규칙 제13조'],
   [/안선난간의\s*구소\s*및\s*실시요건/g, '안전난간의 구조 및 설치요건'],
   [/안선모건규식/g, '안전보건규칙'],
+  // [v179] 117건 실전 OCR 대량 검증으로 발굴된 건설안전 법규·본문 확정 오타 사전
+  [/안전보건규칙\s*세\s*(\d+)\s*소/g, '안전보건규칙 제$1조'],
+  [/안선보건규식\s*세\s*(\d+)\s*소/g, '안전보건규칙 제$1조'],
+  [/제\s*(\d+)\s*소(?=\s*\(|$|\s)/g, '제$1조'],
+  [/의안\s*위[험엄]의\s*[망방]시/g, '의한 위험의 방지'],
+  [/안전작업\s*시\s*범/g, '안전작업지침'],
+  [/와세메망/g, '화재예방'],
+  [/선사\s*안전(작업|보건)지침/g, '전사 안전$1지침'],
+  [/안선시공계획/g, '안전시공계획'],
+  [/싣거나\s*내리는\s*작['‘’`]/g, '싣거나 내리는 작업'],
+  [/사업추는/g, '사업주는'],
+  [/접근금지\s*(?:원스|흰스)/g, '접근금지 휀스'],
+  [/자바라\s*(?:원스|흰스)/g, '자바라 휀스'],
+  [/토사붕과/g, '토사붕괴'],
+  [/일반사할/g, '일반사항'],
+  [/작업\s*증\s*점검/g, '작업 중 점검'],
+  [/책\s*서포트/g, '잭서포트'],
+  [/원치(?=\s*(?:이용|와이어|점검|에\s*걸릴))/g, '윈치'],
+  [/콘크리크/g, '콘크리트'],
+  [/가설\s*사물실/g, '가설 사무실'],
+  [/단열범칠/g, '단열뿜칠'],
+  [/지속적\s*발\s*시/g, '지속 적발 시'],
+  [/작업\s*시\s*작전(?=\s*[가-힣])/g, '작업 시작 전'],
+  [/직하부에\s*서신호/g, '직하부에서 신호'],
+  [/거치아r/g, '거치하거나'],
+  [/토질\s*이약화/g, '토질 이완화'],
+  [/껍임(?=\s*손상)/g, '꺾임'],
+  [/안전벨트\s*좀줄/g, '안전벨트 죔줄'],
+  [/AL\s*품(?=[을를이가은는\s])/g, 'AL 폼'],
+  [/연결꽃이/g, '연결꽂이'],
+  [/여러운(?=\s*부분)/g, '어려운'],
+  [/작업\s*중간섭/g, '작업 중 간섭'],
+  [/거푸집\s*해체\s*시간\s*섭/g, '거푸집 해체 시 간섭'],
+  [/탈형시간\s*섭/g, '탈형 시 간섭'],
+  [/행기하지\s*못했음/g, '챙기지 못했음'],
+  [/직경\s*2\.7m\s*이상/g, '직경 2.7cm 이상'],
+  [/운전워(?=\s|$)/g, '운전원'],
+  [/안전대\s*미착요/g, '안전대 미착용'],
+  [/미착요(?=\s|$)/g, '미착용'],
+  [/음하않로자자사한을[\s\S]*$/g, ''],
+  [/음금지하다\s*얼음시안다\.?/g, '을 금지한다.'],
+  [/^Z12B?-/g, 'IZ12B-'],
   [/난간기등/g, '난간기둥'],
   [/바\s+닥면등/g, '바닥면등'],
   [/안선삭업시심|안[선전]\s*[작삭][업입엄]\s*[지시][침심]/g, '안전작업지침'],
@@ -820,46 +862,29 @@ export function inferLocationCategory(rawCategory = '', location = '', content =
 }
 
 /**
- * 261129 건설안전점검표(9×9 개선판) 공식 3번 열 작업방법 (9종)
+ * 표준분류/건설안전 9,9 개선(1).jpg 공식 3번 열 작업방법 (9종 — standard_definitions.json 100% 동기화)
  */
 export const WORK_METHODS_9X9_IMPROVED = [
-  '굴착작업', '하역운반작업', '양중작업', '타설작업',
-  '운전조정작업', '취급작업', '설치해체작업', '가공조립작업', '전기작업'
+  '굴착작업', '하역운반작업', '양중작업', '중량물취급작업',
+  '설치해체작업', '가공조립작업', '운전조정작업', '고소작업', '기타'
 ];
 
 /**
- * 구버전 작업방법('중량물취급작업','고소작업','설치조립작업','해체작업','밀폐공간작업' 등) 및 원문을 261129 건설안전 9×9 기준 9종으로 정규화
+ * 구버전 작업방법 구조 별칭만 공식 9종으로 정규화 (키워드 하드코딩 덮어쓰기 0%)
  */
 export function normalizeWorkMethod9x9(raw = '', workGroup = '', content = '', location = '') {
   const s = String(raw || '').trim();
-  const wg = String(workGroup || '').trim();
-  // 2인자 호출 normalizeWorkMethod9x9(raw, ctx) 및 4인자 호출 모두 안전 지원
-  const ctx = `${String(content || '').trim()} ${wg} ${s}`.trim();
-  const textNoLocExc = ctx.replace(/흙막이\s*(?:상부|상단|하부|주변|근생|구간)\s*[:：]?/g, ' ');
-  const isElec = wg === '가설전기공사' || /가설전기|분전반|분전함|차단기|접지선|가설전선|전등|소켓|투광등|충전부|심선|활선|정전작업/.test(ctx);
-  const isGenuineExc = /굴착\s*작업|터파기|토류판|어스앙카|사면\s*붕괴|굴착면|법면|지반\s*굴착|관로파기|독립파기/.test(textNoLocExc);
-
+  // 1) 이미 공식 9종(표준분류/건설안전 9,9 개선(1).jpg)에 해당하면 키워드 정규식 덮어쓰기 없이 그대로 보존!
   if (s && WORK_METHODS_9X9_IMPROVED.includes(s)) {
-    if (s === '굴착작업' && !isGenuineExc && /흙막이\s*(?:상부|상단|주변|근생)/.test(`${location} ${ctx}`)) {
-      return isElec ? '전기작업' : '설치해체작업';
-    }
     return s;
   }
-  // 구버전 명칭 → 261129 건설안전 9×9 공식 명칭 매핑
+  // 2) 구버전 명칭 → 공식 9종 구조 별칭 변환
   if (s === '설치조립작업' || s === '해체작업') return '설치해체작업';
-  if (s === '중량물취급작업') return '취급작업';
-  if (s === '고소작업') return '설치해체작업';
-  if (s === '밀폐공간작업' || s === '협소공간작업') return '취급작업';
-  if (isElec) return '전기작업';
-  if (/타설|콘크리트\s*타설|양생|펌프카/.test(ctx)) return '타설작업';
-  if (/하역|운반|상차|하차|지게차|화물자동차/.test(ctx)) return '하역운반작업';
-  if (/양중|크레인|슬링|샤클|인양|호이스트|유도로프|줄걸이/.test(ctx)) return '양중작업';
-  if (isGenuineExc) return '굴착작업';
-  if (/중량물|인력운반|자재\s*취급|위험물\s*취급|식재/.test(ctx)) return '취급작업';
-  if (/운전|조정|장비\s*주행|후진|유도원|신호/.test(ctx)) return '운전조정작업';
-  if (/가공|절단|절곡|연마|천공|교반|용접|철근\s*조립|목공|그라인더/.test(ctx)) return '가공조립작업';
-  if (/설치|해체|철거|거푸집|동바리|조립|비계|발판|고소|난간|개구부|추락|사다리|단부|달비계|안전대|생명줄/.test(ctx)) return '설치해체작업';
-  return '취급작업';
+  if (s === '취급작업') return '중량물취급작업';
+  if (s === '밀폐공간작업' || s === '협소공간작업' || s === '타설작업' || s === '전기작업') {
+    return s === '타설작업' || s === '전기작업' ? '설치해체작업' : '기타';
+  }
+  return s || '';
 }
 
 const INVALID_WORK_GROUP_ALIASES = new Set([
@@ -1023,7 +1048,7 @@ export function stripBannerSecondItemTail(text = '') {
   s = s.replace(/(?:^|\r?\n|\s+|(?<=[가-힣A-Za-z.)\]]))\s*(?<![0-9(])[2-9]\)\s*[\s\S]*$/g, '');
   s = s.replace(/(?:\r?\n|\s+)\s*[2-9]\.\s+(?=[가-힣A-Za-z\[])[\s\S]*$/g, '');
   s = s.replace(/(?<=.{4})\s*[②③④⑤⑥⑦⑧⑨⑩][\s\S]*$/g, '');
-  s = s.replace(/^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\(?1\)?[.)]|[-•*·ㆍ.,:;])+\s*/g, '');
+  s = s.replace(/^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\(1\)|1\)|1\.(?!\d)|[-•*·ㆍ.,:;])+\s*/g, '');
   return s.trim();
 }
 
@@ -1082,7 +1107,8 @@ export function extractCoreViolationBanner(rawBanner = '', contentText = '', loc
   const cleanSingleClause = (clause) => {
     let s = stripBannerSecondItemTail(normalizeKoreanSpacing(String(clause || '')))
       .replace(/^부적합\s*(?:내용|사항)\s*[:;：]?\s*/, '')
-      .replace(/^[①②③④⑤⑥⑦⑧⑨⑩\d)\.\-•·:,;\s]+/, '')
+      // [v179] 목록 번호('1.', '1)', '①')만 제거 — '1톤 롤러', '4m 철근망', '2개걸이', '303동' 같은 선두 수량 숫자 절단 금지!
+      .replace(/^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\(?\d{1,2}\)\s*|\d{1,2}\.(?!\d)\s+|[-•·:,;\s])+/, '')
       .trim();
 
     // 장소 콜론 접두사 제거 (예: "근생 주변 흙막이 상부: 가설분전반 관리 불량(...)", "104동 수방컨테이너: ...")
@@ -1384,11 +1410,22 @@ export function resolveUnifiedPhotoBanner(record = {}) {
     /전등|소켓|조명|심선/.test(content) &&
     !/분전함|분전반|차단기/.test(content)
   );
-  const isGenericBanner = (cand) => !cand || /^(?:가시설|건설장비|작업방법|작업공도구|작업발판|보호구|전기시설|소방시설|작업장|추락|낙하|비래|붕괴|도괴|전복|전도|협착|충돌|감전|화재|폭발|질식|기타|해당없음|미확인|현장 부적합 작업 전경|안전기준 미준수)$/.test(cand);
+  const isGenericBanner = (cand) => !cand || /^(?:가시설|건설장비|작업방법|작업공도구|작업발판|보호구|전기시설|소방시설|작업장|추락|낙하|비래|붕괴|도괴|전복|전도|협착|충돌|감전|화재|폭발|질식|기타|해당없음|미확인|현장 부적합 작업 전경|안전기준 미준수|부적절한 작업방법|불안전한 동작·자세|위험구역 접근|방호장치 기능 무효화|기계·기구 무단 취급|보호구 미착용|안전작업절차 미준수|작업환경 및 안전시설 미흡)$/.test(cand);
 
-  // [v92] 1순위: DB에 확정 저장된 photoBanner 원문을 변형/절단 없이 그대로 반환!
-  const directBanner = String(record.photoBanner || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
-  if (directBanner && !isStaleLightDistributionBanner(directBanner) && !isGenericBanner(directBanner)) {
+  // [v172] 1순위: DB 저장 photoBanner 원문을 보존하되, 적색 배너 흰글씨 OCR 대표 오타는 자동 치유!
+  const healBannerOcrTypos = (str) => String(str || '')
+    .replace(/외부나가/g, '외부난간')
+    .replace(/논이\s*부족/g, '높이 부족')
+    .replace(/미석치/g, '미설치')
+    .replace(/먹티코세트|멀티코세트/g, '멀티콘센트')
+    .replace(/허용전르/g, '허용전류')
+    .replace(/판재\s*작업/g, '판개 작업')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const directBanner = healBannerOcrTypos(record.photoBanner || '');
+  if (directBanner && !isStaleLightDistributionBanner(directBanner) && !isGenericBanner(directBanner) && !hasGarbledKoreanNoise(directBanner) && !isGarbledBannerText(directBanner)) {
     return directBanner;
   }
 
@@ -1597,6 +1634,9 @@ export function hasGarbledKoreanNoise(text = '') {
   if (/\uFFFD|[ㄱ-ㅎㅏ-ㅣ]/.test(s)) return true;
   if (/^[|ㅣ¦!~—_=;:\s]{2,}/.test(s)) return true;
   if (/\[[^\]]*$/.test(s) || /^[^\[]*\]/.test(s)) return true;
+  // [v179] 'L_o' 같은 짧은 비한글 깨짐 파편 및 법규/본문 대표 OCR 깨짐('세14소', '의안', '망시', '와세메망', '사업추는', '원스', '음하않로', '얼음시안다') 즉시 감지
+  if (/^[A-Za-z0-9_.\-\s]{1,8}$/.test(s) && /_/.test(s)) return true;
+  if (/(?:세\s*\d+\s*소|의안\s*위[험엄]|위[험엄]의\s*망시|와세메망|안전작업\s*시\s*범|사업추는|음하않로|얼음시안다|산급인신기문|유칙세|선노의\s*방시|동로의\s*실시|외선축능|위험망시|싣거나\s*내리는\s*작['‘’`]|선사\s*안전|안선시공|토사붕과|일반사할|작업\s*증\s*점검)/i.test(s)) return true;
   if (/(?:시심|주탁|수탁|닥아|낙아|방시시실|방지시실|작입|삭입|삭보|식보|업적|화새|와새|에빙|예빙|에방|연상꽃|꽃가실|가실건물|와기|직게차|지게사|지계차|지게하|상비독는|활갈지원|태집해야|of\s*xi|\/\(K\)|\[\s*직게차|피장|안전인증증품|구조경로|능세|보서으|구으)/i.test(s)) return true;
   if (/[꽃뀛뜛뿧쬫폋긘뒨듼묠붜쀠쒸쯰]/.test(s)) return true;
   // 대괄호 [IZ...] 뒤에 1글자 이하만 남거나 비정상 짧은 파편으로 끊긴 경우
@@ -1664,8 +1704,13 @@ function areSafetyDomainsConflicting(titleDomain = '', ctxDomain = '', rawTitle 
   if (titleDomain && ctxDomain && titleDomain !== ctxDomain) {
     // 갱폼/거푸집 지침 본문에 '크레인 후크 체결/인양'이 언급되는 것은 정상 문맥이므로 허용!
     if ((titleDomain === '거푸집동바리' || ctxDomain === '거푸집동바리') && /갱폼|Gang\s*Form|거푸집|동바리|인양|크레인\s*후크/i.test(`${t} ${c}`) && !/제332조/.test(t)) return false;
-    // 거푸집동바리/철골/PC 공종에서 자재 양중·줄걸이 지침을 쓰는 것은 정상 문맥이므로 허용
-    if (titleDomain === '양중' && /양중|인양|크레인|줄걸이|보\s*설치/.test(c)) return false;
+    // 거푸집동바리/철골/철근/PC 공종에서 자재 양중·크레인·줄걸이 지침을 쓰는 것은 정상 문맥이므로 허용
+    if ((titleDomain === '양중' || titleDomain === '건설장비') && /양중|인양|크레인|줄걸이|보\s*설치|장비|띠장|작업지시자|유도자|구획/.test(c)) return false;
+    // 타워크레인 기초 단부 추락방지(P.36), 고소작업대 운반차량 고박(P.57), 고소작업대 구획/인원통제(P.81), IZ12B-109 용접·화기(P.11) 정상 문맥 허용
+    if (titleDomain === '추락' && /추락|단부|난간|개구부|안전대|생명줄/.test(c)) return false;
+    if (/하역|운반|적재|결속|고박/.test(t) && /운반|반출|적재|고박|상차|하차|결속/.test(c)) return false;
+    if (/고소작업대/.test(t) && /고소작업대|작업대\s*상승|케이지/.test(c)) return false;
+    if (/용접|용단|화기/.test(t) && /용접|용단|화기|불티|가연물|인화성/.test(c)) return false;
     // 인접 추락/비계/개구부/거푸집 간 세부 규칙 혼용은 문맥상 허용하되, 이종 대분류(전기·지게차·화재·사다리·양중·고소작업대) 간 충돌은 차단
     const strictGroup = new Set(['전기', '지게차', '화재', '사다리', '양중', '고소작업대']);
     if (strictGroup.has(titleDomain) || strictGroup.has(ctxDomain)) return true;
@@ -1708,10 +1753,12 @@ export const SafeGuidelineMemory = (() => {
   const isValidGuidelineQuality = (cleanTitle = '', cleanBody = '') => {
     const t = String(cleanTitle || '').trim();
     const b = String(cleanBody || '').trim();
-    if (!t || t.length < 4 || hasGarbledKoreanNoise(t) || isGarbledBannerText(t)) return false;
+    if (!t || t.length < 4 || !/[가-힣]{2,}/.test(t) || hasGarbledKoreanNoise(t) || isGarbledBannerText(t)) return false;
     if (/^(?:산업안전보건(?:기준에\s*관한\s*)?규칙|안전보건규칙|관계법규\s*적용\s*항목)$/.test(t)) return false;
+    if (/^Z12B?-|\]\s*\]$|['‘’`]$/.test(t)) return false;
     // 본문이 없거나 단순 절 제목('7.2.3 분전반' 등 18자 미만 파편)만 있는 불완전 지침은 무조건 배제
     if (!b || b.length < 18 || hasGarbledKoreanNoise(b) || isGarbledBannerText(b)) return false;
+    if (/(?:원스|흰스|직경\s*2\.7m\s*이상|울\s+타리|가\s+진\s+구조|·-·-·-)/.test(b)) return false;
     // [v62] 법적 의무 기준('~하여야 한다')이 아닌 과거형 위반 서술('~이루어지지 않았다', '~확보되지 않았다') 또는 제56조+벽이음 혼용 지침 배제
     if (/(?:이루어지지\s*않았다|확보되지\s*않았다|설치되지\s*않았다|준수되지\s*않았다)/.test(b)) return false;
     if (/제56조|작업발판의\s*구조/.test(t) && /벽이음|벽버팀/.test(b)) return false;
@@ -2173,7 +2220,7 @@ export function parseInterviewOpinions(raw = '') {
  * - 2순위: 원본 제목 깨짐/본문 누락 시 학습된 SafeGuidelineMemory 우선 재사용
  * - 3순위: 여전히 공란/깨짐/도메인 모순이면 클라이언트가 임의 법령 조문을 지어내지 않고 needsAiLaw=true로 AI(Qwen3-30B)에 위임
  */
-export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', contextText = '', workGroup = '', type = '', allowLocalGuidelineFallback = false } = {}) {
+export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', contextText = '', workGroup = '', type = '', allowLocalGuidelineFallback = false, preserveValidSaved = false } = {}) {
   const ctxRaw = String(contextText || '').trim();
   const lawFallbackRaw = String(law || '').trim();
   let title = String(rawLaw || '').trim();
@@ -2226,6 +2273,11 @@ export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', co
     .replace(/\[\s*(IZ[A-Z0-9]{1,4})[-\s_]*(\d{2,4})\s*\(?\s*([A-Z])\s*\)?\s*\]?/gi, (_, p, n, c) => `[${p.toUpperCase()}-${n}(${c.toUpperCase()})]`)
     .replace(/안전작업지침\s*\[/g, '안전작업지침 [')
     .replace(/\]\s*(?=[가-힣A-Za-z])/g, '] ')
+    // [v171] OCR 끝 절단('띠장설:' -> '[가시설공사-띠장설치]', 끝 콜론/미완결 괄호) 자동 복구
+    .replace(/현장\s*위험성평가표\s*\[?\s*가시설공사\s*[-–]\s*띠장설[:：]?\]?/g, '현장 위험성평가표 [가시설공사-띠장설치]')
+    .replace(/현장\s*위험성평가표\s*\[?\s*([가-힣A-Za-z0-9/\s]+[-–][가-힣A-Za-z0-9/\s]+)설[:：]?\]?$/g, '현장 위험성평가표 [$1설치]')
+    .replace(/([가-힣]{2,})설[:：]$/g, '$1설치')
+    .replace(/[:：]\s*$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -2241,20 +2293,21 @@ export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', co
     /(?:벽이음|벽버팀|가새|밑둥잡이)/.test(`${ctxFull} ${body}`) &&
     !/작업발판|발판\s*(?:폭|틈새|고정|이탈|미설치|불량|해체|미복구)/.test(ctxFull)
   );
-  const bodyConflictsWithCtx = Boolean(body && ctxRaw && areSafetyDomainsConflicting(bodyDomain, inferSafetyDomain(ctxRaw), body, ctxRaw));
-  if (bodyConflictsWithCtx || hasViolationPastTenseBody || hasScaffArt56WallTieMix) {
+  const bodyConflictsWithCtx = !preserveValidSaved && Boolean(body && ctxRaw && areSafetyDomainsConflicting(bodyDomain, inferSafetyDomain(ctxRaw), body, ctxRaw));
+  if (bodyConflictsWithCtx || (!preserveValidSaved && (hasViolationPastTenseBody || hasScaffArt56WallTieMix))) {
     body = '';
     mismatchReason = hasScaffArt56WallTieMix ? 'scaff_art56_walltie_mismatch' : (hasViolationPastTenseBody ? 'violation_tense_body' : 'body_domain_mismatch');
   }
 
-  const titleConflictsWithCtx = Boolean(title && areSafetyDomainsConflicting(titleDomain, ctxDomain, title, `${ctxFull} ${body}`));
-  const titleConflictsWithBody = Boolean(title && body && areSafetyDomainsConflicting(titleDomain, bodyDomain, title, body));
-  const titleGarbled = hasGarbledKoreanNoise(title);
+  const titleConflictsWithCtx = !preserveValidSaved && Boolean(title && areSafetyDomainsConflicting(titleDomain, ctxDomain, title, `${ctxFull} ${body}`));
+  const titleConflictsWithBody = !preserveValidSaved && Boolean(title && body && areSafetyDomainsConflicting(titleDomain, bodyDomain, title, body));
+  const titleTooShortOrNoKorean = Boolean(title && (title.length < 5 || !/[가-힣]{2,}/.test(title)));
+  const titleGarbled = hasGarbledKoreanNoise(title) || titleTooShortOrNoKorean;
 
   // 모순되거나 심각하게 손상된 원본 제목은 1순위로 신뢰할 수 없으므로 비우고(코드만 유지) 2순위/3순위로 넘김
   const preservedCode = extractGuidelineCode(title);
-  if (titleConflictsWithCtx || titleConflictsWithBody || hasScaffArt56WallTieMix) {
-    mismatchReason = mismatchReason || (titleConflictsWithBody ? 'title_body_mismatch' : 'title_ctx_mismatch');
+  if (titleConflictsWithCtx || titleConflictsWithBody || titleTooShortOrNoKorean || (!preserveValidSaved && hasScaffArt56WallTieMix)) {
+    mismatchReason = mismatchReason || (titleTooShortOrNoKorean ? 'title_garbled_stub' : (titleConflictsWithBody ? 'title_body_mismatch' : 'title_ctx_mismatch'));
     title = '';
   }
 
@@ -2289,9 +2342,10 @@ export function normalizeSafetyLawSpec({ rawLaw = '', lawBody = '', law = '', co
 
   const finalTitle = normalizeKoreanSpacing(title);
   // [v160] 제목과 본문이 최종 단계에서 서로 충돌 도메인(예: 터파기 작업 vs 거푸집 조립)이면 본문을 즉시 비워 불일치 원천 차단!
+  // [v173] 단, preserveValidSaved(렌더링·출력 단계)에서는 확정 저장된 원본 지침 본문을 절대 임의로 삭제하지 않음!
   const finalTitleDom = inferSafetyDomain(finalTitle);
   const finalBodyDom = inferSafetyDomain(body);
-  if (finalTitle && body && areSafetyDomainsConflicting(finalTitleDom, finalBodyDom, finalTitle, body)) {
+  if (!preserveValidSaved && finalTitle && body && areSafetyDomainsConflicting(finalTitleDom, finalBodyDom, finalTitle, body)) {
     body = '';
     mismatchReason = mismatchReason || 'final_title_body_mismatch';
   }

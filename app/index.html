@@ -42,7 +42,7 @@
   <script src="js/housing-edu-builder.js?v=20261226_v190"></script>
   <script src="js/ppt-generator.js?v=20261225_v182"></script>
   <script src="js/osh-rules-db.js?v=20261212_v106"></script>
-  <script src="js/lmstudio-client.js?v=20261225_v182"></script>
+  <script src="js/lmstudio-client.js?v=20270102_v197"></script>
   <script src="js/auto-email-client.js?v=20270102_v192"></script>
 </head>
 
@@ -443,14 +443,14 @@
                     style="font-size: 0.82rem; font-weight: 700; color: #991b1b; margin-bottom: 0;">
                     🚩 사진 상단 붉은색 요약 박스 (무엇을 안했는지 직시)
                   </label>
-                  <span style="font-size: 0.72rem; color: #dc2626; font-weight: 600;">(Qwen AI 자동 작성 연동)</span>
+                  <span style="font-size: 0.72rem; color: #dc2626; font-weight: 600;">(키워드 입력 시 Gemma-4 자동 확장 · 미입력 시 자동 요약)</span>
                 </div>
                 <input type="text" id="txtPhotoBanner" class="form-control"
                   style="border-color: #f87171; font-weight: 700; color: #991b1b; background: #ffffff;"
-                  placeholder="예) 양중작업 시 화물의 수평양중 미실시 (Qwen AI 자동 도출)">
+                  placeholder="예) 말비계 모서리 단부 추락방지 미조치 (사진+키워드만 넣어도 AI가 내용·표준분류 자동 작성)">
               </div>
 
-              <!-- [v91] AI 자동 분석 옵션 체크박스 (다음 단계 누르면 체크된 AI 자동 백그라운드 실행) -->
+              <!-- [v197] Gemma-4 멀티모달 AI 자동 분석 옵션 체크박스 (하드코딩 0% · 공식 표준정의서) -->
               <div
                 style="margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
                 <div
@@ -460,22 +460,22 @@
                     <span>🤖</span> <span>다음 단계 이동 시 자동 실행 AI</span>
                   </span>
                   <span id="lmStudioInlineStatus" style="font-size: 0.72rem; color: #16a34a; font-weight: 600;">
-                    (Gemma/Qwen AI 연동)
+                    (Gemma-4 멀티모달 · 공식 표준정의서 0% 하드코딩)
                   </span>
                 </div>
 
                 <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                  <label class="ai-opt-check" title="0초 로컬 규칙 분류 (기인물·공종·위험상황 즉시 매핑)">
-                    <input type="checkbox" id="chkAutoSmartAi" checked>
+                  <label class="ai-opt-check" title="0초 로컬 참고 분류 (보조 표시)">
+                    <input type="checkbox" id="chkAutoSmartAi">
                     <span>💡 스마트 AI</span>
                   </label>
-                  <label class="ai-opt-check" title="로컬 Qwen / Gemma-4 클라우드 AI 법령·등급·표준분류·사진요약 자동 분석">
+                  <label class="ai-opt-check" title="Gemma-4-26B + 공식 표준정의서(하드코딩 0%)로 사고유형·작업방법·9×9 기인물·법령 자동 분석">
                     <input type="checkbox" id="chkAutoCloudAi" checked>
-                    <span>✨ 로컬 Qwen AI</span>
+                    <span>✨ Gemma-4 표준정의 AI</span>
                   </label>
-                  <label class="ai-opt-check" title="텍스트가 부족할 때 첨부 사진을 Vision AI로 직접 판독합니다">
-                    <input type="checkbox" id="chkAutoVisionAi">
-                    <span>👁️ 사진 판독</span>
+                  <label class="ai-opt-check" title="첨부 사진 최대 2장을 Gemma-4 멀티모달로 1회 통합 판독 (~72N/건 · 일 약 132건)">
+                    <input type="checkbox" id="chkAutoVisionAi" checked>
+                    <span>👁️ 첨부 사진 함께 분석 (최대 2장)</span>
                   </label>
                 </div>
                 <!-- 기존 이벤트 호환용 숨김 트리거 버튼 -->
@@ -2432,7 +2432,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20270102_v196"></script>
+  <script type="module" src="js/app.js?v=20270102_v197"></script>
 </body>
 
 </html>

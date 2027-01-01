@@ -14,7 +14,7 @@ import {
   normalizeWorkMethod9x9,
   normalizeRoundText,
   SafeGuidelineMemory
-} from './text-normalizer.js?v=20261220_v164';
+} from './text-normalizer.js?v=20270102_v197';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 
@@ -6559,11 +6559,13 @@ function initLmStudio() {
     if (resultCard) resultCard.style.display = 'none';
   });
 
-  // ── ✨ Qwen AI 자동 분석 버튼 실행 (하드코딩 법령 규칙 전면 제거 · 부적합 내용 + 첨부 사진 Qwen 통합 판정) ──
+  // ── ✨ Gemma-4 멀티모달 AI 자동 분석 버튼 실행 (하드코딩 0% · 공식 표준정의서 + 사진 1~2장 통합 판정) ──
   btnAnalyze?.addEventListener('click', async () => {
-    const content = $('#txtContent')?.value.trim();
-    if (!content) {
-      toast('먼저 [부적합 내용]에 현장 지적사항을 입력하거나 음성으로 말씀하세요.', 'warning');
+    const content = $('#txtContent')?.value.trim() || '';
+    const photoBannerInput = $('#txtPhotoBanner')?.value.trim() || '';
+    const hasPhotos = Array.isArray(currentPhotos) && currentPhotos.length > 0;
+    if (!content && !photoBannerInput && !hasPhotos) {
+      toast('먼저 [부적합 내용], [사진 요약 키워드] 또는 [현장 사진]을 입력해 주세요.', 'warning');
       $('#txtContent')?.focus();
       return;
     }
@@ -6571,23 +6573,18 @@ function initLmStudio() {
     const btnIcon = $('#lmStudioBtnIcon');
     const btnText = $('#lmStudioBtnText');
 
-    // [0단계] 기존 스마트 AI 분류가 나와 있다면 먼저 자동 적용하여 동기화
-    if (smartResult && !smartRecommendationApplied) {
-      $('#btnApplySmart')?.click();
-    }
-
-    // [1단계] Cloud AI 실시간 심층 분석 (체크박스 사진 판독 여부 또는 수동 버튼에 따라 Vision on/off)
+    // [1단계] Cloud AI 실시간 심층 분석 (Gemma-4 멀티모달: 사진 최대 2장 + 공식 표준정의서 0% 하드코딩)
     const forceVision = Boolean(btnAnalyze._forceVisionOnce);
     const skipVision = Boolean(btnAnalyze._skipVisionOnce);
     btnAnalyze._forceVisionOnce = false;
     btnAnalyze._skipVisionOnce = false;
     const autoUseVision = forceVision
-      ? (currentPhotos.length > 0)
+      ? hasPhotos
       : (skipVision
         ? false
         : (window.SafeLocalAI?.shouldAutoUseVision
-          ? window.SafeLocalAI.shouldAutoUseVision(content, currentPhotos)
-          : false));
+          ? window.SafeLocalAI.shouldAutoUseVision(content || photoBannerInput, currentPhotos)
+          : hasPhotos));
     btnAnalyze.disabled = true;
     const btnVision = $('#btnLmStudioVisionAnalyze');
     if (btnVision) btnVision.disabled = true;
@@ -6597,13 +6594,13 @@ function initLmStudio() {
     if (statusBanner) {
       statusBanner.style.display = 'block';
       statusBanner.textContent = autoUseVision
-        ? '⏳ Vision + AI 사진·법령 정밀 분석 중... (2~6단계 자동 입력)'
-        : '⏳ AI 표준분류·산안법·사진요약 백그라운드 분석 중... (2~6단계 자동 입력)';
+        ? `⏳ Gemma-4 멀티모달 AI 사진 ${Math.min(2, currentPhotos.length)}장 + 공식 표준정의서 통합 분석 중...`
+        : '⏳ Gemma-4 AI 공식 표준정의서·산안법·사진요약 분석 중...';
     }
     if (btnIcon) btnIcon.textContent = '⏳';
     if (btnText) btnText.textContent = autoUseVision
-      ? '👁️ Vision + Cloud AI 사진 판독 중...'
-      : '⚡ 초고속 Cloud AI 표준분류·산안법 분석 중...';
+      ? `👁️ Gemma-4 멀티모달 사진 ${Math.min(2, currentPhotos.length)}장 판독 중...`
+      : '⚡ Gemma-4 공식 표준정의서·산안법 분석 중...';
 
     const myAiSessionSeq = formSessionSeq;
     try {
@@ -6612,10 +6609,13 @@ function initLmStudio() {
         workGroup: $('#txtWorkGroup')?.value || '',
         location: $('#txtLocation')?.value || '',
         locationCategory: $('#txtLocationCategory')?.value || '',
+        subcontractor: $('#txtSubcontractor')?.value || '',
+        photoBanner: photoBannerInput,
         productType: $('#selProductType')?.value || '공동주택',
         progressRate: $('#txtProgressRate')?.value || 35,
         useVision: autoUseVision,
-        photos: autoUseVision ? currentPhotos.slice() : []
+        photos: autoUseVision ? currentPhotos.slice(0, 2) : [],
+        records: (typeof store !== 'undefined' && Array.isArray(store.records)) ? store.records : []
       };
 
       const res = await window.SafeLocalAI.streamAnalyzeSafetyText(content, extraContext, (prog) => {
@@ -6625,7 +6625,18 @@ function initLmStudio() {
       // [v97] 분석 도중 등록 저장/초기화가 완료된 경우 구 분석 결과가 새 입력폼을 덮어쓰지 않도록 즉시 중단
       if (myAiSessionSeq !== formSessionSeq) return;
 
-      // Qwen AI 판정 결과 반영 (PM 판정결과는 PDF/사용자 직접 입력 전용이므로 AI가 임의 주입하지 않음)
+      // [v197] 짧은 키워드/사진만으로 분석한 경우 Gemma-4가 생성한 구체적 부적합 내용을 자동 채움
+      if (res.content && $('#txtContent')) {
+        const curC = $('#txtContent').value.trim();
+        if (!curC || curC === '사진 참조' || (curC.length <= 22 && res.content.length > curC.length + 8)) {
+          $('#txtContent').value = res.content;
+        }
+      }
+      if (res.auditProposal && $('#txtAuditProposal') && !$('#txtAuditProposal').value.trim()) {
+        $('#txtAuditProposal').value = res.auditProposal;
+      }
+
+      // Gemma-4 공식 표준정의서 판정 결과 반영 (PM 판정결과는 PDF/사용자 직접 입력 전용)
       if (res.severity === '중부적합') $('#btnSeverityMajor')?.click();
       else if (res.severity === '경부적합') $('#btnSeverityMinor')?.click();
       if (res.law && $('#txtLaw')) $('#txtLaw').value = res.law;
@@ -6643,7 +6654,7 @@ function initLmStudio() {
       if (res.workGroup && $('#txtWorkGroup')) {
         $('#txtWorkGroup').value = res.workGroup;
         if (!$('#selWorkGroupMid')?.value && $('#selWorkGroupMid')) {
-          const inferredMid = resolveWorkGroupMid(res.workGroup, '', content);
+          const inferredMid = resolveWorkGroupMid(res.workGroup, '', $('#txtContent')?.value || content);
           if (inferredMid) {
             $('#selWorkGroupMid').value = inferredMid;
             $('#selWorkGroupMid').dispatchEvent(new Event('change'));
@@ -6651,7 +6662,7 @@ function initLmStudio() {
         }
       }
       if (res.workMethod && $('#txtWorkName')) {
-        $('#txtWorkName').value = normalizeWorkMethod9x9(res.workMethod, `${res.workGroup || ''} ${content}`);
+        $('#txtWorkName').value = normalizeWorkMethod9x9(res.workMethod, res.workGroup || '', $('#txtContent')?.value || content);
       }
       if (res.hazardType && $('#txtType')) $('#txtType').value = res.hazardType;
       if (res.agentMajor) {
@@ -6671,22 +6682,16 @@ function initLmStudio() {
         if ($('#txtMatrixSpec')) $('#txtMatrixSpec').value = res.agentMinor;
       }
       if (typeof setPackageSelection === 'function') {
-        const hasAnyAgentHint = Boolean(res.agentMajor || res.agentMid || res.item || res.agentMinor || content);
+        const hasAnyAgentHint = Boolean(res.agentMajor || res.agentMid || res.item || res.agentMinor);
         if (hasAnyAgentHint) {
           try { setPackageSelection(res.agentMajor || '', res.agentMid || res.item || '', res.agentMinor || ''); } catch (e) { }
         }
       }
-      // [v74] Cloud/Qwen AI 분석 결과도 3단계(불안전 상태·행동) 및 4단계(근본원인 관리감독·안전시스템)에 즉시 자동 반영
       if (res.condition && $('#txtCondition')) $('#txtCondition').value = res.condition;
       if (res.action && $('#txtAction')) $('#txtAction').value = res.action;
       if (res.rootCauseMgmt && $('#txtRootCauseMgmt')) $('#txtRootCauseMgmt').value = res.rootCauseMgmt;
       if (res.rootCauseSystem && $('#txtRootCauseSystem')) $('#txtRootCauseSystem').value = res.rootCauseSystem;
-      if (typeof smartResult !== 'undefined' && smartResult) {
-        if ($('#txtCondition') && !$('#txtCondition').value.trim() && smartResult.상태) $('#txtCondition').value = smartResult.상태;
-        if ($('#txtAction') && !$('#txtAction').value.trim() && smartResult.행동) $('#txtAction').value = smartResult.행동;
-        if ($('#txtRootCauseMgmt') && !$('#txtRootCauseMgmt').value.trim() && smartResult.근본원인_관리감독) $('#txtRootCauseMgmt').value = smartResult.근본원인_관리감독;
-        if ($('#txtRootCauseSystem') && !$('#txtRootCauseSystem').value.trim() && smartResult.근본원인_안전시스템) $('#txtRootCauseSystem').value = smartResult.근본원인_안전시스템;
-      }
+      if (res.stakeholder && $('#txtStakeholder')) $('#txtStakeholder').value = res.stakeholder;
       if (Array.isArray(res.mgmtCauses) && res.mgmtCauses.length) {
         if ($('#chkMgmtPlanNotMade')) $('#chkMgmtPlanNotMade').checked = res.mgmtCauses.includes('계획 미수립');
         if ($('#chkMgmtPlanNotFollowed')) $('#chkMgmtPlanNotFollowed').checked = res.mgmtCauses.includes('계획 미이행');
@@ -6697,44 +6702,83 @@ function initLmStudio() {
         updateCauseChips();
       }
       if ($('#chkHoldPoint')) $('#chkHoldPoint').checked = !!res.holdPoint;
-      if (res.photoBanner && $('#txtPhotoBanner')) $('#txtPhotoBanner').value = res.photoBanner;
+      if (res.photoBanner && $('#txtPhotoBanner') && !photoBannerInput) $('#txtPhotoBanner').value = res.photoBanner;
 
       if (resultCard && resultBody) {
+        const escapeHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const engineBadge = res.usedMultimodal
+          ? `<span style="background:#ede9fe; color:#5b21b6; padding:1px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">👁️ Gemma-4 멀티모달 (사진 ${res.photoCount || 1}장 · 하드코딩 0%)</span>`
+          : `<span style="background:#ecfeff; color:#155e75; padding:1px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">📘 공식 표준정의서 (하드코딩 0%)</span>`;
         const guidelineBadge = res.guidelineApplied
-          ? `<span style="background:#dcfce7; color:#166534; padding:1px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">📚 학습 안전작업지침 Qwen 적합검증 통과</span>`
-          : `<span style="background:#dbeafe; color:#1e40af; padding:1px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">⚖️ Qwen 산안법 직접 판정</span>`;
+          ? `<span style="background:#dcfce7; color:#166534; padding:1px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">📚 학습 안전작업지침 채택</span>`
+          : `<span style="background:#dbeafe; color:#1e40af; padding:1px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">⚖️ 2027 산안규칙 원문 판정</span>`;
+        const uncertainHtml = (Array.isArray(res.uncertainFields) && res.uncertainFields.length > 0)
+          ? `<div style="margin-top:6px; padding:6px 8px; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; font-size:0.76rem;">
+              <strong style="color:#92400e;">❓ 경계 확인 제안 (원클릭 변경 · 뉴런 0):</strong>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:4px;">
+                ${res.uncertainFields.map((u) => {
+                  const fLabel = { type: '사고유형', workMethod: '작업방법', workGroup: '공종', agentMinor: '기인물', severity: '등급' }[u.field] || u.field;
+                  return `<span style="display:inline-flex; align-items:center; gap:3px; background:#ffffff; border:1px solid #fcd34d; border-radius:5px; padding:2px 6px;">
+                    <span style="color:#78350f; font-weight:700;">${escapeHtml(fLabel)}:</span>
+                    ${(u.candidates || []).map(cand => `<button type="button" class="btn-uncertain-pick" data-field="${escapeHtml(u.field)}" data-val="${escapeHtml(cand)}" style="border:1px solid #cbd5e1; background:#f8fafc; border-radius:4px; padding:1px 5px; font-size:0.72rem; cursor:pointer; font-weight:600; color:#0f172a;">${escapeHtml(cand)}</button>`).join('')}
+                  </span>`;
+                }).join('')}
+              </div>
+            </div>`
+          : '';
         resultBody.innerHTML = `
           <div style="margin-bottom: 5px; display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
             <strong>등급 판정:</strong> <span style="font-weight: 700; color: ${res.severity === '중부적합' ? '#dc2626' : '#d97706'};">${res.severity === '중부적합' ? '🚨 중부적합 (즉시 작업중지 요건)' : '⚠️ 경부적합 (시정조치 권고)'}</span>
             ${res.holdPoint ? '<span style="background:#fee2e2; color:#dc2626; padding:1px 5px; border-radius:3px; font-size:0.75rem; font-weight:700;">🚨 Hold Point 위반</span>' : ''}
+            ${engineBadge}
             ${guidelineBadge}
           </div>
+          ${res.hazardMechanism ? `
+            <div style="margin-bottom: 5px; font-size: 0.78rem; color: #312e81; background: #eef2ff; padding: 5px 8px; border-radius: 5px;">
+              <strong>⚡ 위험 메커니즘:</strong> ${escapeHtml(res.hazardMechanism)}
+            </div>
+          ` : ''}
           <div style="margin-bottom: 5px; font-size: 0.78rem; color: #334155;">
             <strong>표준분류:</strong>
-            장소분류 <b>${res.locationCategory || '-'}</b> ·
-            공종 <b>${res.workGroupMid || '-'} &gt; ${res.workGroup || '-'}</b> ·
-            작업방법 <b>${res.workMethod || '-'}</b> ·
-            기인물 <b>${res.agentMajor || '-'} &gt; ${res.agentMid || '-'} &gt; ${res.agentMinor || '-'}</b>
+            사고유형 <b>${escapeHtml(res.hazardType || res.type || '-')}</b> ·
+            장소분류 <b>${escapeHtml(res.locationCategory || '-')}</b> ·
+            공종 <b>${escapeHtml(res.workGroupMid || '-')} &gt; ${escapeHtml(res.workGroup || '-')}</b> ·
+            작업방법 <b>${escapeHtml(res.workMethod || '-')}</b> ·
+            기인물 <b>${escapeHtml(res.agentMajor || '-')} &gt; ${escapeHtml(res.agentMid || '-')} &gt; ${escapeHtml(res.agentMinor || '-')}</b>
           </div>
           ${res.photoBanner ? `
             <div style="margin-bottom: 5px;">
-              <strong>사진 상단 배너:</strong> <span style="color:#c00000; font-weight:700; background:#fef2f2; padding:2px 6px; border-radius:4px; border:1px solid #fecaca;">🚩 ${res.photoBanner}</span>
+              <strong>사진 상단 배너:</strong> <span style="color:#c00000; font-weight:700; background:#fef2f2; padding:2px 6px; border-radius:4px; border:1px solid #fecaca;">🚩 ${escapeHtml(res.photoBanner)}</span>
             </div>
           ` : ''}
           <div style="margin-bottom: 5px;">
-            <strong>관련 근거:</strong> <span style="color:#1e40af; font-weight:700;">${res.law || '(AI 판정 없음)'}</span>
-            ${res.guidelineReason ? `<div style="font-size:0.74rem; color:#475569; margin-top:2px;">↳ 검토 사유: ${res.guidelineReason}</div>` : ''}
+            <strong>관련 근거:</strong> <span style="color:#1e40af; font-weight:700;">${escapeHtml(res.law || '(AI 판정 없음)')}</span>
+            ${res.guidelineReason ? `<div style="font-size:0.74rem; color:#475569; margin-top:2px;">↳ 검토 사유: ${escapeHtml(res.guidelineReason)}</div>` : ''}
           </div>
           ${res.lawBody ? `
-            <div style="margin-bottom: 5px; font-size: 0.78rem; color: #334155; background: #eff6ff; padding: 5px 8px; border-radius: 4px; white-space: pre-line;">${res.lawBody}</div>
+            <div style="margin-bottom: 5px; font-size: 0.78rem; color: #334155; background: #eff6ff; padding: 5px 8px; border-radius: 4px; white-space: pre-line;">${escapeHtml(res.lawBody)}</div>
           ` : ''}
           <div style="margin-bottom: 5px;">
-            <strong>법적 판단:</strong> <span>${res.analysis || ''}</span>
+            <strong>법적 판단:</strong> <span>${escapeHtml(res.analysis || '')}</span>
           </div>
+          ${uncertainHtml}
         `;
+        resultBody.querySelectorAll('.btn-uncertain-pick').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const f = btn.dataset.field;
+            const v = btn.dataset.val;
+            if (!v) return;
+            if (f === 'type' && $('#txtType')) $('#txtType').value = v;
+            else if (f === 'workMethod' && $('#txtWorkName')) $('#txtWorkName').value = v;
+            else if (f === 'workGroup' && $('#txtWorkGroup')) $('#txtWorkGroup').value = v;
+            else if (f === 'agentMinor' && $('#txtAgentMinor')) { $('#txtAgentMinor').value = v; if ($('#txtAgent')) $('#txtAgent').value = v; }
+            else if (f === 'severity') (v === '중부적합' ? $('#btnSeverityMajor') : $('#btnSeverityMinor'))?.click();
+            toast(`✅ [${v}] 항목으로 즉시 변경되었습니다. (AI 뉴런 0)`, 'success', 1800);
+          });
+        });
         const resSummaryEl = $('#lmStudioResultSummaryText');
         if (resSummaryEl) {
-          resSummaryEl.innerHTML = `<span>🤖</span> <span>AI 법적 분석 완료 · ${res.severity || '중부적합'}${res.law ? ' · ' + res.law.slice(0, 26) : ''} ▾</span>`;
+          resSummaryEl.innerHTML = `<span>🤖</span> <span>Gemma-4 분석 완료 · ${escapeHtml(res.severity || '중부적합')} · ${escapeHtml(res.hazardType || res.type || '')}${res.law ? ' · ' + escapeHtml(res.law.slice(0, 24)) : ''} ▾</span>`;
         }
         const resDetailsEl = $('#lmStudioResultDetails');
         if (resDetailsEl) resDetailsEl.open = false;
@@ -6749,13 +6793,13 @@ function initLmStudio() {
         lawBody: aiAnalyzedLawBody || '',
         photoBanner: $('#txtPhotoBanner')?.value || ''
       });
-      toast(`🎉 AI 분석 완료: [${res.severity}] · 표준분류(장소/공종/작업방법/기인물) · 관련근거가 자동 반영되었습니다!`, 'success');
+      toast(`🎉 Gemma-4 분석 완료: [${res.severity}] ${res.hazardType || ''} · ${res.agentMajor || ''}>${res.agentMid || ''}>${res.agentMinor || ''} 자동 반영!`, 'success');
       if (statusBanner) {
         statusBanner.style.display = 'block';
         statusBanner.style.background = '#f0fdf4';
         statusBanner.style.borderColor = '#86efac';
         statusBanner.style.color = '#15803d';
-        statusBanner.textContent = `✅ AI 자동 분석 완료 (${res.severity || '중부적합'} · ${res.workGroup || '공종'} · ${res.law ? res.law.slice(0, 26) : '법령'})`;
+        statusBanner.textContent = `✅ Gemma-4 ${res.usedMultimodal ? `멀티모달(사진 ${res.photoCount || 1}장)` : '표준정의'} 분석 완료 (${res.severity || '중부적합'} · ${res.hazardType || ''} · ${res.workMethod || ''})`;
       }
       window._updateWizardStepCompletionBadges?.();
     } catch (err) {
@@ -10528,52 +10572,46 @@ function showDuplicateApprovalModal(dupResult, batchItems = []) {
   };
   window._updateWizardStepCompletionBadges = updateWizardStepCompletionBadges;
 
-  // [v91] 1단계 체크된 AI 백그라운드 즉시 실행 (스마트 AI + 로컬 Qwen/클라우드 AI + 선택 사진 판독)
+  // [v197] 1단계 체크된 AI 백그라운드 즉시 실행 (Gemma-4 멀티모달 사진 1~2장 + 공식 표준정의서 0% 하드코딩)
   const runCheckedAiFromStep1 = (force = false) => {
     const chkSmart = document.getElementById('chkAutoSmartAi');
     const chkCloud = document.getElementById('chkAutoCloudAi');
     const chkVision = document.getElementById('chkAutoVisionAi');
-    const useSmart = chkSmart ? chkSmart.checked : true;
+    const useSmart = chkSmart ? chkSmart.checked : false;
     const useCloud = chkCloud ? chkCloud.checked : true;
-    const useVision = chkVision ? chkVision.checked : false;
+    const useVision = chkVision ? chkVision.checked : true;
 
     const txtContentEl = document.getElementById('txtContent');
     let content = (txtContentEl?.value || '').trim();
+    const banner = (document.getElementById('txtPhotoBanner')?.value || '').trim();
     const photoCount = Array.isArray(currentPhotos) ? currentPhotos.length : 0;
 
     if (!useSmart && !useCloud && !useVision) {
       if (force) toast('실행할 AI 옵션을 1개 이상 체크해 주세요.', 'warning');
       return;
     }
-    if (!content && !(useVision && photoCount > 0)) {
-      if (force) toast('먼저 [부적합 내용]을 입력하거나 사진을 첨부해 주세요.', 'warning');
+    if (!content && !banner && !(useVision && photoCount > 0)) {
+      if (force) toast('먼저 [부적합 내용], [사진 요약 키워드] 또는 [현장 사진]을 입력해 주세요.', 'warning');
       return;
     }
 
-    const sig = `${content}__p${photoCount}__${useSmart ? 1 : 0}${useCloud ? 1 : 0}${useVision ? 1 : 0}`;
+    const sig = `${content}__${banner}__p${photoCount}__${useSmart ? 1 : 0}${useCloud ? 1 : 0}${useVision ? 1 : 0}`;
     if (!force && sig === lastWizardAutoAiSig) return;
     lastWizardAutoAiSig = sig;
 
-    // 1) 스마트 AI (0초 즉시 로컬 매핑 + 자동 적용)
+    // 1) 스마트 AI (체크 시 보조 참고)
     if (useSmart && content) {
       try {
         if (typeof runSmartClassification === 'function') {
           runSmartClassification(true);
-          if (typeof smartResult !== 'undefined' && smartResult && !smartRecommendationApplied) {
-            document.getElementById('btnApplySmart')?.click();
-          }
         }
       } catch (e) { console.warn('Smart AI auto-run error:', e); }
     }
 
-    // 2) 로컬 Qwen / Gemma-4 클라우드 AI (+ 사진 판독 옵션) 백그라운드 실행
+    // 2) Gemma-4 멀티모달 클라우드 AI (사진 최대 2장 + 공식 표준정의서 0% 하드코딩)
     if (useCloud || useVision) {
       const btnAnalyze = document.getElementById('btnLmStudioAnalyze');
       if (btnAnalyze && !btnAnalyze.disabled) {
-        if (useVision && photoCount > 0 && !content && txtContentEl) {
-          txtContentEl.value = '사진 참조';
-          content = '사진 참조';
-        }
         if (useVision && photoCount === 0 && !useCloud) {
           toast('👁️ 사진 판독을 실행하려면 사진을 1장 이상 첨부해 주세요.', 'warning');
         } else {
