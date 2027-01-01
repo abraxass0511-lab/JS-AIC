@@ -6392,7 +6392,8 @@ function initLmStudio() {
       }
     }
     if (qNumbers) {
-      qNumbers.textContent = `남은 ${remaining.toLocaleString()} / ${safeCap.toLocaleString()} N (안전상한)`;
+      const syncTag = q.cfAnalyticsSynced ? ' · ☁️ 계정 실측' : '';
+      qNumbers.textContent = `남은 ${remaining.toLocaleString()} / ${safeCap.toLocaleString()} N (안전상한${syncTag})`;
       qNumbers.style.color = isExhausted ? '#b91c1c' : (isLow ? '#b45309' : '#166534');
     }
     if (qBar) {
@@ -6461,8 +6462,16 @@ function initLmStudio() {
       const q = await window.SafeLocalAI.fetchAiQuota({ forceRefresh, probe: forceRefresh });
       if (q) {
         renderAiQuotaWidget(q);
-        if (q.justRecovered && typeof showToast === 'function') {
-          showToast('🟢 Cloudflare AI 한도 잠금이 해제되어 자동 복구되었습니다!', 'success');
+        if (q.justRecovered && typeof toast === 'function') {
+          toast('🟢 Cloudflare AI 한도 잠금이 해제되어 자동 복구되었습니다!', 'success');
+        } else if (forceRefresh && typeof toast === 'function') {
+          if (q.cfAnalyticsSynced) {
+            toast(`☁️ Cloudflare 계정 전체 실측 사용량(${Number(q.cfRealNeurons || 0).toLocaleString()}N)을 반영했습니다!`, 'success', 3500);
+          } else if (q.cfAnalyticsConfigured && q.cfAnalyticsError) {
+            toast(`⚠️ Cloudflare 실측 조회 오류: ${q.cfAnalyticsError}`, 'warning', 4500);
+          } else if (q.cfAnalyticsConfigured === false) {
+            toast('ℹ️ 계정 전체 실측 동기화를 위해 Worker에 CF_API_TOKEN(Account Analytics: Read) 시크릿을 추가해 주세요.', 'info', 4500);
+          }
         }
       }
     } finally {
