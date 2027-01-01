@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SafePatrol - 현장 패트롤 부적합 관리</title>
-  <link rel="stylesheet" href="css/style.css?v=20261206_v93">
+  <link rel="stylesheet" href="css/style.css?v=20270102_v192">
   <style>
     @keyframes spin {
       from {
@@ -43,7 +43,7 @@
   <script src="js/ppt-generator.js?v=20261225_v182"></script>
   <script src="js/osh-rules-db.js?v=20261212_v106"></script>
   <script src="js/lmstudio-client.js?v=20261225_v182"></script>
-  <script src="js/auto-email-client.js?v=20270102_v191"></script>
+  <script src="js/auto-email-client.js?v=20270102_v192"></script>
 </head>
 
 <body>
@@ -73,7 +73,7 @@
       </div>
       <span id="appVersionBadge"
         style="font-size: 0.7rem; font-weight: 800; padding: 3px 7px; border-radius: 12px; background: rgba(255, 255, 255, 0.18); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.34); letter-spacing: 0.02em; white-space: nowrap;"
-        title="현재 배포 버전 (업데이트 반영 확인용)">v191</span>
+        title="현재 배포 버전 (업데이트 반영 확인용)">v192</span>
     </div>
   </header>
 
@@ -1375,9 +1375,10 @@
             0건</span>
         </div>
 
-        <!-- 통합 필터 카드 (기간 · 점검차수 · 현장) -->
-        <div
-          style="background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 10px; padding: 11px 12px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;">
+        <!-- 통합 필터 카드 (기간 · 점검차수 · 현장 — 양식 모음집 & 메일 발송 탭 공유) -->
+        <div id="exportFilterSlot">
+          <div id="sharedExportFilterCard"
+            style="background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 10px; padding: 11px 12px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;">
           <!-- 1. 기간 선택 -->
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
@@ -1437,112 +1438,6 @@
             </select>
           </div>
         </div>
-
-        <!-- ── 📧 [v191] 내 메일로 복수 양식 자동 보내기 (Brevo API 연동) ── -->
-        <div id="boxBatchAutoEmail"
-          style="border: 1.5px solid #3b82f6; border-radius: 12px; padding: 13px 13px; margin-bottom: 14px; background: linear-gradient(180deg, #eff6ff 0%, #ffffff 38%);">
-          <div
-            style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 9px;">
-            <div style="font-size: 0.9rem; font-weight: 800; color: #1e3a8a;">📧 내 메일로 복수 양식 자동 보내기</div>
-            <span id="batchEmailStatusBadge"
-              style="font-size: 0.72rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: #e2e8f0; color: #475569; white-space: nowrap;">
-              연결 확인 중...
-            </span>
-          </div>
-
-          <!-- 수신 이메일 입력 (1회 저장 시 자동 기억) -->
-          <div style="display: flex; gap: 6px; align-items: center; margin-bottom: 10px;">
-            <input type="email" id="txtAutoEmailTo" class="form-control"
-              placeholder="내 이메일 입력 (예: hong@naver.com · 자동 저장)"
-              autocomplete="email"
-              style="flex: 1; padding: 8px 10px; font-size: 0.84rem; background: #ffffff; border: 1.5px solid #93c5fd;">
-            <button type="button" id="btnRefreshEmailStatus" class="btn btn-outline"
-              style="padding: 8px 10px; font-size: 0.78rem; white-space: nowrap; flex-shrink: 0; border-color: #cbd5e1; color: #334155;"
-              title="Cloudflare Worker 메일 발송 연결 상태 새로고침">🔄</button>
-          </div>
-
-          <!-- 보낼 양식 복수 선택 -->
-          <div
-            style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
-            <span style="font-size: 0.78rem; font-weight: 700; color: #334155;">보낼 양식 선택 (복수 선택 가능)</span>
-            <div style="display: flex; gap: 4px;">
-              <button type="button" id="btnMailFormsAll" class="chip"
-                style="padding: 2px 7px; font-size: 0.71rem;">전체</button>
-              <button type="button" id="btnMailFormsDefault" class="chip"
-                style="padding: 2px 7px; font-size: 0.71rem;">기본</button>
-              <button type="button" id="btnMailFormsNone" class="chip"
-                style="padding: 2px 7px; font-size: 0.71rem;">해제</button>
-            </div>
-          </div>
-
-          <div id="gridBatchMailForms"
-            style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px;">
-            <label
-              style="display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.78rem; font-weight: 700; color: #0f172a; cursor: pointer;">
-              <input type="checkbox" class="chk-batch-mail-form" value="excel" checked>
-              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📥 부적합 리스트 (.xlsx)</span>
-            </label>
-            <label
-              style="display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.78rem; font-weight: 700; color: #0f172a; cursor: pointer;">
-              <input type="checkbox" class="chk-batch-mail-form" value="jangpyo" checked>
-              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📑 점검장표 PPT (.pptx)</span>
-            </label>
-            <label
-              style="display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.78rem; font-weight: 700; color: #0f172a; cursor: pointer;">
-              <input type="checkbox" class="chk-batch-mail-form" value="word">
-              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📝 점검 리스트(워드)</span>
-            </label>
-            <label
-              style="display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.78rem; font-weight: 700; color: #0f172a; cursor: pointer;">
-              <input type="checkbox" class="chk-batch-mail-form" value="checkupExcel">
-              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📋 점검 리스트(엑셀)</span>
-            </label>
-            <label
-              style="display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.78rem; font-weight: 700; color: #0f172a; cursor: pointer;">
-              <input type="checkbox" class="chk-batch-mail-form" value="managerPpt">
-              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📊 관리자용 PPT (.pptx)</span>
-            </label>
-            <label
-              style="display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.78rem; font-weight: 700; color: #0f172a; cursor: pointer;">
-              <input type="checkbox" class="chk-batch-mail-form" value="detailHtml">
-              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🌐 관리자 상세 (.html)</span>
-            </label>
-            <label
-              style="display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.78rem; font-weight: 700; color: #0f172a; cursor: pointer;">
-              <input type="checkbox" class="chk-batch-mail-form" value="workerPpt">
-              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">👷 근로자 TBM (.pptx)</span>
-            </label>
-            <label
-              style="display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.78rem; font-weight: 700; color: #0f172a; cursor: pointer;">
-              <input type="checkbox" class="chk-batch-mail-form" value="housingEdu">
-              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🎓 주택 안전관리 (.html)</span>
-            </label>
-          </div>
-
-          <button type="button" id="btnBatchAutoEmail" class="btn btn-primary"
-            style="width: 100%; padding: 11px 12px; font-size: 0.88rem; font-weight: 800; background: linear-gradient(135deg, #1d4ed8, #2563eb); border-color: #1d4ed8;">
-            📤 선택한 2개 양식 내 메일로 자동 보내기
-          </button>
-
-          <div id="batchEmailStatusBox"
-            style="display: none; margin-top: 8px; padding: 9px 11px; border-radius: 8px; font-size: 0.78rem; line-height: 1.5; font-weight: 600;">
-          </div>
-
-          <div style="margin-top: 7px; font-size: 0.71rem; color: #64748b; line-height: 1.45;">
-            ※ 9MB 이하 파일은 메일에 직접 첨부되며, 초과 대용량 PPT는 7일간 유효한 원클릭 다운로드 링크로 자동 동봉됩니다. (AI 뉴런 0)
-          </div>
-
-          <details id="boxBrevoSetupGuide" style="display: none; margin-top: 8px; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 10px; font-size: 0.75rem; color: #78350f; line-height: 1.55;">
-            <summary style="cursor: pointer; font-weight: 800; color: #92400e;">⚙️ 최초 1회 설정 안내 (Brevo 무료 일 300통)</summary>
-            <ol style="margin: 6px 0 0 18px; padding: 0;">
-              <li><b>Brevo.com</b> 무료 가입(카드 불필요) → <b>Senders</b> 메뉴에서 본인 이메일 1회 인증</li>
-              <li><b>SMTP &amp; API → API Keys</b>에서 새 키 발급 (<code>xkeysib-...</code>)</li>
-              <li>Cloudflare Worker(<code>safepatrol-relay</code>) → <b>Settings → Variables and Secrets</b>에 아래 2개 Secret 추가 후 새로고침:<br>
-                <code>BREVO_API_KEY</code> = 발급받은 키<br>
-                <code>BREVO_SENDER_EMAIL</code> = Brevo에 인증한 발신자 이메일
-              </li>
-            </ol>
-          </details>
         </div>
 
         <!-- 다운로드 항목 (심플 3단 카드) -->
@@ -1657,6 +1552,183 @@
         </div>
       </div>
     </section>
+
+    <!-- View 5: 📧 메일 발송 (v192 별도 전용 탭 — 인증된 내 메일 자동 수신 + 양식별 실시간 용량 표시) -->
+    <section id="viewMail" class="view-section">
+      <div class="card">
+        <div class="card-title"
+          style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span>📧 메일 발송</span>
+            <span id="mailMatchCountBadge"
+              style="font-size: 0.76rem; font-weight: 800; color: #1d4ed8; background: #dbeafe; padding: 3px 9px; border-radius: 999px;">대상
+              0건</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 5px;">
+            <span id="batchEmailStatusBadge"
+              style="font-size: 0.72rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: #e2e8f0; color: #475569; white-space: nowrap;">
+              연결 확인 중...
+            </span>
+            <button type="button" id="btnRefreshEmailStatus" class="btn btn-outline"
+              style="padding: 3px 7px; font-size: 0.74rem; border-color: #cbd5e1; color: #334155;"
+              title="메일 서버 연결 상태 새로고침">🔄</button>
+          </div>
+        </div>
+
+        <!-- 공유 필터 카드가 이 슬롯으로 자동 배치됨 (기간 · 점검차수 · 현장) -->
+        <div id="mailFilterSlot"></div>
+
+        <!-- 받는 사람: 인증된 내 이메일 자동 기본 선택 (입력 불필요) -->
+        <div id="boxBatchAutoEmail"
+          style="border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 12px; background: #f8fbff;">
+          <div
+            style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #f0fdf4; border: 1px solid #86efac; border-radius: 9px; padding: 8px 11px; margin-bottom: 10px;">
+            <div style="font-size: 0.82rem; color: #166534; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis;">
+              📩 받는 사람: <strong id="lblDefaultEmail" style="color: #14532d;">내 인증 메일 확인 중...</strong>
+            </div>
+            <button type="button" id="btnToggleCustomEmail" class="chip"
+              style="padding: 3px 9px; font-size: 0.72rem; font-weight: 700; background: #ffffff; border-color: #86efac; color: #15803d; white-space: nowrap;">
+              다른 메일 변경
+            </button>
+          </div>
+
+          <!-- 선택 시에만 펼쳐지는 다른 이메일 입력칸 -->
+          <div id="boxCustomEmailTo" style="display: none; margin-bottom: 10px;">
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="email" id="txtAutoEmailTo" class="form-control"
+                placeholder="다른 수신 이메일 입력 (비워두면 내 인증 메일로 발송)"
+                autocomplete="email"
+                style="flex: 1; padding: 7px 10px; font-size: 0.82rem; background: #ffffff; border: 1.5px solid #93c5fd;">
+              <button type="button" id="btnResetDefaultEmail" class="btn btn-outline"
+                style="padding: 7px 9px; font-size: 0.75rem; white-space: nowrap; flex-shrink: 0; border-color: #cbd5e1; color: #475569;">
+                내 메일 사용
+              </button>
+            </div>
+          </div>
+
+          <!-- 보낼 양식 복수 선택 + 파일별 용량 표시 -->
+          <div
+            style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 7px; flex-wrap: wrap;">
+            <span style="font-size: 0.8rem; font-weight: 800; color: #1e293b;">📎 보낼 양식 선택 (복수 선택 · 예상/실측 용량)</span>
+            <div style="display: flex; gap: 4px;">
+              <button type="button" id="btnMailFormsAll" class="chip"
+                style="padding: 2px 8px; font-size: 0.72rem;">전체</button>
+              <button type="button" id="btnMailFormsDefault" class="chip"
+                style="padding: 2px 8px; font-size: 0.72rem;">기본</button>
+              <button type="button" id="btnMailFormsNone" class="chip"
+                style="padding: 2px 8px; font-size: 0.72rem;">해제</button>
+            </div>
+          </div>
+
+          <div id="gridBatchMailForms"
+            style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px;">
+            <label
+              style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
+              <span style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <input type="checkbox" class="chk-batch-mail-form" value="excel" checked>
+                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📥 부적합 리스트 (.xlsx)</span>
+              </span>
+              <span class="mail-size-badge" data-size-key="excel"
+                style="font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; white-space: nowrap; flex-shrink: 0;">계산 중</span>
+            </label>
+            <label
+              style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
+              <span style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <input type="checkbox" class="chk-batch-mail-form" value="jangpyo" checked>
+                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📑 점검장표 PPT (.pptx)</span>
+              </span>
+              <span class="mail-size-badge" data-size-key="jangpyo"
+                style="font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; white-space: nowrap; flex-shrink: 0;">계산 중</span>
+            </label>
+            <label
+              style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
+              <span style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <input type="checkbox" class="chk-batch-mail-form" value="word">
+                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📝 점검 리스트(워드) (.docx)</span>
+              </span>
+              <span class="mail-size-badge" data-size-key="word"
+                style="font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; white-space: nowrap; flex-shrink: 0;">계산 중</span>
+            </label>
+            <label
+              style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
+              <span style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <input type="checkbox" class="chk-batch-mail-form" value="checkupExcel">
+                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📋 점검 리스트(엑셀) (.xlsx)</span>
+              </span>
+              <span class="mail-size-badge" data-size-key="checkupExcel"
+                style="font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; white-space: nowrap; flex-shrink: 0;">계산 중</span>
+            </label>
+            <label
+              style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
+              <span style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <input type="checkbox" class="chk-batch-mail-form" value="managerPpt">
+                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📊 관리자용 보고서 PPT (.pptx)</span>
+              </span>
+              <span class="mail-size-badge" data-size-key="managerPpt"
+                style="font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; white-space: nowrap; flex-shrink: 0;">계산 중</span>
+            </label>
+            <label
+              style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
+              <span style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <input type="checkbox" class="chk-batch-mail-form" value="detailHtml">
+                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🌐 관리자용 상세 보고서 (.html)</span>
+              </span>
+              <span class="mail-size-badge" data-size-key="detailHtml"
+                style="font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; white-space: nowrap; flex-shrink: 0;">계산 중</span>
+            </label>
+            <label
+              style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
+              <span style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <input type="checkbox" class="chk-batch-mail-form" value="workerPpt">
+                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">👷 근로자용 TBM PPT (.pptx)</span>
+              </span>
+              <span class="mail-size-badge" data-size-key="workerPpt"
+                style="font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; white-space: nowrap; flex-shrink: 0;">계산 중</span>
+            </label>
+            <label
+              style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #ffffff; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
+              <span style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <input type="checkbox" class="chk-batch-mail-form" value="housingEdu">
+                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🎓 주택현장 안전관리 (.html)</span>
+              </span>
+              <span class="mail-size-badge" data-size-key="housingEdu"
+                style="font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; white-space: nowrap; flex-shrink: 0;">계산 중</span>
+            </label>
+          </div>
+
+          <!-- 선택 합계 용량 요약 -->
+          <div id="batchMailSizeSummary"
+            style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 7px 10px; margin-bottom: 10px; border-radius: 8px; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 0.76rem; font-weight: 700; color: #1e40af;">
+            <span>선택 2개 예상 총 용량 계산 중...</span>
+          </div>
+
+          <button type="button" id="btnBatchAutoEmail" class="btn btn-primary"
+            style="width: 100%; padding: 12px 12px; font-size: 0.9rem; font-weight: 800; background: linear-gradient(135deg, #1d4ed8, #2563eb); border-color: #1d4ed8;">
+            📤 선택한 2개 양식 내 메일로 바로 보내기
+          </button>
+
+          <div id="batchEmailStatusBox"
+            style="display: none; margin-top: 9px; padding: 10px 11px; border-radius: 8px; font-size: 0.79rem; line-height: 1.55; font-weight: 600;">
+          </div>
+
+          <div style="margin-top: 8px; font-size: 0.71rem; color: #64748b; line-height: 1.45;">
+            ※ 단일 7MB·합계 9MB 이하 파일은 메일에 직접 첨부되며, 초과 대용량 파일은 7일간 유효한 원클릭 다운로드 링크로 자동 동봉됩니다. (AI 뉴런 0)
+          </div>
+
+          <details id="boxBrevoSetupGuide" style="display: none; margin-top: 8px; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 10px; font-size: 0.75rem; color: #78350f; line-height: 1.55;">
+            <summary style="cursor: pointer; font-weight: 800; color: #92400e;">⚙️ 최초 1회 설정 안내 (Brevo 무료 일 300통)</summary>
+            <ol style="margin: 6px 0 0 18px; padding: 0;">
+              <li><b>Brevo.com</b> 무료 가입(카드 불필요) → <b>Senders</b> 메뉴에서 본인 이메일 1회 인증</li>
+              <li><b>SMTP &amp; API → API Keys</b>에서 새 키 발급 (<code>xkeysib-...</code>)</li>
+              <li>Cloudflare Worker(<code>safepatrol-relay</code>) → <b>Settings → Variables and Secrets</b>에 아래 2개 Secret 추가 후 새로고침:<br>
+                <code>BREVO_API_KEY</code> = 발급받은 키<br>
+                <code>BREVO_SENDER_EMAIL</code> = Brevo에 인증한 발신자 이메일
+              </li>
+            </ol>
+          </details>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Bottom Navigation -->
@@ -1674,8 +1746,12 @@
       <span>점검장표 PPT</span>
     </button>
     <button class="nav-item" data-view="viewExport">
-      <span class="icon">📑</span>
+      <span class="icon">📦</span>
       <span>양식 모음집</span>
+    </button>
+    <button class="nav-item" data-view="viewMail">
+      <span class="icon">📧</span>
+      <span>메일 발송</span>
     </button>
   </nav>
 
@@ -2264,7 +2340,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20270102_v191"></script>
+  <script type="module" src="js/app.js?v=20270102_v192"></script>
 </body>
 
 </html>

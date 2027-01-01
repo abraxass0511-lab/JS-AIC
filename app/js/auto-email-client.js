@@ -134,7 +134,8 @@
     const base = getWorkerBase(workerUrl);
     if (!base) throw new Error('Cloudflare Worker 주소가 설정되지 않았습니다.');
     if (!pin) throw new Error('먼저 PIN 번호로 로그인해 주세요.');
-    if (!isValidEmailList(to)) {
+    const trimmedTo = String(to || '').trim();
+    if (trimmedTo && trimmedTo.toLowerCase() !== 'self' && !isValidEmailList(trimmedTo)) {
       throw new Error('올바른 수신 이메일 주소를 입력해 주세요. (예: hong@naver.com)');
     }
 
@@ -145,6 +146,10 @@
     const attachments = [];
     const downloadLinks = [];
     let directTotalBytes = 0;
+
+    const {
+      onFileEncoded
+    } = arguments[0] || {};
 
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
@@ -159,8 +164,11 @@
         && (directTotalBytes + sizeBytes) <= MAX_TOTAL_DIRECT_BYTES;
 
       if (fitsDirect) {
-        attachments.push({ name: filename, contentBase64 });
+        attachments.push({ name: filename, contentBase64, sizeBytes });
         directTotalBytes += sizeBytes;
+        if (typeof onFileEncoded === 'function') {
+          onFileEncoded({ index: i, total: files.length, formKey: f.formKey || '', filename, sizeBytes, mode: 'attach' });
+        }
       } else {
         reportProgress(`대용량 파일 링크 생성 중 (${i + 1}/${files.length}): ${filename} (${formatBytes(sizeBytes)})`);
         const uploaded = await uploadLargeAttachment({
@@ -174,6 +182,9 @@
           url: uploaded.downloadUrl,
           sizeBytes
         });
+        if (typeof onFileEncoded === 'function') {
+          onFileEncoded({ index: i, total: files.length, formKey: f.formKey || '', filename, sizeBytes, mode: 'link' });
+        }
       }
     }
 
@@ -185,11 +196,11 @@
         'X-PIN': pin
       },
       body: JSON.stringify({
-        to,
+        to: trimmedTo || 'self',
         subject,
         text,
         metaRows,
-        attachments,
+        attachments: attachments.map(a => ({ name: a.name, contentBase64: a.contentBase64 })),
         downloadLinks
       })
     });

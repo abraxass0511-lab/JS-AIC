@@ -3195,6 +3195,7 @@ JSON 형식:
         hasApiKey: Boolean(apiKey),
         hasSenderEmail: Boolean(senderEmail),
         provider: 'brevo',
+        defaultEmail: senderEmail || '',
         senderEmailMasked: senderEmail ? maskEmail(senderEmail) : '',
         senderName,
         maxDirectAttachBytes: 9 * 1024 * 1024,
@@ -3309,9 +3310,11 @@ JSON 형식:
       }
 
       const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-      const rawRecipients = Array.isArray(body?.to)
-        ? body.to
-        : String(body?.to || '').split(/[,\s;]+/);
+      const rawToVal = body?.to;
+      const isDefaultSelf = !rawToVal || (typeof rawToVal === 'string' && (!rawToVal.trim() || rawToVal.trim().toLowerCase() === 'self'));
+      const rawRecipients = isDefaultSelf
+        ? [senderEmail]
+        : (Array.isArray(rawToVal) ? rawToVal : String(rawToVal || '').split(/[,\s;]+/));
       const recipients = [...new Set(rawRecipients.map(s => String(s || '').trim()).filter(Boolean))];
       if (!recipients.length || recipients.length > 5 || recipients.some(em => !emailRe.test(em))) {
         return new Response(JSON.stringify({ error: '올바른 수신 이메일 주소를 입력해 주세요. (최대 5명)' }), {
