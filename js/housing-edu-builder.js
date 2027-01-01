@@ -398,10 +398,17 @@
   //   ③ 안전점검 5 Point (근로자용 PPT 4개 테마 일러스트·1~5번 콜아웃 100% 연동)
   // ═══════════════════════════════════════════════════════════════════════════
   const CH4_SHEET_META = {
-    gangform: { path: 'assets/tbm/sheets/sheet_gangform.jpg', title: '갱폼 인양 · 크레인 양중' },
-    shoring:  { path: 'assets/tbm/sheets/sheet_shoring.jpg',  title: '시스템동바리 · 비계 작업' },
-    equipment:{ path: 'assets/tbm/sheets/sheet_equipment.jpg',title: '지게차 · 굴착기 · 건설장비' },
-    electric: { path: 'assets/tbm/sheets/sheet_electric.jpg', title: '가설전기 · 화기 · 감전예방' }
+    gangform:      { path: 'assets/tbm/sheets/sheet_gangform.jpg',       title: '갱폼 인양 · 크레인 양중' },
+    shoring:       { path: 'assets/tbm/sheets/sheet_shoring.jpg',        title: '시스템동바리 · 거푸집' },
+    equipment:     { path: 'assets/tbm/sheets/sheet_equipment.jpg',      title: '지게차 · 굴착기 · 건설장비' },
+    electric:      { path: 'assets/tbm/sheets/sheet_electric.jpg',       title: '가설전기 · 화기 · 감전예방' },
+    scaffold:      { path: 'assets/tbm/sheets/sheet_scaffold.jpg',       title: '외부 시스템비계' },
+    hotwork:       { path: 'assets/tbm/sheets/sheet_hotwork.jpg',        title: '화기 · 밀폐공간 작업 전' },
+    alform:        { path: 'assets/tbm/sheets/sheet_alform.jpg',         title: '알폼 (AL Form)' },
+    earthretention:{ path: 'assets/tbm/sheets/sheet_earthretention.jpg', title: '흙막이 가시설' },
+    walkway:       { path: 'assets/tbm/sheets/sheet_walkway.jpg',        title: '가설통로 · 가설계단' },
+    mobile_scaffold:{ path: 'assets/tbm/sheets/sheet_mobile_scaffold.jpg', title: '말비계 · 이동식비계 · 달비계' },
+    opening_net:   { path: 'assets/tbm/sheets/sheet_opening_net.jpg',    title: '개구부 덮개 · 안전난간 · 낙하물방지망' }
   };
   const CH4_SHEET_CALLOUTS = {
     gangform: [
@@ -431,6 +438,55 @@
       { bx: 0.650, by: 0.285, bw: 0.258, tx: 0.668, ty: 0.725 },
       { bx: 0.416, by: 0.555, bw: 0.245, tx: 0.515, ty: 0.875 },
       { bx: 0.742, by: 0.460, bw: 0.242, tx: 0.875, ty: 0.720 }
+    ],
+    scaffold: [
+      { bx: 0.015, by: 0.030, bw: 0.245, tx: 0.145, ty: 0.355 },
+      { bx: 0.355, by: 0.025, bw: 0.250, tx: 0.495, ty: 0.285 },
+      { bx: 0.675, by: 0.030, bw: 0.295, tx: 0.675, ty: 0.455 },
+      { bx: 0.015, by: 0.495, bw: 0.245, tx: 0.280, ty: 0.590 },
+      { bx: 0.695, by: 0.515, bw: 0.285, tx: 0.880, ty: 0.780 }
+    ],
+    hotwork: [
+      { bx: 0.015, by: 0.125, bw: 0.265, tx: 0.095, ty: 0.480 },
+      { bx: 0.310, by: 0.065, bw: 0.280, tx: 0.415, ty: 0.330 },
+      { bx: 0.650, by: 0.065, bw: 0.275, tx: 0.555, ty: 0.360 },
+      { bx: 0.140, by: 0.875, bw: 0.245, tx: 0.420, ty: 0.750 },
+      { bx: 0.505, by: 0.875, bw: 0.265, tx: 0.645, ty: 0.770 }
+    ],
+    alform: [
+      { bx: 0.015, by: 0.035, bw: 0.250, tx: 0.220, ty: 0.295 },
+      { bx: 0.345, by: 0.030, bw: 0.270, tx: 0.450, ty: 0.395 },
+      { bx: 0.715, by: 0.030, bw: 0.260, tx: 0.815, ty: 0.365 },
+      { bx: 0.120, by: 0.875, bw: 0.260, tx: 0.360, ty: 0.720 },
+      { bx: 0.450, by: 0.875, bw: 0.260, tx: 0.855, ty: 0.745 }
+    ],
+    earthretention: [
+      { bx: 0.015, by: 0.055, bw: 0.245, tx: 0.170, ty: 0.435 },
+      { bx: 0.320, by: 0.045, bw: 0.275, tx: 0.445, ty: 0.465 },
+      { bx: 0.675, by: 0.035, bw: 0.305, tx: 0.855, ty: 0.310 },
+      { bx: 0.335, by: 0.875, bw: 0.275, tx: 0.560, ty: 0.725 },
+      { bx: 0.715, by: 0.445, bw: 0.265, tx: 0.835, ty: 0.710 }
+    ],
+    walkway: [
+      { bx: 0.015, by: 0.035, bw: 0.265, tx: 0.140, ty: 0.240 },
+      { bx: 0.340, by: 0.035, bw: 0.250, tx: 0.515, ty: 0.430 },
+      { bx: 0.720, by: 0.035, bw: 0.245, tx: 0.810, ty: 0.220 },
+      { bx: 0.235, by: 0.875, bw: 0.250, tx: 0.545, ty: 0.875 },
+      { bx: 0.720, by: 0.455, bw: 0.260, tx: 0.860, ty: 0.740 }
+    ],
+    mobile_scaffold: [
+      { bx: 0.015, by: 0.095, bw: 0.265, tx: 0.205, ty: 0.665 },
+      { bx: 0.515, by: 0.035, bw: 0.260, tx: 0.845, ty: 0.145 },
+      { bx: 0.015, by: 0.875, bw: 0.265, tx: 0.085, ty: 0.825 },
+      { bx: 0.320, by: 0.875, bw: 0.265, tx: 0.665, ty: 0.770 },
+      { bx: 0.700, by: 0.525, bw: 0.290, tx: 0.895, ty: 0.755 }
+    ],
+    opening_net: [
+      { bx: 0.015, by: 0.055, bw: 0.250, tx: 0.165, ty: 0.415 },
+      { bx: 0.335, by: 0.030, bw: 0.250, tx: 0.485, ty: 0.435 },
+      { bx: 0.715, by: 0.030, bw: 0.265, tx: 0.775, ty: 0.195 },
+      { bx: 0.015, by: 0.865, bw: 0.285, tx: 0.195, ty: 0.765 },
+      { bx: 0.420, by: 0.875, bw: 0.250, tx: 0.515, ty: 0.785 }
     ]
   };
 
@@ -465,14 +521,7 @@
         },
         {
           id: 'hp-2', badge: 'HOLD 02', icon: '🪜', name: '외부 비계 설치·변경 투입 전',
-          sheetKey: 'shoring', showCallouts: true,
-          callouts: [
-            { bx: 0.015, by: 0.025, bw: 0.245, tx: 0.225, ty: 0.375 },
-            { bx: 0.360, by: 0.015, bw: 0.250, tx: 0.495, ty: 0.380 },
-            { bx: 0.700, by: 0.015, bw: 0.275, tx: 0.815, ty: 0.315 },
-            { bx: 0.015, by: 0.525, bw: 0.255, tx: 0.135, ty: 0.785 },
-            { bx: 0.695, by: 0.525, bw: 0.280, tx: 0.875, ty: 0.735 }
-          ],
+          sheetKey: 'scaffold', showCallouts: true,
           dbRegex: '비계|벽이음|작업발판|밑둥잡이|잭베이스',
           timing: '비계 조립 완료 또는 변경 후 근로자 투입 전', risk: '비계 전도 · 추락 · 낙하',
           items: [
@@ -518,21 +567,14 @@
         },
         {
           id: 'hp-5', badge: 'HOLD 05', icon: '🔥', name: '화기 · 밀폐공간 작업 전',
-          sheetKey: 'electric', showCallouts: true,
-          callouts: [
-            { bx: 0.015, by: 0.175, bw: 0.265, tx: 0.125, ty: 0.610 },
-            { bx: 0.315, by: 0.175, bw: 0.275, tx: 0.465, ty: 0.485 },
-            { bx: 0.655, by: 0.285, bw: 0.245, tx: 0.648, ty: 0.755 },
-            { bx: 0.250, by: 0.865, bw: 0.265, tx: 0.345, ty: 0.740 },
-            { bx: 0.730, by: 0.460, bw: 0.250, tx: 0.875, ty: 0.720 }
-          ],
+          sheetKey: 'hotwork', showCallouts: true,
           dbRegex: '화기|용접|화재|소화기|밀폐|분전반|전기|감전|전선|작업등',
           timing: '용접·절단·방수·양생 등 화기/밀폐 작업 착수 전', risk: '화재 · 폭발 · 질식',
           items: [
             { tag: '필수', keyword: '가연물 격리·허가', text: '화기작업 허가서 승인 및 주변 단열재·합판 등 가연물 2m 이상 격리·제거 확인' },
             { tag: '확인', keyword: '분전반·누전차단기', text: '분전반 소화튜브·30mA 누전차단기 확인 및 1선 1기(문어발 콘센트 금지) 준수' },
-            { tag: '필수', keyword: '방화포·소화기', text: '성능인증 불티비산방지포(방화포) 설치 및 소화기·비상용수 즉시 사용 위치 비치' },
             { tag: '필수', keyword: '화재감시자 배치', text: '전담 화재감시자 지정·배치 (작업 종료 후 30분 이상 잔불 감시 포함)' },
+            { tag: '필수', keyword: '방화포·소화기', text: '성능인증 불티비산방지포(방화포) 설치 및 소화기·비상용수 즉시 사용 위치 비치' },
             { tag: '확인', keyword: '가스측정·환기팬', text: '밀폐공간 투입 전 산소(18~23.5%)·유해가스 농도 측정 및 강제 환기팬 가동 확인' }
           ]
         }
@@ -548,13 +590,13 @@
       groups: [
         {
           id: 'fac-1', badge: '가시설 01', icon: '🪜', name: '시스템비계 (외부비계)',
-          sheetKey: 'shoring', showCallouts: true,
+          sheetKey: 'scaffold', showCallouts: true,
           callouts: [
-            { bx: 0.015, by: 0.025, bw: 0.255, tx: 0.225, ty: 0.375 },
-            { bx: 0.360, by: 0.015, bw: 0.265, tx: 0.495, ty: 0.380 },
-            { bx: 0.015, by: 0.525, bw: 0.255, tx: 0.135, ty: 0.785 },
-            { bx: 0.720, by: 0.525, bw: 0.255, tx: 0.875, ty: 0.735 },
-            { bx: 0.340, by: 0.875, bw: 0.250, tx: 0.480, ty: 0.895 }
+            { bx: 0.015, by: 0.030, bw: 0.260, tx: 0.145, ty: 0.355 },
+            { bx: 0.365, by: 0.025, bw: 0.265, tx: 0.495, ty: 0.285 },
+            { bx: 0.015, by: 0.495, bw: 0.255, tx: 0.280, ty: 0.590 },
+            { bx: 0.720, by: 0.515, bw: 0.260, tx: 0.880, ty: 0.780 },
+            { bx: 0.320, by: 0.875, bw: 0.255, tx: 0.415, ty: 0.825 }
           ],
           dbRegex: '시스템비계|외부비계|강관비계|벽이음|밑둥잡이',
           timing: '외장·창호·마감 전 공정', risk: '비계 붕괴·전도 및 작업자 추락',
@@ -601,7 +643,7 @@
         },
         {
           id: 'fac-4', badge: '가시설 04', icon: '📐', name: '알폼 (AL Form)',
-          sheetKey: 'shoring', showCallouts: true,
+          sheetKey: 'alform', showCallouts: true,
           dbRegex: '알폼|al\\s*form|거푸집|유로폼',
           timing: '지상 기준층 내부 벽체·슬래브', risk: '알폼 낙하 · 필러동바리 선해체 붕괴',
           items: [
@@ -614,7 +656,7 @@
         },
         {
           id: 'fac-5', badge: '가시설 05', icon: '⛏️', name: '흙막이 가시설',
-          sheetKey: 'equipment', showCallouts: true,
+          sheetKey: 'earthretention', showCallouts: true,
           dbRegex: '흙막이|굴착|사면|띠장|스트럿|토류판|어스앵커|파일',
           timing: '토공·기초 지하 굴착 단계', risk: '지반 붕괴 · 토사 매몰 · 장비 전도',
           items: [
@@ -627,7 +669,7 @@
         },
         {
           id: 'fac-6', badge: '가시설 06', icon: '🚶', name: '가설통로 · 가설계단',
-          sheetKey: 'shoring', showCallouts: true,
+          sheetKey: 'walkway', showCallouts: true,
           dbRegex: '가설통로|가설계단|통로|계단|사다리',
           timing: '전 공정 근로자 이동 동선', risk: '이동 중 추락 · 미끄러짐 · 전도',
           items: [
@@ -640,20 +682,20 @@
         },
         {
           id: 'fac-7', badge: '가시설 07', icon: '🔧', name: '말비계 · 이동식비계 (달비계)',
-          sheetKey: 'shoring', showCallouts: true,
+          sheetKey: 'mobile_scaffold', showCallouts: true,
           dbRegex: '말비계|이동식비계|달비계|B/T|사다리',
           timing: '세대 내부 마감 · 천장 설비 · 외벽 도장', risk: '발판 이탈 전도 · 2m 이하 추락 사망',
           items: [
             { tag: '핵심', keyword: '최상단 작업금지', text: '말비계 최상단 딛고 작업 금지 · 발판 폭 40cm 이상 · 2단 이상 시 안전난간 확인' },
             { tag: '확인', keyword: '구명줄·8자매듭', text: '달비계 작업 시 수직구명줄 별도 설치 · 로프 보호대(마모방지) · 8자매듭 확인' },
-            { tag: '확인', keyword: 'A형 사다리 금지', text: 'A형 사다리 작업발판 대용 사용 금지 (경작업 시 2인 1조·아웃트리거 필수)' },
             { tag: '핵심', keyword: '아웃트리거 펼침', text: '말비계 아웃트리거(전도방지대) 펼침 설치 및 지주부재 벌림방지 장치 체결' },
+            { tag: '확인', keyword: 'A형 사다리 금지', text: 'A형 사다리 작업발판 대용 사용 금지 (경작업 시 2인 1조·아웃트리거 필수)' },
             { tag: '핵심', keyword: '바퀴 잠금·탑승금지', text: '이동식비계(B/T) 바퀴 브레이크 잠금 · 상부 탑승 상태 이동 절대 금지' }
           ]
         },
         {
           id: 'fac-8', badge: '가시설 08', icon: '🛡️', name: '개구부 덮개 · 안전난간 · 낙하물방지망',
-          sheetKey: 'shoring', showCallouts: true,
+          sheetKey: 'opening_net', showCallouts: true,
           dbRegex: '개구부|덮개|안전난간|낙하물방지망|방호선반|추락방지|생명줄',
           timing: '골조~마감 전 층 단부·개구부·외벽', risk: '수직 추락 사망 · 하부 낙하물 맞음',
           items: [
@@ -1295,12 +1337,10 @@
     const ch4EightFac = enrichCh4Category(CH4_CHECKLISTS.eightFacilities);
     const ch4FivePoints = enrichCh4Category(syncedFivePoints);
 
-    const sheetImages = {
-      gangform: (opts.sheetImages && opts.sheetImages.gangform) || CH4_SHEET_META.gangform.path,
-      shoring:  (opts.sheetImages && opts.sheetImages.shoring)  || CH4_SHEET_META.shoring.path,
-      equipment:(opts.sheetImages && opts.sheetImages.equipment)|| CH4_SHEET_META.equipment.path,
-      electric: (opts.sheetImages && opts.sheetImages.electric) || CH4_SHEET_META.electric.path
-    };
+    const sheetImages = {};
+    Object.keys(CH4_SHEET_META).forEach(k => {
+      sheetImages[k] = (opts.sheetImages && opts.sheetImages[k]) || CH4_SHEET_META[k].path;
+    });
 
     const fieldCounts = { '가시설': 0, '건설장비': 0, '전기안전': 0, '일반안전': 0 };
     llList.forEach(item => { fieldCounts[item.field] = (fieldCounts[item.field] || 0) + 1; });
@@ -5085,6 +5125,7 @@ init3DEngines();
 
   return {
     buildHtml,
+    CH4_SHEET_META,
     CH1_PROCESS_STEPS,
     CH1_EQUIPMENT_CARDS,
     CH1_BEHAVIOR_CARDS,

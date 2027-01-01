@@ -3802,18 +3802,21 @@ function bindEvents() {
     }
   });
 
-  // [v187] 주택현장 안전관리 체크리스트 상단 안전수칙 그림 4종 base64 로더 (캐시 · 오프라인/Blob/Canvas PNG 완전 호환)
+  // [v190] 주택현장 안전관리 체크리스트 상단 안전수칙 그림 11종 base64 로더 (캐시 · 오프라인/Blob/Canvas PNG 완전 호환)
   let _cachedHousingSheetImages = null;
   async function loadHousingSheetImages() {
     if (_cachedHousingSheetImages) return _cachedHousingSheetImages;
-    const keys = {
-      gangform: 'assets/tbm/sheets/sheet_gangform.jpg',
-      shoring:  'assets/tbm/sheets/sheet_shoring.jpg',
-      equipment:'assets/tbm/sheets/sheet_equipment.jpg',
-      electric: 'assets/tbm/sheets/sheet_electric.jpg'
-    };
+    const meta = (window.SafeHousingEdu && window.SafeHousingEdu.CH4_SHEET_META) || {};
+    const entries = Object.keys(meta).length
+      ? Object.entries(meta).map(([k, v]) => [k, v.path])
+      : [
+          ['gangform', 'assets/tbm/sheets/sheet_gangform.jpg'],
+          ['shoring', 'assets/tbm/sheets/sheet_shoring.jpg'],
+          ['equipment', 'assets/tbm/sheets/sheet_equipment.jpg'],
+          ['electric', 'assets/tbm/sheets/sheet_electric.jpg']
+        ];
     const out = {};
-    await Promise.all(Object.entries(keys).map(async ([k, rel]) => {
+    await Promise.all(entries.map(async ([k, rel]) => {
       try {
         const res = await fetch(rel, { cache: 'force-cache' });
         if (!res.ok) return;
@@ -3827,7 +3830,7 @@ function bindEvents() {
         if (dataUrl) out[k] = dataUrl;
       } catch (_) {}
     }));
-    if (Object.keys(out).length === 4) _cachedHousingSheetImages = out;
+    if (Object.keys(out).length === entries.length) _cachedHousingSheetImages = out;
     return out;
   }
 
