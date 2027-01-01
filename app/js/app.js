@@ -4236,12 +4236,9 @@ function bindEvents() {
         } else if (rec.missingOwnEmail) {
           defaultEmailLabel.style.color = '#b45309';
           defaultEmailLabel.textContent = `${userNameTxt} 이메일 미등록 (아래에서 1회 등록)`;
-        } else if (userEmailSource === 'user_profile' || store.user?.email) {
-          defaultEmailLabel.style.color = '#14532d';
-          defaultEmailLabel.textContent = `${userNameTxt} 등록 메일 (${rec.display})`;
         } else {
           defaultEmailLabel.style.color = '#14532d';
-          defaultEmailLabel.textContent = `관리자 인증 메일 (${rec.display})`;
+          defaultEmailLabel.textContent = `${userNameTxt} 등록 메일 (${rec.display})`;
         }
       }
       if (toggleMyEmailBtn) {
