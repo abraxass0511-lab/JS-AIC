@@ -50,8 +50,8 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
-  <script src="js/config.js?v=20261226_v189"></script>
-  <script src="js/housing-edu-builder.js?v=20261226_v189"></script>
+  <script src="js/config.js?v=20261226_v190"></script>
+  <script src="js/housing-edu-builder.js?v=20261226_v190"></script>
 </head>
 <body>
   <div class="status-card" id="loaderCard">
@@ -76,16 +76,19 @@
       }
 
       async function loadSheetImagesAsDataUrls() {
-        const keys = {
-          gangform: 'assets/tbm/sheets/sheet_gangform.jpg',
-          shoring:  'assets/tbm/sheets/sheet_shoring.jpg',
-          equipment:'assets/tbm/sheets/sheet_equipment.jpg',
-          electric: 'assets/tbm/sheets/sheet_electric.jpg'
-        };
+        const meta = (window.SafeHousingEdu && window.SafeHousingEdu.CH4_SHEET_META) || {};
+        const entries = Object.keys(meta).length
+          ? Object.keys(meta).map(k => [k, meta[k].path])
+          : [
+              ['gangform', 'assets/tbm/sheets/sheet_gangform.jpg'],
+              ['shoring', 'assets/tbm/sheets/sheet_shoring.jpg'],
+              ['equipment', 'assets/tbm/sheets/sheet_equipment.jpg'],
+              ['electric', 'assets/tbm/sheets/sheet_electric.jpg']
+            ];
         const out = {};
-        await Promise.all(Object.keys(keys).map(async (k) => {
+        await Promise.all(entries.map(async ([k, rel]) => {
           try {
-            const res = await fetch(keys[k], { cache: 'force-cache' });
+            const res = await fetch(rel, { cache: 'force-cache' });
             if (!res.ok) return;
             const blob = await res.blob();
             const dataUrl = await new Promise((resolve) => {
