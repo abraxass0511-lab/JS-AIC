@@ -3394,11 +3394,8 @@ JSON 형식:
       }
 
       const userRegisteredEmail = String(user?.email || '').trim();
-      const isAdminUser = String(user?.role || '').toLowerCase() === 'admin';
-      const resolvedDefaultEmail = userRegisteredEmail || (isAdminUser ? senderEmail : '');
-      const userEmailSource = userRegisteredEmail
-        ? 'user_profile'
-        : (isAdminUser && senderEmail ? 'admin_default' : 'none');
+      const resolvedDefaultEmail = userRegisteredEmail;
+      const userEmailSource = userRegisteredEmail ? 'user_profile' : 'none';
 
       return new Response(JSON.stringify({
         configured: Boolean(apiKey && senderEmail),
@@ -3534,8 +3531,7 @@ JSON 형식:
       const rawToVal = body?.to;
       const isDefaultSelf = !rawToVal || (typeof rawToVal === 'string' && (!rawToVal.trim() || rawToVal.trim().toLowerCase() === 'self'));
       const userRegisteredEmail = String(user?.email || '').trim();
-      const isAdminUser = String(user?.role || '').toLowerCase() === 'admin';
-      const selfEmail = userRegisteredEmail || (isAdminUser ? senderEmail : '');
+      const selfEmail = userRegisteredEmail;
       if (isDefaultSelf && !selfEmail) {
         return new Response(JSON.stringify({
           error: '본인 이메일이 아직 등록되지 않았습니다. 메일 발송 탭에서 본인 이메일을 1회 등록해 주세요.',
