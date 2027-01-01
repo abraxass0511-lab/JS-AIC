@@ -4342,6 +4342,101 @@ function bindEvents() {
       statusBox.innerHTML = htmlMsg;
     };
 
+    const renderMailQuotaTrafficLight = (st) => {
+      const widget = $('#mailQuotaWidget');
+      const dotR = $('#mailTrafficRed');
+      const dotO = $('#mailTrafficOrange');
+      const dotG = $('#mailTrafficGreen');
+      const lbl = $('#mailQuotaTrafficLabel');
+      const nums = $('#mailQuotaNumbers');
+      const bar = $('#mailQuotaBarFill');
+      const errNotice = $('#mailQuotaKeyErrorNotice');
+      if (!widget || !lbl) return;
+
+      const setDots = (mode) => {
+        const off = '#475569';
+        if (dotR) {
+          dotR.style.background = mode === 'red' ? '#ef4444' : off;
+          dotR.style.boxShadow = mode === 'red' ? '0 0 6px #ef4444' : 'none';
+        }
+        if (dotO) {
+          dotO.style.background = mode === 'orange' ? '#f59e0b' : off;
+          dotO.style.boxShadow = mode === 'orange' ? '0 0 6px #f59e0b' : 'none';
+        }
+        if (dotG) {
+          dotG.style.background = mode === 'green' ? '#22c55e' : off;
+          dotG.style.boxShadow = mode === 'green' ? '0 0 6px #22c55e' : 'none';
+        }
+      };
+
+      const setTheme = (mode) => {
+        setDots(mode);
+        const themes = {
+          green: { bg: '#f0fdf4', border: '#86efac', badgeBg: '#dcfce7', badgeColor: '#15803d', bar: 'linear-gradient(90deg, #16a34a, #22c55e)' },
+          orange: { bg: '#fffbeb', border: '#fcd34d', badgeBg: '#fef3c7', badgeColor: '#b45309', bar: 'linear-gradient(90deg, #d97706, #f59e0b)' },
+          red: { bg: '#fef2f2', border: '#fca5a5', badgeBg: '#fee2e2', badgeColor: '#b91c1c', bar: 'linear-gradient(90deg, #dc2626, #ef4444)' }
+        }[mode] || { bg: '#f8fafc', border: '#cbd5e1', badgeBg: '#e2e8f0', badgeColor: '#475569', bar: '#94a3b8' };
+        widget.style.background = themes.bg;
+        widget.style.borderColor = themes.border;
+        lbl.style.background = themes.badgeBg;
+        lbl.style.color = themes.badgeColor;
+        if (bar) bar.style.background = themes.bar;
+      };
+
+      if (!st || !st.configured) {
+        setTheme('red');
+        lbl.textContent = '🔴 미설정';
+        if (nums) nums.textContent = 'Brevo API 키 설정 필요';
+        if (bar) bar.style.width = '0%';
+        if (errNotice) {
+          errNotice.style.display = 'block';
+          errNotice.textContent = '⚠️ Cloudflare Worker에 BREVO_API_KEY, BREVO_SENDER_EMAIL 시크릿을 등록해 주세요.';
+        }
+        return;
+      }
+
+      if (st.keyValid === false) {
+        setTheme('red');
+        const shortTag = st.keyErrorCode === 'SMTP_KEY_WRONG_TAB'
+          ? '🔴 SMTP 키 오입력 (API 키 필요)'
+          : (st.keyErrorCode === 'IP_BLOCKED' ? '🔴 Brevo IP 차단 해제 필요' : '🔴 API 키 확인 필요');
+        lbl.textContent = shortTag;
+        if (nums) nums.textContent = '키 인증 실패 (401)';
+        if (bar) bar.style.width = '0%';
+        if (errNotice) {
+          errNotice.style.display = 'block';
+          errNotice.textContent = `⚠️ ${st.keyError || 'Brevo API 키가 올바르지 않습니다.'}`;
+        }
+        widget.open = true;
+        return;
+      }
+
+      if (errNotice) errNotice.style.display = 'none';
+      const limit = Number(st.dailyLimit || 300);
+      const hasLive = typeof st.remainingEmails === 'number' && Number.isFinite(st.remainingEmails);
+      const rem = hasLive ? Math.max(0, st.remainingEmails) : limit;
+      const used = hasLive ? Math.max(0, Number(st.usedEmails ?? (limit - rem))) : 0;
+      const pct = limit > 0 ? Math.max(0, Math.min(100, Math.round((rem / limit) * 100))) : 0;
+
+      if (nums) {
+        nums.textContent = hasLive
+          ? `남음 ${rem}통 / ${limit}통 (오늘 발송 ${used}통 · 잔여 ${pct}%)`
+          : `일 최대 ${limit}통 무료 (실시간 연결됨)`;
+      }
+      if (bar) bar.style.width = `${pct}%`;
+
+      if (rem <= 0) {
+        setTheme('red');
+        lbl.textContent = `🔴 한도 소진 (0 / ${limit}통)`;
+      } else if (rem <= Math.ceil(limit * 0.2)) {
+        setTheme('orange');
+        lbl.textContent = `🟠 주의 · 남음 ${rem} / ${limit}통`;
+      } else {
+        setTheme('green');
+        lbl.textContent = `🟢 괜찮음 · 남음 ${rem} / ${limit}통`;
+      }
+    };
+
     const refreshAutoEmailStatus = async ({ force = false } = {}) => {
       updateSendBtnLabel();
       if (!statusBadge || !window.SafeAutoEmail) return;
@@ -4359,16 +4454,22 @@ function bindEvents() {
       statusBadge.style.background = '#e2e8f0';
       statusBadge.style.color = '#475569';
       const st = await window.SafeAutoEmail.checkStatus({ workerUrl, pin, force });
-      window._autoEmailConfigured = Boolean(st && st.configured);
+      window._autoEmailConfigured = Boolean(st && st.configured && st.keyValid !== false);
       defaultVerifiedEmail = String(st?.defaultEmail || '').trim();
       defaultVerifiedMasked = String(st?.senderEmailMasked || '').trim();
       window._autoEmailDefault = defaultVerifiedEmail || defaultVerifiedMasked;
       syncRecipientLabel();
-      if (st && st.configured) {
+      renderMailQuotaTrafficLight(st);
+      if (st && st.configured && st.keyValid !== false) {
         statusBadge.textContent = '🟢 자동발송 연결됨';
         statusBadge.style.background = '#dcfce7';
         statusBadge.style.color = '#15803d';
         if (setupGuide) setupGuide.style.display = 'none';
+      } else if (st && st.configured && st.keyValid === false) {
+        statusBadge.textContent = '🔴 Brevo 키 오류';
+        statusBadge.style.background = '#fee2e2';
+        statusBadge.style.color = '#b91c1c';
+        if (setupGuide) setupGuide.style.display = 'block';
       } else {
         statusBadge.textContent = '⚙️ Brevo 키 설정 필요';
         statusBadge.style.background = '#fef3c7';
@@ -4380,6 +4481,7 @@ function bindEvents() {
       }
     };
     window._refreshAutoEmailStatus = refreshAutoEmailStatus;
+    $('#btnRefreshMailQuota')?.addEventListener('click', () => refreshAutoEmailStatus({ force: true }));
 
     toggleCustomBtn?.addEventListener('click', () => {
       if (!customEmailBox) return;
@@ -4647,6 +4749,8 @@ function bindEvents() {
           `✅ <b>${escMailHtml(sentToDisplay)}</b> 으로 총 ${generatedFiles.length}개 양식을 자동 발송했습니다!${fileSummaryHtml}`
         );
         toast(`📧 ${sentToDisplay} 으로 ${generatedFiles.length}개 양식이 자동 발송되었습니다!`, 'success', 4500);
+        // 발송 직후 Brevo 잔여 통수 신호등 즉시 갱신
+        refreshAutoEmailStatus({ force: true }).catch(() => {});
       } catch (e) {
         console.error('Batch auto-email error:', e);
         if (e && e.code === 'EMAIL_NOT_CONFIGURED' && setupGuide) {
@@ -5754,11 +5858,11 @@ async function shareOrEmailFile({ blob, filename, subject, body }) {
   if (autoEmail && workerUrl && pin) {
     try {
       const st = window._autoEmailConfigured === true
-        ? { configured: true, defaultEmail: window._autoEmailDefault || '' }
+        ? { configured: true, keyValid: true, defaultEmail: window._autoEmailDefault || '' }
         : await autoEmail.checkStatus({ workerUrl, pin, force: false });
-      window._autoEmailConfigured = Boolean(st && st.configured);
+      window._autoEmailConfigured = Boolean(st && st.configured && st.keyValid !== false);
       if (st?.defaultEmail) window._autoEmailDefault = st.defaultEmail;
-      if (st && st.configured) {
+      if (st && st.configured && st.keyValid !== false) {
         const targetTo = (customTo && autoEmail.isValidEmailList(customTo)) ? customTo : 'self';
         const displayTo = targetTo === 'self' ? (window._autoEmailDefault || '내 인증 메일') : targetTo;
         const sizeTxt = autoEmail.formatBytes(blob?.size || 0);
