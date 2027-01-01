@@ -1519,7 +1519,7 @@ export default {
     const ghRepo = env.GITHUB_REPO || 'safepatrol-data-2026';
     const ghToken = String(env.GITHUB_TOKEN || '').trim();
 
-    if (!user && pin && ghToken) {
+    if (pin && ghToken) {
       try {
         const nowTs = Date.now();
         let uMap = (_dynamicUsersCache && (nowTs - _dynamicUsersCacheAt < 60000)) ? _dynamicUsersCache : null;
@@ -1542,7 +1542,18 @@ export default {
             }
           }
         }
-        if (uMap && uMap[pin]) user = uMap[pin];
+        if (uMap && uMap[pin]) {
+          if (!user) {
+            user = { ...uMap[pin] };
+          } else {
+            // env.PINS_JSON 관리자 계정도 config/users.json에 저장된 개인 이메일·이름을 병합
+            user = {
+              ...user,
+              name: uMap[pin].name || user.name,
+              email: uMap[pin].email || user.email || ''
+            };
+          }
+        }
       } catch (e) {
         console.warn('Worker dynamic PIN lookup error:', e);
       }
@@ -3250,6 +3261,13 @@ JSON 형식:
         }
       }
 
+      const userRegisteredEmail = String(user?.email || '').trim();
+      const isAdminUser = String(user?.role || '').toLowerCase() === 'admin';
+      const resolvedDefaultEmail = userRegisteredEmail || (isAdminUser ? senderEmail : '');
+      const userEmailSource = userRegisteredEmail
+        ? 'user_profile'
+        : (isAdminUser && senderEmail ? 'admin_default' : 'none');
+
       return new Response(JSON.stringify({
         configured: Boolean(apiKey && senderEmail),
         keyValid,
@@ -3259,7 +3277,11 @@ JSON 형식:
         hasSenderEmail: Boolean(senderEmail),
         provider: 'brevo',
         planType,
-        defaultEmail: senderEmail || '',
+        defaultEmail: resolvedDefaultEmail,
+        userEmail: resolvedDefaultEmail,
+        userEmailSource,
+        userName: String(user?.name || ''),
+        userRole: String(user?.role || 'inspector'),
         senderEmailMasked: senderEmail ? maskEmail(senderEmail) : '',
         senderName,
         dailyLimit,
@@ -3379,8 +3401,20 @@ JSON 형식:
       const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
       const rawToVal = body?.to;
       const isDefaultSelf = !rawToVal || (typeof rawToVal === 'string' && (!rawToVal.trim() || rawToVal.trim().toLowerCase() === 'self'));
+      const userRegisteredEmail = String(user?.email || '').trim();
+      const isAdminUser = String(user?.role || '').toLowerCase() === 'admin';
+      const selfEmail = userRegisteredEmail || (isAdminUser ? senderEmail : '');
+      if (isDefaultSelf && !selfEmail) {
+        return new Response(JSON.stringify({
+          error: '본인 이메일이 아직 등록되지 않았습니다. 메일 발송 탭에서 본인 이메일을 1회 등록해 주세요.',
+          code: 'USER_EMAIL_NOT_SET'
+        }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
       const rawRecipients = isDefaultSelf
-        ? [senderEmail]
+        ? [selfEmail]
         : (Array.isArray(rawToVal) ? rawToVal : String(rawToVal || '').split(/[,\s;]+/));
       const recipients = [...new Set(rawRecipients.map(s => String(s || '').trim()).filter(Boolean))];
       if (!recipients.length || recipients.length > 5 || recipients.some(em => !emailRe.test(em))) {

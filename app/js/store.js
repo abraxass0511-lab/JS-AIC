@@ -365,6 +365,7 @@ export const store = {
         if (this.users && this.users[pin]) {
           this.user.name = this.users[pin].name;
           this.user.role = this.users[pin].role;
+          if (this.users[pin].email) this.user.email = this.users[pin].email;
         }
         localStorage.setItem('sp_user', JSON.stringify(this.user));
       }
@@ -391,6 +392,7 @@ export const store = {
     if (this.users && this.users[pin]) {
       this.user.name = this.users[pin].name;
       this.user.role = this.users[pin].role;
+      if (this.users[pin].email) this.user.email = this.users[pin].email;
     }
     localStorage.setItem('sp_pin', pin);
     localStorage.setItem('sp_user', JSON.stringify(this.user));
@@ -428,7 +430,13 @@ export const store = {
     // 현재 세션의 사용자 이름/권한 갱신
     const curPin = localStorage.getItem('sp_pin');
     if (curPin && this.users[curPin]) {
-      this.user = { ...this.user, pin: curPin, name: this.users[curPin].name, role: this.users[curPin].role };
+      this.user = {
+        ...this.user,
+        pin: curPin,
+        name: this.users[curPin].name,
+        role: this.users[curPin].role,
+        email: this.users[curPin].email || ''
+      };
       localStorage.setItem('sp_user', JSON.stringify(this.user));
     }
     return this.users;
@@ -439,13 +447,42 @@ export const store = {
     if (!pin) throw new Error('로그인 정보가 없습니다.');
     await this.loadUsers();
     if (!this.users[pin]) {
-      this.users[pin] = { name: newName, role: (this.user && this.user.role) || 'inspector' };
+      this.users[pin] = {
+        name: newName,
+        role: (this.user && this.user.role) || 'inspector',
+        email: (this.user && this.user.email) || ''
+      };
     } else {
       this.users[pin].name = newName;
     }
     await this.saveUsers(this.users);
     this.user.name = newName;
     localStorage.setItem('sp_user', JSON.stringify(this.user));
+    return this.user;
+  },
+
+  async updateCurrentUserEmail(newEmail) {
+    const pin = localStorage.getItem('sp_pin');
+    if (!pin) throw new Error('로그인 정보가 없습니다.');
+    const cleanEmail = String(newEmail || '').trim();
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      throw new Error('올바른 이메일 주소를 입력해 주세요.');
+    }
+    await this.loadUsers();
+    if (!this.users[pin]) {
+      this.users[pin] = {
+        name: (this.user && this.user.name) || '점검자',
+        role: (this.user && this.user.role) || 'inspector',
+        email: cleanEmail
+      };
+    } else {
+      this.users[pin].email = cleanEmail;
+    }
+    await this.saveUsers(this.users);
+    if (this.user) {
+      this.user.email = cleanEmail;
+      localStorage.setItem('sp_user', JSON.stringify(this.user));
+    }
     return this.user;
   },
 

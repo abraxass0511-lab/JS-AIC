@@ -1,5 +1,5 @@
 import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261220_v145';
-import { store } from './store.js?v=20261220_v160';
+import { store } from './store.js?v=20270102_v194';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
 import { parsePPTX, parsePDF, parseImage, countFilePagesQuick, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v181';
@@ -4175,10 +4175,15 @@ function bindEvents() {
   $('#btnDownloadDetailHTML')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); runPptDownload('detailHtml'); });
   $('#btnDownloadWorkerPPT')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); runPptDownload('worker'); });
 
-  // ── 📧 [v192] 전용 [메일 발송] 탭 — 인증된 내 이메일 자동 기본 수신 + 양식별 실시간 예상/실측 용량 표시 ──
+  // ── 📧 [v194] 전용 [메일 발송] 탭 — PIN 계정별 본인 이메일 영구 연동 + 실시간 용량 + 일일 한도 신호등 ──
   (function initBatchAutoEmail() {
     const emailInput = $('#txtAutoEmailTo');
+    const recipientBar = $('#boxRecipientBar');
     const defaultEmailLabel = $('#lblDefaultEmail');
+    const toggleMyEmailBtn = $('#btnToggleMyEmailSetup');
+    const myEmailSetupBox = $('#boxMyEmailSetup');
+    const pinOwnEmailInput = $('#txtPinOwnEmail');
+    const savePinOwnEmailBtn = $('#btnSavePinOwnEmail');
     const toggleCustomBtn = $('#btnToggleCustomEmail');
     const customEmailBox = $('#boxCustomEmailTo');
     const resetDefaultBtn = $('#btnResetDefaultEmail');
@@ -4193,7 +4198,7 @@ function bindEvents() {
     if (!sendBtn) return;
 
     let defaultVerifiedEmail = '';
-    let defaultVerifiedMasked = '';
+    let userEmailSource = 'none'; // 'user_profile' | 'admin_default' | 'none'
     let latestEstimatedBytes = {};
     let latestActualBytes = {};
     let lastFilterSig = '';
@@ -4202,26 +4207,50 @@ function bindEvents() {
 
     const getEffectiveRecipient = () => {
       const custom = (emailInput?.value || '').trim();
-      if (custom) return { to: custom, display: custom, isCustom: true };
+      if (custom) return { to: custom, display: custom, isCustom: true, missingOwnEmail: false };
+      const ownEmail = defaultVerifiedEmail || String(store.user?.email || '').trim();
       return {
         to: 'self',
-        display: defaultVerifiedEmail || defaultVerifiedMasked || '내 인증 메일',
-        isCustom: false
+        display: ownEmail || '',
+        isCustom: false,
+        missingOwnEmail: !ownEmail
       };
     };
 
     const syncRecipientLabel = () => {
       const rec = getEffectiveRecipient();
+      const userNameTxt = store.user?.name ? `${store.user.name} 님` : '내';
+      if (recipientBar) {
+        if (!rec.isCustom && rec.missingOwnEmail) {
+          recipientBar.style.background = '#fffbeb';
+          recipientBar.style.borderColor = '#fcd34d';
+        } else {
+          recipientBar.style.background = '#f0fdf4';
+          recipientBar.style.borderColor = '#86efac';
+        }
+      }
       if (defaultEmailLabel) {
-        defaultEmailLabel.textContent = rec.isCustom
-          ? `${rec.display} (변경됨)`
-          : (defaultVerifiedEmail
-            ? `내 인증 메일 (${defaultVerifiedEmail})`
-            : (defaultVerifiedMasked ? `내 인증 메일 (${defaultVerifiedMasked})` : '내 인증 메일'));
+        if (rec.isCustom) {
+          defaultEmailLabel.style.color = '#1d4ed8';
+          defaultEmailLabel.textContent = `${rec.display} (1회성 지정)`;
+        } else if (rec.missingOwnEmail) {
+          defaultEmailLabel.style.color = '#b45309';
+          defaultEmailLabel.textContent = `${userNameTxt} 이메일 미등록 (아래에서 1회 등록)`;
+        } else if (userEmailSource === 'user_profile' || store.user?.email) {
+          defaultEmailLabel.style.color = '#14532d';
+          defaultEmailLabel.textContent = `${userNameTxt} 등록 메일 (${rec.display})`;
+        } else {
+          defaultEmailLabel.style.color = '#14532d';
+          defaultEmailLabel.textContent = `관리자 인증 메일 (${rec.display})`;
+        }
+      }
+      if (toggleMyEmailBtn) {
+        const myOpen = myEmailSetupBox && myEmailSetupBox.style.display !== 'none';
+        toggleMyEmailBtn.textContent = myOpen ? '닫기' : (rec.missingOwnEmail ? '내 메일 등록' : '내 메일 변경');
       }
       if (toggleCustomBtn) {
         const isOpen = customEmailBox && customEmailBox.style.display !== 'none';
-        toggleCustomBtn.textContent = isOpen ? '접기' : (rec.isCustom ? '이메일 수정' : '다른 메일 변경');
+        toggleCustomBtn.textContent = isOpen ? '접기' : (rec.isCustom ? '수신자 수정' : '다른 사람에게');
       }
     };
 
@@ -4455,10 +4484,22 @@ function bindEvents() {
       statusBadge.style.color = '#475569';
       const st = await window.SafeAutoEmail.checkStatus({ workerUrl, pin, force });
       window._autoEmailConfigured = Boolean(st && st.configured && st.keyValid !== false);
-      defaultVerifiedEmail = String(st?.defaultEmail || '').trim();
-      defaultVerifiedMasked = String(st?.senderEmailMasked || '').trim();
-      window._autoEmailDefault = defaultVerifiedEmail || defaultVerifiedMasked;
+      defaultVerifiedEmail = String(st?.userEmail || st?.defaultEmail || store.user?.email || '').trim();
+      userEmailSource = String(st?.userEmailSource || (store.user?.email ? 'user_profile' : 'none'));
+      window._autoEmailDefault = defaultVerifiedEmail;
+      if (pinOwnEmailInput && !pinOwnEmailInput.value.trim() && defaultVerifiedEmail && userEmailSource === 'user_profile') {
+        pinOwnEmailInput.value = defaultVerifiedEmail;
+      }
+      // 일반 점검자가 아직 본인 이메일 미등록 상태면 1회 등록 박스를 자동 펼침
+      if (myEmailSetupBox) {
+        if (!defaultVerifiedEmail && userEmailSource === 'none') {
+          myEmailSetupBox.style.display = 'block';
+        } else if (!force) {
+          myEmailSetupBox.style.display = 'none';
+        }
+      }
       syncRecipientLabel();
+      updateSendBtnLabel();
       renderMailQuotaTrafficLight(st);
       if (st && st.configured && st.keyValid !== false) {
         statusBadge.textContent = '🟢 자동발송 연결됨';
@@ -4483,6 +4524,47 @@ function bindEvents() {
     window._refreshAutoEmailStatus = refreshAutoEmailStatus;
     $('#btnRefreshMailQuota')?.addEventListener('click', () => refreshAutoEmailStatus({ force: true }));
 
+    toggleMyEmailBtn?.addEventListener('click', () => {
+      if (!myEmailSetupBox) return;
+      const willOpen = myEmailSetupBox.style.display === 'none';
+      myEmailSetupBox.style.display = willOpen ? 'block' : 'none';
+      if (willOpen && pinOwnEmailInput) {
+        pinOwnEmailInput.value = String(store.user?.email || (userEmailSource === 'user_profile' ? defaultVerifiedEmail : '') || '');
+        pinOwnEmailInput.focus();
+      }
+      syncRecipientLabel();
+    });
+
+    savePinOwnEmailBtn?.addEventListener('click', async () => {
+      const val = (pinOwnEmailInput?.value || '').trim();
+      if (!val || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val)) {
+        toast('올바른 본인 이메일 주소를 입력해 주세요. (예: kim@naver.com)', 'warning');
+        pinOwnEmailInput?.focus();
+        return;
+      }
+      const orig = savePinOwnEmailBtn.textContent;
+      savePinOwnEmailBtn.disabled = true;
+      savePinOwnEmailBtn.textContent = '저장 중...';
+      try {
+        await store.updateCurrentUserEmail(val);
+        defaultVerifiedEmail = val;
+        userEmailSource = 'user_profile';
+        window._autoEmailDefault = val;
+        if (emailInput) emailInput.value = '';
+        if (myEmailSetupBox) myEmailSetupBox.style.display = 'none';
+        if (customEmailBox) customEmailBox.style.display = 'none';
+        syncRecipientLabel();
+        updateSendBtnLabel();
+        toast(`✅ [${val}] 이(가) 내 PIN 계정에 영구 저장되었습니다!`, 'success', 4000);
+        await refreshAutoEmailStatus({ force: true });
+      } catch (err) {
+        toast(`본인 이메일 저장 실패: ${err.message}`, 'danger');
+      } finally {
+        savePinOwnEmailBtn.disabled = false;
+        savePinOwnEmailBtn.textContent = orig;
+      }
+    });
+
     toggleCustomBtn?.addEventListener('click', () => {
       if (!customEmailBox) return;
       const willOpen = customEmailBox.style.display === 'none';
@@ -4493,14 +4575,12 @@ function bindEvents() {
 
     resetDefaultBtn?.addEventListener('click', () => {
       if (emailInput) emailInput.value = '';
-      window.SafeAutoEmail?.saveEmail(store.user?.name, '');
       if (customEmailBox) customEmailBox.style.display = 'none';
       syncRecipientLabel();
       updateSendBtnLabel();
     });
 
     emailInput?.addEventListener('input', () => {
-      window.SafeAutoEmail?.saveEmail(store.user?.name, emailInput.value.trim());
       syncRecipientLabel();
       updateSendBtnLabel();
     });
@@ -4592,6 +4672,12 @@ function bindEvents() {
 
       if (!window.SafeAutoEmail) {
         toast('자동 메일 모듈이 로드되지 않았습니다. 새로고침 후 다시 시도해 주세요.', 'danger');
+        return;
+      }
+      if (!recipient.isCustom && recipient.missingOwnEmail) {
+        if (myEmailSetupBox) myEmailSetupBox.style.display = 'block';
+        pinOwnEmailInput?.focus();
+        toast('먼저 위 입력창에 본인 이메일을 1회 저장해 주세요!', 'warning', 4000);
         return;
       }
       if (recipient.isCustom && !window.SafeAutoEmail.isValidEmailList(recipient.to)) {
@@ -5513,6 +5599,10 @@ function initUserProfile() {
   $('#btnLogoutUser')?.addEventListener('click', () => {
     if (confirm('현재 계정에서 로그아웃하고 다른 사용자로 전환하시겠습니까?')) {
       $('#userProfileModal').style.display = 'none';
+      window._autoEmailDefault = '';
+      window._autoEmailConfigured = false;
+      if ($('#txtAutoEmailTo')) $('#txtAutoEmailTo').value = '';
+      if ($('#txtPinOwnEmail')) $('#txtPinOwnEmail').value = '';
       store.logout();
       checkAuth();
     }
@@ -5520,8 +5610,14 @@ function initUserProfile() {
 
   $('#btnSaveUserName')?.addEventListener('click', async () => {
     const newName = $('#txtMyName')?.value.trim();
+    const newEmail = ($('#txtMyEmail')?.value || '').trim();
     if (!newName) {
       toast('변경할 점검자 이름을 입력해주세요.', 'danger');
+      return;
+    }
+    if (newEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(newEmail)) {
+      toast('올바른 이메일 주소 형식으로 입력해주세요. (예: kim@naver.com)', 'warning');
+      $('#txtMyEmail')?.focus();
       return;
     }
     const btn = $('#btnSaveUserName');
@@ -5529,15 +5625,24 @@ function initUserProfile() {
     btn.textContent = '저장 중...';
     try {
       await store.updateCurrentUserName(newName);
+      if (newEmail !== String(store.user?.email || '')) {
+        await store.updateCurrentUserEmail(newEmail);
+      }
       const roleTxt = store.user.role === 'admin' ? '관리자' : '점검자';
       $('#userName').textContent = store.user.name === roleTxt ? store.user.name : store.user.name;
-      toast(`점검자 이름이 [${newName}](으)로 변경되었습니다. 이후 등록되는 모든 점검에 반영됩니다.`, 'success');
+      window._refreshAutoEmailStatus?.({ force: true });
+      toast(
+        newEmail
+          ? `계정 정보(이름: ${newName}, 메일: ${newEmail})가 저장되었습니다.`
+          : `점검자 이름이 [${newName}](으)로 변경되었습니다.`,
+        'success'
+      );
       $('#userProfileModal').style.display = 'none';
     } catch (e) {
-      toast(`이름 변경 실패: ${e.message}`, 'danger');
+      toast(`계정 정보 저장 실패: ${e.message}`, 'danger');
     } finally {
       btn.disabled = false;
-      btn.textContent = '💾 이름 변경 저장';
+      btn.textContent = '💾 계정 정보 저장';
     }
   });
 }
@@ -5545,6 +5650,7 @@ function initUserProfile() {
 function openUserProfileModal() {
   if (!store.user) return;
   $('#txtMyName').value = store.user.name || '';
+  if ($('#txtMyEmail')) $('#txtMyEmail').value = store.user.email || '';
   $('#lblMyRole').textContent = store.user.role === 'admin' ? '관리자 (현장 및 핀번호 관리 가능)' : '점검자 (현장 부적합 등록 및 조회)';
   const btnAdminSites = $('#btnOpenSiteManageFromProfile');
   if (btnAdminSites) btnAdminSites.style.display = store.isAdmin ? 'block' : 'none';
@@ -5572,6 +5678,7 @@ function initPinManagement() {
     const pin = $('#txtNewUserPin')?.value.trim();
     const name = $('#txtNewUserName')?.value.trim();
     const role = $('#selNewUserRole')?.value || 'inspector';
+    const email = ($('#txtNewUserEmail')?.value || '').trim();
 
     if (!pin || pin.length < 4) {
       toast('PIN 번호는 4자리 이상(숫자 6자리 권장)이어야 합니다.', 'danger');
@@ -5581,13 +5688,17 @@ function initPinManagement() {
       toast('점검자 이름을 입력해주세요.', 'danger');
       return;
     }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      toast('올바른 이메일 주소 형식으로 입력해주세요.', 'warning');
+      return;
+    }
     await store.loadUsers();
     if (store.users[pin]) {
       toast(`PIN [${pin}]는 이미 [${store.users[pin].name}] 님에게 등록되어 있습니다. 다른 PIN을 지정해주세요.`, 'warning');
       return;
     }
 
-    store.users[pin] = { name, role };
+    store.users[pin] = email ? { name, role, email } : { name, role };
     const btn = $('#btnAddPinUser');
     btn.disabled = true;
     btn.textContent = '추가 중...';
@@ -5596,6 +5707,7 @@ function initPinManagement() {
       toast(`[${name} (PIN: ${pin})] 계정이 추가되었습니다.`, 'success');
       $('#txtNewUserPin').value = '';
       $('#txtNewUserName').value = '';
+      if ($('#txtNewUserEmail')) $('#txtNewUserEmail').value = '';
       renderPinManageList();
     } catch (e) {
       toast(`계정 추가 실패: ${e.message}`, 'danger');
@@ -5660,7 +5772,8 @@ function renderPinManageList() {
       nameLine.append(h('span', { style: { fontSize: '0.7rem', color: '#16a34a', fontWeight: '700' } }, '(현재 로그인 중)'));
     }
 
-    const sub = h('div', { style: { fontSize: '0.78rem', color: 'var(--gray-500)', marginTop: '2px', fontFamily: 'monospace' } }, `PIN: ${pin}`);
+    const subText = u.email ? `PIN: ${pin}  ·  📧 ${u.email}` : `PIN: ${pin}  ·  이메일 미등록`;
+    const sub = h('div', { style: { fontSize: '0.76rem', color: 'var(--gray-500)', marginTop: '2px', fontFamily: 'monospace' } }, subText);
     info.append(nameLine, sub);
 
     const actions = h('div', { style: { display: 'flex', gap: '6px', flexShrink: '0' } });
@@ -5697,12 +5810,22 @@ function renderPinManageList() {
           finalPin = trimmedPin;
         }
 
+        const promptEmail = prompt(`[${trimmedName}] 본인 이메일을 입력하세요 (비워두면 본인이 직접 1회 등록):`, u.email || '');
+        if (promptEmail === null) return;
+        const trimmedEmail = promptEmail.trim();
+        if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+          toast('올바른 이메일 주소 형식이 아닙니다.', 'warning');
+          return;
+        }
+
         // 삭제 후 새 PIN으로 이전 또는 갱신
         if (finalPin !== pin) {
           delete store.users[pin];
           if (isMe) localStorage.setItem('sp_pin', finalPin);
         }
-        store.users[finalPin] = { name: trimmedName, role: newRole };
+        store.users[finalPin] = trimmedEmail
+          ? { name: trimmedName, role: newRole, email: trimmedEmail }
+          : { name: trimmedName, role: newRole };
 
         try {
           await store.saveUsers(store.users);
@@ -5864,7 +5987,12 @@ async function shareOrEmailFile({ blob, filename, subject, body }) {
       if (st?.defaultEmail) window._autoEmailDefault = st.defaultEmail;
       if (st && st.configured && st.keyValid !== false) {
         const targetTo = (customTo && autoEmail.isValidEmailList(customTo)) ? customTo : 'self';
-        const displayTo = targetTo === 'self' ? (window._autoEmailDefault || '내 인증 메일') : targetTo;
+        if (targetTo === 'self' && !window._autoEmailDefault && !store.user?.email) {
+          toast('먼저 [📧 메일 발송] 탭에서 본인 이메일을 1회 등록해 주세요! (수동 메일창으로 전환)', 'warning', 4500);
+          saveAndEmail(blob, filename, subject, body);
+          return true;
+        }
+        const displayTo = targetTo === 'self' ? (window._autoEmailDefault || store.user?.email || '내 등록 메일') : targetTo;
         const sizeTxt = autoEmail.formatBytes(blob?.size || 0);
         toast(`📤 ${displayTo} 으로 [${filename}] (${sizeTxt}) 자동 발송 중...`, 'info', 3000);
         const res = await autoEmail.sendAutoEmail({
