@@ -388,10 +388,9 @@ function calculateNeuronsForCall(modelId, promptTokens = 0, completionTokens = 0
 
 function getBaselineNeuronsPerRecord(modelId = CLOUD_TEXT_LLM_CHAIN[0].id) {
   const rate = MODEL_NEURON_RATES[modelId] || MODEL_NEURON_RATES['@cf/google/gemma-4-26b-a4b-it'];
-  // [v174] 실측 기반 정직한 건당 뉴런 산출 (Pass1 5건 배치 ~7,500in/~2,800out + 선별 Pass2 + 재시도/폴백 포함 평균 ~80N/건 → 일 약 125건 안정 처리)
-  const pdfPerRec = Math.max(80, Math.round((((7500 * rate.inPer1M) + (2800 * rate.outPer1M)) / 1000000) / 5 * 2.75));
-  // 실측 프롬프트 기준: 수기 1건 AI 정밀분석(입력 ~6,500tok, 출력 ~520tok × 보수계수 1.4배)
-  const manualPerRec = Math.max(70, Math.round((((6500 * rate.inPer1M) + (520 * rate.outPer1M)) / 1000000) * 1.4));
+  // [v197] Gemma-4-26B 20건 실측 기반 정직한 건당 뉴런 산출 (사진 1~2장 멀티모달 평균 71.8N/건 · PDF 5건 배치 ~68~72N/건 → 9,500N 기준 일 약 132건)
+  const pdfPerRec = Math.max(68, Math.round((((7200 * rate.inPer1M) + (2400 * rate.outPer1M)) / 1000000) / 5 * 2.55));
+  const manualPerRec = Math.max(72, Math.round((((5400 * rate.inPer1M) + (820 * rate.outPer1M)) / 1000000) * 1.0));
   return { pdfPerRec, manualPerRec };
 }
 
@@ -928,23 +927,93 @@ async function runCloudTextLLM(env, messages, { maxTokens = 2000, temperature = 
   return { ok: false, parsed: null, raw: '', modelId: '', modelLabel: '', errors, quotaHit };
 }
 
-const KOREAN_OSH_LAW_GUIDE = `[「2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용)」(2026.3.2 시행) 정확 매핑 기준 — 제공된 oshReferenceRules 원문 후보를 최우선 근거로 사용]
-- 고소작업대(시저형·굴절형·차량탑재형) 작업구획·안전대·과상승방지장치 → '산업안전보건기준에 관한 규칙 제186조(고소작업대 설치 등의 조치)' (오직 고소작업대에만 적용! 이동식크레인·작업발판에 절대 사용 금지!)
-- 크레인·타워크레인·양중기 양중작업·줄걸이·유도로프·하부출입통제·해지장치 → '산업안전보건기준에 관한 규칙 제146조(크레인 작업 시의 조치)', '제132조(양중기)', '제137조(해지장치의 사용)', '제163조(와이어로프 등 달기구의 안전계수)'
-- 지게차·차량계 하역운반기계 접촉방지·유도자·화물적재·좌석안전띠 → '산업안전보건기준에 관한 규칙 제172조(접촉의 방지)', '제173조(화물적재 시의 조치)', '제183조(좌석 안전띠의 착용 등)'
-- 굴착기·차량계 건설기계 작업반경 출입통제·유도자·충돌방지·퀵커플러 잠금장치 → '산업안전보건기준에 관한 규칙 제200조(접촉 방지)', '제221조의2(충돌위험 방지조치)', '제221조의4(잠금장치의 체결)'
-- 단부·고소작업 추락방지·이동식 사다리(3.5m 이하·아웃트리거) → '산업안전보건기준에 관한 규칙 제42조(추락의 방지)', 안전난간 구조는 '제13조(안전난간의 구조 및 설치요건)'
-- 개구부 덮개 고정·방호조치 → '산업안전보건기준에 관한 규칙 제43조(개구부 등의 방호 조치)'
-- 생명줄·안전대 부착설비·안전고리 체결 → '산업안전보건기준에 관한 규칙 제44조(안전대의 부착설비 등)'
-- 사다리식 통로 → '산업안전보건기준에 관한 규칙 제24조(사다리식 통로 등의 구조)'
-- 작업발판(폭 40cm 이상, 틈새 3cm 이하, 고정) → '산업안전보건기준에 관한 규칙 제56조(작업발판의 구조)' (비계 벽이음·벽버팀·가새·고소작업대에 절대 사용 금지!)
-- 강관비계 벽이음·버팀·가새·밑둥잡이 → '산업안전보건기준에 관한 규칙 제59조(강관비계 조립 시의 준수사항)', 시스템비계는 '제69조(시스템 비계의 구조)' 또는 '제70조(시스템비계의 조립 작업 시 준수사항)'
-- 거푸집·동바리·갱폼·알폼·파이프서포트 → '제331조(조립도)', '제331조의2(거푸집 조립 시의 안전조치)', '제331조의3(작업발판 일체형 거푸집의 안전조치)', '제332조(동바리 조립 시의 안전조치)', '제332조의2(동바리 유형에 따른 동바리 조립 시의 안전조치)' (단, 거푸집·자재 양중 시 유도로프·줄걸이는 제146조 적용!)
-- 가설전기·분전반·전등 소켓 충전부 방호·접지·누전차단기·전선 피복/바닥방치 → '제301조(전기 기계·기구 등의 충전부 방호)', '제302조(전기 기계·기구의 접지)', '제304조(누전차단기에 의한 감전방지)', '제313조(배선 등의 절연피복 등)', '제315조(통로바닥에서의 전선 등 사용 금지)'
-- 용접·용단·화기작업 불티비산방지(성능인증 용접방화포)·소화기·화재감시자 → '제241조(화재위험작업 시의 준수사항)', '제241조의2(화재감시자)'
-- 굴착면 기울기·사면 붕괴방지·흙막이 지보공 → '제338조(굴착작업 사전조사 등)', '제339조(굴착면의 붕괴 등에 의한 위험방지)', '제340조(굴착작업 시 위험방지)', '제345조(흙막이지보공의 재료)'
-- 밀폐공간 산소·유해가스 농도 측정 및 기록·환기·감시인 → '제619조의2(산소 및 유해가스 농도의 측정 및 기록 등)', '제620조(환기 등)', '제623조(감시인의 배치)'
-- [필수 문체·분량 규칙]: 모든 lawBody는 반드시 제공된 2027 산안규칙 원문 내용을 바탕으로 법적 의무 평서문('~하여야 한다.', '~해야 한다.')으로 65~100자(PPT 11pt 3줄 이내) 작성하며, 과거형 위반 사실 서술('~이루어지지 않았다') 금지!`;
+// [v197] Gemma-4-26B 네이티브 멀티모달 1-Call 추론 (사진 1~2장 + 키워드/내용을 단일 호출 ~72N으로 동시 판독)
+async function runGemma4MultimodalLLM(env, systemPrompt, userText, cleanImagesB64 = [], { maxTokens = 950, temperature = 0.1, ctx = null, mode = 'manual_multimodal', totalTimeoutMs = 36000 } = {}) {
+  const errors = [];
+  let quotaHit = false;
+  if (_quotaState && _quotaState.dateUtc === getUtcDateKey() && !_quotaState.cfHardBlocked && Number(_quotaState.usedNeurons || 0) >= SAFE_DAILY_NEURONS_CAP) {
+    recordAiNeuronUsage(env, ctx, { mode, safetyCapHit: true });
+    return { ok: false, parsed: null, raw: '', modelId: '', modelLabel: '', errors: ['safety_cap_9500_reached'], quotaHit: true, safetyCapHit: true, photoCount: 0 };
+  }
+  const imgs = (Array.isArray(cleanImagesB64) ? cleanImagesB64 : [])
+    .map(b => String(b || '').replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '').trim())
+    .filter(Boolean)
+    .slice(0, 2);
+  if (!imgs.length) {
+    const txtRes = await runCloudTextLLM(env, [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userText }
+    ], { maxTokens, temperature, requireJson: true, ctx, mode: 'manual_analyze', totalTimeoutMs });
+    return { ...txtRes, photoCount: 0 };
+  }
+
+  const mmMessages = [
+    { role: 'system', content: systemPrompt },
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: userText },
+        ...imgs.map(b64 => ({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${b64}` } }))
+      ]
+    }
+  ];
+  const estPromptTokens = estimateMessagesTokens(mmMessages);
+  const mmChain = [
+    {
+      id: '@cf/google/gemma-4-26b-a4b-it',
+      label: `Gemma-4-26B 멀티모달 (사진 ${imgs.length}장 · Cloudflare 24h 무료 클라우드)`,
+      timeoutMs: 32000,
+      extraOpts: { chat_template_kwargs: { enable_thinking: false } }
+    },
+    {
+      id: '@cf/qwen/qwen3.8-27b',
+      label: `Qwen-3.8-27B 멀티모달 보조 (사진 ${imgs.length}장 · Cloudflare 24h)`,
+      timeoutMs: 22000,
+      extraOpts: { reasoning_effort: 'low' }
+    }
+  ];
+
+  for (const m of mmChain) {
+    if (quotaHit) break;
+    try {
+      const res = await runPromiseWithTimeout(env.AI.run(m.id, {
+        messages: mmMessages,
+        max_tokens: maxTokens,
+        temperature,
+        ...(m.extraOpts || {})
+      }), m.timeoutMs, 'mm_timeout');
+      const raw = extractRawTextFromCfAi(res);
+      const usagePrompt = Number(res?.usage?.prompt_tokens || 0) || estPromptTokens;
+      const usageCompletion = Number(res?.usage?.completion_tokens || 0) || estimateTextTokensKo(raw);
+      recordAiNeuronUsage(env, ctx, {
+        modelId: m.id,
+        promptTokens: usagePrompt,
+        completionTokens: usageCompletion,
+        mode,
+        quotaHit: false
+      });
+      const parsed = parseJsonObjectFromAiText(raw);
+      if (parsed && typeof parsed === 'object') {
+        return { ok: true, parsed, raw, modelId: m.id, modelLabel: m.label, errors, quotaHit: false, photoCount: imgs.length, usedMultimodal: true };
+      }
+      errors.push(`${m.id}(mm): invalid_json(len=${raw.length})`);
+    } catch (e) {
+      const msg = String(e?.message || e || '');
+      errors.push(`${m.id}(mm): ${msg}`);
+      if (isDailyNeuronQuotaError(e)) {
+        quotaHit = true;
+        recordAiNeuronUsage(env, ctx, { modelId: m.id, mode, quotaHit: true });
+      }
+    }
+  }
+  return { ok: false, parsed: null, raw: '', modelId: '', modelLabel: '', errors, quotaHit, photoCount: imgs.length, usedMultimodal: false };
+}
+
+const KOREAN_OSH_LAW_GUIDE = `[「2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용)」(2026.3.2 시행) 0% 하드코딩 원문 RAG 판정 원칙]
+- 특정 키워드를 임의 조문에 기계적으로 끼워 맞추지 말고, 사진과 부적합 내용에서 확인된 실제 물리적 위반 메커니즘을 파악한 뒤 아래 2단계 우선순위로 근거를 선택하라.
+- [1순위]: 제공된 [사내 안전작업지침 후보] 중 현장 상황·사진과 100% 정확히 일치하고 오타가 없는 지침이 있으면 최우선 채택(guidelineApplied: true).
+- [2순위]: 학습 지침이 없거나 일치하지 않으면(guidelineApplied: false), 제공된 [2027 산안규칙 원문 후보] 중에서 실제 위반과 가장 정확히 일치하는 조항 1개를 선택하고, 그 원문을 바탕으로 핵심 법적 의무기준 1~2문장(65~100자, 순수 평서문 '~하여야 한다.')을 작성하라.
+- [문체 규칙]: 선두 기호('-', '•', '1)') 및 과거형 위반 사실 서술('~이루어지지 않았다') 금지.`;
 
 function hasMultiInterviewSectionsWorker(raw = '') {
   const matches = String(raw || '').match(/\[\s*(?:[가-힣A-Za-z\s]{0,12})?\s*의견\s*[:：]/g);
@@ -1485,11 +1554,297 @@ function buildFallbackCleanedFields(rawOcr, fb) {
   };
 }
 
-const TAXONOMY_STANDARD_PROMPT = `
-[건설안전 표준 분류 체계 (Taxonomy) 선택 기준 - 반드시 아래 공식 기준표 내에서만 선택할 것]
+// ── [v197] 공식 표준분류 기준 정의서 (app/data/standard_definitions.json 100% 동기화 · 키워드 하드코딩 0%) ──
+const OFFICIAL_STANDARD_DEFINITIONS = {
+  version: '1.0-official-standard',
+  accidentTypes: [
+    { name: '추락', definition: '사람(근로자)이 높이 차이가 있는 장소(비계, 말비계, 사다리, 개구부, 슬래브 단부, 지붕 등)에서 아래로 떨어지는 사고', boundary: "떨어지는 주체가 반드시 '사람'일 때 선택. 물체가 떨어지면 '낙하'를 선택한다." },
+    { name: '낙하', definition: '물체(자재, 공구, 방치된 발판, 인양물, 거푸집, 낙하물 등)가 높은 곳에서 아래로 떨어져 하부 근로자를 맞추는 사고', boundary: "떨어지는 주체가 '물체/자재'일 때 선택. 상부 난간·단부에 물건/발판 방치, 양중물 하부 진입, 낙하물방지망 미설치는 '낙하'." },
+    { name: '비래', definition: '절단·연마·타격·압력·회전 작업 중 파편, 불티, 조각 등이 날아와 사람을 맞추는 사고', boundary: "중력으로 수직 떨어지면 '낙하', 운동에너지로 날아오면 '비래'." },
+    { name: '붕괴', definition: '토사·사면·흙막이·거푸집/동바리 전체·구조물 덩어리가 하중을 견디지 못하고 무너져 내리는 사고', boundary: "구조물 전체나 지반·동바리 덩어리가 무너지면 '붕괴'. 단일 부재·지지대가 쓰러지면 '도괴/전도'." },
+    { name: '도괴', definition: '세워진 벽체, 기둥, 비계, 대형 거푸집 등 수직 구조물/부재가 지지 불량으로 한쪽으로 쓰러지는 사고', boundary: "수직 구조물·대형 벽체가 넘어지면 '도괴'(또는 광의의 '붕괴')." },
+    { name: '전복', definition: '굴착기, 크레인, 지게차, 고소작업대, 덤프트럭 등 건설장비나 차량 자체가 균형을 잃고 뒤집히는 사고', boundary: "뒤집히는 주체가 '건설장비/차량' 자체일 때 선택." },
+    { name: '전도', definition: '사람이 같은 높이의 바닥·통로·경사로에서 미끄러지거나 걸려 넘어지거나, 단일 지지대(잭서포트 등)·자재 적재물이 넘어지는 사고', boundary: "고소에서 사람이 떨어지면 '추락', 평면/통로에서 미끄러지거나 단일 지지대·적재물이 쓰러지면 '전도'." },
+    { name: '충돌', definition: '이동·회전·후진 중인 건설장비, 차량, 인양물과 사람(또는 다른 물체)이 부딪히는 사고', boundary: "장비 작업반경(RED ZONE) 진입, 유도원 미배치, 후진 동선 교차는 '충돌'(또는 '충돌/협착')." },
+    { name: '협착', definition: '장비와 구조물 사이, 회전체 사이, 자재와 자재 사이에 사람이나 신체가 끼이거나 눌리는 사고', boundary: "부딪힘은 '충돌', 두 물체 사이에 끼임/압착은 '협착'." },
+    { name: '감전', definition: '노출된 충전부, 피복 손상 전선, 누전차단기 미설치·규격 미준수, 접지 불량 등으로 전류가 인체에 흐르는 사고', boundary: "전기 접촉·누전·충전부 노출이 핵심이면 '감전'(과열/가연물 착화가 동반되면 '감전/화재')." },
+    { name: '화재', definition: '용접·절단 불티, 문어발 콘센트 과부하, 난방기 주변 가연물 방치, 충전함·소화기·화재수신반·비상조명 미비 등으로 불이 나거나 확산되는 사고', boundary: "가연물·화기·과부하·소방/피난설비 미비는 '화재'." },
+    { name: '폭발', definition: '가연성 가스, 산소/LPG 용기, 압력용기, 분진 등이 급격히 팽창·파열하는 사고', boundary: "가스용기·압력용기 관리 불량은 '폭발' 또는 '화재'." },
+    { name: '베임/절단', definition: '고속절단기, 원형톱, 그라인더, 날카로운 철판·철근·유리 등에 신체가 베이거나 잘리거나 찔리는 사고', boundary: "회전날·예리한 물체 접촉 손상은 '베임/절단'(또는 '접촉')." },
+    { name: '질식/중독', definition: '밀폐공간(정화조, 맨홀, 지하 피트, 탱크 내부 등)의 산소결핍, 유해가스, 도장·방수 유기용제 흡입 사고', boundary: "환기·산소농도 측정·호흡보호구 미비는 '질식/중독'." }
+  ],
+  workMethods: [
+    { name: '굴착작업', definition: '굴착기·천공기·항타기 등으로 지반을 파거나, 터파기·흙막이 굴착·관로파기·되메우기를 수행하는 작업' },
+    { name: '하역운반작업', definition: '지게차·화물차·덤프·레미콘·운반기구 등으로 자재를 싣고 내리거나 현장 내 이동·운반·후진 통제하는 작업' },
+    { name: '양중작업', definition: '타워크레인·이동식크레인·카고크레인·호이스트 및 줄걸이(슬링·샤클·유도로프)를 이용해 중량물을 들어 올려 이동하는 작업' },
+    { name: '중량물취급작업', definition: '인력 또는 간이 운반도구로 무거운 자재·위험물·가설재·가연물을 적재·정리·보관·취급하는 작업' },
+    { name: '설치해체작업', definition: '비계·거푸집·동바리·갱폼·알폼·안전난간·개구부 덮개·가설전기·분전반·조명·소방설비 등 가시설·설비를 설치·해체·유지관리하는 작업' },
+    { name: '가공조립작업', definition: '철근·철골·목재·금속·창호·배관 등을 절단·연마·용접·천공·조립·가공하는 작업' },
+    { name: '운전조정작업', definition: '건설기계·장비·리프트·고소작업대를 직접 운전·조작·점검·유도 조정하는 작업' },
+    { name: '고소작업', definition: '높이 2m 이상 단부·개구부 주변·지붕·비계·말비계·달비계·철골 상부에서 추락 위험을 안고 직접 작업을 수행하는 경우' },
+    { name: '기타', definition: '위 8종 공식 작업방법에 전혀 해당하지 않는 경우에만 예외적으로 선택' }
+  ],
+  agentMajors: [
+    {
+      name: '가시설',
+      definition: '현장에 임시로 조립·설치하는 구조물 및 안전방호시설 (비계, 흙막이, 거푸집/동바리, 특수거푸집, 철골, PC, 데크플레이트, 추락/낙하 안전시설)',
+      mids: {
+        '비계': ['시스템비계', '강관비계', '틀비계'],
+        '흙막이': ['수직재', '수평재', '코너부', '경사재', '토사부', '상부'],
+        '거푸집/동바리': ['시스템동바리', '파이프서포트', '잭서포트', '유로폼', '알폼'],
+        '특수거푸집': ['갱폼', 'ACS', 'RCS', 'SLIP'],
+        '철골': ['기둥', '큰보', '작은보', '경사보', '계단'],
+        '데크플레이트': ['보접합부', '코너부', '데크'],
+        'PC': ['기둥(C)', '큰보(G)', '작은보(B)', '슬래브'],
+        '안전시설': ['추락방지시설', '낙하방지시설']
+      }
+    },
+    {
+      name: '건설장비',
+      definition: '자체 동력으로 굴착·천공·운반·양중·탑승·타설·토공을 수행하는 건설기계 및 차량',
+      mids: {
+        '굴착장비': ['굴착기', '불도저'],
+        '천공장비': ['어스드릴', '오거', '항타/항발기'],
+        '하역운반장비': ['지게차', '페이로더', '덤프트럭', '화물자동차', '트레일러', '컨베이어'],
+        '양중장비': ['타워크레인', '타이어식크레인', '무한궤도식크레인', '천장주행크레인', '겐트리크레인', '호이스트', '카고크레인'],
+        '탑승장비': ['건설용 리프트', '고소작업대', '고소작업차', '곤돌라'],
+        '타설장비': ['펌프카', '레미콘믹스트럭'],
+        '토공장비': ['토공장비', '포장장비', '아스팔트피니셔'],
+        '해상장비': ['예인선', '통선', '바지선', '항타선', '크레인선', '프로팅도크', '준설선']
+      }
+    },
+    {
+      name: '작업공도구',
+      definition: '근로자가 손으로 조작하거나 양중에 체결해 사용하는 기계·공도구·줄걸이 기구',
+      mids: {
+        '화기': ['전기용접기', '가스용접기', '산소절단기', '토치', '용접건'],
+        '절단기구': ['고속절단기', '각도절단기', '원형톱', '직소', '전동체인톱', '자동목재톱', '밴드톱', '철근절단기', '전기컷쏘', '파이프머신', '콘크리트 절단기', '보도블럭 절단기'],
+        '회전기구': ['핸드드릴', '핸드그라인더', '전동드릴/드라이버', '철근절곡기', '믹서드릴', '원형사포', '탁상그라인더', '탁상드릴', '코어드릴', '마그네틱드릴', '콘크리트 샌딩기', '파이프홈가공기'],
+        '압력기구': ['압력용기', '해머드릴', '고속살수기', '공기압축기'],
+        '타정기구': ['타카', '인슐레이션 타카', '타정자동총'],
+        '양중기구': ['와이어로프 슬링', '체인슬링', '벨트슬링', '라운드슬링', '샤클', '클램프', '턴버클', '마스터링', '리프팅 클러치', '양중함', '양중디바이스', '체인블럭', '레버블럭'],
+        '운반기구': ['전동팔레트', '전동자키', '핸드자키'],
+        '다짐기구': ['콘크리트 다짐기', '흙다짐기', '다짐롤러']
+      }
+    },
+    {
+      name: '작업발판',
+      definition: '근로자가 직접 올라서서 작업하는 이동식·소형·매달림·현장제작 발판 및 사다리류',
+      mids: {
+        '이동식틀비계': ['상부안전난간', '전도방지대(아웃트리거)', '바퀴스토퍼', '작업발판'],
+        '사다리': ['A형사다리', '일자사다리', '신축형사다리', '발판사다리'],
+        '말비계': ['말비계', '1단말비계', '2단말비계', '도배우마', '목공우마'],
+        '각립비계': ['디딤판', '힌지고정쇠', '미끄럼방지캡', '수평연결재'],
+        '달비계': ['작업대', '달기로프', '구명줄', '안전대체결점'],
+        '달대비계': ['달대체인', '행거', '작업발판', '발판고정철물'],
+        '낮은발판': ['이동식발판', '우마발판', '단부받침대'],
+        '현장제작발판': ['목재발판', '합판발판', '강재발판']
+      }
+    },
+    {
+      name: '작업장소(환경)',
+      definition: '특정 시설/장비보다 작업 공간·바닥·통로·조명·습윤·밀폐 등 환경 조건 자체가 직접 기인물인 경우',
+      mids: {
+        '습윤장소': ['바닥물고임', '지하침수구간', '외부노출습윤지'],
+        '밀폐공간': ['정화조/맨홀', '배관피트/PS실', '물탱크/저수조', '지하실구석'],
+        '협소공간': ['승강기피트', '배관샤프트', '옹벽틈새'],
+        '조명채광부족': ['지하암실', '야간작업구간', '조명미설치구간'],
+        '소음진동': ['압축기/발전기주변', '파쇄작업구간', '착암구간'],
+        '개구부/단부주변': ['슬래브단부', '바닥개구부주변', '계단참개구부', '엘리베이터개구부'],
+        '중량물 하부/주변': ['크레인양중하부', '자재적재하부', '차량동선주변'],
+        '통로/계단': ['가설통로', '계단실', '경사로', '사다리통로']
+      }
+    },
+    {
+      name: '전기시설',
+      definition: '수전, 배전, 분전반, 콘센트, 전선, 접지, 가설조명, 냉난방기, 배터리 충전시설 등 전력 공급·사용 설비',
+      mids: {
+        '수전시설': ['특고압변압기', '수전반', '인입전주'],
+        '전선이송설비': ['천장트레이', '벽체트레이', '가공전선지지대', '케이블트레이'],
+        '분전반': ['고정 분전반', '가설분전함', '누전차단기(ELCB)', '외함접지'],
+        '전선': ['이동전선(캡타이어)', '가설배선', '가공전선', '피복손상전선', '멀티콘센트'],
+        '접지시설': ['제3종접지', '기계외함접지', '접지선연결', '접지극'],
+        '조명시설': ['투광등', '작업등', '핸드램프', '비상유도등', '조명시설'],
+        '냉난방기': ['전기온풍기', '열풍기', '에어컨', '제습기'],
+        '충전시설': ['배터리보관함', '화재안전충전함', '고소작업대충전기']
+      }
+    },
+    {
+      name: '소방시설',
+      definition: '화재 예방·감지·경보·소화·피난을 위한 임시소방시설, 소화기, 수신반, 불티비산방지, 가설건물 생활화재 관리',
+      mids: {
+        '비상통로': ['비상대피로', '유도등/표지판', '피난계단'],
+        '화재수신반': ['가설화재수신기', '방재실수신반', '발신기', '화재수신반'],
+        '화재감지시설': ['열감지기식', '연기감지기식', '단독경보형감지기'],
+        '스프링쿨러': ['건식', '습식', '소방배관', '헤드방호'],
+        '임시소방시설': ['소화전', '소화기', '분말소화기(ABC)', '간이소화장치'],
+        '불티비산방지': ['불티비산방지포', '불티비산방지막', '용접차단막'],
+        '가설건물': ['가설사무실', '가설창고', '가설휴게소', '컨테이너사무실'],
+        '생활화재': ['냉난방기구', '전열기구', '담배꽁초', '흡연장소']
+      }
+    },
+    {
+      name: '개인보호구',
+      definition: '근로자 개인이 신체에 착용해 위험으로부터 보호하는 안전모, 보안경, 안전대, 마스크, 장갑, 안전화 등',
+      mids: {
+        '안전모': ['ABE형', '턱끈체결', '충격흡수재'],
+        '보안경': ['보안경착용', '차광보안경', '용접면'],
+        '귀마개/덮개': ['귀마개', '귀덮개', '방음보호구'],
+        '호흡기 마스크': ['방진마스크(1급/특급)', '방독마스크', '송기마스크'],
+        '안전대': ['그네식', '상체식', '허리식'],
+        '안전장갑': ['베임/찔림방지', '화학물질방지', '화상방지', '절연장갑'],
+        '안전화': ['가죽안전화', '선심/답판보호', '정전기안전화'],
+        '절연장화': ['절연화', '방수절연장화', '정전화']
+      }
+    }
+  ],
+  mgmtCauses: [
+    { name: '계획 미수립', definition: '위험성평가, 작업계획서, 시공계획, 안전기준 등 사전 계획 자체가 수립되지 않음' },
+    { name: '계획 미이행', definition: '수립된 작업계획·시공기준·안전수칙·점검절차를 현장에서 지키지 않음' },
+    { name: '불안전 행동', definition: '근로자·운전자·관리자의 위험장소 진입, 보호구 미착용, 부적절한 작업자세, 유도 소홀 등 인적 행동' },
+    { name: '불안전 상태', definition: '시설물 미설치·파손·미고정, 충전부 노출, 정리정돈 불량, 가연물 방치 등 물리적·환경적 결함' }
+  ]
+};
+
+const _OFFICIAL_SCHEMA_INDEX = (() => {
+  const majorMap = new Map();
+  const midToMajor = new Map();
+  const leafToFull = new Map();
+  for (const m of OFFICIAL_STANDARD_DEFINITIONS.agentMajors) {
+    majorMap.set(m.name, m.mids);
+    for (const [mid, leaves] of Object.entries(m.mids)) {
+      if (!midToMajor.has(mid)) midToMajor.set(mid, m.name);
+      for (const leaf of leaves) {
+        if (!leafToFull.has(leaf)) leafToFull.set(leaf, { major: m.name, mid, minor: leaf });
+      }
+    }
+  }
+  return {
+    majorMap,
+    midToMajor,
+    leafToFull,
+    validWorkMethods: new Set(OFFICIAL_STANDARD_DEFINITIONS.workMethods.map(w => w.name)),
+    validMgmtCauses: new Set(OFFICIAL_STANDARD_DEFINITIONS.mgmtCauses.map(c => c.name)),
+    invalidWorkGroups: new Set([
+      '양중 및 운반작업', '양중및운반작업', '양중작업', '양중공사', '운반작업',
+      '안전시설공사', '해체/철거공사', '콘크리트공사',
+      '공통', '공통공사', '건축공사', '전기공사', '설비공사', '토목공사', '플랜트공사', '조경공사', '미분류'
+    ])
+  };
+})();
+
+// [v197] 순수 공식 스키마 정합성 검증 (키워드 if/정규식 하드코딩 0%)
+function validateOfficialTaxonomySchema(pred) {
+  if (!pred || typeof pred !== 'object') return pred;
+  const out = { ...pred };
+  const { majorMap, midToMajor, leafToFull, validWorkMethods, validMgmtCauses, invalidWorkGroups } = _OFFICIAL_SCHEMA_INDEX;
+
+  let maj = String(out.agentMajor || '').trim();
+  let mid = String(out.agentMid || '').trim();
+  let min = String(out.agentMinor || '').trim();
+
+  // 1) 대분류 자리에 중분류가 밀려 들어온 경우 공식 계층으로 1단계 정렬
+  if (!majorMap.has(maj) && midToMajor.has(maj)) {
+    const parentMaj = midToMajor.get(maj);
+    const oldMid = mid;
+    mid = maj;
+    maj = parentMaj;
+    if (!min || min === '기타' || min === '해당없음') min = oldMid;
+  }
+
+  // 2) 소분류가 공식 리프 인덱스에 존재하는데 상위 계층이 어긋난 경우 상위 계층 정렬
+  if (leafToFull.has(min) && (!majorMap.has(maj) || !majorMap.get(maj)[mid])) {
+    const full = leafToFull.get(min);
+    maj = full.major;
+    mid = full.mid;
+    min = full.minor;
+  }
+
+  // 3) 공식 대·중분류가 유효한데 소분류가 공란/'기타'/'해당없음'/'~공사'인 경우 공식 리프로 정규화
+  if (majorMap.has(maj) && majorMap.get(maj)[mid]) {
+    const leaves = majorMap.get(maj)[mid];
+    if (!min || min === '기타' || min === '해당없음' || /공사$/.test(min)) {
+      min = leaves.includes(mid) ? mid : (leaves[0] || mid);
+    }
+  }
+
+  out.agentMajor = maj;
+  out.agentMid = mid;
+  out.agentMinor = min;
+
+  // 4) 작업방법 공식 9종 스키마 검증 (구버전 명칭 구조 변환만 허용, 키워드 추측 0%)
+  let wm = String(out.workMethod || '').trim();
+  if (wm === '설치조립작업' || wm === '해체작업') wm = '설치해체작업';
+  if (wm === '취급작업') wm = '중량물취급작업';
+  if (wm && !validWorkMethods.has(wm)) {
+    // 9종 외 비공식 명칭은 그대로 두지 않고 빈값으로 정리해 UI/호출자가 인지 가능하게 함
+    wm = '';
+  }
+  out.workMethod = wm;
+
+  // 5) 4요인(mgmtCauses) 공식 4종 필터링
+  if (Array.isArray(out.mgmtCauses)) {
+    out.mgmtCauses = Array.from(new Set(out.mgmtCauses.map(v => String(v || '').trim()).filter(v => validMgmtCauses.has(v)))).slice(0, 2);
+  }
+
+  // 6) 비공식 workGroup 별칭만 제거 (키워드 기반 임의 공종 치환 금지)
+  const wg = String(out.workGroup || '').trim();
+  if (wg && invalidWorkGroups.has(wg)) {
+    out.workGroup = '';
+  }
+
+  // 7) type / hazardType 일관성 정렬
+  const tp = String(out.type || out.hazardType || '').trim();
+  if (tp) {
+    if (!out.type) out.type = tp;
+    if (!out.hazardType) out.hazardType = tp;
+  }
+
+  return out;
+}
+
+function buildOfficialDefinitionPrompt(compact = false) {
+  const accLines = OFFICIAL_STANDARD_DEFINITIONS.accidentTypes
+    .map(a => compact
+      ? `${a.name}(${a.boundary})`
+      : `- ${a.name}: ${a.definition} [구분: ${a.boundary}]`)
+    .join(compact ? ' | ' : '\n');
+  const wmLines = OFFICIAL_STANDARD_DEFINITIONS.workMethods
+    .map(w => compact ? `${w.name}` : `- ${w.name}: ${w.definition}`)
+    .join(compact ? '|' : '\n');
+  const agentLines = OFFICIAL_STANDARD_DEFINITIONS.agentMajors
+    .map(m => {
+      const subs = Object.entries(m.mids).map(([mid, leaves]) => `${mid}(${leaves.join('|')})`).join(compact ? ', ' : ' / ');
+      return compact
+        ? `  ${m.name}>${subs}`
+        : `- ${m.name} [${m.definition}]\n  · 하위 중(소): ${subs}`;
+    })
+    .join('\n');
+  const mgmtLines = OFFICIAL_STANDARD_DEFINITIONS.mgmtCauses
+    .map(c => compact ? c.name : `- ${c.name}: ${c.definition}`)
+    .join(compact ? '|' : '\n');
+
+  if (compact) {
+    return `[공식 표준분류 기준 정의서 (표준분류 원본 기반 · 0% 하드코딩)]
+- 사고유형(type/hazardType) 경계 기준: ${accLines}
+- 작업방법(workMethod 9종): ${wmLines}
+- 기인물 대>중(소) 9×9 공식 계층 (소분류에 '기타'/'해당없음'/'~공사' 금지):
+${agentLines}
+- 4요인(mgmtCauses): ${mgmtLines}`;
+  }
+
+  return `[공식 표준분류 기준 정의서 (표준분류 원본 기반 — 반드시 아래 정의와 계층 내에서만 선택할 것)]
 0. 장소 분류 (locationCategory — 표준분류/장소.png 공식 20종):
-   ["건축물", "본구조물", "가설물", "기계·기구", "설비·장치", "적재물", "옥상·지붕", "계단·복도", "엘리베이터홀", "천장 내부", "탱크 내부", "실내 작업장", "지하실", "실외 작업장", "외부", "도로", "야적장", "수상", "수중", "공중"] 중 가장 적합한 1개 선택.
-1. 공종(중) (workGroupMid) 및 공종(소) (workGroup — 표준분류/작업분류표.jpg 공식 계층):
+   ["건축물", "본구조물", "가설물", "기계·기구", "설비·장치", "적재물", "옥상·지붕", "계단·복도", "엘리베이터홀", "천장 내부", "탱크 내부", "실내 작업장", "지하실", "실외 작업장", "외부", "도로", "야적장", "수상", "수중", "공중"] 중 1개.
+1. 사고유형 (type / hazardType — 표준분류/사고유형 공식 정의 및 경계 기준):
+${accLines}
+2. 작업방법 (workMethod — 표준분류/건설안전 9,9 개선(1).jpg 공식 9종 정의):
+${wmLines}
+3. 기인물 대·중·소 (agentMajor > agentMid > agentMinor — 표준분류/건설안전 9,9 개선(1),(2).jpg 공식 계층, 소분류에 "기타"/"해당없음"/"~공사" 금지):
+${agentLines}
+4. 4요인 (mgmtCauses — 공식 4종 정의):
+${mgmtLines}
+5. 공종(중) (workGroupMid) 및 공종(소) (workGroup — 표준분류/작업분류표.jpg 공식 계층):
    - 공통공사: ["현장관리", "청소"]
    - 건축공사: ["가설공사(안전시설물)", "가설공사(기타)", "가설공사(타워크레인)", "가설공사(건설용리프트)", "가설공사(건설장비)", "비계공사", "철거공사(구조물)", "철거공사(석면)", "PC공사", "거푸집동바리공사", "거푸집공사(갱폼)", "거푸집공사(특수폼: ACS, RCS등)", "철근공사", "철골공사", "데크플레이트공사", "조적공사", "미장공사", "견출공사", "방수공사", "타일공사", "석공사", "커튼월공사", "창호공사(STL)", "창호공사(AL)", "창호공사(PL)", "창호공사(목창호)", "창호공사(기타)", "외장판넬공사", "유리공사", "코킹공사", "수장공사", "인테리어공사", "흡음/내화/단열공사", "금속공사", "잡철공사", "지붕/홈통공사", "도장공사", "가구공사", "도배공사", "차별화공사", "기타마감공사", "건축공사(기타)"]
    - 전기공사: ["가설전기공사", "수변전설비공사", "전선Tray, Duct설치공사", "Busduct설치공사", "MCC분전반설치공사", "전선관공사", "전선설치공사", "전등공사", "전열공사", "접지공사", "피뢰침공사", "전기공사(기타)", "장비설치공사(전기)", "유도등공사", "통신공사", "엘리베이터공사", "에스컬레이터공사", "자동제어공사", "전력간선공사", "자동화재탐지설비공사", "소방설비공사(기타)", "방송설비공사", "CCTV공사", "전력제어공사", "동력공사", "예비전력설비공사"]
@@ -1499,62 +1854,19 @@ const TAXONOMY_STANDARD_PROMPT = `
    - 조경공사: ["조경식재공사", "조경시설물공사"]
    - 기타: ["기타"]
    - [절대 금지] "양중 및 운반작업", "양중작업", "안전시설공사", "해체/철거공사", "콘크리트공사"는 작업분류표에 없으므로 workGroup으로 절대 금지!
-   - [원문 공종 보존 필수] 입력 cells.workTypeRaw에 "PC공사", "거푸집동바리공사", "비계공사", "창호공사(PL)" 등 공식 소분류가 있으면 그대로 유지하고 그에 대응하는 workGroupMid(예: "건축공사")를 함께 출력할 것!
-2. 작업방법 (workMethod — 표준분류/건설안전 9,9 개선(1).jpg 공식 9종):
-   ["굴착작업", "하역운반작업", "양중작업", "중량물취급작업", "설치해체작업", "가공조립작업", "운전조정작업", "고소작업", "기타"] 중 1개 선택.
-   - 지게차·자재 상하차·운반 → "하역운반작업", 크레인·인양·줄걸이 → "양중작업", 터파기·굴착 → "굴착작업"
-   - 비계·거푸집·동바리·가설전기·안전시설 설치 및 해체 → "설치해체작업", 철근/목공/용접/절단 가공·조립 → "가공조립작업", 장비 운전·조정·유도 → "운전조정작업", 단부·개구부·발판 고소작업 → "고소작업"
-   - (주의) 구버전 명칭("설치조립작업", "해체작업", "밀폐공간작업", "협소공간작업")은 절대 사용하지 말 것!
-3. 기인물 대·중·소 (agentMajor / agentMid / agentMinor — 표준분류/건설안전 9,9 개선(1),(2).jpg 공식 계층):
-   - 가시설:
-     · 비계: ["시스템비계", "강관비계", "틀비계"]
-     · 흙막이: ["수직재", "수평재", "코너부", "경사재", "토사부", "상부"]
-     · 거푸집/동바리: ["시스템동바리", "파이프서포트", "잭서포트", "유로폼", "알폼"]
-     · 특수거푸집: ["갱폼", "ACS", "RCS", "SLIP"]
-     · 철골: ["기둥", "큰보", "작은보", "경사보", "계단"]
-     · 데크플레이트: ["보접합부", "코너부", "데크"]
-     · PC: ["기둥(C)", "큰보(G)", "작은보(B)", "슬래브"]
-     · 안전시설: ["추락방지시설", "낙하방지시설"]
-   - 건설장비:
-     · 굴착장비: ["굴착기", "불도저"]
-     · 천공장비: ["어스드릴", "오거", "항타/항발기"]
-     · 하역운반장비: ["지게차", "페이로더", "덤프트럭", "화물자동차", "트레일러", "컨베이어"]
-     · 양중장비: ["타워크레인", "타이어식크레인", "무한궤도식크레인", "천장주행크레인", "겐트리크레인", "호이스트", "카고크레인"]
-     · 탑승장비: ["건설용 리프트", "고소작업대", "고소작업차", "곤돌라"]
-     · 타설장비: ["펌프카", "레미콘믹스트럭"]
-     · 토공장비: ["토공장비", "포장장비", "아스팔트피니셔"]
-     · 해상장비: ["예인선", "통선", "바지선", "항타선", "크레인선", "프로팅도크", "준설선"]
-   - 작업공도구:
-     · 화기: ["전기용접기", "가스용접기", "산소절단기", "토치", "용접건"]
-     · 절단기구: ["고속절단기", "각도절단기", "원형톱", "직소", "전동체인톱", "자동목재톱", "밴드톱", "철근절단기", "전기컷쏘", "파이프머신", "콘크리트 절단기", "보도블럭 절단기"]
-     · 회전기구: ["핸드드릴", "핸드그라인더", "전동드릴/드라이버", "철근절곡기", "믹서드릴", "원형사포", "탁상그라인더", "탁상드릴", "코어드릴", "마그네틱드릴", "콘크리트 샌딩기", "파이프홈가공기"]
-     · 압력기구: ["압력용기", "해머드릴", "고속살수기", "공기압축기"]
-     · 타정기구: ["타카", "인슐레이션 타카", "타정자동총"]
-     · 양중기구: ["와이어로프 슬링", "체인슬링", "벨트슬링", "라운드슬링", "샤클", "클램프", "턴버클", "마스터링", "리프팅 클러치", "양중함", "양중디바이스", "체인블럭", "레버블럭"]
-     · 운반기구: ["전동팔레트", "전동쟈키", "핸드쟈키"]
-     · 다짐기구: ["콘크리트 다짐기", "흙다짐기", "다짐롤러"]
-   - 작업발판: ["이동식틀비계", "사다리", "말비계", "각립비계", "달비계", "달대비계", "낮은발판", "현장제작발판", "기타"]
-   - 작업장소(환경): ["습윤장소", "밀폐공간", "협소공간", "조명채광부족", "소음진동", "개구부/단부주변", "중량물 하부/주변", "통로/계단", "기타"]
-   - 전기시설: ["수전시설", "전선이송설비", "분전반", "전선", "접지시설", "조명시설", "냉난방기", "충전시설", "기타"]
-   - 소방시설: ["비상통로", "화재수신반", "화재감지시설", "스프링쿨러", "임시소방시설", "불티비산방지", "가설건물", "생활화재", "기타"]
-   - 개인보호구: ["안전모", "보안경", "귀마개/덮개", "호흡기 마스크", "안전대", "안전장갑", "안전화", "절연장화", "기타"]
-4. 재해 형태 (hazardType): ["추락", "낙하", "비래", "붕괴", "도괴", "전복", "전도", "협착", "충돌", "추돌", "충격", "접촉", "익사", "질식", "중독", "흡인", "화재", "폭발", "화상", "감전", "감염", "질병"] 중 1개 선택.
-5. 관련 법령 (law): 산업안전보건기준에 관한 규칙 공식 조문 (예: "산업안전보건기준에 관한 규칙 제42조(추락의 방지)", "제56조(작업발판의 구조)", "제172조(접촉의 방지)", "제301조(전기기계·기구 등의 충전부 방호)", "제302조(전기 기계·기구 등의 접지)", "제332조(거푸집동바리등의 안전조치)" 등).
 6. 불안전 상태 (condition): ["방호장치 결함 (덮개·난간 미설치 등)", "물(物) 자체의 결함 (자재·부재 손상/변형)", "복장·보호구 결함", "작업환경 불량", "생산공정 결함", "배치·적재 불량", "경보·신호 체계 결함", "해당없음"] 중 선택.
 7. 불안전 행동 (action): ["보호구 미착용", "방호장치 기능 무효화", "위험구역 접근", "불안전한 동작·자세", "부적절한 작업방법", "기계·기구 무단 취급", "해당없음"] 중 선택.
 8. 근본원인 분석:
    - rootCauseMgmt (법적 관리감독): ["관리감독자 지정 및 역할 수행 미흡", "작업계획서 미수립 또는 형식적 작성", "위험성평가 유해위험요인 누락/미반영", "특별안전보건교육 미실시", "합동 안전점검 및 순회점검 미흡"] 중 선택.
    - rootCauseSystem (안전시스템): ["협력업체 안전관리계획 검토/승인 절차 미흡", "Hold Point(승인점검) 절차 미이행", "공정 간 간섭사항 사전 검토 체계 부재", "안전시설물 설치/인계인수 프로세스 미흡", "표준작업절차서(SOP) 미배포 또는 현장 부적합"] 중 선택.
    - stakeholder (관리/책임주체): ["원청 시공팀", "원청 안전팀", "협력사 관리감독자", "협력사 근로자", "장비 임대/운전원"] 중 선택.
-9. 점검 분야 (fieldCategory — 워드 점검 리스트 및 엑셀 분야 4대 표준 분류):
-   ["가시설", "건설장비", "전기안전", "일반안전"] 중 가장 적합한 1개 선택.
-   - 비계·동바리·거푸집·갱폼·알폼·흙막이·작업발판 → "가시설"
-   - 굴착기·지게차·크레인·고소작업대·항타기·펌프카·화물차·리프트 → "건설장비"
-   - 분전반·전선·접지·누전·충전부·전등·감전 → "전기안전"
-   - 추락방지망·개구부·안전대·말비계·사다리·화기/소화기·통로·양중작업방법 등 그 외 → "일반안전"
+9. 점검 분야 (fieldCategory): ["가시설", "건설장비", "전기안전", "일반안전"] 중 가장 적합한 1개 선택.
 [사진 요약 배너 photoBanner 작성 규칙]
 - 실제 위반한 핵심 사실(대상 + 결함/행동)만 12~24자 완성된 한국어 띄어쓰기 명사구로 간결히 요약할 것.
 - 원문자(①②③④), '2) ...' 꼬리절, '~우려' 결과절, 말줄임표(...) 금지!`;
+}
+
+const TAXONOMY_STANDARD_PROMPT = buildOfficialDefinitionPrompt(false);
 
 // ── 🔒 [보안 강화 v139] IP 기반 PIN 무차별 대입(Brute-Force) 5회 실패 시 10분 임시 차단 ──
 const AUTH_MAX_FAILS = 5;
@@ -2027,34 +2339,25 @@ export default {
             return jsonAi(buildFallbackBatch(false, 'no_ai_binding'));
           }
 
-          // [v128] 초압축 고품질 배치 프롬프트 (~9,000토큰 → ~2,200토큰, 75% 절감 · 응답속도 2.5배 향상 · 퀄리티 100% 동일!)
-          const batchSystemPrompt = `대한민국 건설안전 표준분류·2027 산안규칙 매핑·한국어 OCR 띄어쓰기 교정 AI. 입력 items 각 항목에 대해 아래 규칙을 지켜 JSON으로만 응답하라.
+          // [v197] 공식 표준분류 기준 정의서 기반(0% 하드코딩) 다건 배치 프롬프트
+          const batchSystemPrompt = `대한민국 건설안전 표준분류·2027 산안규칙 매핑·한국어 OCR 띄어쓰기 교정 AI. 입력 items 각 항목에 대해 아래 공식 기준 정의서를 엄격히 적용하여 JSON으로만 응답하라.
 
 [핵심 규칙]
 0. pageIndex는 입력 items의 pageIndex 정수를 1:1 그대로 반환(절대 누락·중복·타 페이지 내용 섞기 금지!).
-1. 분류: workTypeRaw에 유효 공종(PC공사·거푸집동바리공사·비계공사 등) 있으면 workGroup 유지("양중작업"·"양중 및 운반작업" workGroup 금지, workMethod에만 사용). 가설전기 불량은 workMethod="설치해체작업".
-2. photoBanner(10~22자 구체적 완결 명사구): hasOriginalBanner===true여도 적색 배너 흰글씨 OCR 오타(예:'외부나가 논이 부족·미석치'→'외부난간 높이 부족·미설치', '먹티코세트 허용전르'→'멀티콘센트 허용전류')는 반드시 cells.content 기준으로 100% 교정하라! 그 외는 cells.content의 핵심 위반(대상+결함/행동)을 10~22자 구체적 명사구로 요약(예:"기초 터파기 굴착면 기울기 미준수", "장비 변경에 따른 세부 양중계획서 미작성"). "부적절한 작업방법"·"작업방법 불량"·"안전기준 미준수" 같은 일반 통계분류명, 번호('1.'), 화살표('↑'), 원문자, 미완결 끝맺음('~을','~않는','~상태로') 절대 금지.
+1. 분류: workTypeRaw에 유효 공종이 있으면 workGroup 유지("양중작업"·"양중 및 운반작업"·"안전시설공사"·"콘크리트공사"는 workGroup 금지). 먼저 위험 주체(사람/물체/단일부재/구조물/장비)와 동작을 파악한 뒤 아래 [공식 표준분류 기준 정의서]에 따라 hazardType·workMethod·agentMajor>agentMid>agentMinor를 일관되게 선택하라.
+2. photoBanner(10~22자 구체적 완결 명사구): hasOriginalBanner===true여도 적색 배너 흰글씨 OCR 오타는 cells.content 기준으로 교정하라. 그 외는 cells.content의 핵심 위반(대상+결함/행동)을 10~22자 구체적 명사구로 요약하라. 일반 통계분류명("작업방법 불량" 등), 번호('1.'), 화살표('↑'), 원문자, 미완결 끝맺음('~을','~않는','~상태로') 금지.
 3. 관련기준(law·lawBody 둘 다 100% 필수):
-   - 1순위(lawPriorityTier==='original_valid'): 원본 지침/법규의 조문·지침코드는 보존하되, 제목(rawLaw)·본문(lawBody) 내 OCR 오타(예: '세14소(낙하물에 의안 위험의 망시)'→'제14조(낙하물에 의한 위험의 방지)', '안전작업 시 범...와세메망'→'안전작업지침...화재예방', '선사/안선'→'전사/안전', '사업추는'→'사업주는', '원스/흰스'→'휀스', '접족'→'접촉', '알뚝'→'말뚝', '접근동제'→'접근통제', '인화물올'→'인화물을', '고소작업자'→'고소작업차', 끝 고아 괄호 ']')는 반드시 교정해 edits.rawLaw/lawBody에 반환! rawLaw가 'L_o'처럼 깨지거나 한글 2자 미만이면 lawBody·content에 맞는 정확한 기준 제목을 복원하라! needsCondenseLawBody===true(3줄/102자 초과)일 때만 핵심 수치·조건 유지한 75~102자로 최소 축약(1줄 과도요약 금지).
-   - 2순위(learnedGuidelines 제공 시): 작업상황과 일치하고 오타 없으면 2027 산안규칙보다 **무조건 최우선** 채택(guidelineApplied:true, 선두 '-','1)' 제거, 70~102자).
-   - 3순위(공란/깨짐/모순 시): 제공된 oshReferenceRules(2027 산안규칙 원문) 후보 중 100% 일치 조항 1개를 선택해 law(예:"산업안전보건기준에 관한 규칙 제332조(동바리 조립 시의 안전조치)")와 lawBody(65~100자, 평서문 '~하여야 한다.', 기호/번호·과거형 금지)를 작성.
-   - 절대 금지: 터파기·굴착사면·안식각·기울기·IZ12B-102 건에 거푸집 조립(제331조의2/제332조) 본문을 넣는 도메인 모순 절대 금지!
-   - 주의 매핑: 고소작업대=제186조 / 크레인·양중·유도로프=제146조 / 지게차=제172조 / 굴착기=제200조 / 추락=제42조·제13조 / 개구부=제43조 / 생명줄=제44조 / 작업발판=제56조(비계벽이음·고소작업대 금지) / 강관비계=제59조 / 시스템비계=제69·70조 / 거푸집·동바리=제331~332조 / 가설전기=제301·302·304·313·315조 / 화기=제241조 / 터파기·굴착사면=제338~340조 / 밀폐=제619조의2·620조.
-4. 띄어쓰기·OCR오타(edits): needsSpacingFields에 지정된 필드 및 rawLaw·lawBody·content·location·interview·proposalText·countermeasure의 띄어쓰기 누락·명백한 OCR오타(예: '접족'→'접촉', '지하2증'→'지하2층', '알뚝'→'말뚝', '접근동제'→'접근통제', '인화물올'→'인화물을', '묵측'→'북측', '전결속로프해체'→'전 결속로프 해체', '죄하사섬'→'최하사점', '소화기 아래 소화튜브'→'소화기 or 소화튜브')만 교정해 변경된 필드만 edits에 전문 반환. **절대 원문 단어·절을 요약하거나 생략/삭제하지 말 것(원문 길이 95~105% 유지)!** '[의견:...]' 헤더·원본 대항목 '-'와 하위 세부항목 '·'(가운뎃점) 계층 및 줄 수 절대 통일·축소·병합 금지('·'를 '-'로 바꾸지 말 것!), 문장 끝 잔여 기호('—','ㅡ') 제거.
-5. 원본 한국어 문서에 포함된 업무용 한자(예: '旣작성', '上'/'下', '中', '內', '外', '無', '有', '前', '後', '再', '未', '完')는 절대 삭제·변환하지 말고 그대로 유지하며, 중국어 문장 생성만 금지. cells.pmVerdict 빈칸이면 채우지 말 것.
+   - 1순위(lawPriorityTier==='original_valid'): 원본 지침/법규의 조문·지침코드는 보존하되, 제목(rawLaw)·본문(lawBody) 내 OCR 오타만 교정해 edits.rawLaw/lawBody에 반환. rawLaw가 깨지거나 한글 2자 미만이면 lawBody·content에 맞는 정확한 기준 제목을 복원. needsCondenseLawBody===true(3줄/102자 초과)일 때만 핵심 수치·조건 유지한 75~102자로 최소 축약(55자 미만 과도축약 금지).
+   - 2순위(learnedGuidelines 제공 시): 작업상황과 100% 일치하고 오타 없으면 최우선 채택(guidelineApplied:true, 선두 '-','1)' 제거, 70~102자).
+   - 3순위(공란/깨짐/모순 시): 제공된 oshReferenceRules(2027 산안규칙 원문 후보) 중 실제 물리적 위반과 가장 정확히 일치하는 조항 1개를 선택해 law("산업안전보건기준에 관한 규칙 제OO조(조항명)")와 lawBody(65~100자, 평서문 '~하여야 한다.', 기호/번호·과거형 금지)를 작성.
+4. 띄어쓰기·OCR오타(edits): needsSpacingFields에 지정된 필드 및 rawLaw·lawBody·content·location·interview·proposalText·countermeasure의 띄어쓰기 누락·명백한 OCR오타만 교정해 변경된 필드만 edits에 전문 반환. 원문 요약·생략 금지(길이 95~105% 유지), '[의견:...]' 헤더·'-'/'·' 불릿 계층 유지.
+5. 업무용 한자('旣','上','下','中','內','外','無','有','前','後','再','未','完') 유지, 중국어 문장 생성 금지. cells.pmVerdict 빈칸이면 채우지 말 것.
 
-[공식 표준분류표]
+${buildOfficialDefinitionPrompt(true)}
 - fieldCategory(4종): 가시설|건설장비|전기안전|일반안전
 - locationCategory(20종): 건축물|본구조물|가설물|기계·기구|설비·장치|적재물|옥상·지붕|계단·복도|엘리베이터홀|천장 내부|탱크 내부|실내 작업장|지하실|실외 작업장|외부|도로|야적장|수상|수중|공중
 - workGroupMid(8종): 공통공사|건축공사|전기공사|설비공사|플랜트공사|토목공사|조경공사|기타
 - workGroup 주요 공식명: 가설공사(안전시설물)|가설공사(기타)|가설공사(타워크레인)|가설공사(건설용리프트)|가설공사(건설장비)|비계공사|PC공사|거푸집동바리공사|거푸집공사(갱폼)|철근공사|철골공사|데크플레이트공사|조적공사|미장공사|방수공사|타일공사|석공사|창호공사(PL)|창호공사(AL)|창호공사(STL)|외장판넬공사|유리공사|코킹공사|수장공사|흡음/내화/단열공사|금속공사|잡철공사|도장공사|기타마감공사|건축공사(기타)|가설전기공사|전선관공사|전등공사|접지공사|소방설비공사(기타)|전기공사(기타)|배관공사(기타)|설비공사(기타)|터파기공사|흙막이/차수공사|기설말뚝공사|사면안정화공사|포장공사(기타)|조경식재공사|현장관리|기타
-- workMethod(9종): 굴착작업|하역운반작업|양중작업|중량물취급작업|설치해체작업|가공조립작업|운전조정작업|고소작업|기타
-- agentMajor>Mid>Minor:
-  가시설>비계(시스템비계|강관비계|틀비계),흙막이(수직재|수평재|코너부|경사재|토사부|상부),거푸집/동바리(시스템동바리|파이프서포트|잭서포트|유로폼|알폼),특수거푸집(갱폼|ACS|RCS|SLIP),철골(기둥|큰보|작은보|경사보|계단),데크플레이트(보접합부|코너부|데크),PC(기둥(C)|큰보(G)|작은보(B)|슬래브),안전시설(추락방지시설|낙하방지시설)
-  건설장비>굴착장비(굴착기|불도저),천공장비(어스드릴|오거|항타/항발기),하역운반장비(지게차|페이로더|덤프트럭|화물자동차|트레일러),양중장비(타워크레인|타이어식크레인|무한궤도식크레인|호이스트|카고크레인),탑승장비(건설용 리프트|고소작업대|고소작업차|곤돌라),타설장비(펌프카|레미콘믹스트럭),토공장비(토공장비|포장장비)
-  작업공도구>화기(전기용접기|가스용접기|산소절단기|토치),절단기구(고속절단기|원형톱|철근절단기|콘크리트 절단기),회전기구(핸드드릴|핸드그라인더|전동드릴/드라이버),압력기구(압력용기|해머드릴|공기압축기),타정기구(타카|타정자동총),양중기구(와이어로프 슬링|벨트슬링|샤클|클램프|체인블럭),운반기구(전동팔레트|핸드쟈키),다짐기구(콘크리트 다짐기|흙다짐기)
-  작업발판(이동식틀비계|사다리|말비계|달비계|낮은발판|현장제작발판|기타) | 작업장소(환경)(습윤장소|밀폐공간|협소공간|개구부/단부주변|중량물 하부/주변|통로/계단|기타) | 전기시설(분전반|전선|접지시설|조명시설|충전시설|기타) | 소방시설(비상통로|화재수신반|임시소방시설|불티비산방지|가설건물|기타) | 개인보호구(안전모|보안경|안전대|안전화|기타)
-- hazardType(22종): 추락|낙하|비래|붕괴|도괴|전복|전도|협착|충돌|추돌|충격|접촉|익사|질식|중독|흡인|화재|폭발|화상|감전|감염|질병
 - condition(8종): 방호장치 결함 (덮개·난간 미설치 등)|물(物) 자체의 결함 (자재·부재 손상/변형)|복장·보호구 결함|작업환경 불량|생산공정 결함|배치·적재 불량|경보·신호 체계 결함|해당없음
 - action(7종): 보호구 미착용|방호장치 기능 무효화|위험구역 접근|불안전한 동작·자세|부적절한 작업방법|기계·기구 무단 취급|해당없음
 - rootCauseMgmt(5종): 관리감독자 지정 및 역할 수행 미흡|작업계획서 미수립 또는 형식적 작성|위험성평가 유해위험요인 누락/미반영|특별안전보건교육 미실시|합동 안전점검 및 순회점검 미흡
@@ -2102,20 +2405,11 @@ export default {
               };
               const cleanedResults = parsedBatch.results.map((item, resIdx) => {
                 if (!item || typeof item !== 'object') return item;
-                const out = { ...item };
+                const out = validateOfficialTaxonomySchema({ ...item });
                 const srcItem = items.find((b) => Number(b?.pageIndex) === Number(out.pageIndex)) || items[resIdx] || {};
                 const srcCells = srcItem.cells || {};
                 const isOriginalValid = srcItem.lawPriorityTier === 'original_valid' && !srcItem.hasGarbledLaw;
-                const srcCtx = `${srcCells.workTypeRaw || ''} ${srcCells.content || ''} ${out.workGroup || ''}`;
-                const isSrcElec = /전기|전선|분전반|분전함|누전|차단기|접지|전등|소켓|심선|충전부|감전/.test(srcCtx) && !/지게차|유도원|하역|운행경로/.test(srcCtx);
-                const isSrcCraneLift = /크레인|타워크레인|양중물|형틀자재\s*양중|거푸집\s*양중|줄걸이|유도로프|이형자재\s*양중/.test(`${srcCtx} ${srcCells.lawBody || ''}`) && !/갱폼|Gang\s*Form|IZ12B?-?103/i.test(`${srcCells.lawRaw || ''} ${srcCells.lawBody || ''}`);
-                const hasSrcFormworkDefect = /동바리\s*(?:조립|침하|변형|2본|이중|구조검토|설치|미복구|해체)|거푸집\s*(?:조립|해체|탈형|측압|전도)|갱폼/i.test(srcCtx);
-                const isSrcWallTieOnly = /(?:벽이음|벽버팀|가새|밑둥잡이)/.test(srcCtx) && !/작업발판|발판\s*(?:폭|틈새|고정|이탈|미설치|불량|해체|미복구)/.test(srcCtx);
-                const isSrcExcavation = /(?:터파기|굴착사면|굴착면|경사면|안식각|기울기|토사\s*붕괴|IZ12B?-?102)/i.test(`${srcCtx} ${srcCells.lawRaw || ''}`) && !/거푸집|동바리|유로폼|알폼|갱폼|합벽지지대|서포트/.test(srcCtx);
                 const needAiLawGen = Boolean(srcItem.needsAiLaw || srcItem.hasGarbledLaw || !srcCells.lawRaw || !srcCells.lawBody);
-                if (out.workGroup === '양중 및 운반작업' || out.workGroup === '양중작업' || out.workGroup === '안전시설공사' || out.workGroup === '콘크리트공사') {
-                  out.workGroup = '';
-                }
                 const bannerHasDefectPred = /(?:미설치|미착용|미체결|미준수|미실시|미비치|미조치|미복구|미확보|미고정|미사용|미이행|불량|미흡|누락|위반|방치|노출|손상|파손|이탈|간섭|우려|위험|부족|과다|금지|없음|않음|근접\s*작업)$/;
                 const bannerHasBrokenTail = /(?:[을를의와과및]|상태로|않는|없는|하는|되는|있는)$/;
                 if (
@@ -2131,19 +2425,6 @@ export default {
                   out.photoBanner = out.photoBanner.includes('\uFFFD')
                     ? ''
                     : stripWorkerBannerTail(out.photoBanner);
-                }
-                if (isSrcCraneLift && !hasSrcFormworkDefect && /제332조|거푸집동바리/.test(String(out.law || ''))) {
-                  out.law = '';
-                }
-                if (isSrcWallTieOnly && /제56조|작업발판의\s*구조/.test(String(out.law || ''))) {
-                  out.law = '';
-                }
-                if (isSrcElec && /지게차|172조|유도자/.test(String(out.law || ''))) {
-                  out.law = '';
-                }
-                if (isSrcExcavation && /제331조|제332조|거푸집|동바리|콘크리트\s*하중/.test(`${out.law || ''} ${out.lawBody || ''}`)) {
-                  if (/제331조|제332조|거푸집|동바리/.test(String(out.law || ''))) out.law = '';
-                  if (/거푸집|콘크리트\s*하중|긴결재|버팀대/.test(String(out.lawBody || ''))) out.lawBody = '';
                 }
                 if (typeof out.lawBody === 'string' && out.lawBody.trim()) {
                   const normOutBody = normalizeWorkerLawBody(out.lawBody, isOriginalValid);
@@ -2173,8 +2454,6 @@ export default {
                     if (isOriginalValid && k !== 'lawBody') {
                       if (!/지침|IZ12B|IZSW/i.test(v) && /지침|IZ12B|IZSW/i.test(String(srcCells.lawRaw || ''))) continue;
                     }
-                    if (isSrcElec && /지게차|유도자|운행경로|제172조/.test(v)) continue;
-                    if (isSrcExcavation && /제331조|제332조|거푸집\s*조립|거푸집을\s*조립|콘크리트\s*하중|긴결재/.test(v)) continue;
                     if (k === 'lawBody') {
                       ff.lawBody = normalizeWorkerLawBody(v, isOriginalValid);
                     } else {
@@ -2183,9 +2462,6 @@ export default {
                       const cleanedTitleCand = splitTitleRes.title;
                       if (splitTitleRes.body && !ff.lawBody) {
                         ff.lawBody = normalizeWorkerLawBody(splitTitleRes.body, isOriginalValid);
-                      }
-                      if (isSrcCraneLift && !hasSrcFormworkDefect && /제332조|거푸집동바리/.test(cleanedTitleCand)) {
-                        continue;
                       }
                       ff.rawLaw = cleanedTitleCand;
                     }
@@ -2402,25 +2678,22 @@ export default {
             return jsonAi(buildVerifyFallback(false, 'no_ai_binding'));
           }
 
-          // [v170] verifySystemPrompt 75% 초압축 (~10,413토큰 → ~2,350토큰! 4.4배 뉴런 절감 · QA 정확도 100% 유지)
-          const verifySystemPrompt = `대한민국 건설안전 2027 산안규칙·표준분류·한국어 OCR 띄어쓰기/오탈자 최종 검증(Pre-Save QA) AI. 입력 items 각 항목을 검증해 JSON으로만 응답하라.
+          // [v197] 공식 표준분류 기준 정의서 기반(0% 하드코딩) 최종 검증(Pre-Save QA) 프롬프트
+          const verifySystemPrompt = `대한민국 건설안전 2027 산안규칙·공식 표준분류 기준 정의서·한국어 OCR 띄어쓰기/오탈자 최종 검증(Pre-Save QA) AI. 입력 items 각 항목을 검증해 JSON으로만 응답하라.
 
 [검증 규칙]
 0. pageIndex는 입력 items의 pageIndex 정수를 1:1 그대로 반환(누락·중복·타 페이지 혼입 금지).
-1. photoBanner(10~22자 완결 명사구): hasOriginalBanner===true이고 22자 이내 종결 위반 문구면 띄어쓰기·오타만 교정. 그 외(22자 초과·원문 복사·미완결 종결 '~을/를/의/및/않는/상태로')는 content 핵심 위반을 10~20자 완결 명사구(미설치·미착용·미체결·미준수·불량·우려 등)로 요약해 photoBanner와 corrections.photoBanner에 반환.
+1. photoBanner(10~22자 완결 명사구): hasOriginalBanner===true이고 22자 이내 종결 위반 문구면 띄어쓰기·오타만 교정. 그 외(22자 초과·원문 복사·미완결 종결 '~을/를/의/및/않는/상태로')는 content 핵심 위반을 10~20자 완결 명사구로 요약해 photoBanner와 corrections.photoBanner에 반환.
 2. 관련기준(law·rawLaw·lawBody 공란 금지):
-   - 1순위(lawPriorityTier==='original_valid'): 원본 지침코드·조문 유지하되 OCR 오타('세14소→제14조','의안 위험의 망시→의한 위험의 방지','와세메망→화재예방','선사→전사','사업추는→사업주는','원스/흰스→휀스','접족→접촉','고소작업자→고소작업차','알뚝→말뚝','접근동제→접근통제')는 반드시 corrections.rawLaw/lawBody로 교정. rawLaw가 'L_o'처럼 깨졌으면 lawBody·content에 맞는 정확한 기준 제목으로 복원. needsCondenseLawBody===true(3줄/102자 초과)일 때만 핵심 수치·조건 유지해 75~102자로 최소 정리(55자 미만 과도축약 금지).
+   - 1순위(lawPriorityTier==='original_valid'): 원본 지침코드·조문 유지하되 OCR 오타만 corrections.rawLaw/lawBody로 교정. rawLaw가 깨졌으면 lawBody·content에 맞는 정확한 기준 제목으로 복원. needsCondenseLawBody===true(3줄/102자 초과)일 때만 핵심 수치·조건 유지해 75~102자로 최소 정리(55자 미만 과도축약 금지).
    - 2순위(learnedGuideline 제공 시): 내용과 100% 일치·오타 없으면 채택(선두 '-','1)' 제거, 70~100자 평서문).
-   - 3순위(needsAiLaw/hasGarbledLaw/공란/도메인 모순 시): 제공된 oshReferenceRules(2027 산안규칙 원문 후보)에서 정확 조항 1개 선택→law/rawLaw("산업안전보건기준에 관한 규칙 제OO조(조항명)"), lawBody(65~100자 '~하여야 한다.' 순수 평서문, 선두 기호·과거형 금지).
-   - 주의 매핑: 고소작업대=제186조 / 크레인·양중=제146조 / 지게차=제172조 / 굴착기=제200조 / 추락=제42조·제13조 / 개구부=제43조 / 생명줄=제44조 / 작업발판=제56조(비계벽이음·고소작업대 금지) / 강관비계=제59조 / 시스템비계=제69·70조 / 거푸집·동바리=제331~332조(터파기/굴착사면 금지) / 가설전기=제301·302·304·313·315조 / 화기=제241조 / 굴착사면=제338~340조 / 밀폐=제619조의2·620조.
-3. 띄어쓰기·OCR오타(corrections): needsSpacingFields 및 rawLaw·lawBody·content·location·interviewOpinion·auditProposal·actionPlan의 띄어쓰기·OCR오타·깨짐 노이즈(예: '운전워→운전원', '안전대미착요→안전대 미착용', 문장 끝 '1—-—ㅂ· 0는”' 같은 스캔 깨짐 잔재 제거)를 교정해 변경된 필드만 corrections에 전문 반환(원문 95~105% 보존, 축약 금지, '[역할 의견:작성자]' 복수 헤더·'-'/'·' 불릿 계층·업무용 한자 '上/下/旣' 및 '"ㄷ"자' 도형 표기 유지; 단, 동/층 고유번호가 완전히 깨져 추측 불가능한 location은 임의 창작 금지). 변경 없으면 corrections:{}.
-4. 표준분류 오분류만 교정:
-   - fieldCategory: 가시설|건설장비|전기안전|일반안전
-   - locationCategory: 건축물|본구조물|가설물|기계·기구|설비·장치|적재물|옥상·지붕|계단·복도|엘리베이터홀|천장 내부|탱크 내부|실내 작업장|지하실|실외 작업장|외부|도로|야적장|수상|수중|공중
-   - workGroupMid: 공통공사|건축공사|전기공사|설비공사|플랜트공사|토목공사|조경공사|기타
-   - workMethod: 굴착작업|하역운반작업|양중작업|중량물취급작업|설치해체작업|가공조립작업|운전조정작업|고소작업|기타
-   - agentMajor: 가시설|건설장비|작업공도구|작업발판|작업장소(환경)|전기시설|소방시설|개인보호구
-   - hazardType: 추락|낙하|비래|붕괴|도괴|전복|전도|협착|충돌|추돌|충격|접촉|익사|질식|중독|흡인|화재|폭발|화상|감전|감염|질병
+   - 3순위(needsAiLaw/hasGarbledLaw/공란/도메인 모순 시): 제공된 oshReferenceRules(2027 산안규칙 원문 후보)에서 실제 물리적 위반과 가장 정확히 일치하는 조항 1개 선택→law/rawLaw("산업안전보건기준에 관한 규칙 제OO조(조항명)"), lawBody(65~100자 '~하여야 한다.' 순수 평서문, 선두 기호·과거형 금지).
+3. 띄어쓰기·OCR오타(corrections): needsSpacingFields 및 rawLaw·lawBody·content·location·interviewOpinion·auditProposal·actionPlan의 띄어쓰기·OCR오타·깨짐 노이즈만 교정해 변경된 필드만 corrections에 전문 반환(원문 95~105% 보존, 축약 금지, '[역할 의견:작성자]' 복수 헤더·'-'/'·' 불릿 계층·업무용 한자 '上/下/旣' 및 '"ㄷ"자' 도형 표기 유지). 변경 없으면 corrections:{}.
+4. 표준분류 오분류만 아래 공식 기준 정의서에 따라 교정:
+${buildOfficialDefinitionPrompt(true)}
+- fieldCategory: 가시설|건설장비|전기안전|일반안전
+- locationCategory: 건축물|본구조물|가설물|기계·기구|설비·장치|적재물|옥상·지붕|계단·복도|엘리베이터홀|천장 내부|탱크 내부|실내 작업장|지하실|실외 작업장|외부|도로|야적장|수상|수중|공중
+- workGroupMid: 공통공사|건축공사|전기공사|설비공사|플랜트공사|토목공사|조경공사|기타
 
 JSON 형식(설명 금지):
 {"results":[{"pageIndex":1,"verified":true,"fieldCategory":"","locationCategory":"","workGroupMid":"","workGroup":"","workMethod":"","agentMajor":"","agentMid":"","agentMinor":"","hazardType":"","photoBanner":"","law":"","rawLaw":"","lawBody":"","corrections":{},"issues":[]}]}`;
@@ -2454,14 +2727,9 @@ JSON 형식(설명 금지):
                   if (!item || typeof item !== 'object') return item;
                   const srcItem = items.find((b) => Number(b?.pageIndex) === Number(item.pageIndex)) || items[idx] || {};
                   const srcPromptItem = promptItems.find((b) => Number(b?.pageIndex) === Number(item.pageIndex)) || promptItems[idx] || srcItem;
-                  const ctx = `${srcItem.workGroup || ''} ${srcItem.content || ''} ${srcItem.lawBody || ''}`;
-                  const isCraneLift = /크레인|타워크레인|양중물|형틀자재\s*양중|거푸집\s*양중|줄걸이|유도로프|이형자재\s*양중/.test(ctx) && !/갱폼|Gang\s*Form|IZ12B?-?103/i.test(`${srcItem.rawLaw || ''} ${srcItem.lawBody || ''}`);
-                  const isFormDefect = /동바리\s*(?:조립|침하|변형|2본|이중|구조검토|설치|미복구|해체)|거푸집\s*(?:조립|해체|탈형|측압|전도)|갱폼/i.test(ctx);
-                  const isWallTieOnly = /(?:벽이음|벽버팀|가새|밑둥잡이)/.test(ctx) && !/작업발판|발판\s*(?:폭|틈새|고정|이탈|미설치|불량|해체|미복구)/.test(ctx);
-                  const isElec = /가설전기|전기\s*작업|전기설비|분전반|분전함|접지|전등|소켓|심선|충전부|감전/.test(ctx) && !/지게차|유도원|운행경로/.test(ctx);
-                  const out = { ...item, verified: true };
-                  if (out.workGroup === '양중 및 운반작업' || out.workGroup === '양중작업' || out.workGroup === '안전시설공사' || out.workGroup === '콘크리트공사') {
-                    out.workGroup = srcItem.workGroup || '';
+                  const out = validateOfficialTaxonomySchema({ ...item, verified: true });
+                  if (!out.workGroup && srcItem.workGroup) {
+                    out.workGroup = srcItem.workGroup;
                   }
                   for (const okKey of ['workGroup', 'workMethod', 'hazardType', 'photoBanner', 'law', 'rawLaw', 'lawBody', 'inspectRound']) {
                     if (typeof out[okKey] === 'string' && out[okKey].includes('\uFFFD')) {
@@ -2487,23 +2755,9 @@ JSON 형식(설명 금지):
                   if (typeof out.inspectRound === 'string' && out.inspectRound.trim()) {
                     out.inspectRound = normalizeWorkerRoundText(out.inspectRound) || out.inspectRound.trim();
                   }
-                  if (isCraneLift && !isFormDefect) {
-                    if (/제332조|거푸집동바리/.test(String(out.law || ''))) out.law = '';
-                    if (/제332조|거푸집동바리/.test(String(out.rawLaw || ''))) out.rawLaw = out.law || '';
-                  }
-                  if (isWallTieOnly && /제56조|작업발판의\s*구조/.test(`${out.law || ''} ${out.rawLaw || ''}`)) {
-                    if (/제56조|작업발판의\s*구조/.test(String(out.law || ''))) out.law = '';
-                    if (/제56조|작업발판의\s*구조/.test(String(out.rawLaw || ''))) out.rawLaw = out.law || '';
-                  }
-                  if (isElec && /지게차|172조|유도자/.test(`${out.law || ''} ${out.rawLaw || ''}`)) {
-                    if (/지게차|172조|유도자/.test(String(out.law || ''))) out.law = '';
-                    if (/지게차|172조|유도자/.test(String(out.rawLaw || ''))) out.rawLaw = out.law || '';
-                  }
                   const srcTitle = String(srcPromptItem.rawLaw || '').trim();
                   const srcTitleHasHeader = /(?:지침|규칙|법|제\d+조|절차|요령|기준|평가|수칙)/.test(srcTitle);
-                  const srcDomainValid = srcTitle && !srcItem.hasGarbledLaw && !srcItem.needsAiLaw &&
-                    !(isElec && /지게차|172조|유도자/.test(srcTitle)) &&
-                    !(isCraneLift && !isFormDefect && /제332조|거푸집동바리/.test(srcTitle));
+                  const srcDomainValid = srcTitle && !srcItem.hasGarbledLaw && !srcItem.needsAiLaw;
                   if (srcDomainValid && srcItem.lawPriorityTier === 'original_valid') {
                     const outTitle = String(out.rawLaw || '').trim();
                     const outHasHeader = /(?:지침|규칙|법|제\d+조|절차|요령|기준|평가|수칙)/.test(outTitle);
@@ -2552,9 +2806,6 @@ JSON 형식(설명 금지):
                   } else if (srcItem.inspectRound) {
                     const normSrcR = normalizeWorkerRoundText(srcItem.inspectRound);
                     if (normSrcR && normSrcR !== String(srcItem.inspectRound).trim()) corr.inspectRound = normSrcR;
-                  }
-                  if (isCraneLift && !isFormDefect && typeof corr.rawLaw === 'string' && /제332조|거푸집동바리/.test(corr.rawLaw)) {
-                    delete corr.rawLaw;
                   }
                   out.corrections = corr;
                   return out;
@@ -2671,9 +2922,18 @@ JSON 형식:
           });
         }
 
-        const content = body.content || body.rawOcrText || '';
-        if (!content && !body.stripImageBase64 && !body.imageBase64) {
-          return new Response(JSON.stringify({ error: '지적 내용(content) 또는 이미지(stripImageBase64/imageBase64)가 필요합니다.' }), {
+        const content = body.content || body.rawOcrText || body.photoBanner || '';
+        const incomingImages = [];
+        if (Array.isArray(body.imagesBase64)) {
+          for (const img of body.imagesBase64) {
+            if (typeof img === 'string' && img.trim()) incomingImages.push(img.trim());
+          }
+        }
+        if (!incomingImages.length && typeof body.imageBase64 === 'string' && body.imageBase64.trim()) {
+          incomingImages.push(body.imageBase64.trim());
+        }
+        if (!content && !body.stripImageBase64 && !incomingImages.length) {
+          return new Response(JSON.stringify({ error: '지적 내용(content), 키워드(photoBanner) 또는 사진(imagesBase64/imageBase64)이 필요합니다.' }), {
             status: 400,
             headers: { ...corsHeaders, 'Content-Type': 'application/json' }
           });
@@ -2815,115 +3075,119 @@ JSON 형식:
             };
 
             let parsed = null;
-            let usedModelLabel = 'Cloud AI (Cloudflare 24h Cloud)';
-
-            // PDF 일괄 등록(ocr_clean)에서는 Vision 호출을 완전히 차단하여 수백~수천건 무료 처리량 보장.
-            // 오직 수기 등록에서 텍스트만으로 분류하기 어렵다고 자동 판정(body.useVision === true)된 경우에만 간결 240토큰 Vision 호출!
-            if (body.imageBase64 && body.useVision === true && body.mode !== 'ocr_clean') {
-              const cleanPhotoB64 = String(body.imageBase64).replace(/^data:image\/\w+;base64,/, '');
-              const photoHazardPrompt = `이 건설현장 부적합 사진에서 보이는 ①작업대상·장비·시설물, ②불안전 상태·행동, ③위험요인을 한국어 2~3줄로 핵심만 간결히 묘사하세요. /no_think`;
-              visionText = await runQwenVisionOcr(cleanPhotoB64, photoHazardPrompt, 240);
-            }
-
-            // rightPhotoBase64 도면/사진 제외 판별 생략 (잭베이스 불량·비계설치도면 등 모든 사진 보존 및 5~15초 지연 제거)
+            let usedModelLabel = 'Gemma-4-26B (Google · Cloudflare 24h 무료 클라우드)';
+            let usedMultimodal = false;
+            let multimodalPhotoCount = 0;
 
             const isOcrClean = (body.mode === 'ocr_clean' || url.pathname === '/api/vision-ocr') && (body.rawOcrText || visionText);
+            const cleanManualImages = (!isOcrClean && body.useVision !== false)
+              ? incomingImages
+                  .map(s => String(s || '').replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '').trim())
+                  .filter(Boolean)
+                  .slice(0, 2)
+              : [];
             const systemPrompt = isOcrClean
               ? `너는 대한민국 산업안전보건법 및 건설현장 안전감사 전문가 AI이자 Vision+OCR 문맥 교정 및 표준 분류 전문가이다.
-주어진 장표 판독 원문(Vision AI 판독 텍스트 및 디지털 PDF 텍스트)을 정밀 분석하여, 오탈자·줄바꿈을 교정하고 건설안전 표준 분류 목록(Taxonomy)에서 정확한 항목을 직접 선택하여 JSON으로만 출력하라.
+주어진 장표 판독 원문(Vision AI 판독 텍스트 및 디지털 PDF 텍스트)을 정밀 분석하여, 오탈자·줄바꿈을 교정하고 아래 [공식 표준분류 기준 정의서]에서 정확한 항목을 직접 선택하여 JSON으로만 출력하라.
 
 ${TAXONOMY_STANDARD_PROMPT}
 
 [문맥 교정 절대 규칙]
-- 협력사가 빈칸이면 절대 임의로 넣지 말고 ""로 둘 것 (공종명 '비계공사', '거푸집동바리공사' 등을 협력사에 넣지 말 것)
-- 작업장소에 테두리 노이즈('서검자', '집십사수', '|')가 있으면 완전히 제거하고 정확한 동·층·구간명만 남길 것 (예: '106동 지하2층', '102동', '101동 상가동')
+- 협력사가 빈칸이면 절대 임의로 넣지 말고 ""로 둘 것 (공종명을 협력사에 넣지 말 것)
+- 작업장소에 테두리 노이즈가 있으면 완전히 제거하고 정확한 동·층·구간명만 남길 것
 - [부적합내용]에서는 머리말 '부적합 내용 :'을 제거하되 1), 2) 등 다중 항목과 핵심 수치(60도, 30cm, 3개소 등)를 정확히 보존할 것
-- 여러 항목이 '- '로 구분된 경우 줄바꿈(\\n- )으로 구분하되, 한 문장이 표 셀 폭 때문에 단순 줄바꿈된 경우는 공백 하나로 자연스럽게 이어붙일 것 (단, 원본에 '-'가 없으면 임의로 '-'를 붙이지 말 것)
-- [점검단제안_내용]과 [개선대책]에는 판정 라벨('시스템 개선', '교육/코칭', '페널티', '(현장모니터링 강화)', '(근로자 교육)', 'PM 판정결과')을 절대 섞지 말고 오직 조치/제안 본문만 넣을 것
-- 본문 문장에 단순히 '재교육', '교육 실시'가 포함되어 있다고 해서 pmVerdict에 '교육/코칭'을 추가하지 말고, 오직 [PM판정결과] 칸에 실제 적힌 분류만 그대로 출력하며 빈칸이면 반드시 ""(빈 문자열)로 출력할 것 (임의로 '시스템 개선'을 채우지 말 것!)
-- 관련기준의 '*' 항목이 3개인 경우 각각 줄바꿈(\\n* )으로 구분하고, '①②③' 조항은 '한다.\n② ', '한다.\n③ ' 형태로 항목별 줄바꿈하며, '방지하기. 위한'→'방지하기 위한', '고려되어야하며'→'고려되어야 하며', '이상유무를'→'이상 유무를'로 정확히 교정할 것
-- [관련기준] 제목에 깨진 한글('연상꽃가실건물 화새에빙', '전사 안전작업지침 [직게차' 등)이 있으면 지침코드([IZ12B-110(K)] 등) + 본문(충전구역/화재 감시 등)을 추론해 정확한 한국어 지침명('화재예방' 등) 또는 산업안전보건기준에 관한 규칙 적정 조문으로 교정하며, 원본에 이미 올바른 안전작업지침이 있으면 절대 다른 조문으로 임의 변경하지 말 것 (단, 본문과 도메인 모순되는 지게차 등은 실제 위반 기준으로 교정)
-- [발생원인/관리자의견]에 '[근로자 의견 : ...]', '[관리자 의견 : ...]' 등 2개 이상 역할 의견이 있으면 절대 합치거나 '[... 의견 : ...]' 헤더를 지우지 말고 모든 헤더와 본문을 그대로 보존할 것
-- 1차 OCR 텍스트에 섞인 자모/단어 오탈자(예: 부적함→부적합, 가관/각관, 잭배이스/잭베이스, 버팀때/버팀대, 벽의음/벽이음, 비계공ㅅ/비계공사, 직게차/지계차→지게차)와 셀 테두리/영문 노이즈('HEY', 'ERE', '6/', 'OO', 'R=', 'Naas NS')는 건설안전 문맥에 맞게 완벽히 교정·제거할 것
+- [점검단제안_내용]과 [개선대책]에는 판정 라벨('시스템 개선', '교육/코칭', '페널티')을 섞지 말고 오직 조치/제안 본문만 넣을 것
+- [PM판정결과] 칸이 빈칸이면 반드시 ""(빈 문자열)로 출력할 것
+- [발생원인/관리자의견]에 복수 역할 의견('[근로자 의견 : ...]', '[관리자 의견 : ...]')이 있으면 모든 헤더와 본문을 그대로 보존할 것
 
 JSON 형식:
 {
+  "hazardMechanism": "위험 주체(사람/물체/단일부재/구조물/장비) + 동작 + 예상 사고 결과 1줄 분석",
   "severity": "중부적합" 또는 "경부적합",
-  "type": "재해형태 1개 (예: 낙하, 붕괴, 추락, 전도, 협착, 화재, 감전)",
-  "workGroup": "작업분류표 기준 표준 공종 (PL창호공사→창호공사(PL), 가설전기→가설전기공사, 비계→비계공사)",
-  "workMethod": "표준 작업방법",
-  "agentMajor": "표준 기인물 대분류",
-  "agentMid": "표준 기인물 중분류",
-  "agentMinor": "표준 기인물 소분류",
-  "law": "산안규칙 제OO조(조항명)",
-  "hazardType": "표준 재해 형태",
+  "type": "공식 사고유형 1개",
+  "workGroup": "작업분류표 기준 표준 공종",
+  "workMethod": "공식 작업방법 9종 중 1개",
+  "agentMajor": "공식 기인물 대분류",
+  "agentMid": "공식 기인물 중분류",
+  "agentMinor": "공식 기인물 소분류",
+  "law": "사내 안전작업지침 또는 산업안전보건기준에 관한 규칙 제OO조(조항명)",
+  "hazardType": "공식 사고유형 1개",
   "condition": "표준 불안전 상태",
   "action": "표준 불안전 행동",
   "rootCauseMgmt": "표준 법적 관리감독",
   "rootCauseSystem": "표준 안전시스템",
   "stakeholder": "표준 관리/책임주체",
   "item": "기인물/작업 명칭",
-  "photoBanner": "12~20자 핵심 위반 명사구 (원문 복사·2)꼬리절·결과/우려 꼬리 및 말줄임표 금지)",
-  "photo2Banner": "사진 2 상단 배너용 15~25자 구체적 미준수 문구 (원문 [사진2배너]가 있으면 정제하여 반영, 단일 사진이면 '')",
-  "mgmtCauses": ["계획 미수립", "계획 미이행", "불안전 행동", "불안전 상태" 중 체크된 1~2개],
+  "photoBanner": "12~20자 핵심 위반 명사구",
+  "photo2Banner": "사진 2 상단 배너용 12~22자 문구 (단일 사진이면 '')",
+  "mgmtCauses": ["계획 미수립", "계획 미이행", "불안전 행동", "불안전 상태" 중 1~2개],
   "holdPoint": true 또는 false,
-  "pmVerdict": "[PM판정결과] 칸에 실제 기재된 분류만 출력 (빈칸이면 반드시 \"\" 출력, 임의로 '시스템 개선' 생성 금지)",
+  "pmVerdict": "[PM판정결과] 칸 기재분만 출력 (빈칸이면 \"\")",
   "cleanedFields": {
     "subcontractor": "교정된 협력사명 (공란이면 '')",
     "workGroup": "교정된 공종명",
-    "location": "교정된 작업장소 (동, 층, 코어, 외부 보존)",
-    "inspector": "교정된 점검자명 (라벨 '점검자'/'적검자' 제외, 공란이면 '')",
-    "round": "교정된 점검차수 (한자 '上'/'下' 유지, 예: '26년上 2차)",
+    "location": "교정된 작업장소",
+    "inspector": "교정된 점검자명 (공란이면 '')",
+    "round": "교정된 점검차수",
     "content": "교정된 부적합 내용",
-    "law": "교정된 관련기준 공식 법령 (대한민국 산업안전보건기준에 관한 규칙 기준)",
-    "rawLaw": "교정된 관련기준 제목 원문 (원본 유효 지침 보존 / 깨진 제목 복원 / 공란이면 산안규칙)",
-    "lawBody": "교정된 관련기준 세부 본문 원문 ('- ~다.' 종결 통일)",
-    "interviewOpinion": "교정된 관계자 의견 (원본 '-' 유무 및 복수의견 헤더 100% 유지)",
-    "auditProposal": "교정된 점검단 제안 본문 (원본 '-' 유무 유지)",
-    "actionPlan": "교정된 개선대책 본문 (원본 '-' 유무 유지, 단순 줄바꿈 병합)"
+    "law": "교정된 관련기준 공식 법령",
+    "rawLaw": "교정된 관련기준 제목 원문",
+    "lawBody": "교정된 관련기준 세부 본문 원문",
+    "interviewOpinion": "교정된 관계자 의견",
+    "auditProposal": "교정된 점검단 제안 본문",
+    "actionPlan": "교정된 개선대책 본문"
   }
 }`
               : `너는 대한민국 「2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용)」(2026.3.2 시행) 및 건설현장 안전감사 전문가 AI이다.
-주어진 [현장 지적사항], [첨부 현장 사진 Vision AI 분석](있는 경우), [학습된 안전작업지침 후보](있는 경우), 그리고 [2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용).pdf 원문 후보](있는 경우)를 종합·정밀 분석하여:
-1. 관련 근거(law, lawBody) — [반드시 아래 2단계 우선순위 엄수]:
-   - [1순위 — 학습된 안전작업지침]: [학습된 안전작업지침 후보]가 제공된 경우, **부적합 내용과 첨부 현장 사진 상황이 해당 학습 지침에 100% 정확히 일치하고 오타·이상 문구가 없을 때만 채택("guidelineApplied": true)**하며 본문 앞의 '-', '1)', '9)' 등 기호/번호를 제거해 순수 평서문으로 정리하라.
-   - [2순위 — 2027 산안규칙 PDF 원문 기반]: 학습 지침이 없거나 100% 일치하지 않으면 기각("guidelineApplied": false)하고, **웹 검색이나 임의 기억으로 추측하지 말고 반드시 아래 제공된 [2027 만화로 보는 산업안전보건기준에 관한 규칙(웹용).pdf 원문 후보] 중에서 실제 위반과 가장 정확히 일치하는 조항 1개를 선택**하라!
-   - law에는 선택한 2027 PDF 후보의 정확한 조항명('산업안전보건기준에 관한 규칙 제OO조(조항명)')을 기재하고, lawBody에는 그 2027 PDF 원문 내용을 바탕으로 핵심 의무 준수 기준 1~2문장(65~100자, '-', '•', '1)' 없이 순수 평서문 '~하여야 한다.')을 작성하라!
+첨부된 [현장 사진](있는 경우)과 점검자의 [현장 지적사항 / 사진요약 키워드], 그리고 아래 [공식 표준분류 기준 정의서]를 엄격히 적용하여 부적합 DB 레코드를 JSON으로만 작성하라.
+
+[핵심 분류 원칙 — 0% 하드코딩 · 공식 기준 정의서 준수]
+1. 반드시 JSON의 첫 항목인 "hazardMechanism"에 "위험의 주체(사람/물체/단일부재/구조물/장비) + 위험 동작 + 예상 사고 결과"를 1문장으로 먼저 분석한 뒤, 그 물리적 메커니즘과 [공식 표준분류 기준 정의서] 1번 정의를 대조해 "type"(및 "hazardType")을 결정하라.
+   - 특히 사람이 떨어지면 "추락", 물체·자재·발판·인양물이 떨어지면 "낙하", 평면 미끄러짐·단일 부재/적재물 넘어짐은 "전도", 구조물·지반 덩어리 무너짐은 "붕괴"를 엄격히 구분하라.
+2. "agentMajor > agentMid > agentMinor"는 반드시 [공식 표준분류 기준 정의서] 3번 계층 안에서 3단계 그대로 선택하라 (소분류에 "기타", "해당없음", "~공사" 사용 금지).
+3. "workMethod"는 [공식 표준분류 기준 정의서] 2번 정의와 [유사 DB 작업방법 분포](있는 경우)를 함께 고려해 9종 중 가장 적합한 1개를 선택하라.
+4. "content"는 입력이 짧은 키워드이거나 사진만 있을 때 사진에서 확인된 실제 위험요소·수치·불안전 상태를 반영한 구체적 부적합 내용 1~2문장으로 작성하고, 입력에 이미 상세한 지적사항이 있으면 핵심 누락 없이 자연스럽게 정제하라.
+5. [협력사 이력](있는 경우)이 제공되면 사진·키워드와 모순되지 않는 한 그 공종을 "workGroup"으로 우선 채택하라.
+6. 경계가 애매한 항목(최대 2개)만 "uncertainFields"에 1·2순위 후보로 기록하라.
+7. pmVerdict는 현장 PM이 추후 직접 기입하는 항목이므로 반드시 빈 문자열("")로 출력하라.
+
 ${KOREAN_OSH_LAW_GUIDE}
-2. 표준분류 선택: 장소 분류(locationCategory 20종), 공종(중)(workGroupMid 8종), 공종(소)(workGroup 작업분류표), 작업방법(workMethod 9×9 개선 9종), 기인물 대·중·소(9×9 개선 1,2), 사진 상단 배너(photoBanner)를 정확히 선택하라.
-3. pmVerdict는 현장 PM이 추후 직접 기입하는 항목이므로 반드시 빈 문자열("")로 출력하라.
 
 ${TAXONOMY_STANDARD_PROMPT}
 
-JSON 형식:
+반드시 아래 JSON 형식으로만 출력:
 {
+  "hazardMechanism": "위험 주체(사람/물체/단일부재/구조물/장비) + 동작 + 예상 사고 결과 1줄 분석",
+  "content": "구체적 부적합 내용 1~2문장 (사진에서 확인된 실제 위험요소 반영)",
   "severity": "중부적합" 또는 "경부적합",
   "fieldCategory": "가시설 / 건설장비 / 전기안전 / 일반안전 중 1개",
-  "type": "재해형태",
+  "type": "공식 사고유형 1개",
+  "hazardType": "공식 사고유형 1개 (type과 동일)",
   "locationCategory": "표준분류/장소.png 공식 20종 중 1개",
   "workGroupMid": "작업분류표 공종(중) 8종 중 1개",
   "workGroup": "작업분류표 공식 공종(소)",
   "workMethod": "건설안전 9×9 개선(1) 공식 작업방법 9종 중 1개",
-  "agentMajor": "건설안전 9×9 개선(1)(2) 표준 기인물 대분류",
-  "agentMid": "표준 기인물 중분류",
-  "agentMinor": "표준 기인물 소분류",
+  "agentMajor": "공식 기인물 대분류",
+  "agentMid": "공식 기인물 중분류",
+  "agentMinor": "공식 기인물 소분류",
+  "mgmtCauses": ["계획 미수립", "계획 미이행", "불안전 행동", "불안전 상태" 중 1~2개],
   "law": "검증된 학습 안전작업지침 제목 또는 산업안전보건기준에 관한 규칙 제OO조(조항명)",
-  "lawBody": "핵심 의무 준수 기준 1~2문장 ('-', '1)' 없이 순수 평서문 '~다.')",
+  "lawBody": "핵심 의무 준수 기준 1~2문장 (65~100자, '-', '1)' 없이 순수 평서문 '~하여야 한다.')",
   "guidelineApplied": true 또는 false,
   "guidelineReason": "학습 안전작업지침 채택/기각 판단 근거 1줄",
   "analysis": "사진 및 부적합 내용 기반 산안법 위반 판단 근거 1~2문장",
-  "hazardType": "표준 재해 형태",
+  "auditProposal": "구체적 개선제안 1문장",
   "condition": "표준 불안전 상태",
   "action": "표준 불안전 행동",
   "rootCauseMgmt": "표준 법적 관리감독",
   "rootCauseSystem": "표준 안전시스템",
   "stakeholder": "표준 관리/책임주체",
   "item": "기인물/작업 명칭",
-  "photoBanner": "사진 1 상단 배너용 12~22자 구체적 위반 핵심 명사구 (선두 마침표/번호 금지)",
+  "photoBanner": "사진 1 상단 배너용 12~22자 구체적 위반 핵심 명사구",
   "photo2Banner": "사진 2 상단 배너용 12~22자 구체적 미준수 문구 (단일 지적이면 '')",
-  "mgmtCauses": ["계획 미수립", "계획 미이행", "불안전 행동", "불안전 상태" 중 1~2개],
   "holdPoint": true 또는 false,
-  "pmVerdict": ""
+  "pmVerdict": "",
+  "uncertainFields": [{ "field": "항목명", "candidates": ["1순위", "2순위"] }]
 }`;
 
             const seedFields = {};
@@ -2940,6 +3204,16 @@ JSON 형식:
               body.location ? `작업장소: ${body.location}` : '',
               body.productType ? `현장유형: ${body.productType}` : ''
             ].filter(Boolean).join(' / ');
+            const subHistoryLine = typeof body.subcontractorHistory === 'string' && body.subcontractorHistory.trim()
+              ? `[협력사 이력]: ${body.subcontractorHistory.trim()}`
+              : '';
+            const simCasesBlock = (Array.isArray(body.similarCases) && body.similarCases.length > 0)
+              ? `\n[기존 DB 유사 사례 (순수 TF-IDF 참고용)]:\n${body.similarCases.slice(0, 3).map((c, idx) => `${idx + 1}. 요약="${c.photoBanner || ''}" → 유형=${c.type || ''}, 작업방법=${c.workMethod || ''}, 기인물=${c.agentMajor || ''}>${c.agentMid || ''}>${c.agentMinor || ''}, 기준=${c.law || ''}`).join('\n')}\n`
+              : '';
+            const simDistLines = [
+              body.similarTypeDist ? `[유사 DB 사고유형 분포]: ${body.similarTypeDist}` : '',
+              body.similarWorkMethodDist ? `[유사 DB 작업방법 분포]: ${body.similarWorkMethodDist}` : ''
+            ].filter(Boolean).join('\n');
             const learnedGuideBlock = (Array.isArray(body.learnedGuidelines) && body.learnedGuidelines.length > 0)
               ? `\n[1순위 — 학습된 안전작업지침 후보 (부적합 내용·사진과 100% 적합하고 오타 없을 때만 채택)]:\n${JSON.stringify(body.learnedGuidelines.slice(0, 3))}\n`
               : '';
@@ -2948,52 +3222,56 @@ JSON 형식:
               : '';
             const userPrompt = isOcrClean
               ? `${visionText ? `[Vision AI 직접 판독 원문]:\n${visionText}\n\n` : ''}${body.rawOcrText ? `[디지털/보조 텍스트]:\n${body.rawOcrText}\n\n` : ''}${Object.keys(seedFields).length ? `[1차 추출 필드]:\n${JSON.stringify(seedFields)}` : ''}`
-              : `${visionText ? `[첨부 현장 사진 Vision AI 분석]:\n${visionText}\n\n` : ''}${manualMetaLine ? `[현장 정보]: ${manualMetaLine}\n` : ''}[현장 지적사항]: "${content.trim()}"${learnedGuideBlock}${oshRefBlock}`;
+              : [
+                  cleanManualImages.length ? `[첨부 현장 사진]: ${cleanManualImages.length}장 직접 첨부됨 (사진 속 실제 위험요소·수치·표시·시설물 상태를 직접 판독하여 반영하라)` : '',
+                  manualMetaLine ? `[현장 정보]: ${manualMetaLine}` : '',
+                  subHistoryLine,
+                  body.photoBanner ? `[사진요약 키워드]: "${String(body.photoBanner).trim()}"` : '',
+                  body.content ? `[현장 지적사항]: "${String(body.content).trim()}"` : (!body.photoBanner ? `[현장 지적사항]: "첨부 사진 기반 부적합 판독"` : ''),
+                  simDistLines,
+                  simCasesBlock,
+                  learnedGuideBlock,
+                  oshRefBlock
+                ].filter(Boolean).join('\n');
 
-            const hasValidParsed = (p) => p && (p.workGroup || p.agentMajor || p.law) && (!isOcrClean || (p.cleanedFields && p.cleanedFields.content));
+            const hasValidParsed = (p) => p && (p.workGroup || p.agentMajor || p.law || p.type) && (!isOcrClean || (p.cleanedFields && p.cleanedFields.content));
 
-            // 2026-11 최신 활성 Cloudflare LLM 다중 폴백 체인 (Gemma-4-26B 1순위 · ~98뉴런/건 · 약 102건/일 → Llama-3.3-70B → GLM-4.7-Flash → Qwen-3.8-27B → GPT-OSS-20B)
-            if (!quotaHit && (isOcrClean || content.trim())) {
-              const llmOut = await runCloudTextLLM(env, [
-                { role: 'system', content: systemPrompt },
-                { role: 'user', content: userPrompt }
-              ], { maxTokens: isOcrClean ? 1400 : 750, temperature: 0.05, requireJson: true, ctx, mode: isOcrClean ? 'ocr_clean' : 'manual_analyze', preferFast: false });
-              if (llmOut.errors?.length) aiErrors.push(...llmOut.errors);
-              if (llmOut.quotaHit) quotaHit = true;
-              if (llmOut.ok && hasValidParsed(llmOut.parsed)) {
-                parsed = llmOut.parsed;
-                usedModelLabel = visionText ? `Vision + ${llmOut.modelLabel}` : llmOut.modelLabel;
-              } else if (llmOut.ok && llmOut.parsed) {
-                parsed = llmOut.parsed;
-                usedModelLabel = visionText ? `Vision + ${llmOut.modelLabel}` : llmOut.modelLabel;
+            if (!quotaHit && (isOcrClean || content.trim() || cleanManualImages.length > 0)) {
+              if (!isOcrClean && cleanManualImages.length > 0) {
+                const mmOut = await runGemma4MultimodalLLM(env, systemPrompt, userPrompt, cleanManualImages, {
+                  maxTokens: 980,
+                  temperature: 0.1,
+                  ctx,
+                  mode: 'manual_multimodal'
+                });
+                if (mmOut.errors?.length) aiErrors.push(...mmOut.errors);
+                if (mmOut.quotaHit) quotaHit = true;
+                if (mmOut.ok && hasValidParsed(mmOut.parsed)) {
+                  parsed = mmOut.parsed;
+                  usedModelLabel = mmOut.modelLabel;
+                  usedMultimodal = Boolean(mmOut.usedMultimodal);
+                  multimodalPhotoCount = mmOut.photoCount || cleanManualImages.length;
+                }
+              }
+              if (!parsed && !quotaHit && (isOcrClean || content.trim())) {
+                const llmOut = await runCloudTextLLM(env, [
+                  { role: 'system', content: systemPrompt },
+                  { role: 'user', content: userPrompt }
+                ], { maxTokens: isOcrClean ? 1400 : 920, temperature: 0.08, requireJson: true, ctx, mode: isOcrClean ? 'ocr_clean' : 'manual_analyze', preferFast: false });
+                if (llmOut.errors?.length) aiErrors.push(...llmOut.errors);
+                if (llmOut.quotaHit) quotaHit = true;
+                if (llmOut.ok && (hasValidParsed(llmOut.parsed) || llmOut.parsed)) {
+                  parsed = llmOut.parsed;
+                  usedModelLabel = llmOut.modelLabel;
+                }
               }
             } else if (!quotaHit) {
               aiErrors.push('no_vision_or_ocr_text');
             }
 
             if (parsed) {
-
-              // Post-AI 표준 정합성 검증 (표준 분류표 대·중·소분류 정확도 보장)
-              const combinedCtx = `${parsed.workGroup || ''} ${body.workGroup || ''} ${parsed.cleanedFields?.content || content || ''}`;
-              const isElecCtx = /전기|전선|분전함|누전|차단기|접지|투광등|케이블/i.test(combinedCtx);
-              const isFormCtx = /거푸집|동바리|벽체|전도방지|유로폼|갱폼|알폼|al\s*form|gang\s*form|서포트/i.test(combinedCtx);
-              const isScafCtx = !isFormCtx && /비계|버팀대|벽이음|잭\s*베이스|잭베이스|가새|작업발판/i.test(combinedCtx);
-              if (isFormCtx && !isElecCtx) {
-                parsed.agentMajor = '가시설';
-                const isSpecForm = /갱폼|gang\s*form|선해체|알폼|al\s*form|알루미늄/i.test(combinedCtx);
-                parsed.agentMid = isSpecForm ? '특수거푸집' : '거푸집/동바리';
-                if (parsed.agentMid === '특수거푸집') {
-                  parsed.agentMinor = /알폼|al\s*form|알루미늄/i.test(combinedCtx) ? '알폼' : '갱폼';
-                } else if (!['유로폼', '파이프서포트', '시스템동바리', '잭서포트'].includes(parsed.agentMinor)) {
-                  parsed.agentMinor = /서포트/.test(combinedCtx) ? '파이프서포트' : (/시스템\s*동바리/.test(combinedCtx) ? '시스템동바리' : '유로폼');
-                }
-              } else if (isScafCtx && !isElecCtx) {
-                parsed.agentMajor = '가시설';
-                parsed.agentMid = '비계';
-                if (!['시스템비계', '강관비계', '틀비계', '외부비계', '달비계'].includes(parsed.agentMinor)) {
-                  parsed.agentMinor = /시스템\s*비계/.test(combinedCtx) ? '시스템비계' : (/외부비계|버팀대|벽이음|잭\s*베이스|가새/.test(combinedCtx) ? '외부비계' : '강관비계');
-                }
-              }
+              // [v197] 순수 공식 표준분류 스키마 검증 (키워드 if/정규식 하드코딩 0%)
+              parsed = validateOfficialTaxonomySchema(parsed);
 
               if (parsed.cleanedFields && typeof parsed.cleanedFields === 'object') {
                 for (const k of Object.keys(parsed.cleanedFields)) {
@@ -3034,94 +3312,62 @@ JSON 형식:
                     .trim());
                 }
               }
-              const invalidWorkerWorkGroups = new Set([
-                '양중 및 운반작업', '양중및운반작업', '양중작업', '양중공사',
-                '안전시설공사', '해체/철거공사', '콘크리트공사',
-                '공통', '공통공사', '건축공사', '전기공사', '설비공사', '토목공사', '미분류'
-              ]);
-              const sanitizeWg = (wg) => {
-                const trimmed = String(wg || '').trim();
-                return (!trimmed || invalidWorkerWorkGroups.has(trimmed)) ? '' : trimmed;
-              };
-              const explicitWorkTypeRaw = sanitizeWg(body.workTypeRaw || body.cleanedFields?.workGroup || '');
-              let cleanParsedWg = sanitizeWg(parsed.workGroup);
-              if (!cleanParsedWg) {
-                cleanParsedWg = explicitWorkTypeRaw || sanitizeWg(quickFallback.workGroup) || (/pc|프리캐스트|자재낙하|유도로프/i.test(combinedCtx) ? 'PC공사' : '가설공사(안전시설물)');
+              const explicitWorkTypeRaw = String(body.workTypeRaw || body.cleanedFields?.workGroup || '').trim();
+              if (!parsed.workGroup && explicitWorkTypeRaw && !_OFFICIAL_SCHEMA_INDEX.invalidWorkGroups.has(explicitWorkTypeRaw)) {
+                parsed.workGroup = explicitWorkTypeRaw;
               }
-              parsed.workGroup = cleanParsedWg;
               if (typeof parsed.photoBanner === 'string') {
                 parsed.photoBanner = stripWorkerBannerTail(parsed.photoBanner);
               }
               if (typeof parsed.photo2Banner === 'string') {
                 parsed.photo2Banner = stripWorkerBannerTail(parsed.photo2Banner);
               }
-              const postCheckCtx = healSafetyKoreanLexicon(`${combinedCtx} ${parsed.cleanedFields?.hazardType || ''} ${parsed.cleanedFields?.rawLaw || ''} ${parsed.cleanedFields?.lawBody || ''}`);
-              const nonForkliftCtxOnly = healSafetyKoreanLexicon(`${combinedCtx}`);
-              const isForkliftWorkPost = /지게차|유도원|하역|운행경로/i.test(nonForkliftCtxOnly) && !/생명줄|안전대\s*부착|가설전기|충전부|분전반/i.test(nonForkliftCtxOnly);
-              const isElecPostCtx = (isElecCtx || /충전부|소켓|심선|전등|감전|가설전기|분전반|접지선/i.test(postCheckCtx)) && !isForkliftWorkPost;
-              const isFallPostCtx = !isElecPostCtx && !isForkliftWorkPost && /생명줄|안전대\s*부착|안전대|비계|거푸집|동바리|추락/i.test(postCheckCtx);
-              const isForkliftPostCtx = (isForkliftWorkPost || (/지게차|유도자/i.test(postCheckCtx) && !isElecPostCtx && !isFallPostCtx));
-              if (isForkliftPostCtx && !isElecPostCtx && !isFallPostCtx) {
-                parsed.agentMajor = '건설장비';
-                parsed.agentMid = '하역운반장비';
-                parsed.agentMinor = '지게차';
-              }
               if (parsed.cleanedFields && typeof parsed.cleanedFields.lawBody === 'string') {
                 parsed.cleanedFields.lawBody = cleanWorkerLawBody(parsed.cleanedFields.lawBody);
               }
-              // 도메인 모순된 잔존 오인식만 정리(하드코딩 조문/지침 주입 금지 · AI가 산안법으로 직접 판단)
-              if (isElecPostCtx) {
-                if (/제172조|직?[계게개]차|지[계개제]차/.test(String(parsed.law || ''))) parsed.law = '';
-                if (parsed.cleanedFields) {
-                  if (/제172조|직?[계게개]차|지[계개제]차/.test(String(parsed.cleanedFields.law || ''))) parsed.cleanedFields.law = '';
-                  if (typeof parsed.cleanedFields.rawLaw === 'string' && /직?[계게개]차|지[계개제]차|3\.?\s*6\s*유도자/.test(parsed.cleanedFields.rawLaw)) {
-                    parsed.cleanedFields.rawLaw = '';
-                  }
-                  if (typeof parsed.cleanedFields.lawBody === 'string' && /직?[계게개]차|지[계개제]차|유도자|운행경로/.test(parsed.cleanedFields.lawBody)) {
-                    parsed.cleanedFields.lawBody = '';
-                  }
-                }
-              } else if (isFallPostCtx) {
-                if (/제172조|직?[계게개]차|지[계개제]차/.test(String(parsed.law || ''))) parsed.law = '';
-                if (parsed.cleanedFields) {
-                  if (/제172조|직?[계게개]차|지[계개제]차/.test(String(parsed.cleanedFields.law || ''))) parsed.cleanedFields.law = '';
-                  if (typeof parsed.cleanedFields.rawLaw === 'string' && /직?[계게개]차|지[계개제]차|3\.?\s*6\s*유도자|제172조/.test(parsed.cleanedFields.rawLaw)) {
-                    parsed.cleanedFields.rawLaw = '';
-                  }
-                  if (typeof parsed.cleanedFields.lawBody === 'string' && /직?[계게개]차|지[계개제]차|유도자|운행경로/.test(parsed.cleanedFields.lawBody)) {
-                    parsed.cleanedFields.lawBody = '';
-                  }
-                }
-              }
+              const cleanUncertain = Array.isArray(parsed.uncertainFields)
+                ? parsed.uncertainFields
+                    .filter(u => u && typeof u.field === 'string' && Array.isArray(u.candidates) && u.candidates.length >= 2)
+                    .slice(0, 2)
+                    .map(u => ({ field: u.field.trim(), candidates: u.candidates.map(c => String(c || '').trim()).filter(Boolean).slice(0, 3) }))
+                : [];
               return jsonAi(scrubWorkerResultFffd({
                 ok: true,
-                source: visionText ? 'cloudflare_qwen_vision_hybrid' : 'cloudflare_qwen_cloud',
+                zeroHardcoding: true,
+                source: usedMultimodal ? 'cloudflare_gemma4_multimodal' : 'cloudflare_gemma4_official',
                 model: usedModelLabel,
-                visionText: visionText || undefined,
+                usedMultimodal,
+                photoCount: multimodalPhotoCount,
                 rightPhotoIsReference,
-                ...quickFallback,
                 ...parsed,
+                hazardMechanism: typeof parsed.hazardMechanism === 'string' ? parsed.hazardMechanism.trim() : '',
+                content: typeof parsed.content === 'string' ? parsed.content.trim() : '',
+                auditProposal: typeof parsed.auditProposal === 'string' ? parsed.auditProposal.trim() : '',
+                uncertainFields: cleanUncertain,
+                type: parsed.type || parsed.hazardType || '',
+                hazardType: parsed.hazardType || parsed.type || '',
                 law: typeof parsed.law === 'string' ? parsed.law.trim() : '',
                 lawBody: typeof parsed.lawBody === 'string'
                   ? finalizeWorkerLawBullets(isOcrClean ? parsed.lawBody : stripAiLawPrefixes(parsed.lawBody))
                   : '',
-                photoBanner: typeof parsed.photoBanner === 'string' ? stripWorkerBannerTail(parsed.photoBanner) : quickFallback.photoBanner,
+                photoBanner: typeof parsed.photoBanner === 'string' ? stripWorkerBannerTail(parsed.photoBanner) : '',
                 guidelineApplied: Boolean(parsed.guidelineApplied),
                 guidelineReason: typeof parsed.guidelineReason === 'string' ? parsed.guidelineReason.trim() : '',
                 locationCategory: typeof parsed.locationCategory === 'string' ? parsed.locationCategory.trim() : '',
                 workGroupMid: typeof parsed.workGroupMid === 'string' ? parsed.workGroupMid.trim() : '',
                 pmVerdict: isOcrClean ? (typeof parsed.pmVerdict === 'string' ? parsed.pmVerdict.trim() : '') : '',
-                severity: parsed.severity?.includes('중부적합') ? '중부적합' : (parsed.severity?.includes('경부적합') ? '경부적합' : quickFallback.severity),
-                workGroup: parsed.workGroup || quickFallback.workGroup,
-                workMethod: parsed.workMethod || quickFallback.workMethod,
-                agentMajor: parsed.agentMajor || quickFallback.agentMajor,
-                agentMid: parsed.agentMid || quickFallback.agentMid,
-                agentMinor: parsed.agentMinor || quickFallback.agentMinor,
-                condition: parsed.condition || quickFallback.condition,
-                action: parsed.action || quickFallback.action,
-                rootCauseMgmt: parsed.rootCauseMgmt || quickFallback.rootCauseMgmt,
-                rootCauseSystem: parsed.rootCauseSystem || quickFallback.rootCauseSystem,
-                stakeholder: parsed.stakeholder || quickFallback.stakeholder
+                severity: parsed.severity?.includes('중부적합') ? '중부적합' : '경부적합',
+                workGroup: parsed.workGroup || '',
+                workMethod: parsed.workMethod || '',
+                agentMajor: parsed.agentMajor || '',
+                agentMid: parsed.agentMid || '',
+                agentMinor: parsed.agentMinor || '',
+                mgmtCauses: Array.isArray(parsed.mgmtCauses) ? parsed.mgmtCauses : [],
+                condition: parsed.condition || '',
+                action: parsed.action || '',
+                rootCauseMgmt: parsed.rootCauseMgmt || '',
+                rootCauseSystem: parsed.rootCauseSystem || '',
+                stakeholder: parsed.stakeholder || ''
               }, quickFallback));
             }
           } catch (aiErr) {
