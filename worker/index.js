@@ -19,6 +19,126 @@ let _dynamicUsersCache = null;
 let _dynamicUsersCacheAt = 0;
 let _ghDefaultBranch = '';
 
+// [v195] Brevo 일일 무료 메일(300통/일) 실시간 카운터 (인메모리 + config/email_quota_daily.json 영속화)
+const EMAIL_QUOTA_FILE_PATH = 'config/email_quota_daily.json';
+let _emailQuotaState = null;
+let _emailQuotaLoadedAt = 0;
+
+async function loadDailyEmailQuotaState(env, forceRefresh = false) {
+  const todayUtc = getUtcDateKey();
+  const now = Date.now();
+  if (_emailQuotaState && _emailQuotaState.dateUtc !== todayUtc) {
+    _emailQuotaState = { dateUtc: todayUtc, usedEmails: 0, updatedAt: '', _sha: null };
+    _emailQuotaLoadedAt = 0;
+  }
+  if (!forceRefresh && _emailQuotaState && _emailQuotaState.dateUtc === todayUtc && (now - _emailQuotaLoadedAt < 15000)) {
+    return _emailQuotaState;
+  }
+  const base = (_emailQuotaState && _emailQuotaState.dateUtc === todayUtc)
+    ? _emailQuotaState
+    : { dateUtc: todayUtc, usedEmails: 0, updatedAt: '', _sha: null };
+  try {
+    const { ghOwner, ghRepo, ghToken } = getQuotaGithubConfig(env);
+    if (ghToken) {
+      const ghUrl = `https://api.github.com/repos/${ghOwner}/${ghRepo}/contents/${EMAIL_QUOTA_FILE_PATH}`;
+      const res = await fetch(ghUrl, {
+        headers: {
+          'User-Agent': 'SafePatrol-Relay',
+          'Authorization': `token ${ghToken}`,
+          'Accept': 'application/vnd.github.v3+json'
+        }
+      });
+      if (res.ok) {
+        const meta = await res.json();
+        base._sha = meta.sha || base._sha;
+        try {
+          const parsed = JSON.parse(base64ToUtf8(meta.content || ''));
+          if (parsed && parsed.dateUtc === todayUtc) {
+            base.usedEmails = Math.max(Number(base.usedEmails || 0), Number(parsed.usedEmails || 0));
+            if (parsed.updatedAt) base.updatedAt = parsed.updatedAt;
+          }
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+  _emailQuotaState = base;
+  _emailQuotaLoadedAt = now;
+  return base;
+}
+
+async function persistDailyEmailQuotaState(env, st) {
+  const { ghOwner, ghRepo, ghToken } = getQuotaGithubConfig(env);
+  if (!ghToken) return;
+  const ghUrl = `https://api.github.com/repos/${ghOwner}/${ghRepo}/contents/${EMAIL_QUOTA_FILE_PATH}`;
+  const payloadObj = {
+    dateUtc: st.dateUtc,
+    usedEmails: Number(st.usedEmails || 0),
+    updatedAt: st.updatedAt || new Date().toISOString()
+  };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let sha = st._sha || null;
+    if (!sha || attempt > 0) {
+      try {
+        const curRes = await fetch(ghUrl, {
+          headers: {
+            'User-Agent': 'SafePatrol-Relay',
+            'Authorization': `token ${ghToken}`,
+            'Accept': 'application/vnd.github.v3+json'
+          }
+        });
+        if (curRes.ok) {
+          const meta = await curRes.json();
+          sha = meta.sha || null;
+          try {
+            const parsed = JSON.parse(base64ToUtf8(meta.content || ''));
+            if (parsed && parsed.dateUtc === st.dateUtc) {
+              payloadObj.usedEmails = Math.max(payloadObj.usedEmails, Number(parsed.usedEmails || 0));
+              st.usedEmails = payloadObj.usedEmails;
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
+    const body = {
+      message: `[SafePatrol] email quota ${st.dateUtc} (${payloadObj.usedEmails}/300)`,
+      content: utf8ToBase64(JSON.stringify(payloadObj, null, 2)),
+      ...(sha ? { sha } : {})
+    };
+    const putRes = await fetch(ghUrl, {
+      method: 'PUT',
+      headers: {
+        'User-Agent': 'SafePatrol-Relay',
+        'Authorization': `token ${ghToken}`,
+        'Accept': 'application/vnd.github.v3+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+    if (putRes.ok) {
+      const putJson = await putRes.json().catch(() => null);
+      if (putJson?.content?.sha) st._sha = putJson.content.sha;
+      return;
+    }
+    if (putRes.status !== 409) return;
+  }
+}
+
+async function recordEmailSentUsage(env, ctx, recipientCount = 1) {
+  const st = await loadDailyEmailQuotaState(env, false);
+  const delta = Math.max(1, Number(recipientCount || 1));
+  st.usedEmails = Number(st.usedEmails || 0) + delta;
+  st.updatedAt = new Date().toISOString();
+  _emailQuotaState = st;
+  _emailQuotaLoadedAt = Date.now();
+  const persistPromise = persistDailyEmailQuotaState(env, st).catch(() => {});
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(persistPromise);
+  } else {
+    await persistPromise;
+  }
+  return st;
+}
+
 function isAllowedOrigin(origin, env) {
   if (!origin) return true;
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
@@ -3218,16 +3338,20 @@ JSON 형식:
           keyError = 'SMTP 키(xsmtpsib-...)가 입력되어 있습니다. Brevo [SMTP & API → API Keys] 탭에서 "xkeysib-..."로 시작하는 API 키를 발급해 BREVO_API_KEY에 넣어 주세요.';
         } else {
           try {
-            const accRes = await fetch('https://api.brevo.com/v3/account', {
-              method: 'GET',
-              headers: {
-                'api-key': apiKey,
-                'Accept': 'application/json'
-              }
-            });
+            const todayUtc = getUtcDateKey();
+            const brevoHeaders = {
+              'api-key': apiKey,
+              'Accept': 'application/json'
+            };
+            const [accRes, statsRes, localEmailQuota] = await Promise.all([
+              fetch('https://api.brevo.com/v3/account', { method: 'GET', headers: brevoHeaders }),
+              fetch(`https://api.brevo.com/v3/smtp/statistics/aggregatedReport?startDate=${todayUtc}&endDate=${todayUtc}`, { method: 'GET', headers: brevoHeaders }).catch(() => null),
+              loadDailyEmailQuotaState(env, url.searchParams.get('force') === '1').catch(() => ({ usedEmails: 0 }))
+            ]);
             const accJson = await accRes.json().catch(() => ({}));
             if (accRes.ok) {
               keyValid = true;
+              let brevoAccountUsed = 0;
               const plans = Array.isArray(accJson?.plan) ? accJson.plan : [];
               const emailPlan =
                 plans.find(p => p && p.creditsType === 'sendLimit' && p.type === 'free')
@@ -3235,10 +3359,18 @@ JSON 형식:
                 || plans.find(p => p && typeof p.credits === 'number');
               if (emailPlan && typeof emailPlan.credits === 'number') {
                 planType = String(emailPlan.type || 'free');
-                remainingEmails = Math.max(0, Math.floor(emailPlan.credits));
-                dailyLimit = Math.max(DAILY_EMAIL_LIMIT, remainingEmails);
-                usedEmails = Math.max(0, dailyLimit - remainingEmails);
+                const planCredits = Math.max(0, Math.floor(emailPlan.credits));
+                dailyLimit = Math.max(DAILY_EMAIL_LIMIT, planCredits);
+                brevoAccountUsed = Math.max(0, dailyLimit - planCredits);
               }
+              let brevoStatsUsed = 0;
+              if (statsRes && statsRes.ok) {
+                const statsJson = await statsRes.json().catch(() => ({}));
+                brevoStatsUsed = Math.max(0, Math.floor(Number(statsJson?.requests || 0)));
+              }
+              const localUsed = Math.max(0, Math.floor(Number(localEmailQuota?.usedEmails || 0)));
+              usedEmails = Math.max(brevoAccountUsed, brevoStatsUsed, localUsed);
+              remainingEmails = Math.max(0, dailyLimit - usedEmails);
             } else {
               keyValid = false;
               const msg = String(accJson?.message || '');
@@ -3567,12 +3699,20 @@ JSON 형식:
           });
         }
 
+        const updatedEmailQuota = await recordEmailSentUsage(env, ctx, recipients.length).catch(() => null);
+        const usedAfter = Number(updatedEmailQuota?.usedEmails || recipients.length);
+        const dailyLimitAfter = 300;
+        const remainingAfter = Math.max(0, dailyLimitAfter - usedAfter);
+
         return new Response(JSON.stringify({
           ok: true,
           messageId: brevoJson?.messageId || '',
           recipients,
           attachedCount: brevoAttachments.length,
-          linkCount: downloadLinks.length
+          linkCount: downloadLinks.length,
+          dailyLimit: dailyLimitAfter,
+          usedEmails: usedAfter,
+          remainingEmails: remainingAfter
         }), {
           status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
