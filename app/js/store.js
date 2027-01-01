@@ -365,6 +365,7 @@ export const store = {
         if (this.users && this.users[pin]) {
           this.user.name = this.users[pin].name;
           this.user.role = this.users[pin].role;
+          if (this.users[pin].email) this.user.email = this.users[pin].email;
         }
         localStorage.setItem('sp_user', JSON.stringify(this.user));
       }
@@ -391,6 +392,7 @@ export const store = {
     if (this.users && this.users[pin]) {
       this.user.name = this.users[pin].name;
       this.user.role = this.users[pin].role;
+      if (this.users[pin].email) this.user.email = this.users[pin].email;
     }
     localStorage.setItem('sp_pin', pin);
     localStorage.setItem('sp_user', JSON.stringify(this.user));
@@ -428,7 +430,13 @@ export const store = {
     // 현재 세션의 사용자 이름/권한 갱신
     const curPin = localStorage.getItem('sp_pin');
     if (curPin && this.users[curPin]) {
-      this.user = { ...this.user, pin: curPin, name: this.users[curPin].name, role: this.users[curPin].role };
+      this.user = {
+        ...this.user,
+        pin: curPin,
+        name: this.users[curPin].name,
+        role: this.users[curPin].role,
+        email: this.users[curPin].email || ''
+      };
       localStorage.setItem('sp_user', JSON.stringify(this.user));
     }
     return this.users;
@@ -439,13 +447,42 @@ export const store = {
     if (!pin) throw new Error('로그인 정보가 없습니다.');
     await this.loadUsers();
     if (!this.users[pin]) {
-      this.users[pin] = { name: newName, role: (this.user && this.user.role) || 'inspector' };
+      this.users[pin] = {
+        name: newName,
+        role: (this.user && this.user.role) || 'inspector',
+        email: (this.user && this.user.email) || ''
+      };
     } else {
       this.users[pin].name = newName;
     }
     await this.saveUsers(this.users);
     this.user.name = newName;
     localStorage.setItem('sp_user', JSON.stringify(this.user));
+    return this.user;
+  },
+
+  async updateCurrentUserEmail(newEmail) {
+    const pin = localStorage.getItem('sp_pin');
+    if (!pin) throw new Error('로그인 정보가 없습니다.');
+    const cleanEmail = String(newEmail || '').trim();
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      throw new Error('올바른 이메일 주소를 입력해 주세요.');
+    }
+    await this.loadUsers();
+    if (!this.users[pin]) {
+      this.users[pin] = {
+        name: (this.user && this.user.name) || '점검자',
+        role: (this.user && this.user.role) || 'inspector',
+        email: cleanEmail
+      };
+    } else {
+      this.users[pin].email = cleanEmail;
+    }
+    await this.saveUsers(this.users);
+    if (this.user) {
+      this.user.email = cleanEmail;
+      localStorage.setItem('sp_user', JSON.stringify(this.user));
+    }
     return this.user;
   },
 
@@ -711,23 +748,29 @@ export const store = {
           .replace(/\s+/g, ' ')
           .trim() || '가설공사';
       }
-      if (rec.interviewOpinion) {
-        const cleanOp = window.SafeExcel?.cleanOpinionText;
-        rec.interviewOpinion = typeof cleanOp === 'function'
-          ? cleanOp(rec.interviewOpinion)
-          : String(rec.interviewOpinion).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
+      // [v173] 이미 검증 완료된 DB 레코드(_aiRealVerified/_v171Rebuilt/_manualEntry)는 조회 시 임의 변조 금지!
+      // 레거시 미검증 레코드에 한해 끝단 OCR 노이즈만 최소 정제하고, Hold Point 이중 필드는 항상 동기화
+      const isCleanRecord = Boolean(rec._aiRealVerified || rec._v171Rebuilt || rec._manualEntry);
+      if (!isCleanRecord) {
+        if (rec.interviewOpinion) {
+          const cleanOp = window.SafeExcel?.cleanOpinionText;
+          rec.interviewOpinion = typeof cleanOp === 'function'
+            ? cleanOp(rec.interviewOpinion)
+            : String(rec.interviewOpinion).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
+        }
+        if (rec.auditProposal) {
+          const cleanProp = window.SafeExcel?.cleanProposalText;
+          rec.auditProposal = typeof cleanProp === 'function'
+            ? cleanProp(rec.auditProposal)
+            : String(rec.auditProposal).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
+        }
+        if (rec.actionPlan) {
+          rec.actionPlan = String(rec.actionPlan).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
+        }
       }
-      if (rec.auditProposal) {
-        const cleanProp = window.SafeExcel?.cleanProposalText;
-        rec.auditProposal = typeof cleanProp === 'function'
-          ? cleanProp(rec.auditProposal)
-          : String(rec.auditProposal).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
-      }
-      if (rec.actionPlan) {
-        const cleanPlan = window.SafeExcel?.cleanProposalText;
-        rec.actionPlan = typeof cleanPlan === 'function'
-          ? cleanPlan(rec.actionPlan)
-          : String(rec.actionPlan).replace(/\s+[블를클|ㅣ¦_!~—\-]+\s*$/g, '').trim();
+      if (rec.isHoldPoint === true || rec.holdPoint === true) {
+        rec.isHoldPoint = true;
+        rec.holdPoint = true;
       }
       // 모든 레코드 공통: 건설안전 9×9 표준 기인물(중) '거푸집/동바리' 통일 (기존 '동바리'/'거푸집동바리' 표기 자동 보정)
       const FORM_SHORING_ALIASES = ['동바리', '거푸집동바리', '거푸집 동바리'];

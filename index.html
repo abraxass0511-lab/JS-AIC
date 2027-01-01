@@ -73,7 +73,7 @@
       </div>
       <span id="appVersionBadge"
         style="font-size: 0.7rem; font-weight: 800; padding: 3px 7px; border-radius: 12px; background: rgba(255, 255, 255, 0.18); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.34); letter-spacing: 0.02em; white-space: nowrap;"
-        title="현재 배포 버전 (업데이트 반영 확인용)">v193</span>
+        title="현재 배포 버전 (업데이트 반영 확인용)">v194</span>
     </div>
   </header>
 
@@ -1632,25 +1632,52 @@
           </div>
         </details>
 
-        <!-- 받는 사람: 인증된 내 이메일 자동 기본 선택 (입력 불필요) -->
+        <!-- 받는 사람: 로그인한 PIN 계정의 본인 이메일 자동 사용 (1회 등록 시 영구 기억) -->
         <div id="boxBatchAutoEmail"
           style="border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 12px; background: #f8fbff;">
-          <div
+          <div id="boxRecipientBar"
             style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #f0fdf4; border: 1px solid #86efac; border-radius: 9px; padding: 8px 11px; margin-bottom: 10px;">
             <div style="font-size: 0.82rem; color: #166534; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis;">
-              📩 받는 사람: <strong id="lblDefaultEmail" style="color: #14532d;">내 인증 메일 확인 중...</strong>
+              📩 받는 사람: <strong id="lblDefaultEmail" style="color: #14532d;">내 메일 확인 중...</strong>
             </div>
-            <button type="button" id="btnToggleCustomEmail" class="chip"
-              style="padding: 3px 9px; font-size: 0.72rem; font-weight: 700; background: #ffffff; border-color: #86efac; color: #15803d; white-space: nowrap;">
-              다른 메일 변경
-            </button>
+            <div style="display: flex; gap: 5px; flex-shrink: 0;">
+              <button type="button" id="btnToggleMyEmailSetup" class="chip"
+                style="padding: 3px 8px; font-size: 0.71rem; font-weight: 700; background: #ffffff; border-color: #86efac; color: #15803d; white-space: nowrap;">
+                내 메일 변경
+              </button>
+              <button type="button" id="btnToggleCustomEmail" class="chip"
+                style="padding: 3px 8px; font-size: 0.71rem; font-weight: 700; background: #ffffff; border-color: #93c5fd; color: #1d4ed8; white-space: nowrap;">
+                다른 사람에게
+              </button>
+            </div>
           </div>
 
-          <!-- 선택 시에만 펼쳐지는 다른 이메일 입력칸 -->
+          <!-- 내 PIN 계정 본인 이메일 1회 영구 등록 박스 (미등록 점검자는 자동 펼침) -->
+          <div id="boxMyEmailSetup"
+            style="display: none; margin-bottom: 10px; background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 9px; padding: 10px 11px;">
+            <div style="font-size: 0.78rem; font-weight: 800; color: #92400e; margin-bottom: 6px;">
+              📮 내 PIN 계정 본인 이메일 등록 (1회 저장 시 PC·모바일 자동 사용)
+            </div>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="email" id="txtPinOwnEmail" class="form-control"
+                placeholder="본인 이메일 입력 (예: kim@naver.com)"
+                autocomplete="email"
+                style="flex: 1; padding: 7px 10px; font-size: 0.82rem; background: #ffffff; border: 1.5px solid #f59e0b;">
+              <button type="button" id="btnSavePinOwnEmail" class="btn btn-primary"
+                style="padding: 7px 12px; font-size: 0.78rem; font-weight: 800; white-space: nowrap; flex-shrink: 0; background: #d97706; border-color: #d97706;">
+                💾 내 메일 저장
+              </button>
+            </div>
+            <div style="font-size: 0.7rem; color: #78350f; margin-top: 5px; line-height: 1.4;">
+              ※ 한 번 저장해 두면 앞으로 어느 기기에서 내 PIN으로 로그인해도 자동으로 내 메일로 발송됩니다.
+            </div>
+          </div>
+
+          <!-- 1회성 다른 사람에게 보내기 입력칸 (선택 시에만 펼침) -->
           <div id="boxCustomEmailTo" style="display: none; margin-bottom: 10px;">
             <div style="display: flex; gap: 6px; align-items: center;">
               <input type="email" id="txtAutoEmailTo" class="form-control"
-                placeholder="다른 수신 이메일 입력 (비워두면 내 인증 메일로 발송)"
+                placeholder="다른 수신 이메일 입력 (쉼표로 최대 5명 · 비우면 내 메일로 발송)"
                 autocomplete="email"
                 style="flex: 1; padding: 7px 10px; font-size: 0.82rem; background: #ffffff; border: 1.5px solid #93c5fd;">
               <button type="button" id="btnResetDefaultEmail" class="btn btn-outline"
@@ -2092,6 +2119,14 @@
         </p>
       </div>
 
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label class="form-label">내 이메일 (메일 발송 탭 기본 수신용)</label>
+        <input type="email" id="txtMyEmail" class="form-control" placeholder="본인 이메일 입력 (예: kim@naver.com)" autocomplete="email">
+        <p style="font-size: 0.75rem; color: var(--gray-500); margin-top: 4px; line-height: 1.4;">
+          * 1회 저장하면 어느 기기에서 내 PIN으로 로그인해도 자동으로 내 메일로 발송됩니다.
+        </p>
+      </div>
+
       <div class="form-group" style="margin-bottom: 16px;">
         <label class="form-label">현재 권한</label>
         <div id="lblMyRole"
@@ -2103,7 +2138,7 @@
       <div style="display: flex; gap: 8px; margin-bottom: 10px;">
         <button type="button" id="btnSaveUserName" class="btn btn-primary"
           style="flex: 1; padding: 12px; font-weight: 700;">
-          💾 이름 변경 저장
+          💾 계정 정보 저장
         </button>
       </div>
 
@@ -2160,6 +2195,9 @@
               추가하기
             </button>
           </div>
+          <input type="email" id="txtNewUserEmail" class="form-control"
+            placeholder="본인 이메일 (선택 · 예: kim@naver.com · 메일 발송 자동 수신용)"
+            style="font-size: 0.82rem; padding: 7px 10px;">
         </div>
       </div>
 
@@ -2394,7 +2432,7 @@
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20270102_v193"></script>
+  <script type="module" src="js/app.js?v=20270102_v194"></script>
 </body>
 
 </html>
