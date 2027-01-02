@@ -821,9 +821,18 @@ export function initPhotoWorkbench(ctx) {
   };
 
   // ── 사진 일괄 불러오기 처리 ──
+  const isImageLikeFile = (f) => {
+    if (!f) return false;
+    if (f.type && f.type.startsWith('image/')) return true;
+    return /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(String(f.name || ''));
+  };
+
   const handleBulkPhotoFiles = async (fileList) => {
-    const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
-    if (!files.length) return;
+    const files = Array.from(fileList || []).filter(isImageLikeFile);
+    if (!files.length) {
+      if (fileList && fileList.length) toast('이미지 파일(JPG/PNG 등)만 불러올 수 있습니다.', 'warning');
+      return;
+    }
     toast(`📷 사진 ${files.length}장을 작업대에 불러오는 중...`, 'info', 2500);
 
     let added = 0;
@@ -832,34 +841,40 @@ export function initPhotoWorkbench(ctx) {
     const existingSet = new Set(photos.map(p => p.fp));
 
     for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      const fp = await computePhotoFingerprint(f);
-      if (existingSet.has(fp)) {
-        skipped++;
-        continue;
+      try {
+        const f = files[i];
+        const fp = await computePhotoFingerprint(f);
+        if (existingSet.has(fp)) {
+          skipped++;
+          continue;
+        }
+        const comp = await compressPhotoForWorkbench(f);
+        const prevRec = fpMap.get(fp);
+        const item = {
+          fp,
+          name: f.name,
+          size: f.size,
+          lastModified: f.lastModified || Date.now(),
+          blob: comp.blob,
+          thumbDataUrl: comp.thumbDataUrl,
+          w: comp.w,
+          h: comp.h,
+          status: prevRec?.status || 'unused',
+          draftId: prevRec?.draftId || null,
+          draftSeq: prevRec?.draftSeq || null,
+          recordId: prevRec?.recordId || null,
+          addedAt: Date.now() + i
+        };
+        if (db) {
+          try { await idbPut(db, 'photos', item); } catch (idbErr) { console.warn('IDB put photo warn:', idbErr); }
+        }
+        photos.push(item);
+        existingSet.add(fp);
+        added++;
+        if (prevRec && prevRec.status !== 'unused') dupUsed++;
+      } catch (fileErr) {
+        console.warn('Photo import error:', fileErr);
       }
-      const comp = await compressPhotoForWorkbench(f);
-      const prevRec = fpMap.get(fp);
-      const item = {
-        fp,
-        name: f.name,
-        size: f.size,
-        lastModified: f.lastModified || Date.now(),
-        blob: comp.blob,
-        thumbDataUrl: comp.thumbDataUrl,
-        w: comp.w,
-        h: comp.h,
-        status: prevRec?.status || 'unused',
-        draftId: prevRec?.draftId || null,
-        draftSeq: prevRec?.draftSeq || null,
-        recordId: prevRec?.recordId || null,
-        addedAt: Date.now() + i
-      };
-      if (db) await idbPut(db, 'photos', item);
-      photos.push(item);
-      existingSet.add(fp);
-      added++;
-      if (prevRec && prevRec.status !== 'unused') dupUsed++;
     }
 
     renderPhotoGrid();
@@ -1821,8 +1836,12 @@ export function initPhotoWorkbench(ctx) {
 
   // ── 이벤트 바인딩 ──
   const bindEvents = () => {
-    // 기본 세팅 1줄 바 변경/동기화
-    $id('pwBtnChangeSite')?.addEventListener('click', () => openSiteSelectModal());
+    // 기본 세팅 1줄 바 변경/동기화 (<summary> 내부 버튼이므로 기본 토글 차단)
+    $id('pwBtnChangeSite')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openSiteSelectModal();
+    });
     ['pwSiteInput', 'pwRoundInput', 'pwDateInput', 'pwInspectorInput'].forEach(id => {
       $id(id)?.addEventListener('change', syncSettingsBarDisplay);
       $id(id)?.addEventListener('input', syncSettingsBarDisplay);
@@ -1907,7 +1926,7 @@ export function initPhotoWorkbench(ctx) {
     $id('pwQuickProposalType')?.addEventListener('change', (e) => refreshQuickProposalSubs(e.target.value, ''));
 
     const addQuickFiles = async (fileList) => {
-      const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
+      const files = Array.from(fileList || []).filter(isImageLikeFile);
       for (const f of files) {
         if (quickPhotoItems.length >= 2) {
           toast('사진은 최대 2장까지 첨부할 수 있습니다.', 'warning', 1800);
@@ -2121,7 +2140,13 @@ export function initPhotoWorkbench(ctx) {
     $id('pwFieldEditCancel')?.addEventListener('click', () => { if ($id('pwFieldEditModal')) $id('pwFieldEditModal').style.display = 'none'; });
   };
 
-  // ── 초기 로드 ──
+  // ── 초기 로드: 이벤트는 동기 즉시 바인딩하여 첫 클릭 누락 원천 차단 ──
+  if ($id('pwDateInput') && !$id('pwDateInput').value) $id('pwDateInput').value = todayStrLocal();
+  if ($id('pwInspectorInput') && !$id('pwInspectorInput').value) $id('pwInspectorInput').value = store?.user?.name || '';
+  bindEvents();
+  syncSettingsBarDisplay();
+  switchSubTab('photos');
+
   const init = async () => {
     try {
       const resp = await fetch('data/standard_definitions.json');
@@ -2138,11 +2163,11 @@ export function initPhotoWorkbench(ctx) {
       console.warn('PhotoWorkbench IDB init fallback:', err);
     }
 
-    if ($id('pwDateInput') && !$id('pwDateInput').value) $id('pwDateInput').value = todayStrLocal();
-    if ($id('pwInspectorInput') && !$id('pwInspectorInput').value) $id('pwInspectorInput').value = store?.user?.name || '';
-    bindEvents();
     syncSettingsBarDisplay();
-    switchSubTab('photos');
+    if (activeSubTab === 'photos') renderPhotoGrid();
+    else if (activeSubTab === 'pending') renderPendingList();
+    else renderRegisteredList();
+    updateFabVisibility();
   };
 
   init();
