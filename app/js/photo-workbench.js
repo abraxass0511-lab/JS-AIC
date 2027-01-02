@@ -747,7 +747,7 @@ export function initPhotoWorkbench(ctx) {
     else if (tab === 'pending') renderPendingList();
     else if (tab === 'registered') {
       renderRegisteredList();
-      syncCloudRecords(false);
+      syncCloudRecords(true);
     }
     updateFabVisibility();
   };
@@ -2434,12 +2434,13 @@ export function initPhotoWorkbench(ctx) {
     else if (activeSubTab === 'pending') renderPendingList();
     else renderRegisteredList();
     updateFabVisibility();
-    syncCloudRecords(false);
+    syncCloudRecords(true);
   };
 
   init();
 
   return {
+    syncCloud: (force = true) => syncCloudRecords(force),
     syncFromActiveSite: (siteObj = {}) => {
       if (siteObj.site && $id('pwSiteInput')) $id('pwSiteInput').value = siteObj.site;
       if (siteObj.inspectRound && $id('pwRoundInput')) $id('pwRoundInput').value = siteObj.inspectRound;
@@ -2449,7 +2450,7 @@ export function initPhotoWorkbench(ctx) {
       syncSettingsBarDisplay();
       renderSubTabCounts();
       if (activeSubTab === 'registered') renderRegisteredList();
-      syncCloudRecords(false);
+      syncCloudRecords(true);
     },
     onVisibilityChange: () => {
       syncSettingsBarDisplay();

@@ -1,5 +1,5 @@
 import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261220_v145';
-import { store } from './store.js?v=20270102_v200';
+import { store } from './store.js?v=20270102_v204';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
 import { parsePPTX, parsePDF, parseImage, countFilePagesQuick, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v181';
@@ -15,7 +15,7 @@ import {
   normalizeRoundText,
   SafeGuidelineMemory
 } from './text-normalizer.js?v=20270102_v197';
-import { initPhotoWorkbench } from './photo-workbench.js?v=20270102_v203';
+import { initPhotoWorkbench } from './photo-workbench.js?v=20270102_v204';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 let photoWorkbenchApi = null;
@@ -426,14 +426,14 @@ async function refreshExportFilterPreview() {
   let records = [];
   try {
     if (exportPeriodMode === 'all') {
-      records = await store.listAll();
+      records = await store.listAll(true);
     } else if (exportPeriodMode === 'month') {
       const m = $('#selExportMonth')?.value;
-      records = m ? await store.listMonth(m) : [];
+      records = m ? await store.listMonth(m, true) : [];
     } else {
       const start = $('#txtExportStartDate')?.value;
       const end = $('#txtExportEndDate')?.value;
-      records = (start && end) ? await store.listPeriod(start, end) : [];
+      records = (start && end) ? await store.listPeriod(start, end, true) : [];
     }
   } catch (e) {
     console.warn('Export filter preview error:', e);
@@ -643,10 +643,13 @@ document.addEventListener('visibilitychange', () => {
       }).catch(() => { });
     }
     store.syncLocalToServer().then(res => {
+      store._monthCache.clear();
       if (res && res.synced > 0) {
         toast(`🔄 클라우드 자동 동기화 완료 (${res.synced}건)`, 'success', 2500);
-        renderRecordList(false);
       }
+      if ($('#viewList')?.classList.contains('active')) renderRecordList(false);
+      else if ($('#viewExport')?.classList.contains('active') || $('#viewMail')?.classList.contains('active')) refreshExportFilterPreview();
+      else if ($('#viewRegister')?.classList.contains('active')) photoWorkbenchApi?.syncCloud?.(true);
     }).catch(() => { });
   }
 });

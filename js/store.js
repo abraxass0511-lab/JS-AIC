@@ -78,8 +78,9 @@ class WorkerBackend {
   }
   async readJSON(path) {
     let r = null;
+    const bust = `&_t=${Date.now()}`;
     try {
-      r = await this._fetch(this._u(path), { cache: 'no-store' });
+      r = await this._fetch(this._u(path, bust), { cache: 'no-store' });
     } catch (e) {
       console.warn('Worker _fetch network error, trying static fallback:', path, e);
     }
@@ -90,21 +91,23 @@ class WorkerBackend {
         if (Array.isArray(j)) return { data: j };
         let text;
         if (j.content && j.encoding === 'base64') text = b64ToUtf8(j.content);
-        else { const raw = await this._fetch(this._u(path, '&raw=1'), { cache: 'no-store' }); text = await raw.text(); }
+        else { const raw = await this._fetch(this._u(path, `&raw=1${bust}`), { cache: 'no-store' }); text = await raw.text(); }
         return { data: JSON.parse(text), sha: j.sha };
       } catch (parseErr) {
         console.warn('Failed parsing JSON from worker:', parseErr);
       }
     }
-    // Worker가 401, 500 등이거나 실패했을 때: 앱 번들 정적 파일 fallback 시도!
-    try {
-      const staticRes = await fetch(path);
-      if (staticRes.ok) {
-        const j = await staticRes.json();
-        return { data: j, sha: 'static-fallback' };
+    // 오프라인(네트워크 단절)일 때만 앱 번들 정적 파일 fallback 시도 (서버 403/500 오류 은폐 방지)
+    if (!r) {
+      try {
+        const staticRes = await fetch(path);
+        if (staticRes.ok) {
+          const j = await staticRes.json();
+          return { data: j, sha: 'static-fallback' };
+        }
+      } catch (err) {
+        console.warn('Static fallback failed for:', path, err);
       }
-    } catch (err) {
-      console.warn('Static fallback failed for:', path, err);
     }
     if (r && !r.ok) throw new Error(`읽기 실패 (${r.status})`);
     return null;
@@ -122,7 +125,7 @@ class WorkerBackend {
       return j.content && j.content.sha;
     });
   }
-  writeJSON(path, data, sha, message) { return this._put(path, utf8ToB64(JSON.stringify(data, null, 1)), sha, message || `update ${path}`); }
+  writeJSON(path, data, sha, message) { return this._put(path, utf8ToB64(JSON.stringify(data)), sha, message || `update ${path}`); }
   async writeBlob(path, blob, message) {
     const b64 = await blobToB64(blob);
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -660,6 +663,7 @@ export const store = {
     const map = new Map();
     const localDeleted = getDeletedIds();
     let serverDeleted = new Set();
+    let serverIds = new Set();
     let serverSuccess = false;
 
     // 1) 서버/정적 파일에서 목록 로드
@@ -676,6 +680,8 @@ export const store = {
         }
         r.data.records.forEach(rec => {
           if (rec && rec.id && !localDeleted.has(rec.id) && !serverDeleted.has(rec.id)) {
+            rec._syncedToServer = true;
+            serverIds.add(rec.id);
             map.set(rec.id, rec);
           }
         });
@@ -701,6 +707,8 @@ export const store = {
                 try {
                   const singleRes = await this.backend.readJSON(`data/${yStr}/records/${mStr}/${item.name}`);
                   if (singleRes && singleRes.data && singleRes.data.id) {
+                    singleRes.data._syncedToServer = true;
+                    serverIds.add(singleRes.data.id);
                     map.set(singleRes.data.id, singleRes.data);
                   }
                 } catch (sErr) {}
@@ -711,21 +719,24 @@ export const store = {
       } catch (dirErr) {}
     }
 
-    // 2) 로컬 IndexedDB에 저장된 신규/미동기화 목록 병합 (낙관적 저장 데이터 즉시 표시 보장)
+    // 2) 로컬 IndexedDB에 저장된 신규/미동기화 목록 병합 (타 기기 삭제분 부활 방지 + 진짜 미동기화 건만 보존)
+    const unsyncedLocalRecs = new Map();
     if (this.localBackend) {
       try {
         const lr = await this.localBackend.readJSON(indexPath(bucket)).catch(() => null);
         if (lr && lr.data && Array.isArray(lr.data.records)) {
           lr.data.records.forEach(rec => {
-            if (rec && rec.id && !allDeleted.has(rec.id) && !serverDeleted.has(rec.id) && !map.has(rec.id)) {
-              map.set(rec.id, rec);
-            }
+            if (!rec || !rec.id || allDeleted.has(rec.id) || serverDeleted.has(rec.id) || map.has(rec.id)) return;
+            // 이미 서버 동기화가 끝났던 건이 서버에 없으면 타 기기에서 삭제된 것이므로 부활 차단!
+            if (serverSuccess && rec._syncedToServer === true) return;
+            map.set(rec.id, rec);
+            unsyncedLocalRecs.set(rec.id, rec);
           });
         }
       } catch (le) {}
     }
 
-    // 3) localStorage 백업 목록 병합 (방금 등록되어 백그라운드 업로드 중인 레코드 보존)
+    // 3) localStorage 백업 목록 병합 (방금 등록되어 미동기화된 레코드만 유지 · 이미 서버 확정된 건은 localStorage에서 정리해 5MB 용량 초과 방지)
     try {
       const key = `sp_local_records_${bucket}`;
       const raw = localStorage.getItem(key);
@@ -733,11 +744,16 @@ export const store = {
         const localList = JSON.parse(raw);
         if (Array.isArray(localList)) {
           localList.forEach(rec => {
-            if (rec && rec.id && !allDeleted.has(rec.id) && !serverDeleted.has(rec.id) && !map.has(rec.id)) {
-              map.set(rec.id, rec);
-            }
+            if (!rec || !rec.id || allDeleted.has(rec.id) || serverDeleted.has(rec.id) || map.has(rec.id)) return;
+            if (serverSuccess && rec._syncedToServer === true) return;
+            map.set(rec.id, rec);
+            unsyncedLocalRecs.set(rec.id, rec);
           });
-          localStorage.setItem(key, JSON.stringify(Array.from(map.values())));
+          if (serverSuccess) {
+            const pendingOnly = Array.from(unsyncedLocalRecs.values());
+            if (pendingOnly.length > 0) localStorage.setItem(key, JSON.stringify(pendingOnly));
+            else localStorage.removeItem(key);
+          }
         }
       }
     } catch (lse) {}
@@ -816,13 +832,6 @@ export const store = {
     });
     return Array.from(map.values()).sort((a, b) => ((b.inspectedDate || '') + (b.createdAt || '')).localeCompare((a.inspectedDate || '') + (a.createdAt || '')));
   },
-  async listAll(force = false) {
-    const buckets = await this.listAllBuckets();
-    if (!buckets.includes('2026-10')) buckets.push('2026-10');
-    const curM = monthStr();
-    if (!buckets.includes(curM)) buckets.push(curM);
-    return this.listMonths(buckets, force);
-  },
   async listPeriod(startDate, endDate, force = false) {
     if (!startDate && !endDate) return this.listMonth(monthStr(), force);
     if (!startDate) startDate = '2020-01-01';
@@ -853,7 +862,19 @@ export const store = {
     const buckets = new Set([monthStr(), '2026-10']);
     if (this.mode === 'github') {
       const curY = new Date().getFullYear();
-      const years = Array.from(new Set([2026, curY]));
+      const yearSet = new Set([2026, curY]);
+      // [v204] 기기 시계(연도)가 다르더라도 data/ 하위의 모든 4자리 연도 폴더(2025, 2026, 2027...)를 자동 탐색
+      try {
+        const rootData = await this.backend.readJSON('data');
+        if (rootData && Array.isArray(rootData.data)) {
+          rootData.data.forEach(entry => {
+            if (entry && entry.type === 'dir' && /^\d{4}$/.test(String(entry.name || ''))) {
+              yearSet.add(Number(entry.name));
+            }
+          });
+        }
+      } catch (e) {}
+      const years = Array.from(yearSet);
       await Promise.all(years.map(async y => {
         try {
           const res = await this.backend.readJSON(`data/${y}/index`);
@@ -929,16 +950,24 @@ export const store = {
 
         let serverRecords = [];
         let serverDeletedIds = [];
+        let serverReadOk = false;
         try {
           const sr = await this.backend.readJSON(indexPath(bucket));
-          if (sr && sr.data) {
+          if (sr === null) {
+            serverReadOk = true; // 버킷 인덱스 파일이 아직 서버에 없는 신규 월
+          } else if (sr && sr.data) {
+            serverReadOk = true;
             if (Array.isArray(sr.data.records)) serverRecords = sr.data.records;
             const activeServerSet = new Set(serverRecords.map(r => r.id));
             if (Array.isArray(sr.data.deletedIds)) {
               serverDeletedIds = sr.data.deletedIds.filter(id => !activeServerSet.has(id));
             }
           }
-        } catch (e) {}
+        } catch (e) {
+          console.warn(`[SafePatrol Sync] 서버 인덱스 읽기 실패 (${bucket}), 업로드 보류:`, e);
+          continue;
+        }
+        if (!serverReadOk) continue;
 
         const serverIds = new Set(serverRecords.map(r => r.id));
         const deletedIds = getDeletedIds();
@@ -947,26 +976,23 @@ export const store = {
           markAsDeleted(id);
         });
 
-        // 로컬 맵에서 삭제된 레코드 제거 (서버에 활성 등록되어 있는 건은 보존)
-        for (const delId of deletedIds) {
-          if (!serverIds.has(delId)) {
-            localMap.delete(delId);
+        // 로컬 맵에서 삭제된 레코드 및 "이미 과거에 서버 동기화되었으나 타 기기에서 삭제된 레코드" 제거
+        for (const [lid, lrec] of Array.from(localMap.entries())) {
+          if (deletedIds.has(lid) && !serverIds.has(lid)) {
+            localMap.delete(lid);
+          } else if (lrec && lrec._syncedToServer === true && !serverIds.has(lid)) {
+            localMap.delete(lid);
           }
         }
 
-        // 로컬 스토리지에서도 삭제된 데이터 청소
+        const unsynced = Array.from(localMap.values()).filter(r => r && r.id && !serverIds.has(r.id) && !deletedIds.has(r.id) && r._syncedToServer !== true);
+
+        // 로컬 스토리지에서도 이미 서버에 반영되었거나 삭제된 데이터 청소 (진짜 미동기화 대기건만 보존)
         try {
           const key = `sp_local_records_${bucket}`;
-          const raw = localStorage.getItem(key);
-          if (raw) {
-            const arr = JSON.parse(raw);
-            if (Array.isArray(arr)) {
-              localStorage.setItem(key, JSON.stringify(arr.filter(r => !deletedIds.has(r.id) || serverIds.has(r.id))));
-            }
-          }
+          if (unsynced.length > 0) localStorage.setItem(key, JSON.stringify(unsynced));
+          else localStorage.removeItem(key);
         } catch (e) {}
-
-        const unsynced = Array.from(localMap.values()).filter(r => !serverIds.has(r.id) && !deletedIds.has(r.id));
 
         // [v65 사진 자동 복구] 이미 서버 인덱스에 등록됐으나 과거 병렬 업로드 충돌(409)로 원격 저장소에 누락된 사진이 로컬 IndexedDB에 있으면 자동 복구 업로드!
         if (serverRecords.length > 0 && this.localBackend) {
@@ -1057,8 +1083,23 @@ export const store = {
               }
               return cur;
             }, { records: [] }, msg);
+            rec._syncedToServer = true;
             totalSynced++;
             unmarkAsDeleted(rec.id);
+            // 서버 반영 확정 후 로컬 백업 큐에서 제거 및 IDB 동기화 완료 표시
+            try {
+              const key = `sp_local_records_${bucket}`;
+              const curArr = JSON.parse(localStorage.getItem(key) || '[]');
+              const rem = curArr.filter(r => r && r.id !== rec.id);
+              if (rem.length > 0) localStorage.setItem(key, JSON.stringify(rem));
+              else localStorage.removeItem(key);
+            } catch (_) {}
+            if (this.localBackend) {
+              rmw(this.localBackend, indexPath(bucket), cur => {
+                cur.records = (cur.records || []).map(r => r && r.id === rec.id ? { ...r, _syncedToServer: true } : r);
+                return cur;
+              }, { records: [] }, msg).catch(() => {});
+            }
           } catch (ie) {
             console.warn('인덱스 등록 오류:', bucket, ie);
           }
@@ -1197,6 +1238,20 @@ export const store = {
           }
           return cur;
         }, { records: [] }, msg);
+        rec._syncedToServer = true;
+        try {
+          const key = `sp_local_records_${rec.bucket}`;
+          const curArr = JSON.parse(localStorage.getItem(key) || '[]');
+          const rem = curArr.filter(r => r && r.id !== rec.id);
+          if (rem.length > 0) localStorage.setItem(key, JSON.stringify(rem));
+          else localStorage.removeItem(key);
+        } catch (_) {}
+        if (this.localBackend) {
+          rmw(this.localBackend, indexPath(rec.bucket), cur => {
+            cur.records = (cur.records || []).map(r => r && r.id === rec.id ? { ...r, _syncedToServer: true } : r);
+            return cur;
+          }, { records: [] }, msg).catch(() => {});
+        }
         rmw(this.backend, recordPath(rec), () => rec, {}, msg).catch(() => {});
       } catch (be) {
         console.warn('Server index save warning (preserved in local storage):', be);
@@ -1292,8 +1347,8 @@ export const store = {
       }
     }
 
-    // 3) [v125] 클라우드 서버 동기화 반드시 완료 대기(await):
-    //    기존 백그라운드 fire-and-forget 실행 시 탭 이동·새로고침·엑셀 다운로드 직후 서버 DB에 누락되던 버그를 원천 차단!
+    // 3) [v125/v204] 클라우드 서버 동기화 반드시 완료 대기(await):
+    //    서버 커밋 성공 시 _syncedToServer 마킹 & localStorage 대기큐 정화, 실패 시 로컬 롤백 후 명확한 오류 전파!
     if (this.backend && this.backend !== this.localBackend) {
       // 3-1) 월별 인덱스 JSON 먼저 단 1회 PUT으로 서버 DB에 확정 커밋 (엑셀 로그/목록에 100% 즉시 반영!)
       let idxStep = 0;
@@ -1302,14 +1357,35 @@ export const store = {
         onStep(`서버 대장 DB 저장 중 (${bucket} · ${bucketRecs.length}건)...`);
         const newIds = new Set(bucketRecs.map(r => r.id));
         const msg = `[SafePatrol] 일괄 등록 ${bucketRecs.length}건 (${author})`;
-        await rmw(this.backend, indexPath(bucket), cur => {
-          cur.records = (cur.records || []).filter(r => !newIds.has(r.id));
-          cur.records.push(...bucketRecs);
-          if (Array.isArray(cur.deletedIds)) {
-            cur.deletedIds = cur.deletedIds.filter(id => !newIds.has(id));
-          }
-          return cur;
-        }, { records: [] }, msg);
+        try {
+          await rmw(this.backend, indexPath(bucket), cur => {
+            cur.records = (cur.records || []).filter(r => !newIds.has(r.id));
+            cur.records.push(...bucketRecs);
+            if (Array.isArray(cur.deletedIds)) {
+              cur.deletedIds = cur.deletedIds.filter(id => !newIds.has(id));
+            }
+            return cur;
+          }, { records: [] }, msg);
+        } catch (serverErr) {
+          // 서버 대장 커밋 실패 시 캐시를 비우고 오류를 명확히 전파하여 가짜 '등록완료' 오염 차단
+          this._monthCache.delete(bucket);
+          throw serverErr;
+        }
+        // 서버 커밋 확정 → _syncedToServer 마킹 및 localStorage 미동기화 큐 청소
+        bucketRecs.forEach(r => { r._syncedToServer = true; });
+        try {
+          const key = `sp_local_records_${bucket}`;
+          const curArr = JSON.parse(localStorage.getItem(key) || '[]');
+          const rem = curArr.filter(r => r && !newIds.has(r.id));
+          if (rem.length > 0) localStorage.setItem(key, JSON.stringify(rem));
+          else localStorage.removeItem(key);
+        } catch (_) {}
+        if (this.localBackend) {
+          rmw(this.localBackend, indexPath(bucket), cur => {
+            cur.records = (cur.records || []).map(r => r && newIds.has(r.id) ? { ...r, _syncedToServer: true } : r);
+            return cur;
+          }, { records: [] }, msg).catch(() => {});
+        }
       }
 
       // 3-2) ⚡ [v155] 원자적 일괄 사진 커밋 (12장씩 묶어 10배 고속 업로드 · 누락 0% · 화질 100% 유지)
@@ -1484,21 +1560,25 @@ export const store = {
       }
     }
 
-    // 2) 클라우드 서버 백그라운드 일괄 반영 (월별 인덱스 단 1회 PUT + 파일 비동기 청소)
+    // 2) [v204] 클라우드 서버 월별 인덱스 삭제는 반드시 await 완료 보장 (삭제 직후 새로고침·타 기기 유령 부활 원천 차단!)
     if (this.backend && this.backend !== this.localBackend) {
+      for (const [bucket, bucketRecs] of byBucket.entries()) {
+        const delSet = new Set(bucketRecs.map(r => r.id));
+        const msg = `[SafePatrol] 삭제 ${bucketRecs.length}건 (${author})`;
+        try {
+          await rmw(this.backend, indexPath(bucket), cur => {
+            cur.records = (cur.records || []).filter(r => !delSet.has(r.id));
+            cur.deletedIds = [...new Set([...(cur.deletedIds || []), ...delSet])];
+            return cur;
+          }, { records: [], deletedIds: [] }, msg);
+        } catch (be) {
+          console.warn('Server batch delete index warning:', be);
+        }
+      }
+      // 개별 레코드·사진 파일 정리는 UI 지연을 주지 않도록 백그라운드 수행
       (async () => {
-        for (const [bucket, bucketRecs] of byBucket.entries()) {
-          const delSet = new Set(bucketRecs.map(r => r.id));
-          const msg = `[SafePatrol] 삭제 ${bucketRecs.length}건 (${author})`;
-          try {
-            await rmw(this.backend, indexPath(bucket), cur => {
-              cur.records = (cur.records || []).filter(r => !delSet.has(r.id));
-              cur.deletedIds = [...new Set([...(cur.deletedIds || []), ...delSet])];
-              return cur;
-            }, { records: [], deletedIds: [] }, msg);
-          } catch (be) {
-            console.warn('Server batch delete index warning:', be);
-          }
+        for (const [, bucketRecs] of byBucket.entries()) {
+          const msg = `[SafePatrol] 삭제 정리 ${bucketRecs.length}건 (${author})`;
           for (const rec of bucketRecs) {
             this.backend.remove(recordPath(rec), msg).catch(() => {});
             for (const p of [...(rec.photos || []), rec.fix && rec.fix.photo].filter(Boolean)) {
