@@ -528,6 +528,112 @@ export function initPhotoWorkbench(ctx) {
   let photos = []; // Array from IDB 'photos'
   let fpMap = new Map(); // fp -> { fp, status, draftId, draftSeq, recordId }
   let drafts = []; // Array from IDB 'drafts'
+  let cloudRecords = []; // [v203] 서버 DB 전체 레코드 캐시 (핸드폰 ↔ PC 🟢 등록완료 연동 + 협력사 추천 + TF-IDF RAG)
+  let cloudSyncLoading = false;
+  let registeredScope = 'site'; // 'site' (현재 현장) | 'all' (전체 최근)
+
+  const getAllKnownRecords = () => {
+    if (cloudRecords.length) return cloudRecords;
+    if (store && store._monthCache instanceof Map) {
+      const m = new Map();
+      for (const arr of store._monthCache.values()) {
+        for (const r of (Array.isArray(arr) ? arr : [])) {
+          if (r && r.id && !m.has(r.id)) m.set(r.id, r);
+        }
+      }
+      return Array.from(m.values());
+    }
+    return Array.isArray(store?.records) ? store.records : [];
+  };
+
+  const syncCloudRecords = async (force = false) => {
+    if (!store || !store.user || typeof store.listAll !== 'function') return cloudRecords;
+    if (cloudSyncLoading && !force) return cloudRecords;
+    cloudSyncLoading = true;
+    try {
+      const list = await store.listAll(force);
+      if (Array.isArray(list)) {
+        cloudRecords = list;
+      }
+    } catch (err) {
+      console.warn('PhotoWorkbench cloud sync warn:', err);
+    } finally {
+      cloudSyncLoading = false;
+      renderSubTabCounts();
+      if (activeSubTab === 'registered') renderRegisteredList();
+    }
+    return cloudRecords;
+  };
+
+  // [v203] 현재 화면에 표시할 🟢 등록완료 통합 목록 (로컬 등록완료 + 타 기기 서버 DB 동기화분 중복 제거 합산)
+  const getMergedRegisteredItems = () => {
+    const s = getSiteBaseSettings();
+    const activeSite = String(s.site || '').trim();
+    const localDone = drafts.filter(d => d.status === 'registered');
+    const seenIds = new Set();
+    const merged = [];
+
+    for (const d of localDone) {
+      const r = d.review || d.aiResult || {};
+      const itemSite = String(r.site || d.site || '').trim();
+      if (registeredScope === 'site' && activeSite && itemSite && itemSite !== activeSite) continue;
+      if (d.recordId) seenIds.add(d.recordId);
+      merged.push({
+        source: 'local',
+        id: d.recordId || d.id,
+        seqLabel: `#${d.seq || '?'}`,
+        sortKey: Number(d.registeredAt || d.updatedAt || 0),
+        thumbUrl: (d.photoThumbs && d.photoThumbs[0]) || '',
+        photoPath: '',
+        site: itemSite,
+        inspectRound: r.inspectRound || d.inspectRound || '',
+        inspectedDate: r.inspectedDate || d.inspectedDate || '',
+        severity: r.severity || '중부적합',
+        photoBanner: r.photoBanner || d.keyword || '',
+        type: r.type || '-',
+        workGroup: r.workGroup || '-',
+        subcontractor: r.subcontractor || '협력사 공란',
+        location: r.location || '위치 공란',
+        agentMajor: r.agentMajor || '-',
+        agentMid: r.agentMid || '-',
+        agentMinor: r.agentMinor || '-',
+        law: r.law || ''
+      });
+    }
+
+    const allCloud = getAllKnownRecords();
+    for (const rec of allCloud) {
+      if (!rec || !rec.id || seenIds.has(rec.id)) continue;
+      const recSite = String(rec.site || '').trim();
+      if (registeredScope === 'site' && activeSite && recSite !== activeSite) continue;
+      seenIds.add(rec.id);
+      const ts = rec.createdAt ? Date.parse(rec.createdAt) : (rec.inspectedDate ? Date.parse(rec.inspectedDate) : 0);
+      merged.push({
+        source: 'cloud',
+        id: rec.id,
+        seqLabel: rec.inspectedDate ? rec.inspectedDate.slice(5) : 'DB',
+        sortKey: Number.isFinite(ts) ? ts : 0,
+        thumbUrl: '',
+        photoPath: (Array.isArray(rec.photos) && rec.photos[0]) || '',
+        site: recSite,
+        inspectRound: rec.inspectRound || '',
+        inspectedDate: rec.inspectedDate || '',
+        severity: rec.severity || '중부적합',
+        photoBanner: rec.photoBanner || (rec.content || '').slice(0, 26),
+        type: rec.type || '-',
+        workGroup: rec.workGroup || '-',
+        subcontractor: rec.subcontractor || '협력사 공란',
+        location: rec.location || '위치 공란',
+        agentMajor: rec.agentMajor || rec.kind || '-',
+        agentMid: rec.agentMid || rec.item || '-',
+        agentMinor: rec.agentMinor || rec.agent || '-',
+        law: rec.law || rec.rawLaw || ''
+      });
+    }
+
+    merged.sort((a, b) => (b.sortKey || 0) - (a.sortKey || 0));
+    return merged;
+  };
 
   let activeSubTab = 'photos'; // 'photos' | 'pending' | 'registered'
   let photoFilter = 'unused'; // 'unused' | 'drafted' | 'registered' | 'all'
@@ -583,7 +689,7 @@ export function initPhotoWorkbench(ctx) {
 
   const getSiteSubcontractorSuggestions = (siteName, workGroupFilter = '') => {
     const counts = new Map();
-    const records = Array.isArray(store?.records) ? store.records : [];
+    const records = getAllKnownRecords();
     for (const r of records) {
       const sub = String(r?.subcontractor || '').trim();
       if (!sub || sub === '-' || sub.length < 2) continue;
@@ -617,7 +723,7 @@ export function initPhotoWorkbench(ctx) {
     const draftedCnt = photos.filter(p => (fpMap.get(p.fp)?.status || p.status) === 'drafted').length;
     const regPhotoCnt = photos.filter(p => (fpMap.get(p.fp)?.status || p.status) === 'registered').length;
     const pendingCnt = drafts.filter(d => d.status === 'pending').length;
-    const doneCnt = drafts.filter(d => d.status === 'registered').length;
+    const doneCnt = getMergedRegisteredItems().length;
 
     if ($id('pwTabPhotosCnt')) $id('pwTabPhotosCnt').textContent = String(unusedCnt);
     if ($id('pwTabPendingCnt')) $id('pwTabPendingCnt').textContent = String(pendingCnt);
@@ -639,7 +745,10 @@ export function initPhotoWorkbench(ctx) {
     });
     if (tab === 'photos') renderPhotoGrid();
     else if (tab === 'pending') renderPendingList();
-    else if (tab === 'registered') renderRegisteredList();
+    else if (tab === 'registered') {
+      renderRegisteredList();
+      syncCloudRecords(false);
+    }
     updateFabVisibility();
   };
 
@@ -772,49 +881,89 @@ export function initPhotoWorkbench(ctx) {
     }).join('');
   };
 
-  // ── 렌더링: 🟢 등록완료 리스트 ──
+  // ── 렌더링: 🟢 등록완료 리스트 (핸드폰 ↔ PC 서버 DB 실시간 연동) ──
   const renderRegisteredList = () => {
     renderSubTabCounts();
     const listEl = $id('pwRegisteredList');
     if (!listEl) return;
-    const done = drafts.filter(d => d.status === 'registered').sort((a, b) => (b.registeredAt || 0) - (a.registeredAt || 0));
-    if (!done.length) {
-      listEl.innerHTML = `
+    const activeSite = getSiteBaseSettings().site;
+    const done = getMergedRegisteredItems();
+    const displayList = registeredScope === 'all' ? done.slice(0, 60) : done.slice(0, 100);
+
+    const toolbarHtml = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:7px 10px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+          <button type="button" class="pw-filter-pill${registeredScope === 'site' ? ' active' : ''}" data-reg-scope="site">📍 현재 현장${activeSite ? ` (${escHtml(activeSite)})` : ''}</button>
+          <button type="button" class="pw-filter-pill${registeredScope === 'all' ? ' active' : ''}" data-reg-scope="all">☁️ 전체 최근</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <button type="button" id="pwBtnSyncCloudDone" class="btn btn-outline" style="padding:4px 9px;font-size:0.74rem;font-weight:700;background:#fff;border-color:#86efac;color:#15803d;">
+            ${cloudSyncLoading ? '⏳ 동기화 중...' : '🔄 서버 동기화'}
+          </button>
+          <button type="button" id="pwBtnGoListFromDone" class="btn btn-outline" style="padding:4px 9px;font-size:0.74rem;font-weight:700;background:#fff;">
+            📋 부적합 목록
+          </button>
+        </div>
+      </div>
+    `;
+
+    if (!displayList.length) {
+      listEl.innerHTML = toolbarHtml + `
         <div style="text-align:center;padding:32px 14px;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;">
           <div style="font-size:1.8rem;margin-bottom:6px;">🟢</div>
-          <div style="font-weight:800;color:#334155;">아직 등록 완료된 건이 없습니다</div>
-          <div style="font-size:0.78rem;margin-top:4px;"><b>🟡 미등록</b> 탭에서 복수 선택 후 <b>[DB 등록하기]</b>를 완료하면 이곳에 기록됩니다.</div>
+          <div style="font-weight:800;color:#334155;">${activeSite && registeredScope === 'site' ? `[${escHtml(activeSite)}] 현장에 등록된 건이 아직 없습니다` : '아직 등록 완료된 건이 없습니다'}</div>
+          <div style="font-size:0.78rem;margin-top:4px;">다른 기기(핸드폰/PC)에서 방금 등록하셨다면 우측 상단 <b>[🔄 서버 동기화]</b>를 눌러주세요.</div>
         </div>
       `;
       return;
     }
 
-    listEl.innerHTML = done.map(d => {
-      const r = d.review || d.aiResult || {};
-      const thumb = (d.photoThumbs && d.photoThumbs[0]) || '';
-      const isMajor = (r.severity || '중부적합') === '중부적합';
+    listEl.innerHTML = toolbarHtml + displayList.map((d, idx) => {
+      const isMajor = (d.severity || '중부적합') === '중부적합';
+      const cloudBadge = d.source === 'cloud'
+        ? '<span style="font-size:0.68rem;font-weight:800;padding:1px 6px;border-radius:4px;background:#dbeafe;color:#1d4ed8;">☁️ 서버 동기화</span>'
+        : '<span style="font-size:0.68rem;font-weight:800;padding:1px 6px;border-radius:4px;background:#dcfce7;color:#166534;">📱 이 기기</span>';
       return `
         <div class="pw-draft-card done-card">
-          <div class="pw-draft-thumbs">${thumb ? `<img src="${thumb}" class="pw-card-thumb" alt="사진">` : '<div class="pw-card-thumb-empty">✅</div>'}</div>
+          <div class="pw-draft-thumbs">
+            ${d.thumbUrl
+              ? `<img src="${d.thumbUrl}" class="pw-card-thumb" alt="사진">`
+              : `<div class="pw-card-thumb-empty" data-cloud-thumb-idx="${idx}" data-photo-path="${escHtml(d.photoPath || '')}">✅</div>`}
+          </div>
           <div class="pw-draft-body">
             <div class="pw-draft-top">
-              <span class="pw-seq-badge done">#${d.seq || '?'}</span>
-              <span style="font-size:0.72rem;font-weight:800;padding:1px 6px;border-radius:4px;background:${isMajor ? '#fee2e2;color:#b91c1c' : '#fef3c7;color:#92400e'};">${escHtml(r.severity || '중부적합')}</span>
-              <strong class="pw-draft-keyword">${escHtml(r.photoBanner || d.keyword || '')}</strong>
+              <span class="pw-seq-badge done">${escHtml(d.seqLabel)}</span>
+              ${cloudBadge}
+              <span style="font-size:0.72rem;font-weight:800;padding:1px 6px;border-radius:4px;background:${isMajor ? '#fee2e2;color:#b91c1c' : '#fef3c7;color:#92400e'};">${escHtml(d.severity || '중부적합')}</span>
+              <strong class="pw-draft-keyword">${escHtml(d.photoBanner || '')}</strong>
             </div>
             <div class="pw-draft-meta">
-              <span>${escHtml(r.type || '-')}</span>
-              <span>· ${escHtml(r.workGroup || '-')}</span>
-              <span>· ${escHtml(r.subcontractor || '협력사 공란')}</span>
-              <span>· ${escHtml(r.location || '위치 공란')}</span>
+              ${registeredScope === 'all' && d.site ? `<span>🏗️ ${escHtml(d.site)}</span>` : ''}
+              <span>${escHtml(d.type)}</span>
+              <span>· ${escHtml(d.workGroup)}</span>
+              <span>· ${escHtml(d.subcontractor)}</span>
+              <span>· ${escHtml(d.location)}</span>
             </div>
             <div style="font-size:0.72rem;color:#0f766e;margin-top:2px;">
-              🎯 ${escHtml(r.agentMajor || '-')}&gt;${escHtml(r.agentMid || '-')}&gt;${escHtml(r.agentMinor || '-')} · ⚖️ ${escHtml((r.law || '').slice(0, 34))}
+              🎯 ${escHtml(d.agentMajor)}&gt;${escHtml(d.agentMid)}&gt;${escHtml(d.agentMinor)} · ⚖️ ${escHtml((d.law || '').slice(0, 34))}
             </div>
           </div>
         </div>
       `;
     }).join('');
+
+    // 서버 동기화 건 사진 썸네일 비동기 로드
+    if (store && typeof store.photoURL === 'function') {
+      listEl.querySelectorAll('[data-photo-path]').forEach(el => {
+        const p = el.dataset.photoPath;
+        if (!p) return;
+        store.photoURL(p).then(url => {
+          if (url && el.parentElement) {
+            el.outerHTML = `<img src="${url}" class="pw-card-thumb" alt="사진" loading="lazy">`;
+          }
+        }).catch(() => {});
+      });
+    }
   };
 
   // ── 사진 일괄 불러오기 처리 ──
@@ -1137,7 +1286,7 @@ export function initPhotoWorkbench(ctx) {
   // ── Gemma-4 멀티모달 병렬 일괄 분석 → 전수 R1 PPT 미리보기 검수 모달 오픈 ──
   const buildInitialReviewState = (draft, aiRes, base) => {
     const sub = String(draft.subcontractor || '').trim();
-    const rememberedWg = sub ? lookupSubcontractorWorkGroup(draft.site || base.site, sub, store?.records || []) : '';
+    const rememberedWg = sub ? lookupSubcontractorWorkGroup(draft.site || base.site, sub, getAllKnownRecords()) : '';
     const wg = String(aiRes?.workGroup || rememberedWg || '').trim();
     const sev = aiRes?.severity === '경부적합' ? '경부적합' : '중부적합';
     const defPropType = draft.proposalType || (sev === '중부적합' ? '시스템 개선' : '교육');
@@ -1224,7 +1373,7 @@ export function initPhotoWorkbench(ctx) {
       if (!aiRes && window.SafeLocalAI?.streamAnalyzeSafetyText) {
         try {
           const rememberedWg = d.subcontractor
-            ? lookupSubcontractorWorkGroup(d.site || base.site, d.subcontractor, store?.records || [])
+            ? lookupSubcontractorWorkGroup(d.site || base.site, d.subcontractor, getAllKnownRecords())
             : '';
           aiRes = await window.SafeLocalAI.streamAnalyzeSafetyText(d.keyword || '', {
             photoBanner: d.keyword || '',
@@ -1235,7 +1384,7 @@ export function initPhotoWorkbench(ctx) {
             progressRate: d.progressRate || base.progressRate,
             useVision: photoBlobs.length > 0,
             photos: photoBlobs.map(blob => ({ blob })),
-            records: Array.isArray(store?.records) ? store.records : []
+            records: getAllKnownRecords()
           });
           d.aiResult = aiRes;
           d.analyzedAt = Date.now();
@@ -2140,6 +2289,25 @@ export function initPhotoWorkbench(ctx) {
       }
     });
 
+    // 🟢 등록완료 탭 내 범위 전환 · 서버 동기화 · 부적합 목록 이동
+    $id('pwRegisteredList')?.addEventListener('click', async (e) => {
+      const scopeBtn = e.target.closest('[data-reg-scope]');
+      if (scopeBtn) {
+        registeredScope = scopeBtn.dataset.regScope || 'site';
+        renderRegisteredList();
+        return;
+      }
+      if (e.target.closest('#pwBtnSyncCloudDone')) {
+        renderRegisteredList();
+        await syncCloudRecords(true);
+        toast(`☁️ 서버 DB 최신 동기화 완료 (${getMergedRegisteredItems().length}건)`, 'success', 2000);
+        return;
+      }
+      if (e.target.closest('#pwBtnGoListFromDone')) {
+        document.querySelector('.bottom-nav .nav-item[data-view="viewList"]')?.click();
+      }
+    });
+
     // 분석 취소
     $id('pwBtnCancelAnalysis')?.addEventListener('click', () => { analysisCancelled = true; });
 
@@ -2266,6 +2434,7 @@ export function initPhotoWorkbench(ctx) {
     else if (activeSubTab === 'pending') renderPendingList();
     else renderRegisteredList();
     updateFabVisibility();
+    syncCloudRecords(false);
   };
 
   init();
@@ -2278,6 +2447,9 @@ export function initPhotoWorkbench(ctx) {
         $id('pwInspectorInput').value = store.user.name;
       }
       syncSettingsBarDisplay();
+      renderSubTabCounts();
+      if (activeSubTab === 'registered') renderRegisteredList();
+      syncCloudRecords(false);
     },
     onVisibilityChange: () => {
       syncSettingsBarDisplay();
