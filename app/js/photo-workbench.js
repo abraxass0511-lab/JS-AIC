@@ -830,25 +830,54 @@ export function initPhotoWorkbench(ctx) {
       if (fileList && fileList.length) toast('이미지 파일(JPG/PNG 등)만 불러올 수 있습니다.', 'warning');
       return;
     }
-    toast(`📷 사진 ${files.length}장을 작업대에 불러오는 중...`, 'info', 2500);
 
-    let added = 0;
-    let dupUsed = 0;
-    let skipped = 0;
     const existingSet = new Set(photos.map(p => p.fp));
+    const existingBaseSet = new Set(photos.map(p => p.baseFp || p.fp));
+    const staged = [];
+    let dupInWorkbenchCnt = 0;
 
     for (let i = 0; i < files.length; i++) {
       try {
         const f = files[i];
-        const fp = await computePhotoFingerprint(f);
-        if (existingSet.has(fp)) {
+        const baseFp = await computePhotoFingerprint(f);
+        const isInWorkbench = existingSet.has(baseFp) || existingBaseSet.has(baseFp);
+        if (isInWorkbench) dupInWorkbenchCnt++;
+        staged.push({ f, baseFp, isInWorkbench });
+      } catch (err) {
+        console.warn('Photo fingerprint error:', err);
+      }
+    }
+
+    let allowDupAdd = false;
+    if (dupInWorkbenchCnt > 0) {
+      allowDupAdd = confirm(
+        `동일한 사진 ${dupInWorkbenchCnt}장이 이미 작업대에 있습니다.\n중복이지만 작업대에 추가로 넣을까요?\n\n· [확인]: 추가 등록 (별도 부적합에 다시 사용 가능)\n· [취소]: 중복 사진은 건너뛰기`
+      );
+    }
+
+    toast(`📷 사진 불러오는 중...`, 'info', 2000);
+
+    let added = 0;
+    let dupAdded = 0;
+    let dupUsed = 0;
+    let skipped = 0;
+
+    for (let i = 0; i < staged.length; i++) {
+      try {
+        const { f, baseFp, isInWorkbench } = staged[i];
+        if (isInWorkbench && !allowDupAdd) {
           skipped++;
           continue;
         }
+        const fp = isInWorkbench
+          ? `${baseFp}__dup_${Date.now().toString(36)}_${i}`
+          : baseFp;
         const comp = await compressPhotoForWorkbench(f);
-        const prevRec = fpMap.get(fp);
+        const prevRec = isInWorkbench ? null : fpMap.get(baseFp);
         const item = {
           fp,
+          baseFp,
+          isDuplicateCopy: Boolean(isInWorkbench),
           name: f.name,
           size: f.size,
           lastModified: f.lastModified || Date.now(),
@@ -867,17 +896,28 @@ export function initPhotoWorkbench(ctx) {
         }
         photos.push(item);
         existingSet.add(fp);
+        existingBaseSet.add(baseFp);
         added++;
-        if (prevRec && prevRec.status !== 'unused') dupUsed++;
+        if (isInWorkbench) dupAdded++;
+        else if (prevRec && prevRec.status !== 'unused') dupUsed++;
       } catch (fileErr) {
         console.warn('Photo import error:', fileErr);
       }
     }
 
     renderPhotoGrid();
-    const extra = dupUsed > 0 ? ` (이전 사용·등록 이력 ${dupUsed}장 자동 표시됨)` : '';
-    const skipTxt = skipped > 0 ? ` · 중복 ${skipped}장 건너뜀` : '';
-    toast(`✅ 사진 ${added}장 불러오기 완료!${extra}${skipTxt}`, 'success', 3500);
+    const extraParts = [];
+    if (dupAdded > 0) extraParts.push(`중복 추가 ${dupAdded}장`);
+    if (dupUsed > 0) extraParts.push(`이전 사용·등록 이력 ${dupUsed}장 자동 표시`);
+    if (skipped > 0) extraParts.push(`중복 ${skipped}장 건너뜀`);
+    const extra = extraParts.length ? ` (${extraParts.join(' · ')})` : '';
+    toast(
+      added > 0
+        ? `✅ 사진 ${added}장 불러오기 완료!${extra}`
+        : `ℹ️ 새로 추가된 사진이 없습니다.${extra}`,
+      added > 0 ? 'success' : 'info',
+      3500
+    );
   };
 
   // ── 우측 하단 + 초고속 등록 팝업 ──
@@ -1063,23 +1103,25 @@ export function initPhotoWorkbench(ctx) {
       drafts.push(draftObj);
     }
 
-    // 사진 지문 & 작업대 상태 업데이트 (🟦 작성됨 #seq)
+    // 사진 지문 & 작업대 상태 업데이트 (🟦 작성됨 #seq · 이미 등록완료된 원본 지문은 덮어쓰지 않음)
     for (const qItem of quickPhotoItems) {
+      const prevFpRec = fpMap.get(qItem.fp);
+      const nextStatus = prevFpRec?.status === 'registered' ? 'registered' : 'drafted';
       const fpRec = {
         fp: qItem.fp,
-        status: 'drafted',
-        draftId: id,
-        draftSeq: seq,
-        recordId: null,
+        status: nextStatus,
+        draftId: prevFpRec?.status === 'registered' ? prevFpRec.draftId : id,
+        draftSeq: prevFpRec?.status === 'registered' ? prevFpRec.draftSeq : seq,
+        recordId: prevFpRec?.recordId || null,
         updatedAt: Date.now()
       };
       fpMap.set(qItem.fp, fpRec);
       if (db) await idbPut(db, 'fingerprints', fpRec);
       const ph = photos.find(p => p.fp === qItem.fp);
       if (ph) {
-        ph.status = 'drafted';
-        ph.draftId = id;
-        ph.draftSeq = seq;
+        ph.status = nextStatus;
+        ph.draftId = fpRec.draftId;
+        ph.draftSeq = fpRec.draftSeq;
         if (db) await idbPut(db, 'photos', ph);
       }
     }
@@ -1966,18 +2008,35 @@ export function initPhotoWorkbench(ctx) {
 
     const addQuickFiles = async (fileList) => {
       const files = Array.from(fileList || []).filter(isImageLikeFile);
-      for (const f of files) {
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
         if (quickPhotoItems.length >= 2) {
           toast('사진은 최대 2장까지 첨부할 수 있습니다.', 'warning', 1800);
           break;
         }
-        const fp = await computePhotoFingerprint(f);
+        const baseFp = await computePhotoFingerprint(f);
+        const alreadyInQuick = quickPhotoItems.some(q => (q.baseFp || q.fp) === baseFp);
+        const prevRec = fpMap.get(baseFp);
+        const inWorkbench = photos.some(p => (p.baseFp || p.fp) === baseFp);
+        let fp = baseFp;
+        if (alreadyInQuick || inWorkbench || (prevRec && prevRec.status !== 'unused')) {
+          const reason = prevRec?.status === 'registered'
+            ? `이미 DB 등록 완료(#${prevRec.draftSeq || '?'})된 동일한 사진입니다.`
+            : (prevRec?.status === 'drafted'
+              ? `이미 미등록 부적합(#${prevRec.draftSeq || '?'})에 사용된 동일한 사진입니다.`
+              : '동일한 사진이 이미 작업대 또는 현재 부적합에 있습니다.');
+          if (!confirm(`${reason}\n중복이지만 이 부적합에 추가로 넣을까요?`)) {
+            continue;
+          }
+          fp = `${baseFp}__dup_${Date.now().toString(36)}_${i}`;
+        }
         const comp = await compressPhotoForWorkbench(f);
-        quickPhotoItems.push({ fp, blob: comp.blob, thumbDataUrl: comp.thumbDataUrl, name: f.name });
+        quickPhotoItems.push({ fp, baseFp, blob: comp.blob, thumbDataUrl: comp.thumbDataUrl, name: f.name });
         // 작업대에도 자동 추가
         if (!photos.some(p => p.fp === fp)) {
           const item = {
-            fp, name: f.name, size: f.size, lastModified: f.lastModified || Date.now(),
+            fp, baseFp, isDuplicateCopy: fp !== baseFp,
+            name: f.name, size: f.size, lastModified: f.lastModified || Date.now(),
             blob: comp.blob, thumbDataUrl: comp.thumbDataUrl, w: comp.w, h: comp.h,
             status: 'unused', addedAt: Date.now()
           };
