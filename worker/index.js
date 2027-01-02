@@ -3483,24 +3483,89 @@ ${TAXONOMY_STANDARD_PROMPT}
       }
 
       const ghUrl = `https://api.github.com/repos/${ghOwner}/${ghRepo}/contents/${filePath}`;
-      const buildHeaders = () => ({
+      const buildHeaders = (rawOverride = isRaw) => ({
         'User-Agent': 'SafePatrol-Relay',
         'Authorization': `token ${ghToken}`,
-        'Accept': isRaw ? 'application/vnd.github.v3.raw' : 'application/vnd.github.v3+json'
+        'Accept': rawOverride ? 'application/vnd.github.v3.raw' : 'application/vnd.github.v3+json',
+        'Cache-Control': 'no-cache'
       });
 
       if (request.method === 'GET') {
-        const ghRes = await fetch(ghUrl, { headers: buildHeaders() });
-        const resHeaders = new Headers(ghRes.headers);
-        Object.entries(corsHeaders).forEach(([k, v]) => resHeaders.set(k, v));
-        if (isRaw && ghRes.ok) {
-          const lowerPath = filePath.toLowerCase();
-          if (lowerPath.endsWith('.jpg') || lowerPath.endsWith('.jpeg')) resHeaders.set('Content-Type', 'image/jpeg');
-          else if (lowerPath.endsWith('.png')) resHeaders.set('Content-Type', 'image/png');
-          else if (lowerPath.endsWith('.webp')) resHeaders.set('Content-Type', 'image/webp');
-          else if (lowerPath.endsWith('.gif')) resHeaders.set('Content-Type', 'image/gif');
-          else if (lowerPath.endsWith('.json')) resHeaders.set('Content-Type', 'application/json; charset=utf-8');
+        const lowerPath = filePath.toLowerCase();
+        const isImageAsset = /\.(?:jpe?g|png|webp|gif)$/i.test(lowerPath);
+        const fetchOpts = isImageAsset
+          ? { headers: buildHeaders() }
+          : { headers: buildHeaders(), cf: { cacheTtl: 0, cacheEverything: false } };
+
+        const applyFreshHeaders = (hdrs) => {
+          Object.entries(corsHeaders).forEach(([k, v]) => hdrs.set(k, v));
+          if (!isImageAsset) {
+            hdrs.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+            hdrs.set('Pragma', 'no-cache');
+            hdrs.delete('etag');
+            hdrs.delete('last-modified');
+          }
+          if (isRaw) {
+            if (lowerPath.endsWith('.jpg') || lowerPath.endsWith('.jpeg')) hdrs.set('Content-Type', 'image/jpeg');
+            else if (lowerPath.endsWith('.png')) hdrs.set('Content-Type', 'image/png');
+            else if (lowerPath.endsWith('.webp')) hdrs.set('Content-Type', 'image/webp');
+            else if (lowerPath.endsWith('.gif')) hdrs.set('Content-Type', 'image/gif');
+            else if (lowerPath.endsWith('.json')) hdrs.set('Content-Type', 'application/json; charset=utf-8');
+          }
+        };
+
+        const ghRes = await fetch(ghUrl, fetchOpts);
+
+        // [v204] GitHub Contents API 1MB 초과 파일(403 too_large) 자동 Git Blobs API 폴백 (최대 100MB 완벽 지원)
+        if (ghRes.status === 403) {
+          const errText = await ghRes.text().catch(() => '');
+          if (/too_large|1\s*MB/i.test(errText)) {
+            const lastSlash = filePath.lastIndexOf('/');
+            const parentDir = lastSlash >= 0 ? filePath.slice(0, lastSlash) : '';
+            const fileName = lastSlash >= 0 ? filePath.slice(lastSlash + 1) : filePath;
+            const parentUrl = `https://api.github.com/repos/${ghOwner}/${ghRepo}/contents/${parentDir}`;
+            const dirRes = await fetch(parentUrl, {
+              headers: buildHeaders(false),
+              cf: { cacheTtl: 0, cacheEverything: false }
+            });
+            if (dirRes.ok) {
+              const entries = await dirRes.json().catch(() => null);
+              const entry = Array.isArray(entries) ? entries.find(e => e && e.name === fileName && e.sha) : null;
+              if (entry && entry.sha) {
+                const blobUrl = `https://api.github.com/repos/${ghOwner}/${ghRepo}/git/blobs/${entry.sha}`;
+                const blobRes = await fetch(blobUrl, {
+                  headers: buildHeaders(isRaw),
+                  cf: { cacheTtl: 0, cacheEverything: false }
+                });
+                if (blobRes.ok) {
+                  if (isRaw) {
+                    const rawHeaders = new Headers(blobRes.headers);
+                    applyFreshHeaders(rawHeaders);
+                    return new Response(blobRes.body, { status: 200, headers: rawHeaders });
+                  }
+                  const blobJson = await blobRes.json();
+                  const compatPayload = {
+                    name: fileName,
+                    path: filePath,
+                    sha: entry.sha,
+                    size: blobJson.size || entry.size || 0,
+                    encoding: blobJson.encoding || 'base64',
+                    content: blobJson.content || ''
+                  };
+                  const jsonHeaders = new Headers({ 'Content-Type': 'application/json; charset=utf-8' });
+                  applyFreshHeaders(jsonHeaders);
+                  return new Response(JSON.stringify(compatPayload), { status: 200, headers: jsonHeaders });
+                }
+              }
+            }
+          }
+          const errHeaders = new Headers(ghRes.headers);
+          applyFreshHeaders(errHeaders);
+          return new Response(errText, { status: ghRes.status, headers: errHeaders });
         }
+
+        const resHeaders = new Headers(ghRes.headers);
+        applyFreshHeaders(resHeaders);
         return new Response(ghRes.body, { status: ghRes.status, headers: resHeaders });
       }
 
