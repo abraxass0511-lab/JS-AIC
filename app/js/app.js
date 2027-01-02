@@ -15,7 +15,7 @@ import {
   normalizeRoundText,
   SafeGuidelineMemory
 } from './text-normalizer.js?v=20270102_v197';
-import { initPhotoWorkbench } from './photo-workbench.js?v=20270102_v198';
+import { initPhotoWorkbench } from './photo-workbench.js?v=20270102_v199';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 let photoWorkbenchApi = null;
@@ -2927,7 +2927,7 @@ function bindEvents() {
 
   $('#btnModePhoto')?.addEventListener('click', () => {
     switchRegisterMode('photo');
-    refreshAiQuotaWidget(false);
+    window.SafeLocalAI?.fetchAiQuota?.({ forceRefresh: false });
   });
   $('#btnModeManual')?.addEventListener('click', () => {
     switchRegisterMode('manual');
@@ -2936,7 +2936,7 @@ function bindEvents() {
     switchRegisterMode('import');
   });
 
-  // ── [v198] 📷 사진 등록 모듈 초기화 ──
+  // ── [v198/v199] 📷 사진 등록 모듈 초기화 ──
   photoWorkbenchApi = initPhotoWorkbench({
     store,
     toast,
@@ -2947,7 +2947,7 @@ function bindEvents() {
     normalizeWorkMethod9x9,
     resolveWorkGroupMid,
     inferLocationCategory,
-    refreshAiQuotaWidget,
+    refreshAiQuotaWidget: (force = false) => window.SafeLocalAI?.fetchAiQuota?.({ forceRefresh: Boolean(force) }),
     getActiveSiteState: () => ({
       site: $('#txtSite')?.value || '',
       inspectRound: $('#txtInspectRound')?.value || '',
