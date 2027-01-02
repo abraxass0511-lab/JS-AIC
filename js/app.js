@@ -15,7 +15,7 @@ import {
   normalizeRoundText,
   SafeGuidelineMemory
 } from './text-normalizer.js?v=20270102_v197';
-import { initPhotoWorkbench } from './photo-workbench.js?v=20270102_v199';
+import { initPhotoWorkbench } from './photo-workbench.js?v=20270102_v201';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 let photoWorkbenchApi = null;

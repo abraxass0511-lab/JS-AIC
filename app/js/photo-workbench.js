@@ -222,10 +222,7 @@ export function getMajorR1Hotspots() {
   return [
     { field: 'severity_type', label: '등급 · 사고유형 수정', left: px(2.08), top: py(0.12), width: pw(1.52), height: ph(1.05) },
     { field: 'law_spec', label: '관련기준(제목·본문) 수정', left: px(4.74), top: py(0.12), width: pw(5.85), height: ph(1.05) },
-    { field: 'toggle_cause:계획 미수립', label: '계획 미수립 토글', toggle: true, left: px(10.66), top: py(0.13), width: pw(1.28), height: ph(0.51) },
-    { field: 'toggle_cause:계획 미이행', label: '계획 미이행 토글', toggle: true, left: px(11.95), top: py(0.13), width: pw(1.28), height: ph(0.51) },
-    { field: 'toggle_cause:불안전 행동', label: '불안전 행동 토글', toggle: true, left: px(10.66), top: py(0.65), width: pw(1.28), height: ph(0.51) },
-    { field: 'toggle_cause:불안전 상태', label: '불안전 상태 토글', toggle: true, left: px(11.95), top: py(0.65), width: pw(1.28), height: ph(0.51) },
+    { field: 'mgmtCauses', label: '4요인(계획·행동·상태) 크게 선택', left: px(10.65), top: py(0.12), width: pw(2.58), height: ph(1.05) },
     { field: 'subcontractor', label: '협력사명 수정', left: px(0.94), top: py(1.24), width: pw(2.40), height: ph(0.38) },
     { field: 'workGroup', label: '공종명 수정', left: px(3.35), top: py(1.24), width: pw(2.85), height: ph(0.38) },
     { field: 'location', label: '작업장소 수정', left: px(6.21), top: py(1.24), width: pw(3.15), height: ph(0.38) },
@@ -1406,6 +1403,7 @@ export function initPhotoWorkbench(ctx) {
         <button type="button" class="pw-tax-chip" data-edit-field="workGroup">🔧 공종: <b>${escHtml(r.workGroup || '미지정')}</b> ✏️</button>
         <button type="button" class="pw-tax-chip" data-edit-field="workMethod">🛠️ 작업방법: <b>${escHtml(r.workMethod || '-')}</b> ✏️</button>
         <button type="button" class="pw-tax-chip" data-edit-field="agentTree">🎯 9×9 기인물: <b>${escHtml(r.agentMajor)}&gt;${escHtml(r.agentMid)}&gt;${escHtml(r.agentMinor)}</b> ✏️</button>
+        <button type="button" class="pw-tax-chip" data-edit-field="mgmtCauses">☑️ 4요인: <b>${escHtml((r.mgmtCauses || []).join(', ') || '미선택')}</b> ✏️</button>
         <button type="button" class="pw-tax-chip" data-edit-field="locationCategory">🗺️ 장소분류: <b>${escHtml(r.locationCategory || '-')}</b> ✏️</button>
         <button type="button" class="pw-tax-chip" data-edit-field="cond_act">📋 상태/행동 ✏️</button>
       `;
@@ -1444,7 +1442,48 @@ export function initPhotoWorkbench(ctx) {
 
     let onApply = () => {};
 
-    if (fieldKey === 'subcontractor') {
+    if (fieldKey === 'mgmtCauses') {
+      titleEl.textContent = '☑️ 발생원인 4요인 선택 (복수 선택 가능)';
+      const curSet = new Set(Array.isArray(r.mgmtCauses) ? r.mgmtCauses : []);
+      const items4 = [
+        { name: '계획 미수립', desc: '위험성평가·작업계획·안전기준 사전 미수립' },
+        { name: '계획 미이행', desc: '수립된 계획·안전수칙·점검절차 현장 미준수' },
+        { name: '불안전 행동', desc: '보호구 미착용·위험구역 진입 등 인적 행동' },
+        { name: '불안전 상태', desc: '시설물 미설치·파손·가연물 방치 등 물리적 결함' }
+      ];
+      bodyEl.innerHTML = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          ${items4.map(it => {
+            const on = curSet.has(it.name);
+            return `
+              <label class="pw-cause-big-card${on ? ' active' : ''}" data-cause-card="${escHtml(it.name)}" style="display:flex;flex-direction:column;gap:5px;padding:13px 12px;border-radius:12px;border:2px solid ${on ? '#2563eb' : '#cbd5e1'};background:${on ? '#eff6ff' : '#ffffff'};cursor:pointer;user-select:none;transition:all 0.14s;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <input type="checkbox" class="pw-fe-cause-chk" value="${escHtml(it.name)}" ${on ? 'checked' : ''} style="width:20px;height:20px;accent-color:#2563eb;cursor:pointer;flex-shrink:0;">
+                  <strong style="font-size:0.96rem;color:#0f172a;">${escHtml(it.name)}</strong>
+                </div>
+                <span style="font-size:0.74rem;color:#475569;line-height:1.35;">${escHtml(it.desc)}</span>
+              </label>
+            `;
+          }).join('')}
+        </div>
+        <div style="margin-top:10px;font-size:0.75rem;color:#64748b;">💡 해당하는 요인을 1~2개 이상 터치해서 선택한 뒤 <b>[적용]</b>을 누르세요.</div>
+      `;
+      setTimeout(() => {
+        bodyEl.querySelectorAll('.pw-fe-cause-chk').forEach(chk => {
+          chk.addEventListener('change', () => {
+            const card = chk.closest('.pw-cause-big-card');
+            if (card) {
+              card.style.borderColor = chk.checked ? '#2563eb' : '#cbd5e1';
+              card.style.background = chk.checked ? '#eff6ff' : '#ffffff';
+            }
+          });
+        });
+      }, 0);
+      onApply = () => {
+        const picked = Array.from(bodyEl.querySelectorAll('.pw-fe-cause-chk:checked')).map(el => el.value);
+        r.mgmtCauses = picked;
+      };
+    } else if (fieldKey === 'subcontractor') {
       titleEl.textContent = '🏢 협력사명 수정';
       const recs = getSiteSubcontractorSuggestions(r.site, r.workGroup);
       bodyEl.innerHTML = `
