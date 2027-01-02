@@ -529,11 +529,12 @@ export function initPhotoWorkbench(ctx) {
   let fpMap = new Map(); // fp -> { fp, status, draftId, draftSeq, recordId }
   let drafts = []; // Array from IDB 'drafts'
   let cloudRecords = []; // [v203] 서버 DB 전체 레코드 캐시 (핸드폰 ↔ PC 🟢 등록완료 연동 + 협력사 추천 + TF-IDF RAG)
+  let cloudSyncedOnce = false; // [v205] 서버 DB 최초 동기화 완료 여부 (삭제된 로컬 등록완료 건 자동 정리 기준)
   let cloudSyncLoading = false;
   let registeredScope = 'site'; // 'site' (현재 현장) | 'all' (전체 최근)
 
   const getAllKnownRecords = () => {
-    if (cloudRecords.length) return cloudRecords;
+    if (cloudRecords.length || cloudSyncedOnce) return cloudRecords;
     if (store && store._monthCache instanceof Map) {
       const m = new Map();
       for (const arr of store._monthCache.values()) {
@@ -546,6 +547,65 @@ export function initPhotoWorkbench(ctx) {
     return Array.isArray(store?.records) ? store.records : [];
   };
 
+  // [v205] 부적합 목록(서버 DB)에서 삭제된 레코드가 로컬 🟢 등록완료(IndexedDB)에 유령으로 남지 않도록 즉시 동기화 삭제
+  const purgeDeletedRegisteredDrafts = async (deletedIdSet, { mode = 'explicit' } = {}) => {
+    const now = Date.now();
+    const removedDraftIds = new Set();
+    const removedRecordIds = new Set();
+    const keptDrafts = [];
+
+    for (const d of drafts) {
+      if (d && d.status === 'registered') {
+        const isExplicitMatch = mode === 'explicit' && d.recordId && deletedIdSet.has(d.recordId);
+        const isMissingOnCloud = mode === 'reconcile'
+          && (!d.recordId || !deletedIdSet.has(d.recordId))
+          && (now - Number(d.registeredAt || d.updatedAt || 0) > 8000);
+        if (isExplicitMatch || isMissingOnCloud) {
+          removedDraftIds.add(d.id);
+          if (d.recordId) removedRecordIds.add(d.recordId);
+          if (db) {
+            try { await idbDelete(db, 'drafts', d.id); } catch (_) {}
+          }
+          continue;
+        }
+      }
+      keptDrafts.push(d);
+    }
+
+    if (!removedDraftIds.size && !(mode === 'explicit' && deletedIdSet.size)) return 0;
+    drafts = keptDrafts;
+
+    // 관련 사진 지문 및 작업대 사진 타일의 '등록완료' 상태도 함께 정리
+    const targetRecIds = mode === 'explicit' ? deletedIdSet : removedRecordIds;
+    for (const [fp, rec] of Array.from(fpMap.entries())) {
+      if (!rec || rec.status !== 'registered') continue;
+      if ((rec.draftId && removedDraftIds.has(rec.draftId)) || (rec.recordId && targetRecIds.has(rec.recordId))) {
+        fpMap.delete(fp);
+        if (db) {
+          try { await idbDelete(db, 'fingerprints', fp); } catch (_) {}
+        }
+      }
+    }
+    for (const ph of photos) {
+      if (!ph || ph.status !== 'registered') continue;
+      if ((ph.draftId && removedDraftIds.has(ph.draftId)) || (ph.recordId && targetRecIds.has(ph.recordId))) {
+        ph.status = 'unused';
+        ph.draftId = null;
+        ph.draftSeq = null;
+        ph.recordId = null;
+        if (db) {
+          try { await idbPut(db, 'photos', ph); } catch (_) {}
+        }
+      }
+    }
+
+    if (mode === 'explicit' && deletedIdSet.size) {
+      cloudRecords = cloudRecords.filter(r => r && !deletedIdSet.has(r.id));
+    }
+
+    return removedDraftIds.size;
+  };
+
   const syncCloudRecords = async (force = false) => {
     if (!store || !store.user || typeof store.listAll !== 'function') return cloudRecords;
     if (cloudSyncLoading && !force) return cloudRecords;
@@ -554,6 +614,13 @@ export function initPhotoWorkbench(ctx) {
       const list = await store.listAll(force);
       if (Array.isArray(list)) {
         cloudRecords = list;
+        cloudSyncedOnce = true;
+        // 서버 DB에 더 이상 존재하지 않는(부적합 목록에서 삭제된) 로컬 등록완료 건 자동 삭제
+        const cloudIdSet = new Set(list.map(r => r && r.id).filter(Boolean));
+        const purged = await purgeDeletedRegisteredDrafts(cloudIdSet, { mode: 'reconcile' });
+        if (purged > 0) {
+          renderPhotoGrid();
+        }
       }
     } catch (err) {
       console.warn('PhotoWorkbench cloud sync warn:', err);
@@ -565,15 +632,22 @@ export function initPhotoWorkbench(ctx) {
     return cloudRecords;
   };
 
-  // [v203] 현재 화면에 표시할 🟢 등록완료 통합 목록 (로컬 등록완료 + 타 기기 서버 DB 동기화분 중복 제거 합산)
+  // [v203/v205] 현재 화면에 표시할 🟢 등록완료 통합 목록 (서버 DB 기준 100% 일치 · 삭제된 로컬 건 자동 제외)
   const getMergedRegisteredItems = () => {
     const s = getSiteBaseSettings();
     const activeSite = String(s.site || '').trim();
+    const allCloud = getAllKnownRecords();
+    const cloudIdSet = new Set(allCloud.map(r => r && r.id).filter(Boolean));
     const localDone = drafts.filter(d => d.status === 'registered');
     const seenIds = new Set();
     const merged = [];
+    const now = Date.now();
 
     for (const d of localDone) {
+      // 서버 동기화가 완료된 상태에서 서버 DB에 없는(삭제된) 건은 표시 차단!
+      if (cloudSyncedOnce && (!d.recordId || !cloudIdSet.has(d.recordId)) && (now - Number(d.registeredAt || d.updatedAt || 0) > 8000)) {
+        continue;
+      }
       const r = d.review || d.aiResult || {};
       const itemSite = String(r.site || d.site || '').trim();
       if (registeredScope === 'site' && activeSite && itemSite && itemSite !== activeSite) continue;
@@ -601,7 +675,6 @@ export function initPhotoWorkbench(ctx) {
       });
     }
 
-    const allCloud = getAllKnownRecords();
     for (const rec of allCloud) {
       if (!rec || !rec.id || seenIds.has(rec.id)) continue;
       const recSite = String(rec.site || '').trim();
@@ -2012,6 +2085,13 @@ export function initPhotoWorkbench(ctx) {
         if (btn) btn.textContent = `⏳ ${msg}`;
       });
 
+      // 방금 서버 DB에 저장 확정된 레코드를 cloudRecords 캐시에도 즉시 반영
+      for (const sr of (savedRecs || [])) {
+        if (sr && sr.id && !cloudRecords.some(c => c && c.id === sr.id)) {
+          cloudRecords.unshift(sr);
+        }
+      }
+
       // 초안 상태 -> 🟢 등록완료 + 사진 지문 -> ✅ 등록완료 + 협력사↔공종 기억
       for (let i = 0; i < toUpload.length; i++) {
         const it = toUpload[i];
@@ -2404,6 +2484,16 @@ export function initPhotoWorkbench(ctx) {
     // 미니 수정 팝업 닫기
     $id('pwFieldEditClose')?.addEventListener('click', () => { if ($id('pwFieldEditModal')) $id('pwFieldEditModal').style.display = 'none'; });
     $id('pwFieldEditCancel')?.addEventListener('click', () => { if ($id('pwFieldEditModal')) $id('pwFieldEditModal').style.display = 'none'; });
+
+    // [v205] 부적합 목록에서 레코드 삭제 시 같은 기기의 🟢 등록완료(IndexedDB)도 0ms 즉시 삭제 동기화
+    window.addEventListener('safepatrol:records-deleted', async (e) => {
+      const ids = Array.isArray(e?.detail?.ids) ? e.detail.ids.filter(Boolean) : [];
+      if (!ids.length) return;
+      await purgeDeletedRegisteredDrafts(new Set(ids), { mode: 'explicit' });
+      renderPhotoGrid();
+      renderSubTabCounts();
+      if (activeSubTab === 'registered') renderRegisteredList();
+    });
   };
 
   // ── 초기 로드: 이벤트는 동기 즉시 바인딩하여 첫 클릭 누락 원천 차단 ──

@@ -1,5 +1,5 @@
 import { $, $$, h, todayStr, monthStr, toast, debounce, downloadBlob, saveAndEmail } from './util.js?v=20261220_v145';
-import { store } from './store.js?v=20270102_v204';
+import { store } from './store.js?v=20270102_v205';
 import { processImageFile } from './image-processor.js?v=20261025_jangpyo_fix';
 import { determineStandardStage, STANDARD_STAGES, PRODUCT_TYPES } from './progress-standardizer.js?v=20261010_1';
 import { parsePPTX, parsePDF, parseImage, countFilePagesQuick, filterOnlyOccupationalSafetyLaw, deriveConcreteBanner, sanitizeInspectorValue } from './pptx-importer-v2.js?v=20261225_v181';
@@ -15,7 +15,7 @@ import {
   normalizeRoundText,
   SafeGuidelineMemory
 } from './text-normalizer.js?v=20270102_v197';
-import { initPhotoWorkbench } from './photo-workbench.js?v=20270102_v204';
+import { initPhotoWorkbench } from './photo-workbench.js?v=20270102_v205';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
 let photoWorkbenchApi = null;

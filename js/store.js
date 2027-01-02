@@ -1535,6 +1535,13 @@ export const store = {
       if (!byBucket.has(bucket)) byBucket.set(bucket, []);
       byBucket.get(bucket).push(rec);
     }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('safepatrol:records-deleted', {
+          detail: { ids: valid.map(r => r.id) }
+        }));
+      } catch (_) {}
+    }
 
     for (const [bucket, bucketRecs] of byBucket.entries()) {
       const delSet = new Set(bucketRecs.map(r => r.id));
