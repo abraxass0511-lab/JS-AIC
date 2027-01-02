@@ -72,7 +72,7 @@
     'workGroup', 'workMethod', 'severity', 'productType', 'guidelineCode',
     'lawPriorityTier', 'lowConfidenceFields', 'useVision', 'forceVision',
     'needsAiLaw', 'hasGarbledLaw', 'progressRate', 'article', 'page', 'domain',
-    'similarTypeDist', 'similarWorkMethodDist'
+    'similarTypeDist', 'similarWorkGroupDist', 'similarWorkMethodDist'
   ]);
   const GENERIC_SITE_WORDS = /^(?:작업|해당|건설|당사|타사|외부|내부|전체|전|본|인근|주변|지하|지상|옥상|신축|공사|안전|점검|대상|시공|주요)$/;
   const GENERIC_CORP_WORDS = /^(?:건설|안전|종합건설|전문건설|협력사|원청|시공사|발주처|감리단|관리사무소)$/;
@@ -614,7 +614,7 @@
     }
 
     if (!qFeats.size || list.length === 0) {
-      return { similarCases: [], similarTypeDist: '', similarWorkMethodDist: '', subcontractorHistory };
+      return { similarCases: [], similarTypeDist: '', similarWorkGroupDist: '', similarWorkMethodDist: '', subcontractorHistory };
     }
 
     const docFreq = new Map();
@@ -654,10 +654,13 @@
     const top10 = scored.slice(0, 10);
 
     const typeW = {};
+    const wgW = {};
     const wmW = {};
     for (const { sc, r } of top10) {
       const tp = String(r.type || '').trim();
       if (tp && tp !== '기타') typeW[tp] = (typeW[tp] || 0) + sc;
+      const wg = String(r.workGroup || '').trim();
+      if (wg && wg !== '기타') wgW[wg] = (wgW[wg] || 0) + sc;
       const wm = String(r.workMethod || '').trim();
       if (wm && wm !== '기타') wmW[wm] = (wmW[wm] || 0) + sc;
     }
@@ -670,6 +673,7 @@
     const similarCases = scored.slice(0, topK).map(({ r }) => ({
       photoBanner: String(r.photoBanner || '').slice(0, 40),
       type: String(r.type || ''),
+      workGroup: String(r.workGroup || ''),
       workMethod: String(r.workMethod || ''),
       agentMajor: String(r.agentMajor || ''),
       agentMid: String(r.agentMid || ''),
@@ -680,6 +684,7 @@
     return {
       similarCases,
       similarTypeDist: fmtDist(typeW),
+      similarWorkGroupDist: fmtDist(wgW),
       similarWorkMethodDist: fmtDist(wmW),
       subcontractorHistory
     };
@@ -790,6 +795,7 @@
           subcontractorHistory: ragCtx.subcontractorHistory || undefined,
           similarCases: ragCtx.similarCases.length ? ragCtx.similarCases : undefined,
           similarTypeDist: ragCtx.similarTypeDist || undefined,
+          similarWorkGroupDist: ragCtx.similarWorkGroupDist || undefined,
           similarWorkMethodDist: ragCtx.similarWorkMethodDist || undefined,
           learnedGuidelines: learnedGuidelines.length ? learnedGuidelines : undefined,
           oshReferenceRules: oshReferenceRules.length ? oshReferenceRules : undefined

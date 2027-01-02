@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SafePatrol - 현장 패트롤 부적합 관리</title>
-  <link rel="stylesheet" href="css/style.css?v=20270102_v192">
+  <link rel="stylesheet" href="css/style.css?v=20270102_v198">
   <style>
     @keyframes spin {
       from {
@@ -42,7 +42,7 @@
   <script src="js/housing-edu-builder.js?v=20261226_v190"></script>
   <script src="js/ppt-generator.js?v=20261225_v182"></script>
   <script src="js/osh-rules-db.js?v=20261212_v106"></script>
-  <script src="js/lmstudio-client.js?v=20270102_v197"></script>
+  <script src="js/lmstudio-client.js?v=20270102_v198"></script>
   <script src="js/auto-email-client.js?v=20270102_v192"></script>
 </head>
 
@@ -73,7 +73,7 @@
       </div>
       <span id="appVersionBadge"
         style="font-size: 0.7rem; font-weight: 800; padding: 3px 7px; border-radius: 12px; background: rgba(255, 255, 255, 0.18); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.34); letter-spacing: 0.02em; white-space: nowrap;"
-        title="현재 배포 버전 (업데이트 반영 확인용)">v196</span>
+        title="현재 배포 버전 (업데이트 반영 확인용)">v198</span>
     </div>
   </header>
 
@@ -82,13 +82,17 @@
     <!-- View 1: 부적합 등록 (현장용) -->
     <section id="viewRegister" class="view-section active">
       <div class="card">
-        <!-- 등록 모드 전환 탭 (직접 입력 vs PPT/장표 불러오기) -->
+        <!-- 등록 모드 전환 탭 (사진 등록 vs 상세 입력 vs 자료 등록) -->
         <div
-          style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--gray-200); padding-bottom: 10px;">
-          <div style="display: flex; gap: 6px; flex-wrap: nowrap;">
-            <button type="button" id="btnModeManual" class="chip selected"
+          style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--gray-200); padding-bottom: 10px; flex-wrap: wrap;">
+          <div style="display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto;">
+            <button type="button" id="btnModePhoto" class="chip selected"
+              style="padding: 6px 11px; font-weight: 800; font-size: 0.82rem; white-space: nowrap;">
+              📷 사진 등록
+            </button>
+            <button type="button" id="btnModeManual" class="chip"
               style="padding: 6px 11px; font-weight: 700; font-size: 0.82rem; white-space: nowrap;">
-              ✍️ 직접 입력
+              ✍️ 상세 입력
             </button>
             <button type="button" id="btnModeImport" class="chip"
               style="padding: 6px 11px; font-weight: 700; font-size: 0.82rem; white-space: nowrap; background: #e0e7ff; border-color: #a5b4fc; color: #4338ca;">
@@ -187,6 +191,103 @@
             </div>
           </div>
         </details>
+
+        <!-- ════════════ 모드 0: 📷 사진 등록 (초고속 현장 사진 작업대 + 우측 하단 + 연속 등록 + 🟡 미등록 / 🟢 등록완료) ════════════ -->
+        <div id="sectionPhotoMode">
+          <!-- 1줄 기본 세팅 바 (현장·차수·날짜·점검자 1회 세팅 · 접기/펼치기) -->
+          <details id="pwSettingsBar" class="pw-settings-bar">
+            <summary class="pw-settings-summary">
+              <span id="pwSettingsSummary" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">📍 현장 미선택</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;">
+                <button type="button" id="pwBtnChangeSite" class="btn btn-outline"
+                  style="padding:2px 8px;font-size:0.72rem;font-weight:700;background:#fff;border-color:#93c5fd;color:#1d4ed8;">🔄 현장</button>
+                <span style="font-size:0.72rem;color:#475569;font-weight:700;">설정 ▾</span>
+              </span>
+            </summary>
+            <div class="pw-settings-grid">
+              <div>
+                <label class="form-label" style="font-size:0.74rem;margin-bottom:2px;">현장명</label>
+                <input type="text" id="pwSiteInput" class="form-control" list="listSites" placeholder="현장 선택/입력" style="font-size:0.8rem;padding:6px 8px;">
+              </div>
+              <div>
+                <label class="form-label" style="font-size:0.74rem;margin-bottom:2px;">점검차수</label>
+                <input type="text" id="pwRoundInput" class="form-control" placeholder="예: 26년上 3차" style="font-size:0.8rem;padding:6px 8px;">
+              </div>
+              <div>
+                <label class="form-label" style="font-size:0.74rem;margin-bottom:2px;">점검일자</label>
+                <input type="date" id="pwDateInput" class="form-control" style="font-size:0.8rem;padding:6px 8px;">
+              </div>
+              <div>
+                <label class="form-label" style="font-size:0.74rem;margin-bottom:2px;">점검자</label>
+                <input type="text" id="pwInspectorInput" class="form-control" placeholder="점검자명" style="font-size:0.8rem;padding:6px 8px;">
+              </div>
+            </div>
+          </details>
+          <datalist id="pwSubcontractorDatalist"></datalist>
+
+          <!-- 3단 전환 서브탭 (📷 사진 작업대 · 🟡 미등록 · 🟢 등록완료) -->
+          <div class="pw-subtabs">
+            <button type="button" id="pwSubTab_photos" class="pw-subtab active">
+              📷 사진 작업대 <span class="pw-tab-cnt" id="pwTabPhotosCnt">0</span>
+            </button>
+            <button type="button" id="pwSubTab_pending" class="pw-subtab">
+              🟡 미등록 <span class="pw-tab-cnt warn" id="pwTabPendingCnt">0</span>
+            </button>
+            <button type="button" id="pwSubTab_registered" class="pw-subtab">
+              🟢 등록완료 <span class="pw-tab-cnt ok" id="pwTabDoneCnt">0</span>
+            </button>
+          </div>
+
+          <!-- 서브탭 1: 📷 사진 작업대 -->
+          <div id="pwPane_photos">
+            <div class="pw-photo-toolbar">
+              <label for="pwBulkPhotoInput" class="btn btn-primary" style="padding:8px 13px;font-size:0.82rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+                <span>📷</span> <span>사진 일괄 불러오기</span>
+                <input type="file" id="pwBulkPhotoInput" accept="image/*" multiple style="display:none;">
+              </label>
+              <button type="button" id="pwBtnClearWorkbench" class="btn btn-outline" style="padding:7px 10px;font-size:0.76rem;color:#475569;">
+                🧹 작업대 비우기
+              </button>
+            </div>
+
+            <div id="pwPhotoFilterBar" class="pw-filter-bar">
+              <button type="button" class="pw-filter-pill active" data-pw-filter="unused">미사용 (<span id="pwFilterUnusedCnt">0</span>)</button>
+              <button type="button" class="pw-filter-pill" data-pw-filter="drafted">🟦 작성됨 (<span id="pwFilterDraftedCnt">0</span>)</button>
+              <button type="button" class="pw-filter-pill" data-pw-filter="registered">✅ 등록완료 (<span id="pwFilterRegCnt">0</span>)</button>
+              <button type="button" class="pw-filter-pill" data-pw-filter="all">전체 (<span id="pwFilterAllCnt">0</span>)</button>
+            </div>
+
+            <div style="font-size:0.74rem;color:#475569;margin-bottom:8px;">
+              💡 같은 부적합 사진 <strong>1~2장을 톡톡 선택</strong>한 뒤 우측 하단 <strong>+ 버튼</strong>을 눌러 키워드만 넣으면 연속으로 빠르게 묶을 수 있습니다.
+            </div>
+
+            <div id="pwPhotoEmpty" style="display:none;text-align:center;padding:34px 16px;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;"></div>
+            <div id="pwPhotoGrid" class="pw-photo-grid"></div>
+          </div>
+
+          <!-- 서브탭 2: 🟡 미등록 -->
+          <div id="pwPane_pending" style="display:none;">
+            <div id="pwPendingToolbar" class="pw-pending-toolbar" style="display:none;">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:700;color:#1e293b;cursor:pointer;">
+                <input type="checkbox" id="pwChkSelectAllPending"> 전체 선택
+              </label>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <button type="button" id="pwBtnDeleteSelectedPending" class="btn btn-outline" style="padding:6px 10px;font-size:0.75rem;color:#dc2626;border-color:#fecaca;">
+                  🗑️ 선택 삭제
+                </button>
+                <button type="button" id="pwBtnBatchRegister" class="btn btn-primary" style="padding:8px 14px;font-size:0.82rem;font-weight:800;" disabled>
+                  🤖 선택 0건 DB 등록하기
+                </button>
+              </div>
+            </div>
+            <div id="pwPendingList" class="pw-draft-list"></div>
+          </div>
+
+          <!-- 서브탭 3: 🟢 등록완료 -->
+          <div id="pwPane_registered" style="display:none;">
+            <div id="pwRegisteredList" class="pw-draft-list"></div>
+          </div>
+        </div>
 
         <!-- ════════════ 모드 1: 📑 PPT / 장표 불러오기 모드 ════════════ -->
         <div id="sectionImportMode" style="display: none;">
@@ -293,8 +394,8 @@
           </div>
         </div>
 
-        <!-- ════════════ 모드 2: ✍️ 직접 수기 입력 모드 (7장 카드뉴스 단계별 기본) ════════════ -->
-        <div id="sectionManualMode" class="wizard-mode">
+        <!-- ════════════ 모드 2: ✍️ 상세 입력 모드 (기존 7장 카드뉴스 단계별) ════════════ -->
+        <div id="sectionManualMode" class="wizard-mode" style="display: none;">
           <!-- ── 0-A. [v93] 현재 선택된 점검 현장 헤더 바 (모바일 줄바꿈 방지 2단 레이아웃) ── -->
           <div id="activeSiteBar" class="active-site-bar">
             <div class="active-site-top-row">
@@ -2429,10 +2530,186 @@
     </div>
   </div>
 
+  <!-- [v198] 우측 하단 고정 + 플로팅 버튼 (📷 사진 등록 전용) -->
+  <button type="button" id="pwFabBtn" class="pw-fab" style="display:none;" title="선택한 사진으로 부적합 초고속 등록">
+    <span class="pw-fab-plus">＋</span>
+    <span id="pwFabLabel">새 부적합</span>
+  </button>
+
+  <!-- [v198] 초고속 부적합 등록 팝업 (+ 버튼 클릭 시) -->
+  <div id="pwQuickModal" class="modal-overlay" style="display:none;z-index:11500;align-items:center;justify-content:center;padding:12px;">
+    <div class="pw-modal-card" style="max-width:520px;">
+      <div class="pw-modal-head">
+        <strong id="pwQuickModalTitle" style="font-size:0.98rem;color:#0f172a;">➕ 초고속 부적합 등록</strong>
+        <button type="button" id="pwQuickClose" class="pw-modal-x">✕</button>
+      </div>
+      <div class="pw-modal-body">
+        <!-- 선택 사진 미리보기 (최대 2장 · 삭제/순서교체/카메라 추가) -->
+        <div id="pwQuickPhotoStrip" class="pw-quick-photo-strip"></div>
+        <div style="display:flex;gap:6px;margin-bottom:12px;">
+          <label for="pwQuickCameraInput" class="btn btn-outline" style="flex:1;text-align:center;padding:6px 8px;font-size:0.76rem;font-weight:700;cursor:pointer;">
+            📷 카메라 촬영
+            <input type="file" id="pwQuickCameraInput" accept="image/*" capture="environment" style="display:none;">
+          </label>
+          <label for="pwQuickGalleryInput" class="btn btn-outline" style="flex:1;text-align:center;padding:6px 8px;font-size:0.76rem;font-weight:700;cursor:pointer;">
+            🖼️ 사진 추가
+            <input type="file" id="pwQuickGalleryInput" accept="image/*" multiple style="display:none;">
+          </label>
+        </div>
+
+        <!-- 핵심 입력 1: 부적합 키워드 -->
+        <div style="margin-bottom:10px;">
+          <label class="form-label" style="font-size:0.8rem;font-weight:800;color:#991b1b;">🚩 부적합 키워드 (짧게 핵심만 · 음성 가능)</label>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="pwQuickKeyword" class="form-control" placeholder="예: 말비계 모서리 단부 추락방지 미조치" style="font-weight:700;border-color:#fca5a5;">
+            <button type="button" id="pwQuickVoiceKeyword" class="btn btn-outline" style="white-space:nowrap;padding:0 11px;" title="음성 입력">🎤</button>
+          </div>
+        </div>
+
+        <!-- 핵심 입력 2: 협력사명 (선택 · 현장 추천 칩) -->
+        <div style="margin-bottom:10px;">
+          <label class="form-label" style="font-size:0.78rem;font-weight:700;">🏢 협력사명 <span style="color:#64748b;font-weight:500;">(모르면 빈칸 → 최종 검토에서 공종별 일괄 입력 가능)</span></label>
+          <input type="text" id="pwQuickSub" class="form-control" list="pwSubcontractorDatalist" placeholder="협력사명 선택 또는 입력">
+          <div id="pwQuickSubChips" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;"></div>
+        </div>
+
+        <!-- 핵심 입력 3: 세부위치 (선택 · 최근 위치 칩) -->
+        <div style="margin-bottom:10px;">
+          <label class="form-label" style="font-size:0.78rem;font-weight:700;">📍 세부위치 <span style="color:#64748b;font-weight:500;">(예: 103동 5층, 지하2층 코어)</span></label>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="pwQuickLoc" class="form-control" placeholder="동 / 층 / 구간">
+            <button type="button" id="pwQuickVoiceLoc" class="btn btn-outline" style="white-space:nowrap;padding:0 11px;" title="음성 입력">🎤</button>
+          </div>
+          <div id="pwQuickLocChips" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;"></div>
+        </div>
+
+        <!-- 접이식 상세 메모 (관계자 의견 · 점검단 제안) -->
+        <details id="pwQuickExtraDetails" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;">
+          <summary style="cursor:pointer;font-size:0.79rem;font-weight:700;color:#334155;">
+            ▾ 상세 메모 추가 (관계자 의견 · 점검단 제안 — 비워두면 제안은 AI 자동 작성)
+          </summary>
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:9px;">
+            <div>
+              <label class="form-label" style="font-size:0.76rem;">💬 관계자 / 근로자 의견 (인터뷰 시 입력)</label>
+              <div style="display:flex;gap:6px;margin-bottom:5px;">
+                <select id="pwQuickInterviewRole" class="form-control" style="max-width:140px;font-size:0.78rem;padding:5px 8px;">
+                  <option value="시공관리자">시공관리자</option>
+                  <option value="근로자">근로자</option>
+                  <option value="안전관리자">안전관리자</option>
+                  <option value="협력사 소장">협력사 소장</option>
+                </select>
+                <button type="button" id="pwQuickVoiceInterview" class="btn btn-outline" style="font-size:0.76rem;padding:4px 10px;">🎤 음성</button>
+              </div>
+              <textarea id="pwQuickInterview" class="form-control" rows="2" placeholder="현장 인터뷰 내용 (없으면 빈칸)"></textarea>
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.76rem;">📌 점검단 제안 (비워두면 Gemma-4 자동 작성)</label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:5px;">
+                <select id="pwQuickProposalType" class="form-control" style="font-size:0.78rem;padding:5px 8px;">
+                  <option value="">구분 자동추천</option>
+                  <option value="시스템 개선">시스템 개선</option>
+                  <option value="교육">교육</option>
+                  <option value="페널티">페널티</option>
+                </select>
+                <select id="pwQuickProposalSub" class="form-control" style="font-size:0.78rem;padding:5px 8px;">
+                  <option value="">세부방안 선택</option>
+                </select>
+              </div>
+              <textarea id="pwQuickProposalText" class="form-control" rows="2" placeholder="직접 입력 시 본인 문구 우선 적용"></textarea>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="pw-modal-foot">
+        <button type="button" id="pwQuickCancel" class="btn btn-outline" style="flex:0.8;">취소</button>
+        <button type="button" id="pwQuickSave" class="btn btn-primary" style="flex:2;font-weight:800;">✅ 종료 (미등록 함에 저장)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- [v198] Gemma-4 일괄 분석 진행률 오버레이 -->
+  <div id="pwProgressOverlay" class="modal-overlay" style="display:none;z-index:12200;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#ffffff;border-radius:16px;max-width:440px;width:100%;padding:22px;box-shadow:0 24px 60px rgba(15,23,42,0.3);text-align:center;">
+      <div style="font-size:2rem;margin-bottom:6px;">🤖</div>
+      <div id="pwProgressText" style="font-size:0.95rem;font-weight:800;color:#0f172a;margin-bottom:6px;">Gemma-4 멀티모달 분석 중...</div>
+      <div id="pwProgressSub" style="font-size:0.76rem;color:#64748b;margin-bottom:12px;">공식 표준정의서(하드코딩 0%) 적용 중</div>
+      <div style="width:100%;height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:14px;">
+        <div id="pwProgressBar" style="width:0%;height:100%;background:linear-gradient(90deg,#2563eb,#06b6d4);transition:width 0.25s;"></div>
+      </div>
+      <button type="button" id="pwBtnCancelAnalysis" class="btn btn-outline" style="font-size:0.78rem;padding:6px 14px;color:#b91c1c;border-color:#fca5a5;">
+        ⏹️ 중단 (분석 완료분 임시저장)
+      </button>
+    </div>
+  </div>
+
+  <!-- [v198] 최종 전수 검수 & R1 점검장표 PPT 미리보기 클릭 수정 모달 -->
+  <div id="pwReviewModal" class="modal-overlay" style="display:none;z-index:11800;align-items:center;justify-content:center;padding:10px;">
+    <div class="pw-modal-card pw-review-card">
+      <div class="pw-modal-head">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:0.96rem;color:#0f172a;">📋 최종 점검장표 PPT 전수 검수</strong>
+          <span id="pwReviewCounter" style="font-size:0.78rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#dbeafe;color:#1d4ed8;">1 / 1건</span>
+          <span style="font-size:0.72rem;color:#475569;">💡 PPT에서 잘못된 칸을 클릭하면 그 부분만 바로 수정됩니다 (뉴런 0)</span>
+        </div>
+        <button type="button" id="pwReviewClose" class="pw-modal-x">✕</button>
+      </div>
+
+      <div class="pw-modal-body" style="padding:10px 14px;">
+        <!-- 공종별 협력사 일괄 적용 (빈칸만 적용 · 개별 회사 수정 가능) -->
+        <details open style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:7px 10px;margin-bottom:8px;">
+          <summary style="cursor:pointer;font-size:0.79rem;font-weight:800;color:#1e3a8a;">
+            ⚡ 공종별 협력사 일괄 적용 <span style="font-weight:500;color:#475569;">(빈칸만 일괄 채움 · 같은 공종 다른 회사는 개별 PPT 협력사 칸 클릭 수정)</span>
+          </summary>
+          <div id="pwReviewTradeSubBar" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;"></div>
+        </details>
+
+        <!-- 전수 인덱스 탐색 바 (#1 ~ #N + 이전/다음) -->
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+          <button type="button" id="pwReviewPrev" class="btn btn-outline" style="padding:5px 10px;font-size:0.78rem;font-weight:800;flex-shrink:0;">◀ 이전</button>
+          <div id="pwReviewIndexStrip" class="pw-idx-strip"></div>
+          <button type="button" id="pwReviewNext" class="btn btn-outline" style="padding:5px 10px;font-size:0.78rem;font-weight:800;flex-shrink:0;">다음 ▶</button>
+        </div>
+
+        <!-- AI 위험 메커니즘 & 애매 경계 원클릭 제안 -->
+        <div id="pwReviewAiHintBar" style="display:none;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;margin-bottom:8px;"></div>
+
+        <!-- R1 점검장표 PPT 미리보기 + Click-to-Edit 오버레이 -->
+        <div id="pwReviewSlideWrap" style="margin-bottom:8px;"></div>
+
+        <!-- PPT 하단 1줄 DB 표준분류 바 (작업방법 · 9×9 기인물 · 장소분류 · 상태/행동 클릭 수정) -->
+        <div id="pwReviewDbTaxonomyBar" class="pw-tax-bar"></div>
+      </div>
+
+      <div class="pw-modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <button type="button" id="pwBtnToggleExclude" class="btn btn-outline" style="font-size:0.8rem;color:#92400e;border-color:#fcd34d;background:#fffbeb;">
+          ⏭️ 이 건 보류 (미등록 유지)
+        </button>
+        <button type="button" id="pwBtnFinalSubmit" class="btn btn-primary" style="font-size:0.9rem;font-weight:800;padding:10px 18px;background:#16a34a;border-color:#16a34a;">
+          ✅ 최종 0건 DB 일괄 등록
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- [v198] PPT 미리보기 클릭 항목 전용 미니 수정 팝업 -->
+  <div id="pwFieldEditModal" class="modal-overlay" style="display:none;z-index:12500;align-items:center;justify-content:center;padding:16px;">
+    <div class="pw-modal-card" style="max-width:440px;">
+      <div class="pw-modal-head">
+        <strong id="pwFieldEditTitle" style="font-size:0.92rem;color:#0f172a;">✏️ 항목 수정</strong>
+        <button type="button" id="pwFieldEditClose" class="pw-modal-x">✕</button>
+      </div>
+      <div id="pwFieldEditBody" class="pw-modal-body"></div>
+      <div class="pw-modal-foot">
+        <button type="button" id="pwFieldEditCancel" class="btn btn-outline" style="flex:0.8;">취소</button>
+        <button type="button" id="pwFieldEditApply" class="btn btn-primary" style="flex:1.6;font-weight:800;">✅ 적용</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toasts"></div>
 
   <!-- Entry Script -->
-  <script type="module" src="js/app.js?v=20270102_v197"></script>
+  <script type="module" src="js/app.js?v=20270102_v198"></script>
 </body>
 
 </html>
