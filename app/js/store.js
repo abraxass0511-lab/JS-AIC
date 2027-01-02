@@ -387,6 +387,12 @@ export const store = {
   },
 
   async login(pin) {
+    if (!this.backend) {
+      await this.init();
+    }
+    if (!this.backend) {
+      throw new Error('서버 연결 초기화에 실패했습니다. 페이지를 새로고침 후 다시 시도해 주세요.');
+    }
     this.user = await this.backend.auth(pin);
     await this.loadUsers().catch(() => {});
     if (this.users && this.users[pin]) {
