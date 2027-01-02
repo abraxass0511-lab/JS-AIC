@@ -1733,7 +1733,39 @@ const _OFFICIAL_SCHEMA_INDEX = (() => {
   };
 })();
 
-// [v197] 순수 공식 스키마 정합성 검증 (키워드 if/정규식 하드코딩 0%)
+// [v197.1] 순수 공식 스키마 정합성 검증 (키워드 if/정규식 하드코딩 0% · 공식 정의표 트리/2-gram 정합)
+function _pureBigramSet(str) {
+  const s = String(str || '').replace(/[^\uAC00-\uD7A3a-zA-Z0-9]/g, '');
+  const out = new Set();
+  if (s.length === 1) out.add(s);
+  for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+  return out;
+}
+
+function _pureBigramSim(aSet, bSet) {
+  if (!aSet.size || !bSet.size) return 0;
+  let inter = 0;
+  for (const x of aSet) if (bSet.has(x)) inter++;
+  return inter / Math.sqrt(aSet.size * bSet.size);
+}
+
+const _OFFICIAL_LEAF_CATALOG = (() => {
+  const list = [];
+  for (const m of OFFICIAL_STANDARD_DEFINITIONS.agentMajors) {
+    for (const [mid, leaves] of Object.entries(m.mids)) {
+      for (const leaf of leaves) {
+        list.push({
+          major: m.name,
+          mid,
+          minor: leaf,
+          feats: _pureBigramSet(`${m.name} ${mid} ${leaf}`)
+        });
+      }
+    }
+  }
+  return list;
+})();
+
 function validateOfficialTaxonomySchema(pred) {
   if (!pred || typeof pred !== 'object') return pred;
   const out = { ...pred };
@@ -1742,6 +1774,26 @@ function validateOfficialTaxonomySchema(pred) {
   let maj = String(out.agentMajor || '').trim();
   let mid = String(out.agentMid || '').trim();
   let min = String(out.agentMinor || '').trim();
+
+  // 0) 공식 키가 아닌 부연 괄호 정리 (예: '안전시설(추락/낙하 안전시설)' -> '안전시설', '작업장소(환경)(기타)' -> '작업장소(환경)')
+  if (maj && !majorMap.has(maj)) {
+    const strippedMaj = maj.replace(/\([^()]*\)\s*$/, '').trim();
+    if (majorMap.has(strippedMaj)) maj = strippedMaj;
+  }
+  if (mid && !(majorMap.has(maj) && majorMap.get(maj)[mid])) {
+    const strippedMid = mid.replace(/\([^()]*\)\s*$/, '').trim();
+    if (midToMajor.has(strippedMid)) mid = strippedMid;
+  }
+  // 소분류 괄호 안에 공식 리프가 들어있는 경우 추출 (예: '특수거푸집(갱폼)' -> '갱폼')
+  if (min && !leafToFull.has(min)) {
+    const mParen = min.match(/\(([^()]+)\)/);
+    if (mParen && leafToFull.has(mParen[1].trim())) {
+      min = mParen[1].trim();
+    } else {
+      const strippedMin = min.replace(/\([^()]*\)\s*$/, '').trim();
+      if (leafToFull.has(strippedMin)) min = strippedMin;
+    }
+  }
 
   // 1) 대분류 자리에 중분류가 밀려 들어온 경우 공식 계층으로 1단계 정렬
   if (!majorMap.has(maj) && midToMajor.has(maj)) {
@@ -1753,18 +1805,44 @@ function validateOfficialTaxonomySchema(pred) {
   }
 
   // 2) 소분류가 공식 리프 인덱스에 존재하는데 상위 계층이 어긋난 경우 상위 계층 정렬
-  if (leafToFull.has(min) && (!majorMap.has(maj) || !majorMap.get(maj)[mid])) {
+  if (leafToFull.has(min) && (!majorMap.has(maj) || !majorMap.get(maj)[mid] || !majorMap.get(maj)[mid].includes(min))) {
     const full = leafToFull.get(min);
     maj = full.major;
     mid = full.mid;
     min = full.minor;
   }
 
-  // 3) 공식 대·중분류가 유효한데 소분류가 공란/'기타'/'해당없음'/'~공사'인 경우 공식 리프로 정규화
+  // 3) 중분류가 공식 중분류인데 대분류가 어긋난 경우 대분류 정렬
+  if ((!majorMap.has(maj) || !majorMap.get(maj)[mid]) && midToMajor.has(mid)) {
+    maj = midToMajor.get(mid);
+  }
+
+  // 4) 공식 대·중분류가 유효한데 소분류가 공식 리프 목록에 없는 경우(공란/'기타'/'~공사'/비공식 명칭) 해당 중분류 내 공식 리프로 정렬
   if (majorMap.has(maj) && majorMap.get(maj)[mid]) {
     const leaves = majorMap.get(maj)[mid];
-    if (!min || min === '기타' || min === '해당없음' || /공사$/.test(min)) {
-      min = leaves.includes(mid) ? mid : (leaves[0] || mid);
+    if (!leaves.includes(min)) {
+      const minFeats = _pureBigramSet(`${min} ${out.hazardMechanism || ''} ${out.type || ''}`);
+      let bestLeaf = leaves.includes(mid) ? mid : leaves[0];
+      let bestSc = -1;
+      for (const lf of leaves) {
+        const sc = _pureBigramSim(minFeats, _pureBigramSet(lf));
+        if (sc > bestSc) { bestSc = sc; bestLeaf = lf; }
+      }
+      min = bestLeaf || leaves[0] || mid;
+    }
+  } else if (maj || mid || min) {
+    // 5) 대·중·소 전체가 공식 8대분류 밖(예: 장소명 '적재물' 혼입)인 경우, 순수 2-gram 유사도로 공식 9×9 카탈로그 최근접 노드에 정렬
+    const qFeats = _pureBigramSet(`${maj} ${mid} ${min}`);
+    let best = _OFFICIAL_LEAF_CATALOG[0];
+    let bestSc = -1;
+    for (const cand of _OFFICIAL_LEAF_CATALOG) {
+      const sc = _pureBigramSim(qFeats, cand.feats);
+      if (sc > bestSc) { bestSc = sc; best = cand; }
+    }
+    if (best) {
+      maj = best.major;
+      mid = best.mid;
+      min = best.minor;
     }
   }
 
@@ -1772,28 +1850,27 @@ function validateOfficialTaxonomySchema(pred) {
   out.agentMid = mid;
   out.agentMinor = min;
 
-  // 4) 작업방법 공식 9종 스키마 검증 (구버전 명칭 구조 변환만 허용, 키워드 추측 0%)
+  // 6) 작업방법 공식 9종 스키마 검증 (구버전 명칭 구조 변환만 허용, 키워드 추측 0%)
   let wm = String(out.workMethod || '').trim();
   if (wm === '설치조립작업' || wm === '해체작업') wm = '설치해체작업';
   if (wm === '취급작업') wm = '중량물취급작업';
   if (wm && !validWorkMethods.has(wm)) {
-    // 9종 외 비공식 명칭은 그대로 두지 않고 빈값으로 정리해 UI/호출자가 인지 가능하게 함
     wm = '';
   }
   out.workMethod = wm;
 
-  // 5) 4요인(mgmtCauses) 공식 4종 필터링
+  // 7) 4요인(mgmtCauses) 공식 4종 필터링
   if (Array.isArray(out.mgmtCauses)) {
     out.mgmtCauses = Array.from(new Set(out.mgmtCauses.map(v => String(v || '').trim()).filter(v => validMgmtCauses.has(v)))).slice(0, 2);
   }
 
-  // 6) 비공식 workGroup 별칭만 제거 (키워드 기반 임의 공종 치환 금지)
+  // 8) 비공식 workGroup 별칭만 제거 (키워드 기반 임의 공종 치환 금지)
   const wg = String(out.workGroup || '').trim();
   if (wg && invalidWorkGroups.has(wg)) {
     out.workGroup = '';
   }
 
-  // 7) type / hazardType 일관성 정렬
+  // 9) type / hazardType 일관성 정렬
   const tp = String(out.type || out.hazardType || '').trim();
   if (tp) {
     if (!out.type) out.type = tp;
@@ -1807,7 +1884,7 @@ function buildOfficialDefinitionPrompt(compact = false) {
   const accLines = OFFICIAL_STANDARD_DEFINITIONS.accidentTypes
     .map(a => compact
       ? `${a.name}(${a.boundary})`
-      : `- ${a.name}: ${a.definition} [구분: ${a.boundary}]`)
+      : `- ${a.name}: ${a.definition} [${a.boundary}]`)
     .join(compact ? ' | ' : '\n');
   const wmLines = OFFICIAL_STANDARD_DEFINITIONS.workMethods
     .map(w => compact ? `${w.name}` : `- ${w.name}: ${w.definition}`)
@@ -1817,7 +1894,7 @@ function buildOfficialDefinitionPrompt(compact = false) {
       const subs = Object.entries(m.mids).map(([mid, leaves]) => `${mid}(${leaves.join('|')})`).join(compact ? ', ' : ' / ');
       return compact
         ? `  ${m.name}>${subs}`
-        : `- ${m.name} [${m.definition}]\n  · 하위 중(소): ${subs}`;
+        : `- ${m.name}> ${subs}`;
     })
     .join('\n');
   const mgmtLines = OFFICIAL_STANDARD_DEFINITIONS.mgmtCauses
@@ -1828,42 +1905,36 @@ function buildOfficialDefinitionPrompt(compact = false) {
     return `[공식 표준분류 기준 정의서 (표준분류 원본 기반 · 0% 하드코딩)]
 - 사고유형(type/hazardType) 경계 기준: ${accLines}
 - 작업방법(workMethod 9종): ${wmLines}
-- 기인물 대>중(소) 9×9 공식 계층 (소분류에 '기타'/'해당없음'/'~공사' 금지):
+- 기인물 대>중(소) 9×9 공식 계층 (대분류는 반드시 아래 8종만, 소분류에 '기타'/'해당없음'/'~공사' 및 부연괄호 금지):
 ${agentLines}
 - 4요인(mgmtCauses): ${mgmtLines}`;
   }
 
-  return `[공식 표준분류 기준 정의서 (표준분류 원본 기반 — 반드시 아래 정의와 계층 내에서만 선택할 것)]
-0. 장소 분류 (locationCategory — 표준분류/장소.png 공식 20종):
-   ["건축물", "본구조물", "가설물", "기계·기구", "설비·장치", "적재물", "옥상·지붕", "계단·복도", "엘리베이터홀", "천장 내부", "탱크 내부", "실내 작업장", "지하실", "실외 작업장", "외부", "도로", "야적장", "수상", "수중", "공중"] 중 1개.
-1. 사고유형 (type / hazardType — 표준분류/사고유형 공식 정의 및 경계 기준):
+  return `[공식 표준분류 기준 정의서 (표준분류 원본 기반 · 0% 하드코딩)]
+1. 사고유형(type/hazardType) 공식 정의 및 경계:
 ${accLines}
-2. 작업방법 (workMethod — 표준분류/건설안전 9,9 개선(1).jpg 공식 9종 정의):
+2. 작업방법(workMethod) 9종 공식 정의:
 ${wmLines}
-3. 기인물 대·중·소 (agentMajor > agentMid > agentMinor — 표준분류/건설안전 9,9 개선(1),(2).jpg 공식 계층, 소분류에 "기타"/"해당없음"/"~공사" 금지):
+3. 기인물 대>중(소) 9×9 공식 계층 (대분류는 반드시 아래 8종 중 1개만! 장소명 '적재물'·부연괄호·'기타'·'해당없음'·'~공사' 절대 금지):
 ${agentLines}
-4. 4요인 (mgmtCauses — 공식 4종 정의):
+4. 4요인(mgmtCauses):
 ${mgmtLines}
-5. 공종(중) (workGroupMid) 및 공종(소) (workGroup — 표준분류/작업분류표.jpg 공식 계층):
-   - 공통공사: ["현장관리", "청소"]
-   - 건축공사: ["가설공사(안전시설물)", "가설공사(기타)", "가설공사(타워크레인)", "가설공사(건설용리프트)", "가설공사(건설장비)", "비계공사", "철거공사(구조물)", "철거공사(석면)", "PC공사", "거푸집동바리공사", "거푸집공사(갱폼)", "거푸집공사(특수폼: ACS, RCS등)", "철근공사", "철골공사", "데크플레이트공사", "조적공사", "미장공사", "견출공사", "방수공사", "타일공사", "석공사", "커튼월공사", "창호공사(STL)", "창호공사(AL)", "창호공사(PL)", "창호공사(목창호)", "창호공사(기타)", "외장판넬공사", "유리공사", "코킹공사", "수장공사", "인테리어공사", "흡음/내화/단열공사", "금속공사", "잡철공사", "지붕/홈통공사", "도장공사", "가구공사", "도배공사", "차별화공사", "기타마감공사", "건축공사(기타)"]
-   - 전기공사: ["가설전기공사", "수변전설비공사", "전선Tray, Duct설치공사", "Busduct설치공사", "MCC분전반설치공사", "전선관공사", "전선설치공사", "전등공사", "전열공사", "접지공사", "피뢰침공사", "전기공사(기타)", "장비설치공사(전기)", "유도등공사", "통신공사", "엘리베이터공사", "에스컬레이터공사", "자동제어공사", "전력간선공사", "자동화재탐지설비공사", "소방설비공사(기타)", "방송설비공사", "CCTV공사", "전력제어공사", "동력공사", "예비전력설비공사"]
-   - 설비공사: ["설비공사(기타)", "배관공사(옥외)", "배관공사(기계실)", "배관공사(냉난방)", "배관공사(소화)", "배관공사(가스)", "배관공사(위생)", "배관공사(기타)", "장비설치공사(설비)", "일반덕트공사", "위생기구설치공사", "보온공사", "가스, PCW공사", "지열공사", "시운전/점검", "정화조공사", "재생에너지설비공사", "수영장/사우나설비공사", "에어컨/환기공사", "모듈공사", "특수설비공사", "시스템실링공사", "어세스플로어공사", "파이프렉공사"]
-   - 플랜트공사: ["배관공사", "터빈공사(가스)", "터빈공사(증기)", "탱크공사", "보일러공사", "탈황설비공사", "집진설비공사", "암모니아설비공사", "석탄이송설비공사", "석탄저장설비공사", "석탄미분설비공사", "연돌공사", "보조보일러공사", "시운전/점검"]
-   - 토목공사: ["지장물이설공사", "터파기공사", "발파공사", "부지정지공사", "사면안정화공사", "연약지반처리공사", "가시설공사", "흙막이/차수공사", "배수공사", "기설말뚝공사", "현장타설말뚝공사", "기타말뚝공사", "배수및관로공사", "지열공사", "오수공사", "토목부대설비공사", "공동구공사", "옹벽공사", "포장공사(아스팔트)", "포장공사(콘크리트)", "포장공사(기타)"]
-   - 조경공사: ["조경식재공사", "조경시설물공사"]
-   - 기타: ["기타"]
-   - [절대 금지] "양중 및 운반작업", "양중작업", "안전시설공사", "해체/철거공사", "콘크리트공사"는 작업분류표에 없으므로 workGroup으로 절대 금지!
-6. 불안전 상태 (condition): ["방호장치 결함 (덮개·난간 미설치 등)", "물(物) 자체의 결함 (자재·부재 손상/변형)", "복장·보호구 결함", "작업환경 불량", "생산공정 결함", "배치·적재 불량", "경보·신호 체계 결함", "해당없음"] 중 선택.
-7. 불안전 행동 (action): ["보호구 미착용", "방호장치 기능 무효화", "위험구역 접근", "불안전한 동작·자세", "부적절한 작업방법", "기계·기구 무단 취급", "해당없음"] 중 선택.
-8. 근본원인 분석:
-   - rootCauseMgmt (법적 관리감독): ["관리감독자 지정 및 역할 수행 미흡", "작업계획서 미수립 또는 형식적 작성", "위험성평가 유해위험요인 누락/미반영", "특별안전보건교육 미실시", "합동 안전점검 및 순회점검 미흡"] 중 선택.
-   - rootCauseSystem (안전시스템): ["협력업체 안전관리계획 검토/승인 절차 미흡", "Hold Point(승인점검) 절차 미이행", "공정 간 간섭사항 사전 검토 체계 부재", "안전시설물 설치/인계인수 프로세스 미흡", "표준작업절차서(SOP) 미배포 또는 현장 부적합"] 중 선택.
-   - stakeholder (관리/책임주체): ["원청 시공팀", "원청 안전팀", "협력사 관리감독자", "협력사 근로자", "장비 임대/운전원"] 중 선택.
-9. 점검 분야 (fieldCategory): ["가시설", "건설장비", "전기안전", "일반안전"] 중 가장 적합한 1개 선택.
-[사진 요약 배너 photoBanner 작성 규칙]
-- 실제 위반한 핵심 사실(대상 + 결함/행동)만 12~24자 완성된 한국어 띄어쓰기 명사구로 간결히 요약할 것.
-- 원문자(①②③④), '2) ...' 꼬리절, '~우려' 결과절, 말줄임표(...) 금지!`;
+5. 공종(workGroupMid > workGroup — 작업분류표 공식명만 사용, "양중작업"·"안전시설공사"·"콘크리트공사" 금지):
+   공통공사: 현장관리|청소
+   건축공사: 가설공사(안전시설물)|가설공사(기타)|가설공사(타워크레인)|가설공사(건설용리프트)|가설공사(건설장비)|비계공사|철거공사(구조물)|PC공사|거푸집동바리공사|거푸집공사(갱폼)|거푸집공사(특수폼: ACS, RCS등)|철근공사|철골공사|데크플레이트공사|조적공사|미장공사|견출공사|방수공사|타일공사|석공사|커튼월공사|창호공사(STL)|창호공사(AL)|창호공사(PL)|창호공사(목창호)|창호공사(기타)|외장판넬공사|유리공사|코킹공사|수장공사|인테리어공사|흡음/내화/단열공사|금속공사|잡철공사|지붕/홈통공사|도장공사|가구공사|도배공사|기타마감공사|건축공사(기타)
+   전기공사: 가설전기공사|수변전설비공사|전선Tray, Duct설치공사|MCC분전반설치공사|전선관공사|전선설치공사|전등공사|전열공사|접지공사|전기공사(기타)|엘리베이터공사|자동화재탐지설비공사|소방설비공사(기타)|통신공사
+   설비공사: 설비공사(기타)|배관공사(옥외)|배관공사(기계실)|배관공사(냉난방)|배관공사(소화)|배관공사(가스)|배관공사(위생)|배관공사(기타)|장비설치공사(설비)|일반덕트공사|위생기구설치공사|보온공사|에어컨/환기공사
+   토목공사: 터파기공사|부지정지공사|사면안정화공사|가시설공사|흙막이/차수공사|기설말뚝공사|현장타설말뚝공사|배수및관로공사|옹벽공사|포장공사(아스팔트)|포장공사(콘크리트)|포장공사(기타)
+   조경공사: 조경식재공사|조경시설물공사 | 기타: 기타
+6. 장소분류(locationCategory 20종 — 기인물 칸에 절대 쓰지 말 것): 건축물|본구조물|가설물|기계·기구|설비·장치|적재물|옥상·지붕|계단·복도|엘리베이터홀|천장 내부|탱크 내부|실내 작업장|지하실|실외 작업장|외부|도로|야적장|수상|수중|공중
+7. 불안전 상태(condition): 방호장치 결함 (덮개·난간 미설치 등)|물(物) 자체의 결함 (자재·부재 손상/변형)|복장·보호구 결함|작업환경 불량|생산공정 결함|배치·적재 불량|경보·신호 체계 결함|해당없음
+8. 불안전 행동(action): 보호구 미착용|방호장치 기능 무효화|위험구역 접근|불안전한 동작·자세|부적절한 작업방법|기계·기구 무단 취급|해당없음
+9. 근본원인:
+   - rootCauseMgmt: 관리감독자 지정 및 역할 수행 미흡|작업계획서 미수립 또는 형식적 작성|위험성평가 유해위험요인 누락/미반영|특별안전보건교육 미실시|합동 안전점검 및 순회점검 미흡
+   - rootCauseSystem: 협력업체 안전관리계획 검토/승인 절차 미흡|Hold Point(승인점검) 절차 미이행|공정 간 간섭사항 사전 검토 체계 부재|안전시설물 설치/인계인수 프로세스 미흡|표준작업절차서(SOP) 미배포 또는 현장 부적합
+   - stakeholder: 원청 시공팀|원청 안전팀|협력사 관리감독자|협력사 근로자|장비 임대/운전원
+10. 점검분야(fieldCategory): 가시설|건설장비|전기안전|일반안전
+[photoBanner 규칙]: 실제 위반 핵심(대상+결함/행동) 12~22자 완결 명사구. 원문자·번호·말줄임표 금지.`;
 }
 
 const TAXONOMY_STANDARD_PROMPT = buildOfficialDefinitionPrompt(false);
@@ -3147,7 +3218,7 @@ JSON 형식:
 2. "agentMajor > agentMid > agentMinor"는 반드시 [공식 표준분류 기준 정의서] 3번 계층 안에서 3단계 그대로 선택하라 (소분류에 "기타", "해당없음", "~공사" 사용 금지).
 3. "workMethod"는 [공식 표준분류 기준 정의서] 2번 정의와 [유사 DB 작업방법 분포](있는 경우)를 함께 고려해 9종 중 가장 적합한 1개를 선택하라.
 4. "content"는 입력이 짧은 키워드이거나 사진만 있을 때 사진에서 확인된 실제 위험요소·수치·불안전 상태를 반영한 구체적 부적합 내용 1~2문장으로 작성하고, 입력에 이미 상세한 지적사항이 있으면 핵심 누락 없이 자연스럽게 정제하라.
-5. [협력사 이력](있는 경우)이 제공되면 사진·키워드와 모순되지 않는 한 그 공종을 "workGroup"으로 우선 채택하라.
+5. "workGroup"은 [협력사 이력]이 제공된 경우 사진·키워드가 완전히 다른 업종임을 명백히 반증하지 않는 한 해당 협력사의 최다 이력 공종(1순위)을 그대로 채택하라. 협력사 이력이 없으면 [유사 DB 공종 분포]와 사진·키워드를 종합해 공식 공종 중 가장 정확한 1개를 선택하라.
 6. 경계가 애매한 항목(최대 2개)만 "uncertainFields"에 1·2순위 후보로 기록하라.
 7. pmVerdict는 현장 PM이 추후 직접 기입하는 항목이므로 반드시 빈 문자열("")로 출력하라.
 
@@ -3208,10 +3279,11 @@ ${TAXONOMY_STANDARD_PROMPT}
               ? `[협력사 이력]: ${body.subcontractorHistory.trim()}`
               : '';
             const simCasesBlock = (Array.isArray(body.similarCases) && body.similarCases.length > 0)
-              ? `\n[기존 DB 유사 사례 (순수 TF-IDF 참고용)]:\n${body.similarCases.slice(0, 3).map((c, idx) => `${idx + 1}. 요약="${c.photoBanner || ''}" → 유형=${c.type || ''}, 작업방법=${c.workMethod || ''}, 기인물=${c.agentMajor || ''}>${c.agentMid || ''}>${c.agentMinor || ''}, 기준=${c.law || ''}`).join('\n')}\n`
+              ? `\n[기존 DB 유사 사례 (순수 TF-IDF 참고용)]:\n${body.similarCases.slice(0, 3).map((c, idx) => `${idx + 1}. 요약="${c.photoBanner || ''}" → 유형=${c.type || ''}, 공종=${c.workGroup || ''}, 작업방법=${c.workMethod || ''}, 기인물=${c.agentMajor || ''}>${c.agentMid || ''}>${c.agentMinor || ''}, 기준=${c.law || ''}`).join('\n')}\n`
               : '';
             const simDistLines = [
               body.similarTypeDist ? `[유사 DB 사고유형 분포]: ${body.similarTypeDist}` : '',
+              body.similarWorkGroupDist ? `[유사 DB 공종 분포]: ${body.similarWorkGroupDist}` : '',
               body.similarWorkMethodDist ? `[유사 DB 작업방법 분포]: ${body.similarWorkMethodDist}` : ''
             ].filter(Boolean).join('\n');
             const learnedGuideBlock = (Array.isArray(body.learnedGuidelines) && body.learnedGuidelines.length > 0)

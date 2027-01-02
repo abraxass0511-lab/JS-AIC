@@ -15,8 +15,10 @@ import {
   normalizeRoundText,
   SafeGuidelineMemory
 } from './text-normalizer.js?v=20270102_v197';
+import { initPhotoWorkbench } from './photo-workbench.js?v=20270102_v198';
 
 const WORK_METHODS_9X9 = WORK_METHODS_9X9_IMPROVED;
+let photoWorkbenchApi = null;
 
 function resolveDisplayWorkMethod(r) {
   if (!r) return '설치해체작업';
@@ -613,6 +615,11 @@ function checkAuth() {
     } else {
       refreshOpenSiteSelectModal();
     }
+    photoWorkbenchApi?.syncFromActiveSite({
+      site: $('#txtSite')?.value || '',
+      inspectRound: $('#txtInspectRound')?.value || ''
+    });
+    photoWorkbenchApi?.onVisibilityChange();
 
     // ── 새로고침 / 앱 실행 즉시 로컬 미동기화 건 전자동 클라우드 업로드 ──
     if (store.user && store.mode === 'github') {
@@ -1255,6 +1262,7 @@ function selectSiteAndStart(siteName, progressRate, productType, inspectRound) {
   if (prodDisp) prodDisp.textContent = normProd;
   if (roundDisp) roundDisp.textContent = round || '--';
   if (badgeDisp) badgeDisp.style.display = 'inline-block';
+  photoWorkbenchApi?.syncFromActiveSite({ site: name, inspectRound: round });
 
   closeSiteSelectModal();
   if (typeof saveDraft === 'function') saveDraft();
@@ -1285,6 +1293,7 @@ function handleSiteSelectionChange(siteName) {
   if (prodDisp) prodDisp.textContent = prod;
   if (roundDisp) roundDisp.textContent = round || $('#txtInspectRound')?.value || '--';
   if (badgeDisp) badgeDisp.style.display = 'inline-block';
+  photoWorkbenchApi?.syncFromActiveSite({ site: name, inspectRound: round || $('#txtInspectRound')?.value || '' });
 }
 
 // ── 9×9단 패키지 연쇄 한정 선택기 (대분류 → 중분류 → 소분류) ──
@@ -2828,6 +2837,7 @@ function bindEvents() {
         refreshExportFilterPreview();
         window._refreshAutoEmailStatus?.({ force: false });
       }
+      photoWorkbenchApi?.onVisibilityChange();
     });
   });
 
@@ -2901,22 +2911,49 @@ function bindEvents() {
     if (e.target === $('#modalSiteSelect')) closeSiteSelectModal();
   });
 
-  // ── 수기 입력 vs PPT/장표 불러오기 모드 전환 ──
-  $('#btnModeManual')?.addEventListener('click', () => {
-    $('#btnModeManual')?.classList.add('selected');
-    $('#btnModeImport')?.classList.remove('selected');
-    if ($('#sectionManualMode')) $('#sectionManualMode').style.display = 'block';
-    if ($('#sectionImportMode')) $('#sectionImportMode').style.display = 'none';
-  });
-
-  $('#btnModeImport')?.addEventListener('click', () => {
-    $('#btnModeImport')?.classList.add('selected');
-    $('#btnModeManual')?.classList.remove('selected');
-    if ($('#sectionManualMode')) $('#sectionManualMode').style.display = 'none';
-    if ($('#sectionImportMode')) $('#sectionImportMode').style.display = 'block';
-    if ($('#txtSite')?.value && $('#txtImportSite')) {
+  // ── [v198] 📷 사진 등록 / ✍️ 상세 입력 / 📑 자료 등록 모드 전환 ──
+  const switchRegisterMode = (mode) => {
+    $('#btnModePhoto')?.classList.toggle('selected', mode === 'photo');
+    $('#btnModeManual')?.classList.toggle('selected', mode === 'manual');
+    $('#btnModeImport')?.classList.toggle('selected', mode === 'import');
+    if ($('#sectionPhotoMode')) $('#sectionPhotoMode').style.display = mode === 'photo' ? 'block' : 'none';
+    if ($('#sectionManualMode')) $('#sectionManualMode').style.display = mode === 'manual' ? 'block' : 'none';
+    if ($('#sectionImportMode')) $('#sectionImportMode').style.display = mode === 'import' ? 'block' : 'none';
+    if (mode === 'import' && $('#txtSite')?.value && $('#txtImportSite')) {
       $('#txtImportSite').value = $('#txtSite').value;
     }
+    photoWorkbenchApi?.onVisibilityChange();
+  };
+
+  $('#btnModePhoto')?.addEventListener('click', () => {
+    switchRegisterMode('photo');
+    refreshAiQuotaWidget(false);
+  });
+  $('#btnModeManual')?.addEventListener('click', () => {
+    switchRegisterMode('manual');
+  });
+  $('#btnModeImport')?.addEventListener('click', () => {
+    switchRegisterMode('import');
+  });
+
+  // ── [v198] 📷 사진 등록 모듈 초기화 ──
+  photoWorkbenchApi = initPhotoWorkbench({
+    store,
+    toast,
+    renderRecordList,
+    openSiteSelectModal,
+    determineStandardStage,
+    normalizeRoundText,
+    normalizeWorkMethod9x9,
+    resolveWorkGroupMid,
+    inferLocationCategory,
+    refreshAiQuotaWidget,
+    getActiveSiteState: () => ({
+      site: $('#txtSite')?.value || '',
+      inspectRound: $('#txtInspectRound')?.value || '',
+      productType: $('#selProductType')?.value || '아파트',
+      progressRate: $('#txtProgressRate')?.value || 35
+    })
   });
 
   // ── 부적합 등급 토글 (중부적합 vs 경부적합) ──
